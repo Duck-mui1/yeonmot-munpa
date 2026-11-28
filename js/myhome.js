@@ -349,5 +349,5 @@
     }).catch(showErr);
   }
 
-  window.YM_MYHOME = { mount: mount };
+  window.YM_MYHOME = { mount: mount, go: function (sub) { if (sub) { M.sub = sub; } } };
 })();

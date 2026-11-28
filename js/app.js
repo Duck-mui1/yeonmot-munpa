@@ -4640,11 +4640,15 @@
   function bindGameMenu() {
     var btn = $('#game-btn');
     var menu = $('#game-menu');
-    /* 🛍️ 포인트 샵 · 🏠 마이홈 — v49에서는 준비 중 안내만 */
-    ['#shop-btn', '#myhome-btn'].forEach(function (sel) {
-      var b = $(sel);
-      if (b) { b.addEventListener('click', function (e) { e.stopPropagation(); soonNotice(); }); }
-    });
+    /* 🛍️ 포인트 샵 · 🏠 마이홈 — v70: 상단 버튼을 마이홈 화면에 연결 */
+    function goMyhome(sub) {
+      if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go(sub); }
+      switchTab('myhome');
+    }
+    var myhomeTopBtn = $('#myhome-btn');
+    if (myhomeTopBtn) { myhomeTopBtn.addEventListener('click', function (e) { e.stopPropagation(); goMyhome('room'); }); }
+    var shopTopBtn = $('#shop-btn');
+    if (shopTopBtn) { shopTopBtn.addEventListener('click', function (e) { e.stopPropagation(); goMyhome('shop'); }); }
     if (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
