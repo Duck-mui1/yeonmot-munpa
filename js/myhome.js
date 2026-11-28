@@ -118,7 +118,7 @@
     }).join('');
   }
 
-  function fmtNum0(n) { return (n == null ? 0 : n).toLocaleString ? n.toLocaleString() : String(n); }
+  function fmtNum0(n) { var v = Number(n); return (n == null || isNaN(v)) ? '0' : v.toLocaleString(); }
 
   function onLike() {
     M.api.toggleLike(M.myId).then(function (r) {
