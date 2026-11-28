@@ -1229,6 +1229,27 @@
     });
   }
 
+  /** 🏠 마이홈 탭 — 내 방 꾸미기 · 상점 · 복권 (js/myhome.js) */
+  function renderMyhome() {
+    var body = $('#myhome-body');
+    if (!body) { return; }
+    if (!window.YM_MYHOME) {
+      body.innerHTML = '<p class="mh-empty">마이홈을 불러오지 못했어요. 새로고침해 주세요.</p>';
+      return;
+    }
+    if (!isLive()) {
+      body.innerHTML = '<p class="mh-empty">마이홈은 문파원 로그인 후에 쓸 수 있어요.</p>';
+      return;
+    }
+    window.YM_MYHOME.mount({
+      body: body,
+      api: DB.myhome,
+      toast: toast,
+      myId: myId(),
+      myNick: myNick()
+    });
+  }
+
   /** ⚔️ 도술 탭 — 계산기 화면을 그립니다 (한 번만 뼈대를 만들고 이후엔 값만 다시 계산) */
   function renderDosul() {
     var D = window.YM_DOSUL_UI;
@@ -1270,6 +1291,7 @@
       if (isLive() && !silent) { refreshChat(); }
     }
     if (tab === 'dosul') { renderDosul(); }
+    if (tab === 'myhome') { renderMyhome(); }
     if (!silent) {
       if (tab === 'home') { renderHome(); }
       if (tab === 'members') { refreshMembers(); }

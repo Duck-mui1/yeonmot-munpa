@@ -797,6 +797,51 @@
       deleteAlbumPost: function (postId) {
         return withToken(function (t) { return rpc('admin_delete_album_post', { p_token: t, p_post_id: postId }); });
       }
+    },
+
+    /* --- 마이홈 (supabase/migration-myhome-01~05.sql) --- */
+    myhome: {
+      // 상점 카탈로그: 공개 테이블(shop_items)이라 로그인 없이 읽을 수 있어요
+      shopItems: function () {
+        return select('shop_items', 'select=*&order=price.asc');
+      },
+      // 방 보기: 공개 방은 비로그인도 가능, 내 방은 토큰을 같이 보내요
+      viewRoom: function (ownerId) {
+        var args = { p_owner: ownerId };
+        var t = token();
+        if (t) { args.p_token = t; }
+        return rpc('myhome_view_room', args);
+      },
+      purchase: function (itemId) {
+        return withToken(function (t) { return rpc('myhome_purchase', { p_token: t, p_item: itemId }); });
+      },
+      purchaseSet: function (setId) {
+        return withToken(function (t) { return rpc('myhome_purchase_set', { p_token: t, p_set: setId }); });
+      },
+      equip: function (itemId, slot) {
+        return withToken(function (t) { return rpc('myhome_equip', { p_token: t, p_item: itemId, p_slot: slot }); });
+      },
+      unequip: function (itemId) {
+        return withToken(function (t) { return rpc('myhome_unequip', { p_token: t, p_item: itemId }); });
+      },
+      listComments: function (ownerId) {
+        return rpc('myhome_list_comments', { p_owner: ownerId });
+      },
+      addComment: function (ownerId, body) {
+        return withToken(function (t) { return rpc('myhome_add_comment', { p_token: t, p_owner: ownerId, p_body: body }); });
+      },
+      toggleLike: function (ownerId) {
+        return withToken(function (t) { return rpc('myhome_toggle_like', { p_token: t, p_owner: ownerId }); });
+      },
+      logVisit: function (ownerId) {
+        return withToken(function (t) { return rpc('myhome_log_visit', { p_token: t, p_owner: ownerId }); });
+      },
+      lotteryBuy: function () {
+        return withToken(function (t) { return rpc('myhome_lottery_buy', { p_token: t }); });
+      },
+      lotteryClaim: function (drawId, itemId) {
+        return withToken(function (t) { return rpc('myhome_lottery_claim', { p_token: t, p_draw_id: drawId, p_item: itemId }); });
+      }
     }
   };
 })();

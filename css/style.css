@@ -6226,3 +6226,84 @@ body.is-locked { overflow: hidden; }
   word-break: keep-all;
 }
 .ds-hunt__survnote b { color: #ffe9f0; }
+
+/* ============ 마이홈 (js/myhome.js) ============ */
+.mh-page { display: flex; flex-direction: column; gap: 14px; }
+.mh-tabs { display: flex; gap: 8px; }
+.mh-tab {
+  flex: 1; padding: 10px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04); color: inherit; font-size: 14px; cursor: pointer;
+}
+.mh-tab.is-active { background: rgba(127,217,198,.16); border-color: rgba(127,217,198,.45); }
+.mh-panel { min-height: 200px; }
+.mh-empty { text-align: center; opacity: .7; padding: 40px 0; }
+.mh-note { font-size: 12px; opacity: .55; text-align: center; }
+
+.mh-stage {
+  position: relative; width: 100%; aspect-ratio: 1/1; max-width: 480px; margin: 0 auto;
+  border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.1);
+}
+.mh-stage__bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mh-stage__item { position: absolute; width: 22%; transform: translate(-50%, -50%); }
+.mh-stage__avatar {
+  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%);
+  width: 28%; aspect-ratio: 1/1; z-index: 500;
+}
+.mh-stage__avatar-fallback { font-size: 44px; display: block; text-align: center; line-height: 2; }
+.mh-stage__worn { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+.mh-room__meta { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.mh-chip {
+  padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.05); color: inherit; font-size: 13px; cursor: pointer;
+}
+.mh-chip--static { cursor: default; opacity: .8; }
+
+.mh-comments { margin-top: 14px; }
+.mh-comments__title { font-size: 15px; margin: 0 0 8px; }
+.mh-comments__form { display: flex; gap: 8px; }
+.mh-comments__input {
+  flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(0,0,0,.25); color: inherit; font-size: 14px;
+}
+.mh-comments__list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mh-comment { font-size: 13px; background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px 10px; }
+.mh-comment time { opacity: .5; font-size: 11px; margin-left: 6px; }
+.mh-comments__empty { font-size: 13px; opacity: .6; text-align: center; padding: 10px 0; }
+
+.mh-btn {
+  padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(127,217,198,.5);
+  background: rgba(127,217,198,.18); color: inherit; font-size: 13px; cursor: pointer;
+}
+.mh-btn:disabled { opacity: .5; cursor: default; }
+.mh-btn--ghost { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.18); }
+.mh-btn--big { font-size: 15px; padding: 12px 22px; }
+
+.mh-shop__cat { margin-bottom: 18px; }
+.mh-shop__cat-title { font-size: 14px; margin: 0 0 8px; opacity: .85; }
+.mh-shop__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mh-card {
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px; padding: 8px; text-align: center; display: flex; flex-direction: column; gap: 4px;
+}
+.mh-card__img { width: 100%; aspect-ratio: 1/1; object-fit: contain; border-radius: 8px; background: rgba(0,0,0,.2); }
+.mh-card__img--empty { display: flex; align-items: center; justify-content: center; font-size: 28px; }
+.mh-card__name { font-size: 12px; margin: 0; }
+.mh-card__limited {
+  font-size: 10px; color: #ffb4a2; border: 1px solid rgba(255,180,162,.5);
+  border-radius: 6px; padding: 0 4px; margin-left: 2px;
+}
+.mh-card__price { font-size: 12px; margin: 0; opacity: .75; }
+.mh-card__owned { font-size: 12px; opacity: .6; }
+.mh-card__actions { margin-top: auto; }
+
+.mh-lottery { text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.mh-lottery__title { font-size: 16px; margin: 0; }
+.mh-lottery__desc { font-size: 12px; opacity: .7; margin: 0; }
+.mh-lottery__result { min-height: 40px; width: 100%; }
+.mh-draw { font-size: 14px; margin: 4px 0; }
+.mh-draw--lose { opacity: .8; }
+.mh-draw--refund { font-size: 12px; opacity: .7; }
+.mh-draw__choices { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+.mh-draw__remaining { font-size: 11px; opacity: .55; }
