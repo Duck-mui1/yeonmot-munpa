@@ -185,6 +185,8 @@
         maxHp: 160000, mobDmg: 0, mobAtkInterval: 2, healAtPct: 70,
         /* 몹 반격 방식 — 'passive' 비선공(때린 몹만 · 기본) / 'aggro' 선공(전부) (v53) */
         aggroMode: 'passive',
+        /* v72 — 몹 반격 박자: 'discrete' 처음 맞은 순간 즉시 1방 + 공격 주기마다 1방 (사용자 지정 가정) / 'avg' 예전 평균 차감 */
+        counterMode: 'discrete',
         /* 내 공격력 — 헌신 회복량(생명의 흐름·생명의 축복)을 공격력 비례로 계산 (v54) */
         myAtk: 0,
         /* 내 기본 평타 데미지(몹 체력 추정용) · 체력 자연 회복(5초마다) */
@@ -242,6 +244,7 @@
       var rawHpMode = base.hunt.hpMode;
       var rawGroundId = base.hunt.groundId;
       var rawAggroMode = base.hunt.aggroMode;
+      var rawCounterMode = base.hunt.counterMode;
       for (var hk in hd) {
         if (Object.prototype.hasOwnProperty.call(hd, hk)) {
           base.hunt[hk] = Number(base.hunt[hk]) >= 0 ? Number(base.hunt[hk]) : hd[hk];
@@ -253,6 +256,8 @@
       delete base.hunt.healPct;
       /* 반격 방식은 글자값이라 숫자 정리 뒤에 되돌려 넣습니다 — 없던 저장분은 기본 「비선공」 (v53) */
       base.hunt.aggroMode = rawAggroMode === 'aggro' ? 'aggro' : 'passive';
+      /* v72 — 반격 박자. 저장분에 없으면 새 기본(개별 반격), 사용자가 「평균 차감」을 골랐으면 유지 */
+      base.hunt.counterMode = rawCounterMode === 'avg' ? 'avg' : 'discrete';
       /* 옛 저장값(285 등)이 남아 있어도 평타 1타 계수는 고정값으로 교정합니다 (v51) */
       base.hunt.autoCoeff = HUNT_AUTO_FIXED;
       /* v57 — 「치명타 확률」 칸 대신 「치명타 적중」. 옛 저장분에 적중(critHit)이 없으면
@@ -386,6 +391,7 @@
     base.mobAtkInterval = Number(h.mobAtkInterval) || 2;
     /* 몹 반격 방식 — 기본 「비선공 (때린 몹만)」 (v53) */
     base.aggroMode = h.aggroMode === 'aggro' ? 'aggro' : 'passive';
+    base.counterMode = h.counterMode === 'avg' ? 'avg' : 'discrete';
     base.healAtPct = Number(h.healAtPct);
     /* 헌신 회복량 — 내 공격력 × 그 도술의 강화 단계별 % (v54) */
     base.myAtk = Number(h.myAtk) || 0;
@@ -1120,7 +1126,7 @@
       critHit: h.critHit, critRes: h.critRes, critPct: h.critPct, critDmgPct: h.critDmgPct,
       dodge: h.dodge, dodgeAcc: h.dodgeAcc, dodgePct: h.dodgePct,
       autoCoeff: h.autoCoeff, maxHp: h.maxHp, mobDmg: h.mobDmg,
-      mobAtkInterval: h.mobAtkInterval, healAtPct: h.healAtPct, aggroMode: h.aggroMode,
+      mobAtkInterval: h.mobAtkInterval, healAtPct: h.healAtPct, aggroMode: h.aggroMode, counterMode: h.counterMode,
       myAtk: h.myAtk, myAutoDmg: h.myAutoDmg, hpRegen: h.hpRegen,
       normalMobDmgPct: h.normalMobDmgPct, autoInterval: h.autoInterval
     };
@@ -1598,6 +1604,17 @@
         esc(m.t) + ' <em>' + esc(m.s) + '</em></button>';
     }).join('');
 
+    /* v72 — 몹 반격 박자 (사용자 지정 가정, 게임 확정 규칙 아님) */
+    var counterMode = h.counterMode === 'avg' ? 'avg' : 'discrete';
+    var counterBtns = [
+      { k: 'discrete', t: '개별 반격', s: '맞자마자 · 주기마다' },
+      { k: 'avg', t: '평균 차감', s: '예전 방식' }
+    ].map(function (m) {
+      return '<button type="button" class="ds-seg' + (counterMode === m.k ? ' is-on' : '') + '"' +
+        ' aria-pressed="' + (counterMode === m.k ? 'true' : 'false') + '" data-hunt-counter="' + m.k + '">' +
+        esc(m.t) + ' <em>' + esc(m.s) + '</em></button>';
+    }).join('');
+
     var groundMode = h.hpMode === 'ground';
     var sel = h.groundId || HUNT_DEFAULT_GROUND;
     var gh = groundMode ? huntGroundHits({ groundId: sel, myAutoDmg: h.myAutoDmg }) : null;
@@ -1707,6 +1724,8 @@
         '<b>체력 자연 회복</b>을 적으면 인게임처럼 <b>5초마다</b> 그만큼 즉시 회복합니다. ' +
         '<b>기본 공격 회피</b>를 적으면 <b>(회피 − 그 사냥터 요귀의 공격 정확도) ÷ 18</b>로 빗나감 확률이 나와(최대 90%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다.</p>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">몹 반격</span><div class="ds-segs">' + aggroBtns + '</div></div>',
+      '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">반격 박자</span><div class="ds-segs">' + counterBtns + '</div></div>',
+      '<p class="ds-hunt__qnote"><b>개별 반격</b>은 <b>우리가 정한 가정</b>이에요(게임에서 확인된 규칙 아님) — 몹마다 <b>처음 맞은 순간 바로 1방</b>, 그 뒤 <b>몹 공격 주기마다 1방</b>씩 죽을 때까지 때립니다. 다시 맞아도 박자는 그대로(첫 반격 중복 없음), 몹이 죽으면 멈추고 다시 살아나면 새로 시작합니다. 선공이면 살아나는 즉시 시작. 같은 시각에 몹 공격과 회복이 겹치면 <b>몹 공격을 먼저</b> 반영합니다. 「평균 차감」은 때리는 몹 수 × 몹 1방 ÷ 주기를 시간에 걸쳐 연속으로 뺍니다.</p>',
       '<div class="ds-hunt__grid ds-hunt__grid--hp">',
       '  <label class="ds-hunt__f"><span>내 최대 체력 <em>HP</em></span>',
       '    <input type="number" min="0" max="100000000" step="1000" inputmode="numeric" data-hunt="maxHp" value="' + num(h.maxHp, 0) + '"></label>',
@@ -1820,7 +1839,7 @@
       JSON.stringify(cfg.trans), JSON.stringify(cfg.tr6), JSON.stringify(cfg.override), cfg.allDosulDmgPct,
       JSON.stringify(cfg.styleDmgPct), cfg.cdReducePct, cfg.castMode, cfg.chargeFull, cfg.autoInterval,
       cfg.gap, cfg.chain ? JSON.stringify(cfg.chain) : '', JSON.stringify(cfg.debuffOn),
-      cfg.maxHp, cfg.mobDmg, cfg.mobAtkInterval, cfg.healAtPct, cfg.myAtk, cfg.myAutoDmg, cfg.hpRegen, cfg.aggroMode,
+      cfg.maxHp, cfg.mobDmg, cfg.mobAtkInterval, cfg.healAtPct, cfg.myAtk, cfg.myAutoDmg, cfg.hpRegen, cfg.aggroMode, cfg.counterMode,
       (cfg.groundInfo ? cfg.groundInfo.id : '')].join('|');
     if (huntCache.key === key && huntCache.res) { return huntCache; }
     var res = C.simulateHunt(cfg);
@@ -1880,6 +1899,9 @@
         line.push('몹 반격은 <b>비선공</b> — 살아 있는 몹은 평균 ' + num(sv.avgAlive, 1) + '마리지만, 때린 몹만 반격해서 평균 <b>' +
           num(sv.avgAggro, 1) + '마리</b>에게 맞습니다.');
       }
+      line.push(sv.counterMode === 'avg'
+        ? '피해는 <b>평균 차감</b>(연속)으로 계산했습니다.'
+        : '피해는 <b>개별 반격</b> — 몹이 처음 맞은 순간 1방, 이후 ' + num(sv.atkInterval, 1) + '초마다 1방(<b>우리가 정한 가정</b>, 게임 확정 규칙 아님) · 받은 반격 ' + num(sv.mobHitsTaken, 0) + '회.');
       if (sv.diedAt != null) {
         line.push('체력이 <b>' + num(sv.diedAt, 1) + '초</b>에 바닥납니다' +
           (sv.healCasts ? ' (헌신 회복 ' + sv.healCasts + '회로는 부족)' : ' — 헌신 회복 도술을 넣거나 물약이 필요합니다') + '.');
@@ -2627,6 +2649,18 @@
         var wantAgg = hagg.getAttribute('data-hunt-aggro') === 'aggro' ? 'aggro' : 'passive';
         if (S.hunt.aggroMode !== wantAgg) {
           S.hunt.aggroMode = wantAgg;
+          huntCache.key = '';
+          renderHuntForm();
+          recompute();
+          save();
+        }
+        return;
+      }
+      var hcn = t.closest('[data-hunt-counter]');
+      if (hcn) {
+        var wantCn = hcn.getAttribute('data-hunt-counter') === 'avg' ? 'avg' : 'discrete';
+        if (S.hunt.counterMode !== wantCn) {
+          S.hunt.counterMode = wantCn;
           huntCache.key = '';
           renderHuntForm();
           recompute();

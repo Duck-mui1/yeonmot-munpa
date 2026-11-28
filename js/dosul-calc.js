@@ -1785,6 +1785,9 @@
            죽어서 다시 살아나면 다시 얌전해집니다.
          · 선공: 살아 있는 몹이 전부 나를 때립니다(예전 v52까지의 계산). */
       aggroMode: c.aggroMode === 'aggro' ? 'aggro' : 'passive',
+      /* 몹 반격 방식 — 'discrete' 몹마다 처음 맞은 순간 즉시 1방, 이후 공격 주기마다 1방 (사용자 지정 가정, v72)
+         'avg' 예전 방식(때리는 몹 수 × 몹 1방 ÷ 주기를 시간에 걸쳐 연속으로 뺌) */
+      counterMode: c.counterMode === 'avg' ? 'avg' : 'discrete',
       /* 헌신 회복 — 체력이 이 % 이하가 되면 회복 도술을 최우선으로 씁니다.
          회복량은 인게임 실측대로 「내 공격력 × 강화 단계별 %」로 계산합니다(v54).
          myAtk 를 비우면 회복량을 알 수 없어 회복 도술을 계산에서 뺍니다. */
@@ -1865,7 +1868,7 @@
     var mobs = [];
     for (i = 0; i < cfg.maxMobs; i++) {
       /* aggro — 이 몹이 나를 적으로 아는지. 비선공 모드에서는 내가 때려야 true 가 됩니다 */
-      mobs.push({ i: i, hp: mobHp, alive: true, deadAt: -1, respawnAt: 0, aggro: false });
+      mobs.push({ i: i, hp: mobHp, alive: true, deadAt: -1, respawnAt: 0, aggro: false, nextAtk: (cfg.counterMode === 'discrete' && cfg.aggroMode === 'aggro') ? 0 : Infinity });
     }
     var EPS = 1e-9;
 
@@ -2104,9 +2107,80 @@
       }
       return cA;
     }
+    /* ---- v72 개별 반격 — 몹마다 nextAtk 시각에 1방씩 (사용자 지정 가정) ---- */
+    var damageTaken = 0;
+    var mobHitsTaken = 0;
+    function nextMobAtk() {
+      var best = Infinity;
+      if (!hpTrack) { return best; }
+      for (var m = 0; m < mobs.length; m++) {
+        var mb = mobs[m];
+        if (mb.alive && mb.nextAtk < best) { best = mb.nextAtk; }
+      }
+      return best;
+    }
+    /* 시각 at 까지 도래한 몹 공격을 칸 순서대로 처리. 죽으면 true */
+    function fireMobHits(at) {
+      if (!hpTrack) { return false; }
+      for (var m = 0; m < mobs.length; m++) {
+        var mb = mobs[m];
+        var guardN = 0;
+        while (mb.alive && mb.nextAtk <= at + EPS && guardN++ < 1000) {
+          var dmg = cfg.mobDmg * dodgeMul;
+          hp -= dmg;
+          damageTaken += dmg;
+          mobHitsTaken += 1;
+          mb.nextAtk += cfg.mobAtkInterval;
+          if (hp < hpMin) { hpMin = hp; }
+          if (hp <= EPS) {
+            diedAt = at;
+            hp = 0;
+            hpMin = 0;
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+    function stepToDiscrete(now) {
+      var doRegen = hpTrack && cfg.hpRegen > 0;
+      var steps = 0;
+      while (lastT < now - EPS && steps++ < 100000) {
+        var evT = now;
+        var nm = nextMobAtk();
+        if (nm < evT) { evT = Math.max(nm, lastT); }
+        if (doRegen && nextRegenAt < evT && nextRegenAt > lastT + EPS) { evT = nextRegenAt; }
+        if (hpTrack && hotQueue.length && hotQueue[0].at < evT && hotQueue[0].at > lastT + EPS) { evT = hotQueue[0].at; }
+        var span = evT - lastT;
+        aliveSec += aliveCountNow() * span;
+        aggroSec += aggroCountNow() * span;
+        lastT = evT;
+        /* 같은 시각 처리 순서: 몹 공격 → 5초 자연회복 → 지속 회복 (몹 공격을 먼저 반영해 보수적으로) */
+        if (fireMobHits(lastT)) { lastT = now; return; }
+        if (doRegen && Math.abs(lastT - nextRegenAt) <= EPS) {
+          var bR = hp;
+          hp = Math.min(cfg.maxHp, hp + cfg.hpRegen);
+          regenTotal += hp - bR;
+          regenTicks += 1;
+          nextRegenAt += REGEN_SEC;
+        }
+        while (hpTrack && hotQueue.length && hotQueue[0].at <= lastT + EPS) {
+          var ht2 = hotQueue.shift();
+          var bH = hp;
+          hp = Math.min(cfg.maxHp, hp + ht2.amt);
+          healed += hp - bH;
+          hotTicks += 1;
+          if (ht2.entry) {
+            ht2.entry.healed = (ht2.entry.healed || 0) + (hp - bH);
+            ht2.entry.hotTicks = (ht2.entry.hotTicks || 0) + 1;
+          }
+        }
+      }
+    }
     function stepTo(now) {
       if (now <= lastT + EPS) { return; }
       if (diedAt != null) { lastT = now; return; }
+      if (cfg.counterMode === 'discrete') { stepToDiscrete(now); return; }
       var doRegen = hpTrack && cfg.hpRegen > 0;
       var steps = 0;
       /* 5초 회복 지점마다 구간을 끊어, 5·10·15…초에 정확히 한 번씩 회복합니다 */
@@ -2173,6 +2247,8 @@
           mb.hp = mobHp;
           /* 새로 살아난 몹은 다시 얌전합니다 — 때려야 반격합니다 (v53) */
           mb.aggro = false;
+          /* 선공이면 살아나자마자 때리기 시작(첫 타 즉시 · 이후 주기마다), 비선공이면 맞을 때까지 조용 */
+          mb.nextAtk = (cfg.counterMode === 'discrete' && cfg.aggroMode === 'aggro') ? Math.max(mb.respawnAt, lastT) : Infinity;
           respawnCount += 1;
           if (respawnLog.length < 200) {
             respawnLog.push({ mob: mb.i, killAt: round(mb.deadAt, 3), at: round(now, 3) });
@@ -2190,15 +2266,23 @@
     function applyHit(targets, dmgPer, owner, now) {
       var dealt = 0;
       var killed = 0;
+      var firstCounter = false;
       for (var m = 0; m < targets.length; m++) {
         var mb = targets[m];
         if (!mb.alive) { continue; }
         var real = Math.min(mb.hp, dmgPer);
         dealt += real;
         /* 때린 순간부터 이 몹은 나를 적으로 알고 죽을 때까지 반격합니다 (v53) */
+        var wasAggro = mb.aggro;
         mb.aggro = true;
         mb.hp -= dmgPer;
+        if (mb.hp > EPS && !wasAggro && cfg.counterMode === 'discrete' && cfg.aggroMode !== 'aggro') {
+          /* 처음 맞은 순간 즉시 첫 반격. 이미 어그로면 다시 맞아도 박자는 그대로 (첫 반격 중복 없음) */
+          mb.nextAtk = now;
+          firstCounter = true;
+        }
         if (mb.hp <= EPS) {
+          mb.nextAtk = Infinity;
           mb.alive = false;
           mb.deadAt = now;
           mb.respawnAt = now + cfg.respawnSec;
@@ -2217,6 +2301,8 @@
         autoDamage += dealt;
         autoKills += killed;
       }
+      /* 이번 타격으로 새로 어그로가 붙은 몹의 첫 반격을 같은 시각에 바로 처리 (처치된 몹은 반격 없음) */
+      if (firstCounter && diedAt == null) { fireMobHits(now); }
       return killed;
     }
 
@@ -2387,7 +2473,12 @@
           if (eh.kind === 'heal' && eh.healPlan && eh.healPlan.on && eh.readyAt <= t + EPS) { healReadyNow = true; break; }
         }
         if (healReadyNow) {
-          var rateH = aggroCountNow() * cfg.mobDmg * dodgeMul / cfg.mobAtkInterval;
+          if (cfg.counterMode === 'discrete') {
+            /* 개별 반격 — 다음 몹 공격 시각마다 창을 끊어, 맞은 직후 체력으로 회복 여부를 봅니다 */
+            var nmH = nextMobAtk();
+            if (nmH > t + EPS && nmH < until - EPS) { until = nmH; }
+          }
+          var rateH = cfg.counterMode === 'discrete' ? 0 : aggroCountNow() * cfg.mobDmg * dodgeMul / cfg.mobAtkInterval;
           if (rateH > 0) {
             var crossAt = t + Math.max(0.05, (hp - healLine) / rateH);
             if (crossAt < until - EPS) { until = crossAt; }
@@ -2445,7 +2536,9 @@
     var avgAggroMobs = aggroSec / (life || duration);
     var survival = null;
     if (cfg.mobDmg > 0) {
-      var inDps = avgAggroMobs * (cfg.mobDmg * dodgeMul / cfg.mobAtkInterval);
+      var inDps = cfg.counterMode === 'discrete'
+        ? (life > 0 ? damageTaken / life : 0)
+        : avgAggroMobs * (cfg.mobDmg * dodgeMul / cfg.mobAtkInterval);
       var surviveSec = diedAt != null ? diedAt : ((cfg.maxHp > 0 && inDps > 0) ? Infinity : null);
       var regen = life > 0 ? healed / life : 0;
       var natPerSec = life > 0 ? regenTotal / life : 0;
@@ -2459,6 +2552,8 @@
         avgAlive: round(avgAliveMobs, 2),
         avgAggro: round(avgAggroMobs, 2),
         aggroMode: cfg.aggroMode,
+        counterMode: cfg.counterMode,
+        mobHitsTaken: mobHitsTaken,
         /* v67 — 적용된 빗나감 확률(%) (받는 DPS에 이미 반영) */
         dodgePct: cfg.dodgePct,
         dps: round(inDps, 1),
@@ -2546,6 +2641,7 @@
       avgAlive: round(avgAliveMobs, 2),
       avgAggro: round(avgAggroMobs, 2),
       aggroMode: cfg.aggroMode,
+      counterMode: cfg.counterMode,
       survival: survival,
       respawns: respawnCount,
       autoCount: autoCount, autoMiss: autoMiss,
