@@ -6318,3 +6318,10 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__potion { margin-top: 12px; padding: 11px 12px; border-radius: 14px; border: 1px solid rgba(74, 222, 128, .32); background: linear-gradient(168deg, rgba(10, 40, 30, .62), rgba(6, 22, 24, .86)); }
 .ds-hunt__pothead { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #bbf7d0; }
 .ds-hunt__pothead em { display: block; font-style: normal; font-size: 9px; font-weight: 500; opacity: .75; margin-top: 2px; }
+
+/* v75 물약 단계 비교 표 */
+.ds-pot-tbl{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}
+.ds-pot-tbl th,.ds-pot-tbl td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left;vertical-align:top}
+.ds-pot-tbl tr.is-on td{background:rgba(74,222,128,.1)}
+.ds-pot-tbl em{font-style:normal;opacity:.7;font-size:11px}
+.ds-pot-bad{color:#ff8a8a}
