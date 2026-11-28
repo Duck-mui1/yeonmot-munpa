@@ -1296,8 +1296,13 @@
        - 직접 입력: 체감 방 수에 치명타가 섞여 있으므로 50%·+20% 기준 대비 배수로 환산합니다.
      · 평타 속도는 인게임 실측 평균 0.6초(초당 1.7방)가 기본입니다 (v56).
      --------------------------------------------------------- */
-  var HUNT_DURS = [60, 180, 300];
-  var HUNT_DUR_LABEL = { 60: '1분', 180: '3분', 300: '5분' };
+  var HUNT_DURS = [60, 180, 300, 600, 1200];
+  var HUNT_DUR_LABEL = { 60: '1분', 180: '3분', 300: '5분', 600: '10분', 1200: '20분' };
+  /* 계산 시간 문구 — 60의 배수면 분, 아니면 초 */
+  function durText(sec) {
+    var v = Number(sec) || 0;
+    return (v >= 60 && v % 60 === 0) ? (v / 60) + '분' : num(v, 0) + '초';
+  }
   var HUNT_Q = [
     { key: 'dungeon', name: '비경', mobs: 10, respawn: 5 },
     { key: 'field', name: '사냥터', mobs: 13, respawn: 5 }
@@ -1769,7 +1774,7 @@
     var detail = '';
     if (k === 'danger') { detail = num(sv.diedAt, 1) + '초 사망'; }
     else if (k === 'warn') { detail = '최저 체력 ' + num(sv.hpMinPct, 0) + '%'; }
-    else { detail = r.duration >= 180 ? '3분+ 생존' : num(r.duration, 0) + '초 생존'; }
+    else { detail = durText(r.duration) + ' 생존'; }
     return { key: k, lv: lv, detail: detail, sv: sv };
   }
 
@@ -1830,6 +1835,73 @@
     el.sticky.className = cls;
     el.sticky.setAttribute('data-sticky-mode', hunt ? 'hunt' : 'raid');
     el.stickyIn.innerHTML = html;
+  }
+
+  /* v73 — 시간별 체력 그래프: 구간(5초)마다 최저~최고 체력 띠 + 최저 체력 선.
+     평균을 내지 않아 피격 직후의 순간 저점이 그대로 보입니다. */
+  function hpChartHtml(sv, r) {
+    var se = sv && sv.series;
+    if (!se || !se.n || !(sv.maxHp > 0)) { return ''; }
+    var W = 320, H = 132, L = 26, R = 14, T = 8, B = 20;
+    var pw = W - L - R, ph = H - T - B;
+    var fullDur = Number(r.duration) || (se.n * se.sec);
+    /* 사망하면 가로축을 사망 시각까지만 늘려 모양이 보이게 합니다 */
+    var dur = sv.diedAt != null ? Math.min(fullDur, Math.max(30, Math.ceil((sv.diedAt * 1.12) / se.sec) * se.sec)) : fullDur;
+    var bw = pw * (se.sec / dur);
+    function X(t) { return L + (t / dur) * pw; }
+    function Y(p) { return T + (1 - Math.max(0, Math.min(100, p)) / 100) * ph; }
+    var g = [];
+    var gy = [0, 25, 50, 75, 100];
+    gy.forEach(function (p) {
+      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p).toFixed(1) + '" y2="' + Y(p).toFixed(1) + '" stroke="rgba(255,255,255,.10)" stroke-width="0.6"/>');
+      g.push('<text x="' + (L - 3) + '" y="' + (Y(p) + 2.5).toFixed(1) + '" text-anchor="end" font-size="7" fill="rgba(255,255,255,.55)">' + p + '%</text>');
+    });
+    /* 몇 분마다 눈금 */
+    var stepMin = dur <= 300 ? 1 : (dur <= 600 ? 2 : 5);
+    if (dur < 60) { stepMin = 1; }
+    for (var tm = 0; tm <= dur / 60 + 1e-9; tm += stepMin) {
+      g.push('<text x="' + X(tm * 60).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.55)">' + tm + '분</text>');
+    }
+    if (sv.diedAt != null) { g.push('<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" font-size="7" fill="rgba(255,255,255,.45)">(사망까지만 표시)</text>'); }
+    /* 회복 기준선 · 주의 기준선 */
+    if (sv.healAtPct > 0 && sv.healAtPct < 100) {
+      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(sv.healAtPct).toFixed(1) + '" y2="' + Y(sv.healAtPct).toFixed(1) + '" stroke="#7dd3fc" stroke-width="0.7" stroke-dasharray="3 2"/>');
+    }
+    g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(35).toFixed(1) + '" y2="' + Y(35).toFixed(1) + '" stroke="#fbbf24" stroke-width="0.7" stroke-dasharray="3 2"/>');
+    var bars = [];
+    var pts = [];
+    var minV = 101, minAt = 0;
+    for (var i = 0; i < se.n && i * se.sec < dur; i++) {
+      var hi = se.max[i], lo = se.min[i];
+      var y1 = Y(hi), y2 = Y(lo);
+      bars.push('<rect x="' + (L + i * bw).toFixed(2) + '" y="' + y1.toFixed(1) + '" width="' + Math.max(0.4, bw).toFixed(2) + '" height="' + Math.max(0.8, y2 - y1).toFixed(1) + '" fill="rgba(242,162,185,.30)"/>');
+      pts.push((L + i * bw + bw / 2).toFixed(1) + ',' + y2.toFixed(1));
+      if (lo < minV) { minV = lo; minAt = i; }
+    }
+    var line = '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#f472b6" stroke-width="1" stroke-linejoin="round"/>';
+    var dead = '';
+    if (sv.diedAt != null) {
+      dead = '<line x1="' + X(sv.diedAt).toFixed(1) + '" x2="' + X(sv.diedAt).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#ef4444" stroke-width="1.2"/>' +
+        '<text x="' + Math.min(W - R - 2, X(sv.diedAt) + 3).toFixed(1) + '" y="' + (T + 9) + '" font-size="8" fill="#fca5a5">' + num(sv.diedAt, 1) + '초 사망</text>';
+    }
+    var svg = '<svg class="ds-hunt__hpsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="시간별 체력 그래프">' +
+      g.join('') + bars.join('') + line + dead + '</svg>';
+    var tr = se.trend;
+    var notes = [];
+    notes.push('<b>관찰</b> 최저 체력 <b>' + num(minV, 1) + '%</b>(약 ' + num(minAt * se.sec / 60, 1) + '분 지점) · 끝 체력 <b>' + num(se.end[se.end.length - 1], 0) + '%</b>.');
+    if (tr) {
+      var word = tr.kind === 'down' ? '서서히 내려가는 모양' : (tr.kind === 'up' ? '올라가는 모양' : '거의 평평한 모양');
+      notes.push('뒤쪽 절반(' + tr.fromMin + '~' + tr.toMin + '분)의 1분 최저 체력은 분당 <b>' + (tr.slopePerMin > 0 ? '+' : '') + num(tr.slopePerMin, 2) + '%p</b> 기울기 → <b>' + word + '</b>(앱 표시 기준: ±0.5%p/분 이내면 평평).');
+      if (tr.kind === 'down' && tr.projMin) { notes.push('이 기울기가 그대로 이어진다는 가정의 단순 계산으로는 약 ' + tr.projMin + '분 뒤 0%예요(참고용).'); }
+    } else if (sv.diedAt == null) {
+      notes.push('추세는 6분 이상 계산에서 표시합니다.');
+    }
+    notes.push(sv.diedAt != null
+      ? '<b>주의</b> 몹 반격 박자는 우리가 정한 가정이라 실제 게임과 다를 수 있어요.'
+      : '<b>주의</b> 이 계산 구간(' + durText(fullDur) + ') 안의 모양이에요. 평평해 보여도 무한 생존의 증명은 아니고, 실제 게임에선 몹 반격 박자·회복 타이밍이 다를 수 있어요.');
+    return '<div class="ds-hunt__hpchart">' +
+      '<p class="ds-hunt__hpcap">시간별 체력 <em>띠 = 5초 구간의 최저~최고 · 분홍 선 = 구간 최저 · 파란 점선 = 회복 시작선 · 노란 점선 = 35%</em></p>' +
+      svg + '<p class="ds-hunt__survnote">' + notes.join(' ') + '</p></div>';
   }
 
   function huntCompute() {
@@ -1944,10 +2016,11 @@
         ' · 때리는 몹 평균 ' + num(sv.avgAggro, 1) + '마리 · 몹 1방 ' + num(sv.mobDmg, 0) + ' · ' + num(sv.atkInterval, 1) + '초마다' +
         (sv.dodgePct > 0 ? ' · 회피 빗나감 ' + critPct(sv.dodgePct) + '% 적용' : '') + '</em>' +
         (lv ? '<b class="ds-hunt__lv ' + lv.cls + '">' + lv.mark + ' ' + lv.t + '</b>' : '') + '</p>' +
+        hpChartHtml(sv, r) +
         '<div class="ds-cards ds-hunt__cards">' +
         '  <div class="ds-card"><span>받는 피해(초당)</span><strong>' + num(sv.dps, 0) + '<small>HP/초</small></strong></div>' +
         '  <div class="ds-card"><span>1분 동안 받는 피해</span><strong>' + num(sv.dmg60, 0) + '<small>HP</small></strong></div>' +
-        '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (sv.diedAt != null ? num(sv.diedAt, 1) : (sv.maxHp > 0 ? '60+' : '–')) + '<small>' + (sv.maxHp > 0 ? '초' : '') + '</small></strong></div>' +
+        '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (sv.diedAt != null ? num(sv.diedAt, 1) : (sv.maxHp > 0 ? durText(r.duration) + '+' : '–')) + '<small>' + (sv.maxHp > 0 && sv.diedAt != null ? '초' : '') + '</small></strong></div>' +
         '  <div class="ds-card"><span>헌신 회복</span><strong>' + sv.healCasts + '<small>회</small></strong></div>' +
         (sv.hpRegen > 0 ? '  <div class="ds-card"><span>자연 회복 (' + num(sv.regenInterval, 0) + '초마다)</span><strong>' + sv.regenTicks + '<small>회 · +' + num(sv.regenTotal, 0) + ' HP</small></strong></div>' : '') +
         '</div>' +

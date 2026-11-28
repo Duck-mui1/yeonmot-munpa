@@ -6307,3 +6307,9 @@ body.is-locked { overflow: hidden; }
 .mh-draw--refund { font-size: 12px; opacity: .7; }
 .mh-draw__choices { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
 .mh-draw__remaining { font-size: 11px; opacity: .55; }
+
+/* v73 — 시간별 체력 그래프 */
+.ds-hunt__hpchart { margin: 10px 0 4px; }
+.ds-hunt__hpcap { margin: 0 0 4px; font-size: 11px; font-weight: 700; }
+.ds-hunt__hpcap em { display: block; font-style: normal; font-size: 9px; font-weight: 500; opacity: .7; margin-top: 2px; }
+.ds-hunt__hpsvg { display: block; width: 100%; height: auto; border-radius: 8px; background: rgba(0, 0, 0, .22); }

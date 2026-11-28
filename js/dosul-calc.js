@@ -1734,7 +1734,7 @@
     var HD = HUNT.defaults || { killHits: 10, maxMobs: 13, respawnSec: 5, duration: 180 };
     var cfg = {
       slots: c.slots || [],
-      duration: clampNum(c.duration, 1, 600, HD.duration || 180),
+      duration: clampNum(c.duration, 1, 1200, HD.duration || 180),
       cdReducePct: c.cdReducePct || 0,
       castMode: c.castMode || 'delay',
       castScale: c.castScale || 1,
@@ -2085,6 +2085,30 @@
     var hotTicks = 0;
     var hpAt60 = null;
     var guard = 0;
+    /* v73 — 시간별 체력 곡선: 구간(5초)마다 「그 구간의 최저·최고·끝 체력」을 따로 기록합니다.
+       평균을 내지 않고 체력이 바뀌는 순간마다 갱신하므로 피격 직후의 순간 저점이 사라지지 않습니다. */
+    var SER_SEC = 5;
+    var serN = Math.max(1, Math.ceil(duration / SER_SEC - 1e-9));
+    var serMin = [];
+    var serMax = [];
+    var serEnd = [];
+    var serIdx = -1;
+    var serPrev = cfg.maxHp;
+    function serRec(t) {
+      if (!hpTrack) { return; }
+      var ix = Math.min(serN - 1, Math.max(0, Math.floor((t + 1e-9) / SER_SEC)));
+      while (serIdx < ix) {
+        serIdx += 1;
+        serMin[serIdx] = serPrev;
+        serMax[serIdx] = serPrev;
+        serEnd[serIdx] = serPrev;
+      }
+      if (serIdx > ix) { ix = serIdx; }
+      if (hp < serMin[ix]) { serMin[ix] = hp; }
+      if (hp > serMax[ix]) { serMax[ix] = hp; }
+      serEnd[ix] = hp;
+      serPrev = hp;
+    }
     /* 지속 회복(생명의 흐름) — 시전이 끝난 뒤 1초마다 들어갈 회복을 예약해 두고,
        stepTo 가 구간을 그 시각에 끊어 차례대로 적용합니다 (죽으면 멈춤 · 최대 체력 상한) */
     var hotQueue = [];
@@ -2136,8 +2160,10 @@
             diedAt = at;
             hp = 0;
             hpMin = 0;
+            serRec(at);
             return true;
           }
+          serRec(at);
         }
       }
       return false;
@@ -2163,6 +2189,7 @@
           regenTotal += hp - bR;
           regenTicks += 1;
           nextRegenAt += REGEN_SEC;
+          serRec(lastT);
         }
         while (hpTrack && hotQueue.length && hotQueue[0].at <= lastT + EPS) {
           var ht2 = hotQueue.shift();
@@ -2170,6 +2197,7 @@
           hp = Math.min(cfg.maxHp, hp + ht2.amt);
           healed += hp - bH;
           hotTicks += 1;
+          serRec(lastT);
           if (ht2.entry) {
             ht2.entry.healed = (ht2.entry.healed || 0) + (hp - bH);
             ht2.entry.hotTicks = (ht2.entry.hotTicks || 0) + 1;
@@ -2207,11 +2235,13 @@
               aggroSec += acHit * Math.max(0, need);
               hp = 0;
               hpMin = 0;
+              serRec(diedAt);
               lastT = now;
               return;
             }
             hp -= rate * span;
             if (hp < hpMin) { hpMin = hp; }
+            serRec(segEnd);
           }
         }
         aliveSec += acAll * span;
@@ -2224,6 +2254,7 @@
           regenTotal += hp - beforeRegen;
           regenTicks += 1;
           nextRegenAt += REGEN_SEC;
+          serRec(lastT);
         }
         /* 지속 회복 — 이 시각에 도달한 회복을 차례대로 (최대 체력 상한 · 죽으면 위에서 이미 멈춤) */
         while (hpTrack && hotQueue.length && hotQueue[0].at <= lastT + EPS) {
@@ -2232,6 +2263,7 @@
           hp = Math.min(cfg.maxHp, hp + ht.amt);
           healed += hp - beforeHot;
           hotTicks += 1;
+          serRec(lastT);
           if (ht.entry) {
             ht.entry.healed = (ht.entry.healed || 0) + (hp - beforeHot);
             ht.entry.hotTicks = (ht.entry.hotTicks || 0) + 1;
@@ -2382,6 +2414,7 @@
             hp = Math.min(cfg.maxHp, hp + pl.perTick);
             healed += hp - beforeHp;
             cur.healed = (cur.healed || 0) + (hp - beforeHp);
+            serRec(end);
           }
         }
         if (hpAt60 == null && end >= 60) { hpAt60 = round(hp, 0); }
@@ -2539,6 +2572,39 @@
       var inDps = cfg.counterMode === 'discrete'
         ? (life > 0 ? damageTaken / life : 0)
         : avgAggroMobs * (cfg.mobDmg * dodgeMul / cfg.mobAtkInterval);
+      /* v73 — 시간별 체력 곡선 마무리: 살아 있으면 끝까지 현재 체력으로 채웁니다 */
+      var series = null;
+      if (hpTrack) {
+        if (diedAt == null) { while (serIdx < serN - 1) { serIdx += 1; serMin[serIdx] = serPrev; serMax[serIdx] = serPrev; serEnd[serIdx] = serPrev; } }
+        var pc100 = function (v) { return round(Math.max(0, Math.min(100, (v / cfg.maxHp) * 100)), 1); };
+        series = { sec: SER_SEC, n: serMin.length, min: serMin.map(pc100), max: serMax.map(pc100), end: serEnd.map(pc100), trend: null };
+        /* 추세 — 완전한 1분마다의 최저 체력(%)을 뒤쪽 절반에서 직선으로 맞춥니다 (앞쪽은 처음 체력이 찬 상태라 제외) */
+        var perMinSlots = Math.floor(SER_SEC > 0 ? 60 / SER_SEC : 12);
+        var fullMin = Math.floor(series.n / perMinSlots);
+        if (diedAt == null && fullMin >= 6) {
+          var lows = [];
+          for (var mi = 0; mi < fullMin; mi++) {
+            var lo = 100;
+            for (var bi = mi * perMinSlots; bi < (mi + 1) * perMinSlots; bi++) { if (series.min[bi] < lo) { lo = series.min[bi]; } }
+            lows.push(lo);
+          }
+          var from = Math.floor(fullMin / 2);
+          var xs = [], ys = [];
+          for (var li = from; li < fullMin; li++) { xs.push(li + 1); ys.push(lows[li]); }
+          var mx = 0, my = 0, q;
+          for (q = 0; q < xs.length; q++) { mx += xs[q]; my += ys[q]; }
+          mx /= xs.length; my /= ys.length;
+          var sxy = 0, sxx = 0;
+          for (q = 0; q < xs.length; q++) { sxy += (xs[q] - mx) * (ys[q] - my); sxx += (xs[q] - mx) * (xs[q] - mx); }
+          var slope = sxx > 0 ? sxy / sxx : 0;
+          var lastLow = lows[fullMin - 1];
+          series.trend = {
+            fromMin: from + 1, toMin: fullMin, slopePerMin: round(slope, 2), lastLow: lastLow,
+            kind: slope <= -0.5 ? 'down' : (slope >= 0.5 ? 'up' : 'flat'),
+            projMin: slope <= -0.5 ? round(lastLow / -slope, 0) : null
+          };
+        }
+      }
       var surviveSec = diedAt != null ? diedAt : ((cfg.maxHp > 0 && inDps > 0) ? Infinity : null);
       var regen = life > 0 ? healed / life : 0;
       var natPerSec = life > 0 ? regenTotal / life : 0;
@@ -2562,6 +2628,7 @@
         diedAt: diedAt != null ? round(diedAt, 1) : null,
         life: round(life, 1),
         hpEnd: round(hp, 0), hpMin: round(hpMin, 0), hpAt60: hpAt60,
+        series: series,
         hpMinPct: cfg.maxHp > 0 ? round(Math.max(0, Math.min(100, (hpMin / cfg.maxHp) * 100)), 1) : null,
         /* v55 — 색으로 바로 보이는 버티기 상태: 여유(녹색) · 주의(노랑) · 위험/사망(빨강).
            사망은 무조건 위험, 끝까지 살았어도 체력이 35% 밑까지 내려갔으면 주의. */
