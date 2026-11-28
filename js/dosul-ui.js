@@ -174,7 +174,7 @@
            · critHit  치명타 적중 (기본 2,699 — 준형 님 상세 탭 값)
            · critRes  「직접 입력(비경)」에서 쓸 요귀 치명타 저항 (모르면 0)
            · critPct  계산된 확률 — 화면·결과 표기가 같은 값을 쓰도록 메모리에도 적어 둡니다 */
-        critHit: 2699, critRes: 0, critPct: 50, critDmgPct: 20, duration: 180,
+        critHit: 2699, critRes: 0, critPct: 50, critDmgPct: 20, duration: 1200,
         /* v67 — 「기본 공격 회피」를 받아 (회피 − 요귀 공격 정확도) ÷ 18 로 빗나감 확률을
            자동 계산하고, 그만큼 맞는 피해를 줄여 버티기에 적용합니다.
            · dodge     기본 공격 회피 — 모르면 빈칸(null). 2,408은 입력 칸 자리표시일 뿐 저장 기본값이 아닙니다 (v68)
@@ -271,6 +271,19 @@
       /* v56 — 단일 계산기 평타 간격도 0.6초로. 예전 기본값 「1초」가 그대로 저장된 기기는
          한 번만 0.6으로 옮깁니다(이후에 다시 1로 고치시면 그대로 남습니다) */
       if (!base.mig || typeof base.mig !== 'object') { base.mig = {}; }
+      /* v74 — 자사계산기 기본 계산 시간 20분. 처음 한 번만 옮기고, 그 뒤 사용자가 고른 시간은 그대로 둡니다 */
+      if (base.mig.dur20 !== 1) {
+        base.hunt.duration = 1200;
+        base.mig.dur20 = 1;
+      }
+      /* v74 — 물약 비교 입력 (자사 판정과 별개). 모르면 빈칸(null) — 임의 기본값을 넣지 않습니다 */
+      var rpt = (base.hunt.potion && typeof base.hunt.potion === 'object') ? base.hunt.potion : {};
+      base.hunt.potion = {
+        name: typeof rpt.name === 'string' ? rpt.name.slice(0, 14) : '',
+        amt: Number(rpt.amt) > 0 ? Number(rpt.amt) : null,
+        unit: rpt.unit === 'hp' ? 'hp' : 'pct',
+        belowPct: (Number(rpt.belowPct) >= 1 && Number(rpt.belowPct) <= 99) ? Number(rpt.belowPct) : null
+      };
       if (base.mig.auto06 !== 1) {
         if (Math.abs(Number(base.autoInterval) - 1) < 1e-9) { base.autoInterval = HUNT_AUTO_INTERVAL; }
         base.mig.auto06 = 1;
@@ -362,7 +375,7 @@
   function huntConfig() {
     var h = S.hunt || defaults().hunt;
     var base = config();
-    base.duration = Number(h.duration) || 180;
+    base.duration = Number(h.duration) || 1200;
     /* 몹 체력 넣는 방식 — 「사냥터 선택」이면 실제 몹 체력 ÷ 내 평타로 몇 방인지 만들어 넘깁니다 */
     var gh = (h.hpMode === 'ground') ? huntGroundHits(h) : null;
     base.killHits = gh ? gh.hits : Number(h.killHits);
@@ -1904,6 +1917,144 @@
       svg + '<p class="ds-hunt__survnote">' + notes.join(' ') + '</p></div>';
   }
 
+  /* ---------------------------------------------------------
+     v74 — 💊 물약 비교 (자사 판정·위 계산에는 넣지 않고, 같은 조건으로 한 번 더 돌려 체력 그래프만 비교)
+     · 자동 물약: 체력이 「복용 체력 %」 이하가 되면 마시고, 한 번 마시면 20초 뒤에 다시 마실 수 있음 (사용자 설명 · 쿨 20초 고정)
+     · 물약 종류별 회복량은 사용자가 알려주는 대로 입력 (기본값 없음)
+     --------------------------------------------------------- */
+  function potionState() {
+    if (!S.hunt) { return { name: '', amt: null, unit: 'pct', belowPct: null }; }
+    var p = S.hunt.potion;
+    if (!p || typeof p !== 'object') { p = { name: '', amt: null, unit: 'pct', belowPct: null }; S.hunt.potion = p; }
+    return p;
+  }
+
+  function potionSectionHtml() {
+    var p = potionState();
+    return '<div class="ds-hunt__potion" id="ds-potion">' +
+      '<p class="ds-hunt__pothead">💊 물약 비교 <em>자사 판정·위 계산에는 들어가지 않아요</em></p>' +
+      '<div class="ds-hunt__grid ds-hunt__grid--hp">' +
+      '<label class="ds-hunt__f"><span>물약 이름 <em>선택</em></span>' +
+      '<input type="text" maxlength="14" data-potion="name" placeholder="예: 큰 물약" value="' + esc(p.name || '') + '"></label>' +
+      '<label class="ds-hunt__f"><span>한 번에 차는 양 <em>' + (p.unit === 'hp' ? 'HP' : '최대 체력 %') + '</em></span>' +
+      '<input type="number" min="0" max="100000000" step="any" inputmode="decimal" data-potion="amt" placeholder="물약 회복량" value="' + (p.amt > 0 ? esc(String(p.amt)) : '') + '"></label>' +
+      '<label class="ds-hunt__f"><span>자동 복용 <em>체력 % 이하</em></span>' +
+      '<input type="number" min="1" max="99" step="1" inputmode="numeric" data-potion="belowPct" placeholder="예: 50" value="' + (p.belowPct > 0 ? esc(String(p.belowPct)) : '') + '"></label>' +
+      '<div class="ds-hunt__f"><span>회복량 단위</span><div class="ds-segs">' +
+      '<button type="button" class="ds-seg' + (p.unit === 'hp' ? '' : ' is-on') + '" data-potion-unit="pct">체력 %</button>' +
+      '<button type="button" class="ds-seg' + (p.unit === 'hp' ? ' is-on' : '') + '" data-potion-unit="hp">HP</button></div></div>' +
+      '</div>' +
+      '<div id="ds-potion-res"></div>' +
+      '</div>';
+  }
+
+  var potCache = { key: '', res: null };
+  var potionTimer = null;
+  function potionRun() {
+    var p = potionState();
+    var cfg = huntConfig();
+    if (cfg.counterMode !== 'discrete') { return { why: 'avg' }; }
+    if (!(cfg.maxHp > 0) || !(cfg.mobDmg > 0)) { return { why: 'nohp' }; }
+    if (!(p.amt > 0) || !(p.belowPct >= 1 && p.belowPct <= 99)) { return { why: 'empty' }; }
+    var key = huntCache.key + '|' + p.amt + '|' + p.unit + '|' + p.belowPct;
+    if (potCache.key === key && potCache.res) { return potCache.res; }
+    cfg.potion = { on: true, amt: p.amt, unit: p.unit, mode: 'below', belowPct: p.belowPct };
+    var res = C.simulateHunt(cfg);
+    var out = { ok: !!(res && res.ok && res.survival && res.survival.potion), res: res };
+    potCache = { key: key, res: out };
+    return out;
+  }
+
+  function potChartHtml(b, q, dur) {
+    var sb = b.series, sq = q.series;
+    var W = 320, H = 138, L = 26, R = 14, T = 8, B = 20;
+    var pw = W - L - R, ph = H - T - B;
+    var axis = dur;
+    if (b.diedAt != null && q.diedAt != null) {
+      axis = Math.min(dur, Math.max(30, Math.ceil((Math.max(b.diedAt, q.diedAt) * 1.12) / sb.sec) * sb.sec));
+    }
+    function X(t) { return L + (t / axis) * pw; }
+    function Y(v) { return T + (1 - Math.max(0, Math.min(100, v)) / 100) * ph; }
+    var bw = pw * (sb.sec / axis);
+    var g = [];
+    [0, 25, 50, 75, 100].forEach(function (v) {
+      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(255,255,255,.10)" stroke-width="0.6"/>');
+      g.push('<text x="' + (L - 3) + '" y="' + (Y(v) + 2.5).toFixed(1) + '" text-anchor="end" font-size="7" fill="rgba(255,255,255,.55)">' + v + '%</text>');
+    });
+    var stepMin = axis <= 300 ? 1 : (axis <= 600 ? 2 : 5);
+    for (var tm = 0; tm <= axis / 60 + 1e-9; tm += stepMin) {
+      g.push('<text x="' + X(tm * 60).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.55)">' + tm + '분</text>');
+    }
+    g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(Number(q.potion.belowPct)).toFixed(1) + '" y2="' + Y(Number(q.potion.belowPct)).toFixed(1) + '" stroke="#4ade80" stroke-width="0.7" stroke-dasharray="3 2"/>');
+    function bars(se, fill) {
+      var out = [];
+      for (var i = 0; i < se.n && i * se.sec < axis; i++) {
+        var y1 = Y(se.max[i]), y2 = Y(se.min[i]);
+        out.push('<rect x="' + (L + i * bw).toFixed(2) + '" y="' + y1.toFixed(1) + '" width="' + Math.max(0.4, bw).toFixed(2) + '" height="' + Math.max(0.8, y2 - y1).toFixed(1) + '" fill="' + fill + '"/>');
+      }
+      return out.join('');
+    }
+    function lineOf(se, color) {
+      var pts = [];
+      for (var i = 0; i < se.n && i * se.sec < axis; i++) { pts.push((L + i * bw + bw / 2).toFixed(1) + ',' + Y(se.min[i]).toFixed(1)); }
+      return '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + color + '" stroke-width="1" stroke-linejoin="round"/>';
+    }
+    var marks = (q.potion.times || []).filter(function (t) { return t <= axis; }).map(function (t) {
+      return '<path d="M' + X(t).toFixed(1) + ' ' + (T + ph) + ' l-2 3.6 l4 0 z" fill="#4ade80"/>';
+    }).join('');
+    var dead = '';
+    if (b.diedAt != null && b.diedAt <= axis) {
+      dead += '<line x1="' + X(b.diedAt).toFixed(1) + '" x2="' + X(b.diedAt).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#9ca3af" stroke-width="1" stroke-dasharray="2 2"/>';
+    }
+    if (q.diedAt != null && q.diedAt <= axis) {
+      dead += '<line x1="' + X(q.diedAt).toFixed(1) + '" x2="' + X(q.diedAt).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#ef4444" stroke-width="1.2"/>';
+    }
+    return '<svg class="ds-hunt__hpsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="물약 없음과 물약 사용 체력 비교 그래프">' +
+      g.join('') + bars(sb, 'rgba(156,163,175,.22)') + bars(sq, 'rgba(74,222,128,.26)') +
+      lineOf(sb, '#9ca3af') + lineOf(sq, '#4ade80') + dead + marks + '</svg>';
+  }
+
+  function potionTrendWord(tr) {
+    if (!tr) { return ''; }
+    var word = tr.kind === 'down' ? '서서히 내려가는 모양' : (tr.kind === 'up' ? '올라가는 모양' : '거의 평평한 모양');
+    return '뒤쪽 절반(' + tr.fromMin + '~' + tr.toMin + '분) 1분 최저 체력 기울기 분당 ' + (tr.slopePerMin > 0 ? '+' : '') + num(tr.slopePerMin, 2) + '%p → ' + word;
+  }
+
+  function renderPotionRes() {
+    var box = document.getElementById('ds-potion-res');
+    if (!box) { return; }
+    var run = potionRun();
+    var html = '';
+    if (run.why === 'avg') {
+      html = '<p class="ds-hunt__survnote">물약 비교는 <b>개별 반격</b> 계산에서만 돼요. 위 「반격 박자」를 개별 반격으로 바꿔 주세요.</p>';
+    } else if (run.why === 'nohp') {
+      html = '<p class="ds-hunt__survnote">내 최대 체력과 몹 1마리 피격 데미지를 먼저 적어 주세요.</p>';
+    } else if (run.why === 'empty') {
+      html = '<p class="ds-hunt__survnote">물약 <b>한 번에 차는 양</b>과 <b>자동 복용 체력 %</b>를 적으면 그래프로 비교해 보여줘요. 물약은 체력이 그 % 이하일 때 마시고, 한 번 마시면 <b>20초 뒤</b>에 다시 마실 수 있게 계산해요(쿨 20초 고정). 아직 입력이 없어서 임의 값으로 그리지 않았어요.</p>';
+    } else if (!run.ok) {
+      html = '<p class="ds-hunt__survnote">물약 비교를 계산하지 못했어요.</p>';
+    } else {
+      var base = huntCompute().res;
+      var b = base.survival, q = run.res.survival, pt = q.potion;
+      var dur = Number(run.res.duration) || 1200;
+      var nm = (potionState().name || '').trim();
+      var lines = [];
+      lines.push('<b>물약 없이</b>: ' + (b.diedAt != null ? '<b>' + num(b.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(b.hpMinPct, 1) + '%') + '.');
+      lines.push('<b>' + (nm ? esc(nm) + ' ' : '물약 ') + '사용</b>(한 번에 ' + (pt.unit === 'hp' ? group(pt.amt) + ' HP' : num(pt.amt, 1) + '%(' + group(pt.heal) + ' HP)') +
+        ' · 체력 ' + num(pt.belowPct, 0) + '% 이하 · 쿨 20초): ' +
+        (q.diedAt != null ? '<b>' + num(q.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(q.hpMinPct, 1) + '%') + '.');
+      lines.push('마신 횟수 <b>' + pt.count + '회</b> · 실제로 찬 양 <b>' + group(pt.healed) + ' HP</b>' +
+        (pt.waste > 0 ? ' · 꽉 차서 못 찬 양 ' + group(pt.waste) + ' HP' : '') +
+        (pt.count > 0 && q.diedAt == null ? ' · 평균 ' + num(dur / pt.count, 0) + '초에 한 번' : '') + '.');
+      if (q.series && q.series.trend) { lines.push('물약 사용 시 ' + potionTrendWord(q.series.trend) + '.'); }
+      if (pt.count > 0 && q.diedAt == null && pt.count >= Math.floor(dur / 20) - 1) { lines.push('쿨 20초마다 거의 계속 마시고 있어서, 이 정도 회복량으로는 물약이 항상 필요한 상태예요.'); }
+      lines.push('<b>주의</b> 헌신 회복·자연 회복은 그대로 같이 계산했고, 물약은 먹자마자 바로 차는 것으로 가정했어요(사용 지연·인벤토리 수량·공격 중 사용 제한은 없음). 몹 반격 박자도 우리가 정한 가정이라 실제 게임과 다를 수 있어요.');
+      html = '<p class="ds-hunt__hpcap">물약 비교 체력 그래프 <em>회색 = 물약 없이 · 초록 = 물약 사용(띠=5초 구간 최저~최고, 선=구간 최저) · 초록 점선 = 복용 체력 · 초록 ▲ = 마신 시점</em></p>' +
+        potChartHtml(b, q, dur) + '<p class="ds-hunt__survnote">' + lines.join(' ') + '</p>';
+    }
+    box.innerHTML = html;
+  }
+
   function huntCompute() {
     var cfg = huntConfig();
     var key = [cfg.killHits, cfg.maxMobs, cfg.respawnSec, cfg.huntAutoCoeff, cfg.critPct, cfg.critDmgPct, cfg.normalMobDmgPct, cfg.duration,
@@ -2101,8 +2252,10 @@
           : '') + '</p>',
       '<p class="ds-hunt__note ds-hunt__note--dim"><b>빠진 것</b> — 이동 시간 · 물약 · 받는 피해 감소·보호막 · 화상 같은 지속 피해 · 대상이 흩어진 정도 · 기동 연쇄의 시전 속도(수치 미공개). ' +
         '다중 감소는 <b>하늘의 심판 6인↑(10인 50%) · 대폭발 4인↑(30인 20%)</b> 두 개만 공개돼 있고, 나머지 도술은 감소 없음으로 계산합니다. ' +
-        '「적을수록 증가」는 <b>난타·요기 폭발(6돌파)</b>을 실제 맞은 인원으로 환산합니다.</p>'
+        '「적을수록 증가」는 <b>난타·요기 폭발(6돌파)</b>을 실제 맞은 인원으로 환산합니다.</p>',
+      potionSectionHtml()
     ].join('\n');
+    renderPotionRes();
     renderSticky();
   }
 
@@ -2729,6 +2882,20 @@
         }
         return;
       }
+      var pun = t.closest('[data-potion-unit]');
+      if (pun) {
+        var pst2 = potionState();
+        pst2.unit = pun.getAttribute('data-potion-unit') === 'hp' ? 'hp' : 'pct';
+        var pbs = document.querySelectorAll('[data-potion-unit]');
+        for (var pbi = 0; pbi < pbs.length; pbi++) {
+          pbs[pbi].classList.toggle('is-on', pbs[pbi].getAttribute('data-potion-unit') === pst2.unit);
+        }
+        var amtEm = document.querySelector('[data-potion="amt"]');
+        if (amtEm && amtEm.parentNode && amtEm.parentNode.querySelector('em')) { amtEm.parentNode.querySelector('em').textContent = pst2.unit === 'hp' ? 'HP' : '최대 체력 %'; }
+        renderPotionRes();
+        save();
+        return;
+      }
       var hcn = t.closest('[data-hunt-counter]');
       if (hcn) {
         var wantCn = hcn.getAttribute('data-hunt-counter') === 'avg' ? 'avg' : 'discrete';
@@ -2756,7 +2923,9 @@
       }
       var hd = t.closest('[data-hunt-dur]');
       if (hd) {
-        S.hunt.duration = Number(hd.getAttribute('data-hunt-dur')) || 180;
+        S.hunt.duration = Number(hd.getAttribute('data-hunt-dur')) || 1200;
+        if (!S.mig) { S.mig = {}; }
+        S.mig.dur20 = 1;
         huntCache.key = '';
         var hsegs = el.hunt ? el.hunt.querySelectorAll('[data-hunt-dur]') : [];
         for (var hi = 0; hi < hsegs.length; hi++) {
@@ -2908,6 +3077,21 @@
     el.root.addEventListener('input', function (e) {
       var t = e.target;
       if (!t) { return; }
+      /* 💊 물약 비교 입력 — 위 계산은 건드리지 않고 아래 그래프만 다시 그립니다 (v74) */
+      var pk = t.getAttribute && t.getAttribute('data-potion');
+      if (pk) {
+        var pst = potionState();
+        if (pk === 'name') { pst.name = String(t.value).slice(0, 14); }
+        else {
+          var pv = Number(t.value);
+          if (String(t.value).trim() === '') { pst[pk] = null; }
+          else if (isFinite(pv) && pv >= 0) { pst[pk] = pv; }
+        }
+        if (potionTimer) { clearTimeout(potionTimer); }
+        potionTimer = setTimeout(function () { potionTimer = null; renderPotionRes(); }, 250);
+        save();
+        return;
+      }
       /* 🏹 사냥터 조건 입력 */
       var hk = t.getAttribute && t.getAttribute('data-hunt');
       if (hk) {

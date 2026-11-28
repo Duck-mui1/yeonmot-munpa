@@ -1792,6 +1792,20 @@
          회복량은 인게임 실측대로 「내 공격력 × 강화 단계별 %」로 계산합니다(v54).
          myAtk 를 비우면 회복량을 알 수 없어 회복 도술을 계산에서 뺍니다. */
       healAtPct: clampNum(c.healAtPct, 0, 99, 70),
+      /* v74 — 물약 비교(자사 판정과 별개). 회복량 amt 를 최대 체력의 % 또는 HP 로 받고,
+         복용 방식 'every' 20초마다 무조건 / 'below' 체력이 belowPct% 이하일 때만(쿨 20초). 쿨은 20초 고정 */
+      potion: (function (pp) {
+        pp = (pp && typeof pp === 'object') ? pp : {};
+        var amt = clampNum(pp.amt, 0, 1e9, 0);
+        return {
+          on: !!pp.on && amt > 0,
+          unit: pp.unit === 'hp' ? 'hp' : 'pct',
+          amt: amt,
+          mode: pp.mode === 'below' ? 'below' : 'every',
+          belowPct: clampNum(pp.belowPct, 1, 99, 50),
+          cd: 20
+        };
+      })(c.potion),
       myAtk: clampNum(c.myAtk, 0, 1e9, 0),
       /* 내 기본 평타 데미지 — 몹 체력 추정에만 쓰고 계산 자체는 평타 계수 그대로입니다.
          사냥터를 골랐을 때는 killHits 를 「몹 체력 ÷ 내 평타」로 만들어 넘깁니다. */
@@ -2117,6 +2131,25 @@
     var regenTicks = 0;
     var regenTotal = 0;
     var nextRegenAt = REGEN_SEC;
+    /* v74 — 물약(비교용). 개별 반격 계산에서만 켭니다 */
+    var potCfg = cfg.potion;
+    var potionOn = !!(potCfg && potCfg.on && hpTrack && cfg.counterMode === 'discrete');
+    var potHeal = potionOn ? (potCfg.unit === 'hp' ? potCfg.amt : cfg.maxHp * potCfg.amt / 100) : 0;
+    var potNextAt = potCfg ? potCfg.cd : 20;   /* every: 다음 복용 시각 · below: 다시 먹을 수 있는 시각(처음엔 0) */
+    if (potionOn && potCfg.mode === 'below') { potNextAt = 0; }
+    var potCount = 0;
+    var potHealed = 0;
+    var potWaste = 0;
+    var potTimes = [];
+    function drinkPotion(at) {
+      var b0 = hp;
+      hp = Math.min(cfg.maxHp, hp + potHeal);
+      potCount += 1;
+      potHealed += hp - b0;
+      potWaste += potHeal - (hp - b0);
+      if (potTimes.length < 400) { potTimes.push(round(at, 1)); }
+      serRec(at);
+    }
 
     function aliveCountNow() {
       var cA = 0;
@@ -2177,6 +2210,7 @@
         if (nm < evT) { evT = Math.max(nm, lastT); }
         if (doRegen && nextRegenAt < evT && nextRegenAt > lastT + EPS) { evT = nextRegenAt; }
         if (hpTrack && hotQueue.length && hotQueue[0].at < evT && hotQueue[0].at > lastT + EPS) { evT = hotQueue[0].at; }
+        if (potionOn && potNextAt < evT && potNextAt > lastT + EPS) { evT = potNextAt; }
         var span = evT - lastT;
         aliveSec += aliveCountNow() * span;
         aggroSec += aggroCountNow() * span;
@@ -2201,6 +2235,15 @@
           if (ht2.entry) {
             ht2.entry.healed = (ht2.entry.healed || 0) + (hp - bH);
             ht2.entry.hotTicks = (ht2.entry.hotTicks || 0) + 1;
+          }
+        }
+        /* 물약 — 같은 시각 맨 마지막(몹 공격·회복 뒤)에 처리합니다 */
+        if (potionOn) {
+          if (potCfg.mode === 'every') {
+            if (Math.abs(lastT - potNextAt) <= EPS) { drinkPotion(lastT); potNextAt += potCfg.cd; }
+          } else if (lastT >= potNextAt - EPS && hp <= cfg.maxHp * potCfg.belowPct / 100 + EPS) {
+            drinkPotion(lastT);
+            potNextAt = lastT + potCfg.cd;
           }
         }
       }
@@ -2629,6 +2672,10 @@
         life: round(life, 1),
         hpEnd: round(hp, 0), hpMin: round(hpMin, 0), hpAt60: hpAt60,
         series: series,
+        potion: potionOn ? {
+          mode: potCfg.mode, unit: potCfg.unit, amt: potCfg.amt, belowPct: potCfg.belowPct, cd: potCfg.cd,
+          heal: round(potHeal, 0), count: potCount, healed: round(potHealed, 0), waste: round(potWaste, 0), times: potTimes
+        } : null,
         hpMinPct: cfg.maxHp > 0 ? round(Math.max(0, Math.min(100, (hpMin / cfg.maxHp) * 100)), 1) : null,
         /* v55 — 색으로 바로 보이는 버티기 상태: 여유(녹색) · 주의(노랑) · 위험/사망(빨강).
            사망은 무조건 위험, 끝까지 살았어도 체력이 35% 밑까지 내려갔으면 주의. */

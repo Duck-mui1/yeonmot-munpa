@@ -6313,3 +6313,8 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__hpcap { margin: 0 0 4px; font-size: 11px; font-weight: 700; }
 .ds-hunt__hpcap em { display: block; font-style: normal; font-size: 9px; font-weight: 500; opacity: .7; margin-top: 2px; }
 .ds-hunt__hpsvg { display: block; width: 100%; height: auto; border-radius: 8px; background: rgba(0, 0, 0, .22); }
+
+/* v74 — 물약 비교 칸 */
+.ds-hunt__potion { margin-top: 12px; padding: 11px 12px; border-radius: 14px; border: 1px solid rgba(74, 222, 128, .32); background: linear-gradient(168deg, rgba(10, 40, 30, .62), rgba(6, 22, 24, .86)); }
+.ds-hunt__pothead { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #bbf7d0; }
+.ds-hunt__pothead em { display: block; font-style: normal; font-size: 9px; font-weight: 500; opacity: .75; margin-top: 2px; }
