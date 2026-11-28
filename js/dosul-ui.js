@@ -1943,8 +1943,6 @@
       '<div class="ds-hunt__f"><span>물약 단계 <em>누르면 회복량·가격이 채워져요</em></span><div class="ds-segs">' +
       POTION_TIERS.map(function (x) { return '<button type="button" class="ds-seg' + (p.tier === x.t ? ' is-on' : '') + '" data-potion-tier="' + x.t + '">' + x.t + '단</button>'; }).join('') + '</div></div>' +
       '<div class="ds-hunt__grid ds-hunt__grid--hp">' +
-      '<label class="ds-hunt__f"><span>물약 이름 <em>선택</em></span>' +
-      '<input type="text" maxlength="14" data-potion="name" placeholder="예: 큰 물약" value="' + esc(p.name || '') + '"></label>' +
       '<label class="ds-hunt__f"><span>한 번에 차는 양 <em>' + (p.unit === 'hp' ? 'HP' : '최대 체력 %') + '</em></span>' +
       '<input type="number" min="0" max="100000000" step="any" inputmode="decimal" data-potion="amt" placeholder="물약 회복량" value="' + (p.amt > 0 ? esc(String(p.amt)) : '') + '"></label>' +
       '<label class="ds-hunt__f"><span>자동 복용 <em>체력 % 이하</em></span>' +
@@ -2066,7 +2064,7 @@
       var base = huntCompute().res;
       var b = base.survival, q = run.res.survival, pt = q.potion;
       var dur = Number(run.res.duration) || 1200;
-      var nm = (potionState().name || '').trim();
+      var nm = potionState().tier ? potionState().tier + '단' : '';
       var lines = [];
       lines.push('<b>물약 없이</b>: ' + (b.diedAt != null ? '<b>' + num(b.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(b.hpMinPct, 1) + '%') + '.');
       lines.push('<b>' + (nm ? esc(nm) + ' ' : '물약 ') + '사용</b>(한 번에 ' + (pt.unit === 'hp' ? group(pt.amt) + ' HP' : num(pt.amt, 1) + '%(' + group(pt.heal) + ' HP)') +
