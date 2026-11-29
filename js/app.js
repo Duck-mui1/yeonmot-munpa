@@ -1271,6 +1271,7 @@
   }
 
   function switchTab(tab, silent) {
+    if (tab === 'chat') { tab = 'contents'; } /* v81: 문파채팅 탭은 컨텐츠 탭으로 대체 (채팅 기록은 그대로 보존) */
     S.tab = tab;
     $$('.tab').forEach(function (btn) {
       var on = btn.getAttribute('data-tab') === tab;
@@ -1294,6 +1295,7 @@
     if (tab === 'myhome') { renderMyhome(); }
     if (!silent) {
       if (tab === 'home') { renderHome(); }
+      if (tab === 'contents') { renderHome(); }
       if (tab === 'members') { refreshMembers(); }
       if (tab === 'album') { renderAlbum(); }
       if (tab === 'me') { renderMe(); }
@@ -1384,9 +1386,18 @@
 
   /** 바로가기 → 해당 섹션으로 부드럽게 스크롤 · 잠깐 테두리로 알려 줍니다 */
   function jumpToSection(btn) {
-    var target = document.getElementById(btn.getAttribute('data-jump'));
+    var jump = btn.getAttribute('data-jump');
+    var segOf = { 'sec-pinned': 'rec', 'sec-events': 'events', 'sec-guides': 'guides' };
+    if (segOf[jump]) {
+      /* v81: 기록 · 일정 · 공략은 컨텐츠 탭으로 */
+      CSEG = segOf[jump];
+      switchTab('contents');
+      setContentsSeg(CSEG);
+      return;
+    }
+    var target = document.getElementById(jump);
     if (!target) { return; }
-    $$('.shortcut', $('#home-body')).forEach(function (b) { b.classList.remove('is-active'); });
+    QH('.shortcut').forEach(function (b) { b.classList.remove('is-active'); });
     btn.classList.add('is-active');
     if (typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1451,9 +1462,22 @@
   function pcRunsOf(key) { return PC.runs.filter(function (r) { return r.key === key; }); }
   function pcMd(d) { var p = String(d || '').split('-'); return p.length === 3 ? Number(p[1]) + '.' + Number(p[2]) : ''; }
   function pcPeriod(r) { return pcMd(r.period_start) + '~' + pcMd(r.period_end); }
+  /* 주간 회차 기준: 수요일~화요일 (사용자 지시). 영상에 적힌 원본 기간(period_start~end)은 그대로 두고, 그 기간이 속한 수~화 주를 계산해서 따로 보여 줍니다. */
+  function pcWeek(r) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(r.period_start || ''));
+    if (!m) { return ''; }
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    var back = (d.getUTCDay() - 3 + 7) % 7;
+    var a = new Date(d.getTime() - back * 86400000);
+    var b = new Date(a.getTime() + 6 * 86400000);
+    var f = function (x) { return (x.getUTCMonth() + 1) + '.' + x.getUTCDate(); };
+    return f(a) + '(수)~' + f(b) + '(화) 주';
+  }
+  function pcRunLabel(r) { var w = pcWeek(r); return w ? w + ' · 영상 표기 ' + pcPeriod(r) : pcPeriod(r); }
 
   function pcSummary(def, r) {
-    var parts = [pcPeriod(r)];
+    var parts = [pcWeek(r) || pcPeriod(r)];
+    if (pcWeek(r)) { parts.push('영상 표기 ' + pcPeriod(r)); }
     if (r.best_stage && r.best_score) { parts.push(r.best_stage + '단계 ' + fmtNum(r.best_score) + '점'); }
     if (r.clan_rank) { parts.push('문파 ' + r.clan_rank + '위'); }
     var who = '참여 ' + (r.total || 0) + '명';
@@ -1516,7 +1540,7 @@
         if (isOpen) {
           if (runs.length > 1) {
             html += '<label class="pc__sel">회차 <select data-pc-run="' + def.key + '">' + runs.map(function (r) {
-              return '<option value="' + esc(r.id) + '"' + (r.id === run.id ? ' selected' : '') + '>' + esc(pcPeriod(r)) + '</option>';
+              return '<option value="' + esc(r.id) + '"' + (r.id === run.id ? ' selected' : '') + '>' + esc(pcRunLabel(r)) + '</option>';
             }).join('') + '</select></label>';
           }
           var rows = PC.detail[run.id];
@@ -1593,6 +1617,31 @@
     });
   }
 
+  /* v81: 홈 + 컨텐츠 탭 두 곳을 함께 찾는 도우미 */
+  function QH(sel) { return $$(sel, $('#home-body')).concat($$(sel, $('#contents-body'))); }
+  var CSEG = 'rec';
+  function setContentsSeg(seg) {
+    CSEG = seg;
+    var body = $('#contents-body');
+    if (!body) { return; }
+    var segs = $('.contents-segs', body);
+    if (segs) { segs.setAttribute('data-seg', seg); }
+    $$('[data-cseg]', body).forEach(function (b) {
+      var on = b.getAttribute('data-cseg') === seg;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function contentsShell(rec, ev, gd) {
+    var segs = [['rec', '기록'], ['events', '일정'], ['guides', '공략']];
+    return '<header class="contents-head"><h2 class="screen__title">컨텐츠</h2>' +
+      '<p class="screen__sub">이번 주 기록과 지난 회차, 일정, 공략을 한곳에서 봐요.</p></header>' +
+      '<div class="cseg" role="group" aria-label="컨텐츠 구분">' + segs.map(function (x) {
+        return '<button type="button" class="cseg__btn' + (CSEG === x[0] ? ' is-on' : '') + '" data-cseg="' + x[0] + '" aria-pressed="' + (CSEG === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="contents-segs" data-seg="' + CSEG + '">' + rec + ev + gd + '</div>';
+  }
+
   function renderHome() {
     if (!S.ready || !S.clan) {
       $('#home-body').innerHTML = '<div class="empty">연못을 불러오는 중이에요…</div>';
@@ -1635,7 +1684,8 @@
       html += '<div class="empty">아직 공지가 없어요.' + (admin ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
     }
 
-    S.notices.forEach(function (n, i) {
+    var noticeList = S.noticeAll ? S.notices : S.notices.slice(0, 1);
+    noticeList.forEach(function (n, i) {
       var open = i === 0;
       var body = '';
       paragraphs(n.body).forEach(function (p) { body += '<p>' + esc(p) + '</p>'; });
@@ -1667,10 +1717,16 @@
           '<button type="button" class="tool tool--edit" data-edit-notice="' + esc(n.id) + '">수정</button></div>' : '') +
         '</article>';
     });
+    if (S.notices.length > 1) {
+      html += '<button type="button" class="tool tool--edit notice-more" id="notice-more">' + (S.noticeAll ? '공지 접기' : '지난 공지 ' + (S.notices.length - 1) + '개 더 보기') + '</button>';
+    }
     html += '</section>';
 
-    /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) */
-    html += pinnedHtml();
+    /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) → v81: 컨텐츠 탭으로 이동 */
+    var homeA = html;
+    html = pinnedHtml();
+    var cRec = html;
+    html = '';
 
     /* 문파컨텐츠 (예전 이름: 모임 일정) */
     html += '<section class="section" id="sec-events" aria-labelledby="home-event-title">' +
@@ -1711,6 +1767,9 @@
     }
     html += '</section>';
 
+    var cEv = html;
+    html = homeA;
+
     /* 쿠폰 */
     html += '<section class="section" id="sec-coupons" aria-labelledby="home-coupon-title">' +
       '<div class="section__head"><h3 class="section__title" id="home-coupon-title">도깨비의 세계 쿠폰</h3>' +
@@ -1744,7 +1803,9 @@
     }
     html += '</section>';
 
-    /* 공략 — 유튜브 영상 2×2 */
+    var homeB = html;
+    html = '';
+    /* 공략 — 유튜브 영상 2×2 (v81: 컨텐츠 탭) */
     html += '<section class="section" id="sec-guides" aria-labelledby="home-guide-title">' +
       '<div class="section__head"><h3 class="section__title" id="home-guide-title">공략</h3>' +
       '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
@@ -1783,6 +1844,9 @@
       }
     }
     html += '</section>';
+
+    var cGd = html;
+    html = homeB;
 
     /* 문파원 자리비움 — 잠시 연못을 비우는 문파원 알림 (수정 없음 — 지우고 다시 등록) */
     html += '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' +
@@ -1826,7 +1890,11 @@
       '</div></section>';
 
     $('#home-body').innerHTML = html;
+    $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();
+    $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
+      b.addEventListener('click', function () { setContentsSeg(b.getAttribute('data-cseg')); });
+    });
     pcLoadRuns();
 
     var waveBtn = $('#wave-btn');
@@ -1838,10 +1906,13 @@
       });
     }
 
+    var noticeMore = $('#notice-more');
+    if (noticeMore) { noticeMore.addEventListener('click', function () { S.noticeAll = !S.noticeAll; renderHome(); }); }
+
     var myHomeEl = $('#myhome-card');
     if (myHomeEl) { myHomeEl.addEventListener('click', soonNotice); }
 
-    $$('.notice__head', $('#home-body')).forEach(function (head) {
+    QH('.notice__head').forEach(function (head) {
       head.addEventListener('click', function () {
         var card = head.parentNode;
         var open = card.classList.toggle('is-open');
@@ -1849,14 +1920,14 @@
       });
     });
 
-    $$('[data-copy]', $('#home-body')).forEach(function (btn) {
+    QH('[data-copy]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         copyText(btn.getAttribute('data-copy'));
       });
     });
 
     /* 공략 썸네일 — 외부 썸네일이 안 뜨면 연못 그림이 그대로 비치게 */
-    $$('.guide__img', $('#home-body')).forEach(function (img) {
+    QH('.guide__img').forEach(function (img) {
       img.addEventListener('error', function () { img.classList.add('is-broken'); });
       img.addEventListener('load', function () { img.classList.add('is-loaded'); });
       if (img.complete && img.naturalWidth) { img.classList.add('is-loaded'); }
@@ -1870,7 +1941,7 @@
       });
     }
 
-    $$('.guide__link--sample', $('#home-body')).forEach(function (card) {
+    QH('.guide__link--sample').forEach(function (card) {
       var note = function () {
         toast('체험 모드의 예시 카드예요. 실제 문파에서는 올라온 유튜브 영상으로 열려요.');
       };
@@ -1880,7 +1951,7 @@
       });
     });
 
-    $$('[data-del-guide]', $('#home-body')).forEach(function (btn) {
+    QH('[data-del-guide]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -1889,11 +1960,11 @@
     });
 
     /* 바로가기 · 글 수정 — 누를 수 있는 사람에게만 버튼이 그려져 있습니다 */
-    $$('[data-jump]', $('#home-body')).forEach(function (btn) {
+    QH('[data-jump]').forEach(function (btn) {
       btn.addEventListener('click', function () { jumpToSection(btn); });
     });
 
-    $$('[data-edit-notice]', $('#home-body')).forEach(function (btn) {
+    QH('[data-edit-notice]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-edit-notice');
         var notice = S.notices.filter(function (x) { return x.id === id; })[0];
@@ -1901,7 +1972,7 @@
       });
     });
 
-    $$('[data-edit-event]', $('#home-body')).forEach(function (btn) {
+    QH('[data-edit-event]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-edit-event');
         var event = S.events.filter(function (x) { return x.id === id; })[0];
@@ -1909,7 +1980,7 @@
       });
     });
 
-    $$('[data-edit-coupon]', $('#home-body')).forEach(function (btn) {
+    QH('[data-edit-coupon]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-edit-coupon');
         var coupon = S.coupons.filter(function (x) { return x.id === id; })[0];
@@ -1917,7 +1988,7 @@
       });
     });
 
-    $$('[data-edit-guide]', $('#home-body')).forEach(function (btn) {
+    QH('[data-edit-guide]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -1927,7 +1998,7 @@
       });
     });
 
-    $$('[data-add]', $('#home-body')).forEach(function (btn) {
+    QH('[data-add]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var kind = btn.getAttribute('data-add');
         if (kind === 'notice') { openNoticeForm(); }
@@ -1938,23 +2009,23 @@
       });
     });
 
-    $$('[data-del-absence]', $('#home-body')).forEach(function (btn) {
+    QH('[data-del-absence]').forEach(function (btn) {
       btn.addEventListener('click', function () { confirmDeleteAbsence(btn.getAttribute('data-del-absence')); });
     });
 
     if (admin) {
-      $$('[data-del-notice]', $('#home-body')).forEach(function (btn) {
+      QH('[data-del-notice]').forEach(function (btn) {
         btn.addEventListener('click', function () { confirmDeleteNotice(btn.getAttribute('data-del-notice')); });
       });
-      $$('[data-pin]', $('#home-body')).forEach(function (btn) {
+      QH('[data-pin]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           toggleNoticePin(btn.getAttribute('data-pin'), btn.getAttribute('data-pinned') === '1');
         });
       });
-      $$('[data-del-event]', $('#home-body')).forEach(function (btn) {
+      QH('[data-del-event]').forEach(function (btn) {
         btn.addEventListener('click', function () { confirmDeleteEvent(btn.getAttribute('data-del-event')); });
       });
-      $$('[data-del-coupon]', $('#home-body')).forEach(function (btn) {
+      QH('[data-del-coupon]').forEach(function (btn) {
         btn.addEventListener('click', function () { confirmDeleteCoupon(btn.getAttribute('data-del-coupon')); });
       });
     }

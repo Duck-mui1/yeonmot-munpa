@@ -6360,3 +6360,15 @@ body.is-locked { overflow: hidden; }
 .pc__table td:nth-child(2) { text-align: left; }
 .pc__note { margin: 6px 0 0; font-size: 11px; opacity: .7; }
 .pc__unsure { font-size: 10px; opacity: .7; border: 1px dotted currentColor; border-radius: 6px; padding: 0 3px; }
+
+/* v81: 컨텐츠 탭 */
+.contents-head { padding: 6px 2px 4px; }
+.cseg { display: flex; gap: 8px; margin: 10px 0 12px; }
+.cseg__btn { flex: 1; padding: 9px 6px; border-radius: 999px; border: 1px solid rgba(127,217,198,.35); background: rgba(10,43,41,.6); color: inherit; font: inherit; font-size: 14px; }
+.cseg__btn.is-on { background: #d9b765; color: #112; font-weight: 700; border-color: #d9b765; }
+.contents-segs[data-seg="rec"] #sec-events, .contents-segs[data-seg="rec"] #sec-guides,
+.contents-segs[data-seg="events"] #sec-pinned, .contents-segs[data-seg="events"] #sec-guides,
+.contents-segs[data-seg="guides"] #sec-pinned, .contents-segs[data-seg="guides"] #sec-events { display: none; }
+.notice-more { margin-top: 8px; }
+.pc__sel { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pc__sel select { min-width: 0; flex: 1; font-size: 12px; }
