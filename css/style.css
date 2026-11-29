@@ -117,19 +117,24 @@ svg { max-width: 100%; }
   width: 100%;
   max-width: 480px;
   height: 100dvh;
+  height: var(--app-h, 100dvh);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 @supports not (height: 100dvh) {
-  .shell { height: 100vh; }
+  .shell { height: 100vh; height: var(--app-h, 100vh); }
+}
+@media (max-width: 619px) {
+  html, body { overflow: hidden; height: 100%; }
 }
 
 @media (min-width: 620px) {
   body { display: flex; align-items: center; justify-content: center; padding: 26px 0; }
   .shell {
     height: min(920px, calc(100dvh - 52px));
+    max-height: calc(var(--app-h, 100dvh) - 52px);
     border-radius: 34px;
     border: 1px solid rgba(127, 209, 189, .14);
     box-shadow: 0 40px 100px rgba(0, 0, 0, .62), 0 0 0 1px rgba(0, 0, 0, .4);

@@ -14,6 +14,12 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+<script>
+/* v83: 새로고침 뒤 하단 탭이 화면 밖으로 밀리는 문제 방지. 실제 보이는 높이를 --app-h 로 고정 */
+(function(){var d=document.documentElement,t=[];function f(){var h=window.innerHeight;try{if(window.visualViewport&&window.visualViewport.height){h=Math.min(h||1e5,Math.round(window.visualViewport.height+window.visualViewport.offsetTop));}}catch(e){}if(h>0){d.style.setProperty('--app-h',h+'px');}if(window.scrollY){window.scrollTo(0,0);}}
+f();window.addEventListener('resize',f);window.addEventListener('orientationchange',function(){setTimeout(f,150);});window.addEventListener('pageshow',f);window.addEventListener('load',function(){[0,200,600,1500,3000].forEach(function(ms){setTimeout(f,ms);});});
+if(window.visualViewport){window.visualViewport.addEventListener('resize',f);}})();
+</script>
 <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
