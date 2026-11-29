@@ -4873,6 +4873,21 @@
 
   function closeGameMenu() { setGameMenu(false); }
 
+  /** 🏅 각 미니게임 화면 머리의 '명예의 전당' 버튼 → 그 게임의 주차별 TOP5 */
+  function openHallOfFame(game) {
+    var H = window.YM_HOF;
+    if (!H) { toast('명예의 전당을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+    H.open({
+      game: game,
+      live: isLive(),
+      fetchWeeks: function () { return DB.listHallOfFameWeeks(); },
+      fetchWeek: function (key) { return DB.getHallOfFame(key); },
+      avatarHtml: function (name, avatar) {
+        return (presetName(avatar) || isImageAvatar(avatar)) ? avatarSpan('hof-row__avatar', name, avatar) : '';
+      }
+    });
+  }
+
   function openGamePick(which) {
     closeGameMenu();
     if (which === 'gyeongdan') { openGyeongdan(); return; }
@@ -4928,6 +4943,10 @@
       }
     });
     bindGameMenu();
+    document.addEventListener('click', function (e) {
+      var hb = e.target && e.target.closest ? e.target.closest('[data-hof-game]') : null;
+      if (hb) { e.stopPropagation(); openHallOfFame(hb.getAttribute('data-hof-game')); }
+    });
   }
 
   /* ============================================================

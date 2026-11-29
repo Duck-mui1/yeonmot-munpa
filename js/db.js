@@ -624,6 +624,13 @@
         });
       });
     },
+    /* --- 🏅 명예의 전당 (v92) — 문파원 전용. migration-hall-of-fame.sql 전엔 PGRST202 --- */
+    listHallOfFameWeeks: function () {
+      return withToken(function (t) { return rpc('list_hall_of_fame_weeks', { p_token: t }); });
+    },
+    getHallOfFame: function (weekKey) {
+      return withToken(function (t) { return rpc('get_hall_of_fame', { p_token: t, p_week_key: weekKey }); });
+    },
     listSurvivalRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_survival_ranking', { p_token: t, p_limit: limit || 20 });
