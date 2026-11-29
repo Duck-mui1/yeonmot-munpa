@@ -2603,6 +2603,10 @@
           ' · 1단계 쿨 ' + num(x.cd) + '초 유지</span>' : '') +
         (x.sinOn ? '<span class="c-chain c-sin">' + esc(x.sinLabel) + ' 신식 +' +
           num(x.sinCoeff, 0) + '% (합 ' + num(x.coeff, 0) + '%)</span>' : '') +
+        (x.swCoeff > 0 ? '<span class="c-chain c-note">6돌파 지속 피해(황천의 늪) +' + num(x.swCoeff, 0) +
+          '% 포함 · 틱 간격을 몰라 시전할 때 한꺼번에 반영합니다(실제로는 시간에 나뉘어 들어가므로 짧은 구간 결과는 달라질 수 있음 · 확정 DPS 아님)</span>' : '') +
+        (x.id === 1120040 ? '<span class="c-chain c-note">불굴 기본 계수는 게임 화면(+49강)과 사이트 값에서 거꾸로 맞춘 근사값(0강 약 137.3%) · 돌파 「대상 증가」는 적 타격과 아군 버프 둘 다 늘어난다는 사용자 지정 가정(게임 확인 아님)</span>' : '') +
+        (x.id === 1070050 && x.trans >= 6 ? '<span class="c-chain c-note">6인 이상 타격 시 감소: 10인 50%는 게임 표기 · 6~9인 사이 감소 곡선은 추정</span>' : '') +
         '<span class="c-bar"><i style="width:' + Math.max(2, (x.share / maxShare) * 100).toFixed(1) + '%;background:' + x.color + '"></i></span>' +
         '</div>';
     }).join('');

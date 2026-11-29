@@ -100,6 +100,12 @@
     var n = Math.round(Number(v) || 0);
     /* 돌파 단계에 따라 대상 수가 바뀌는 도술 — from 단계 전에는 base 명 */
     var sd = HUNT.targetsByStep ? HUNT.targetsByStep[String(id)] : null;
+    /* inc — 돌파 단계별 「대상 N명 증가」(누적 값) 표: 기본 + inc[단계] */
+    if (sd && Array.isArray(sd.inc) && step != null) {
+      var si = Math.max(0, Math.min(sd.inc.length - 1, Math.round(Number(step) || 0)));
+      var sb = Math.round(Number(sd.base) || 0);
+      if (sb > 0) { return sb + (Number(sd.inc[si]) || 0); }
+    }
     if (sd && step != null && Number(step) < (Number(sd.from) || 0)) {
       var b = Math.round(Number(sd.base) || 0);
       if (b > 0) { return b; }
@@ -289,6 +295,8 @@
       dmgPct: base ? base.d * n : 0,
       cdSec: base ? base.c * n : 0,
       d6: on6 ? (t6.d || 0) : 0,
+      mul: !!(on6 && t6 && t6.mul),
+      sw: (on6 && t6 && t6.sw) ? t6.sw : null,
       t6: t6 ? t6.t : '',
       t6on: on6,
       has6: !!(t6),
@@ -490,9 +498,12 @@
       /* 사냥 계산(hunt)에서는 「맞는 인원이 적을수록 증가」 옵션을 실제 맞은 인원으로
          환산하므로, 여기 고정 +% 에서는 빼 둡니다(레이드 계산은 그대로) */
       var trExtra = (tr.extra || 0) - (config.hunt ? (tr.focusD || 0) : 0);
-      var trMul = 1 + (tr.dmgPct + tr.d6 + trExtra) / 100;
+      /* tr.mul — 누적 돌파 피해와 6돌파 피해를 곱으로 합치는 도술(황천의 부름: 게임 증강 화면 0강·50강 값으로 확인) */
+      var trMul = tr.mul ? (1 + tr.dmgPct / 100) * (1 + (tr.d6 + trExtra) / 100)
+                         : 1 + (tr.dmgPct + tr.d6 + trExtra) / 100;
       /* 조건부 돌파 옵션(요기범람 +50%) — 그 상태에서만 곱합니다 */
-      var trMulCond = 1 + (tr.dmgPct + tr.d6 + trExtra + (tr.extraCond || 0)) / 100;
+      var trMulCond = tr.mul ? (1 + tr.dmgPct / 100) * (1 + (tr.d6 + trExtra + (tr.extraCond || 0)) / 100)
+                             : 1 + (tr.dmgPct + tr.d6 + trExtra + (tr.extraCond || 0)) / 100;
       var condRatio = trMul > 0 ? trMulCond / trMul : 1;
       /* 궁극기 = 상시 피해 + 궁극기 피해(화살촉 3개) / 저격 일반 도술 = 상시 피해 × 저격 +45% / 그 밖 = 상시 피해 */
       var styleMul = (sk.st === 'snipe' && sk.k !== 'ult') ? dmgMul * snipeDmgMul : dmgMul;
@@ -516,6 +527,10 @@
         sinHits = sinDef.h || 0;
       }
 
+      /* 6돌파 지속 피해(황천의 늪): 0강 6돌파 값에 강화·계열·장비 배수만 붙이고 돌파 배수는 다시 곱하지 않습니다 */
+      var swCoeff = 0;
+      if (tr.sw) { swCoeff = (tr.sw.c || 0) * (tr.sw.n || 1) * (trMul > 0 ? allMul / trMul : 0); }
+
       var chain = null;
       var chainDef = sk.chain || null;
       if (chainDef && !(config.chain && config.chain[sk.id] === false)) {
@@ -533,7 +548,7 @@
           per: per,
           coeff: perSum * allMul,
           ratio: ratio,
-          hits: Number(chainDef.hits) || 0,
+          hits: Number((tr.t6on && chainDef.hits6) ? chainDef.hits6 : chainDef.hits) || 0,
           castPer: chCastPer,
           castLen: chCastPer * uses,
           condRatio: condRatio,
@@ -546,7 +561,8 @@
         ord: ordOf(sk.id),
         cdBase: cdBase, cd: cd,
         cast: ct * scale, castBase: ct, est: est,
-        coeff: (coeffBase + sinBonus) * allMul,
+        coeff: (coeffBase + sinBonus) * allMul + swCoeff,
+        swCoeff: swCoeff,
         sinOn: sinBonus > 0,
         sinCoeff: sinBonus * allMul,
         sinLabel: sinDef ? (sinDef.label || '신식개방') : '',
@@ -1445,6 +1461,7 @@
             castPer: round(en.chain.castPer, 2), castLen: round(en.chain.castLen, 2),
             est: en.chain.est
           } : null,
+          swCoeff: round(en.swCoeff || 0, 1),
           sinOn: !!en.sinOn, sinCoeff: round(en.sinCoeff || 0, 1),
           sinLabel: en.sinLabel || '', sinNote: en.sinNote || '',
           chainUses: en.chainUses, chainOcc: round(en.chainOcc, 2),
