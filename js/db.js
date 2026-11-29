@@ -624,6 +624,10 @@
         });
       });
     },
+    /* --- 🔄 점수 초기화 번호 (v93) — 서버 점수 초기화 뒤 기기의 옛 '내 최고'를 지우기 위한 번호 --- */
+    getScoreEpoch: function () {
+      return withToken(function (t) { return rpc('get_score_epoch', { p_token: t }); });
+    },
     /* --- 🏅 명예의 전당 (v92) — 문파원 전용. migration-hall-of-fame.sql 전엔 PGRST202 --- */
     listHallOfFameWeeks: function () {
       return withToken(function (t) { return rpc('list_hall_of_fame_weeks', { p_token: t }); });

@@ -4747,6 +4747,28 @@
   /* ============================================================
      전역 이벤트
      ============================================================ */
+  /* 🔄 점수 초기화 번호 맞추기 (v93)
+     서버가 4개 게임 점수를 초기화하면(매주 월요일 0시 포함) 이 기기에 남은 옛 '내 최고'도 한 번 지웁니다.
+     번호를 못 받아오면(네트워크·구버전 서버) 기존처럼 그냥 엽니다. 체험 모드는 영향 없음. */
+  var EPOCH_KEY = 'ym.score_epoch';
+  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best'];
+  function openGameAfterEpoch(G, options) {
+    var opened = false;
+    function go() { if (!opened) { opened = true; G.open(options); } }
+    if (!isLive() || !DB.getScoreEpoch) { go(); return; }
+    var timer = setTimeout(go, 2500);
+    DB.getScoreEpoch().then(function (epoch) {
+      clearTimeout(timer);
+      try {
+        if (epoch && window.localStorage.getItem(EPOCH_KEY) !== String(epoch)) {
+          BEST_KEYS.forEach(function (k) { window.localStorage.removeItem(k); });
+          window.localStorage.setItem(EPOCH_KEY, String(epoch));
+        }
+      } catch (e) { /* 사생활 보호 모드 */ }
+      go();
+    }, function () { clearTimeout(timer); go(); });
+  }
+
   /* ============================================================
      🍡 경단만들기 (미니게임)
      ============================================================ */
@@ -4772,7 +4794,7 @@
       options.submitScore = function (score, tier) { return DB.submitGyeongdanScore(score, tier); };
       options.listRanking = function () { return DB.listGyeongdanRanking(20); };
     }
-    G.open(options);
+    openGameAfterEpoch(G, options);
   }
 
   /* ============================================================
@@ -4800,7 +4822,7 @@
       options.submitScore = function (score, combo) { return DB.submitSinsupangScore(score, combo); };
       options.listRanking = function () { return DB.listSinsupangRanking(20); };
     }
-    G.open(options);
+    openGameAfterEpoch(G, options);
   }
 
   /* ============================================================
@@ -4827,7 +4849,7 @@
       options.submitScore = function (score, combo) { return DB.submitSinsumoaScore(score, combo); };
       options.listRanking = function () { return DB.listSinsumoaRanking(20); };
     }
-    G.open(options);
+    openGameAfterEpoch(G, options);
   }
 
   /* ============================================================
@@ -4854,7 +4876,7 @@
       options.submitScore = function (score) { return DB.submitSurvivalScore(score); };
       options.listRanking = function () { return DB.listSurvivalRanking(20); };
     }
-    G.open(options);
+    openGameAfterEpoch(G, options);
   }
 
   /* ============================================================
