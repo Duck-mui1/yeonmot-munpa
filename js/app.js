@@ -1473,11 +1473,10 @@
     var f = function (x) { return (x.getUTCMonth() + 1) + '.' + x.getUTCDate(); };
     return f(a) + '(수)~' + f(b) + '(화) 주';
   }
-  function pcRunLabel(r) { var w = pcWeek(r); return w ? w + ' · 영상 표기 ' + pcPeriod(r) : pcPeriod(r); }
+  function pcRunLabel(r) { return pcPeriod(r); } /* 원본(영상에 표시된) 기간만 표시. 수~화 주 귀속은 사용자 확인 전이라 화면에 쓰지 않음 */
 
   function pcSummary(def, r) {
-    var parts = [pcWeek(r) || pcPeriod(r)];
-    if (pcWeek(r)) { parts.push('영상 표기 ' + pcPeriod(r)); }
+    var parts = [pcPeriod(r)];
     if (r.best_stage && r.best_score) { parts.push(r.best_stage + '단계 ' + fmtNum(r.best_score) + '점'); }
     if (r.clan_rank) { parts.push('문파 ' + r.clan_rank + '위'); }
     var who = '참여 ' + (r.total || 0) + '명';
