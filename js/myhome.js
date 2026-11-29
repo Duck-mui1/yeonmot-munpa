@@ -15,6 +15,8 @@
     myId: null,
     myNick: '',
     sub: 'room',           // room | shop | lottery
+    shopTab: 'limited',    // limited | regular (v78)
+    shopPage: 0,
     catalog: {},           // item_id -> shop_items row
     room: null,            // view_room 결과
     comments: [],
@@ -180,33 +182,57 @@
       }
       return h + '</div></article>';
     }
-    function sectionHtml(title, list) {
-      if (!list.length) { return ''; }
-      return '<section class="mh-shop__cat"><h3 class="mh-shop__cat-title">' + esc(title) + '</h3><div class="mh-shop__grid">' +
-        list.map(cardHtml).join('') + '</div></section>';
-    }
+    /* v78 — 상점: 위에서 「시즌 한정 / 상시 판매」 탭으로 나누고, 한 페이지에 6개(2열 × 3줄)씩 보여줍니다.
+       탭 안 순서는 v77 그대로(세트 → 방 배경 · 아바타 · 가구 · 잡화 · 반려동물 → 기타) */
+    var PER_PAGE = 6;
     var active = items.filter(function (it) { return it.active !== false; });
-    var html = '';
-    [{ title: '🎄 시즌 한정', limited: true }, { title: '🛍️ 상시 판매', limited: false }].forEach(function (grp) {
-      var gl = active.filter(function (it) { return !!it.is_limited === grp.limited; });
-      html += '<div class="mh-shop__group"><h2 class="mh-shop__group-title">' + grp.title + '</h2>';
-      if (!gl.length) {
-        html += '<p class="mh-empty">지금은 판매 중인 아이템이 없어요.</p></div>';
-        return;
-      }
-      html += sectionHtml('세트', gl.filter(function (it) { return it.category === 'set'; }));
-      var used = { set: true };
-      SINGLE_GROUPS.forEach(function (g) {
-        html += sectionHtml(g.label, gl.filter(function (it) { return g.cats.indexOf(it.category) >= 0; }));
-        g.cats.forEach(function (c) { used[c] = true; });
-      });
-      /* 위 칸에 없는 새 카테고리가 생기면 숨기지 않고 맨 아래에 이름 그대로 보여줍니다 */
-      var rest = gl.filter(function (it) { return !used[it.category]; });
-      html += sectionHtml('기타', rest);
-      html += '</div>';
+    if (M.shopTab !== 'regular') { M.shopTab = 'limited'; }
+    var tabItems = active.filter(function (it) { return !!it.is_limited === (M.shopTab === 'limited'); });
+    var ordered = [];
+    function pushGroup(label, list) { list.forEach(function (it) { ordered.push({ label: label, it: it }); }); }
+    pushGroup('세트', tabItems.filter(function (it) { return it.category === 'set'; }));
+    var usedCat = { set: true };
+    SINGLE_GROUPS.forEach(function (g) {
+      pushGroup(g.label, tabItems.filter(function (it) { return g.cats.indexOf(it.category) >= 0; }));
+      g.cats.forEach(function (c) { usedCat[c] = true; });
     });
+    /* 위 칸에 없는 새 카테고리가 생기면 숨기지 않고 맨 아래 「기타」로 보여줍니다 */
+    pushGroup('기타', tabItems.filter(function (it) { return !usedCat[it.category]; }));
+    var pages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
+    M.shopPage = Math.max(0, Math.min(pages - 1, M.shopPage || 0));
+    var nLim = active.filter(function (it) { return !!it.is_limited; }).length;
+    var html = '<div class="mh-shop__tabs" role="tablist">' +
+      '<button type="button" class="mh-shop__tab' + (M.shopTab === 'limited' ? ' is-active' : '') + '" data-shoptab="limited" role="tab">🎄 시즌 한정 <small>' + nLim + '</small></button>' +
+      '<button type="button" class="mh-shop__tab' + (M.shopTab === 'regular' ? ' is-active' : '') + '" data-shoptab="regular" role="tab">🛍️ 상시 판매 <small>' + (active.length - nLim) + '</small></button></div>';
+    if (!ordered.length) {
+      html += '<p class="mh-empty">지금은 판매 중인 아이템이 없어요.</p>';
+    } else {
+      var slice = ordered.slice(M.shopPage * PER_PAGE, (M.shopPage + 1) * PER_PAGE);
+      var lastLabel = null;
+      slice.forEach(function (row) {
+        if (row.label !== lastLabel) {
+          if (lastLabel !== null) { html += '</div></section>'; }
+          html += '<section class="mh-shop__cat"><h3 class="mh-shop__cat-title">' + esc(row.label) + '</h3><div class="mh-shop__grid">';
+          lastLabel = row.label;
+        }
+        html += cardHtml(row.it);
+      });
+      html += '</div></section>';
+      if (pages > 1) {
+        html += '<div class="mh-shop__pager">' +
+          '<button type="button" class="mh-btn mh-btn--ghost" data-shoppage="-1"' + (M.shopPage === 0 ? ' disabled' : '') + '>◀ 이전</button>' +
+          '<span class="mh-shop__pageno">' + (M.shopPage + 1) + ' / ' + pages + '</span>' +
+          '<button type="button" class="mh-btn mh-btn--ghost" data-shoppage="1"' + (M.shopPage >= pages - 1 ? ' disabled' : '') + '>다음 ▶</button></div>';
+      }
+    }
     wrap.innerHTML = html;
 
+    $$('[data-shoptab]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { M.shopTab = b.getAttribute('data-shoptab'); M.shopPage = 0; renderShop(); });
+    });
+    $$('[data-shoppage]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { M.shopPage = (M.shopPage || 0) + Number(b.getAttribute('data-shoppage')); renderShop(); });
+    });
     $$('[data-buy]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { onBuy(b.getAttribute('data-buy'), b.getAttribute('data-cat')); });
     });

@@ -6282,7 +6282,7 @@ body.is-locked { overflow: hidden; }
 
 .mh-shop__cat { margin-bottom: 18px; }
 .mh-shop__cat-title { font-size: 14px; margin: 0 0 8px; opacity: .85; }
-.mh-shop__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mh-shop__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .mh-card {
   background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
   border-radius: 12px; padding: 8px; text-align: center; display: flex; flex-direction: column; gap: 4px;
@@ -6329,3 +6329,11 @@ body.is-locked { overflow: hidden; }
 /* v77 상점 최상단 구분 */
 .mh-shop__group { margin-bottom: 24px; }
 .mh-shop__group-title { font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.14); }
+
+/* v78 상점 탭 + 페이지 */
+.mh-shop__tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.mh-shop__tab { flex: 1; padding: 10px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: inherit; font-size: 14px; cursor: pointer; }
+.mh-shop__tab small { opacity: .6; margin-left: 4px; }
+.mh-shop__tab.is-active { background: rgba(127,217,198,.16); border-color: rgba(127,217,198,.45); }
+.mh-shop__pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 14px; }
+.mh-shop__pageno { font-size: 13px; opacity: .8; }
