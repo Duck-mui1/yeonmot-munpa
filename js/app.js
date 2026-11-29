@@ -1432,6 +1432,168 @@
       '<span id="wave-label">' + waveLabel(wave) + '</span></button>';
   }
 
+
+  /* ---------------------------------------------------------------
+     📌 고정 문파컨텐츠 4개 + 참여자 기록 (v80)
+     · 요신 토벌령 · 결계지 방어 · 신기 쟁탈전 · 미혹의 정원은 날짜와 상관없이 항상 보입니다.
+     · 참여자 이름·점수는 문파원 전용 기록(서버 함수 list_content_runs · get_content_run)에서만 읽습니다.
+       체험 모드·마이그레이션 전에는 표를 보여 주지 않고 안내만 합니다.
+     · 요신·결계지는 직접 참여 / 분신 참여를 나눠 보여 줍니다(영상 표기 그대로).
+     --------------------------------------------------------------- */
+  var PINNED = [
+    { key: 'yosin',  title: '요신 토벌령', icon: '🟣', split: true,  valueLabel: '기여도' },
+    { key: 'gyegye', title: '결계지 방어', icon: '🛡️', split: true,  valueLabel: '처치 점수' },
+    { key: 'singi',  title: '신기 쟁탈전', icon: '⚔️', split: false, valueLabel: '기여 점수' },
+    { key: 'mihok',  title: '미혹의 정원', icon: '🌿', split: false, valueLabel: '기여 점수' }
+  ];
+  var PC = { status: 'idle', runs: [], open: null, runId: {}, filter: {}, detail: {}, detailErr: {} };
+
+  function pcRunsOf(key) { return PC.runs.filter(function (r) { return r.key === key; }); }
+  function pcMd(d) { var p = String(d || '').split('-'); return p.length === 3 ? Number(p[1]) + '.' + Number(p[2]) : ''; }
+  function pcPeriod(r) { return pcMd(r.period_start) + '~' + pcMd(r.period_end); }
+
+  function pcSummary(def, r) {
+    var parts = [pcPeriod(r)];
+    if (r.best_stage && r.best_score) { parts.push(r.best_stage + '단계 ' + fmtNum(r.best_score) + '점'); }
+    if (r.clan_rank) { parts.push('문파 ' + r.clan_rank + '위'); }
+    var who = '참여 ' + (r.total || 0) + '명';
+    if (def.split && r.direct != null && r.split != null) { who += ' (직접 ' + r.direct + ' · 분신 ' + r.split + ')'; }
+    parts.push(who);
+    return parts.join(' · ');
+  }
+
+  function pcTable(def, run, rows) {
+    var f = PC.filter[def.key] || 'all';
+    var list = rows.filter(function (x) { return f === 'all' || x.type === (f === 'direct' ? 'direct' : 'split'); });
+    var fmtVal = function (x) {
+      if (x.value == null) { return '–'; }
+      return x.kind === 'pct' ? String(x.value) + '%' : fmtNum(x.value);
+    };
+    var html = '';
+    if (def.split) {
+      html += '<div class="pc__chips" role="group" aria-label="참여 방식">' +
+        [['all', '전체'], ['direct', '직접 참여'], ['split', '분신 참여']].map(function (c) {
+          return '<button type="button" class="pc__chip' + (f === c[0] ? ' is-on' : '') + '" data-pc-filter="' + def.key + '" data-v="' + c[0] + '">' + c[1] + '</button>';
+        }).join('') + '</div>';
+    }
+    html += '<div class="pc__tablewrap"><table class="pc__table"><thead><tr><th>순위</th><th>문파원</th>' +
+      (def.split ? '<th>참여 방식</th>' : '') + '<th>' + def.valueLabel + '</th></tr></thead><tbody>';
+    list.forEach(function (x) {
+      html += '<tr><td>' + x.rank + '</td><td>' + esc(x.name) +
+        (x.unsure ? ' <span class="pc__unsure" title="영상에서 철자를 확실히 읽지 못했어요">?</span>' : '') + '</td>' +
+        (def.split ? '<td>' + (x.type === 'direct' ? '직접' : x.type === 'split' ? '분신' : '–') + '</td>' : '') +
+        '<td>' + fmtVal(x) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    var missing = (run.total || 0) - rows.length;
+    if (missing > 0) { html += '<p class="pc__note">참여 ' + run.total + '명 중 ' + rows.length + '명만 기록돼 있어요.</p>'; }
+    if (rows.some(function (x) { return x.unsure; })) { html += '<p class="pc__note">? 표시는 영상에서 철자를 확실히 읽지 못한 이름이에요.</p>'; }
+    if (def.key === 'yosin' || def.key === 'gyegye') { html += '<p class="pc__note">최고 기록을 달성한 회차의 참여자만 표시돼요.</p>'; }
+    return html;
+  }
+
+  function pinnedHtml() {
+    var html = '<section class="section" id="sec-pinned" aria-labelledby="pinned-title">' +
+      '<div class="section__head"><h3 class="section__title" id="pinned-title">📌 고정 문파컨텐츠</h3>' +
+      '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>';
+    var msg = '';
+    if (!isLive()) { msg = '체험 모드에서는 참여자 기록이 보이지 않아요. 문파원으로 로그인하면 볼 수 있어요.'; }
+    else if (PC.status === 'loading' || PC.status === 'idle') { msg = '참여 기록을 불러오는 중이에요…'; }
+    else if (PC.status === 'none') { msg = '참여 기록은 준비 중이에요.'; }
+    else if (PC.status === 'error') { msg = '참여 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; }
+    html += '<div class="pc">';
+    PINNED.forEach(function (def) {
+      var runs = pcRunsOf(def.key);
+      var runId = PC.runId[def.key] || (runs[0] && runs[0].id);
+      var run = runs.filter(function (r) { return r.id === runId; })[0] || runs[0];
+      var isOpen = PC.open === def.key;
+      html += '<article class="pc__card' + (isOpen ? ' is-open' : '') + '" data-pc-card="' + def.key + '">' +
+        '<div class="pc__head"><span class="pc__icon" aria-hidden="true">' + def.icon + '</span>' +
+        '<div class="pc__title">' + esc(def.title) + '</div></div>' +
+        '<div class="pc__sum">' + (run ? esc(pcSummary(def, run)) : esc(msg || '아직 올라온 기록이 없어요.')) + '</div>';
+      if (run) {
+        html += '<button type="button" class="tool tool--edit pc__open" data-pc-open="' + def.key + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
+          (isOpen ? '참여자 접기' : '참여자 보기') + '</button>';
+        if (isOpen) {
+          if (runs.length > 1) {
+            html += '<label class="pc__sel">회차 <select data-pc-run="' + def.key + '">' + runs.map(function (r) {
+              return '<option value="' + esc(r.id) + '"' + (r.id === run.id ? ' selected' : '') + '>' + esc(pcPeriod(r)) + '</option>';
+            }).join('') + '</select></label>';
+          }
+          var rows = PC.detail[run.id];
+          if (rows) { html += pcTable(def, run, rows); }
+          else if (PC.detailErr[run.id]) { html += '<p class="pc__note">참여자를 불러오지 못했어요. 다시 눌러 주세요.</p>'; }
+          else { html += '<p class="pc__note">불러오는 중이에요…</p>'; }
+        }
+      }
+      html += '</article>';
+    });
+    html += '</div></section>';
+    return html;
+  }
+
+  function pcRerender() {
+    var el = $('#sec-pinned');
+    if (!el) { return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = pinnedHtml();
+    el.parentNode.replaceChild(tmp.firstChild, el);
+    wirePinned();
+  }
+
+  function pcLoadRuns() {
+    if (!isLive() || PC.status === 'loading' || PC.status === 'ok' || PC.status === 'none') { return; }
+    PC.status = 'loading';
+    DB.listContentRuns().then(function (runs) {
+      PC.runs = Array.isArray(runs) ? runs : [];
+      PC.status = PC.runs.length ? 'ok' : 'none';
+      pcRerender();
+    }).catch(function (err) {
+      PC.status = (err && (err.code === 'PGRST202' || err.status === 404)) ? 'none' : 'error';
+      pcRerender();
+    });
+  }
+
+  function pcLoadDetail(runId) {
+    if (!runId || PC.detail[runId]) { return; }
+    delete PC.detailErr[runId];
+    DB.getContentRun(runId).then(function (rows) {
+      PC.detail[runId] = Array.isArray(rows) ? rows : [];
+      pcRerender();
+    }).catch(function () { PC.detailErr[runId] = true; pcRerender(); });
+  }
+
+  function wirePinned() {
+    var root = $('#sec-pinned');
+    if (!root) { return; }
+    $$('[data-pc-open]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-pc-open');
+        PC.open = PC.open === key ? null : key;
+        if (PC.open) {
+          var runs = pcRunsOf(key);
+          var id = PC.runId[key] || (runs[0] && runs[0].id);
+          pcLoadDetail(id);
+        }
+        pcRerender();
+      });
+    });
+    $$('[data-pc-filter]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        PC.filter[btn.getAttribute('data-pc-filter')] = btn.getAttribute('data-v');
+        pcRerender();
+      });
+    });
+    $$('[data-pc-run]', root).forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var key = sel.getAttribute('data-pc-run');
+        PC.runId[key] = sel.value;
+        pcLoadDetail(sel.value);
+        pcRerender();
+      });
+    });
+  }
+
   function renderHome() {
     if (!S.ready || !S.clan) {
       $('#home-body').innerHTML = '<div class="empty">연못을 불러오는 중이에요…</div>';
@@ -1507,6 +1669,9 @@
         '</article>';
     });
     html += '</section>';
+
+    /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) */
+    html += pinnedHtml();
 
     /* 문파컨텐츠 (예전 이름: 모임 일정) */
     html += '<section class="section" id="sec-events" aria-labelledby="home-event-title">' +
@@ -1662,6 +1827,8 @@
       '</div></section>';
 
     $('#home-body').innerHTML = html;
+    wirePinned();
+    pcLoadRuns();
 
     var waveBtn = $('#wave-btn');
     if (waveBtn) {

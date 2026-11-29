@@ -557,6 +557,14 @@
         });
       });
     },
+    /* --- 문파컨텐츠 참여 기록 (v80) — 문파원만. 마이그레이션(supabase/migration-content-records.sql) 전엔 PGRST202 --- */
+    listContentRuns: function () {
+      return withToken(function (t) { return rpc('list_content_runs', { p_token: t }); });
+    },
+    getContentRun: function (runId) {
+      return withToken(function (t) { return rpc('get_content_run', { p_token: t, p_run: runId }); });
+    },
+
     listGyeongdanRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_gyeongdan_ranking', { p_token: t, p_limit: limit || 20 });

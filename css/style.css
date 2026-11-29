@@ -6341,3 +6341,22 @@ body.is-locked { overflow: hidden; }
 /* v79 카드 분류 표지 (그리드를 끊지 않음) */
 .mh-card { position: relative; }
 .mh-card__cat { position: absolute; top: 6px; left: 6px; z-index: 1; font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(6,32,31,.78); border: 1px solid rgba(127,217,198,.4); }
+
+/* 📌 고정 문파컨텐츠 + 참여자 기록 (v80) */
+.pc { display: grid; gap: 10px; }
+.pc__card { padding: 12px 14px; border-radius: 14px; background: rgba(6,32,31,.62); border: 1px solid rgba(127,217,198,.28); }
+.pc__head { display: flex; align-items: center; gap: 8px; }
+.pc__title { font-weight: 700; font-size: 15px; }
+.pc__sum { margin: 6px 0 8px; font-size: 12px; opacity: .85; line-height: 1.5; }
+.pc__chips { display: flex; gap: 6px; margin: 8px 0; }
+.pc__chip { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(127,217,198,.4); background: transparent; color: inherit; }
+.pc__chip.is-on { background: rgba(127,217,198,.22); }
+.pc__sel { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; font-size: 12px; }
+.pc__sel select { font: inherit; font-size: 12px; background: rgba(6,32,31,.8); color: inherit; border: 1px solid rgba(127,217,198,.4); border-radius: 8px; padding: 2px 6px; }
+.pc__tablewrap { max-height: 320px; overflow: auto; margin-top: 6px; border-radius: 10px; }
+.pc__table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pc__table th, .pc__table td { padding: 5px 6px; text-align: center; border-bottom: 1px solid rgba(127,217,198,.14); }
+.pc__table th { position: sticky; top: 0; background: rgba(6,32,31,.95); font-weight: 600; }
+.pc__table td:nth-child(2) { text-align: left; }
+.pc__note { margin: 6px 0 0; font-size: 11px; opacity: .7; }
+.pc__unsure { font-size: 10px; opacity: .7; border: 1px dotted currentColor; border-radius: 6px; padding: 0 3px; }
