@@ -161,10 +161,11 @@
       { label: '잡화', cats: ['acc_head', 'acc_hand'] },
       { label: '반려동물', cats: ['pet'] }
     ];
-    function cardHtml(it) {
+    function cardHtml(it, catLabel) {
       var mine = owned[it.id];
       var src = it.asset_path ? './' + it.asset_path : null;
       var h = '<article class="mh-card" data-item="' + esc(it.id) + '">' +
+        (catLabel ? '<span class="mh-card__cat">' + esc(catLabel) + '</span>' : '') +
         (src ? '<img class="mh-card__img" src="' + esc(src) + '" alt="">' : '<div class="mh-card__img mh-card__img--empty">🎁</div>') +
         '<p class="mh-card__name">' + esc(it.name) + (it.is_limited ? ' <span class="mh-card__limited">한정</span>' : '') + '</p>' +
         '<p class="mh-card__price">' + fmtP(it.price) + '</p>' +
@@ -208,16 +209,10 @@
       html += '<p class="mh-empty">지금은 판매 중인 아이템이 없어요.</p>';
     } else {
       var slice = ordered.slice(M.shopPage * PER_PAGE, (M.shopPage + 1) * PER_PAGE);
-      var lastLabel = null;
-      slice.forEach(function (row) {
-        if (row.label !== lastLabel) {
-          if (lastLabel !== null) { html += '</div></section>'; }
-          html += '<section class="mh-shop__cat"><h3 class="mh-shop__cat-title">' + esc(row.label) + '</h3><div class="mh-shop__grid">';
-          lastLabel = row.label;
-        }
-        html += cardHtml(row.it);
-      });
-      html += '</div></section>';
+      /* v79 — 한 페이지는 항상 2열 × 최대 3줄(6개) 한 덩어리 그리드. 분류 제목으로 그리드를 끊지 않고 카드 위 작은 표지로 보여줍니다 */
+      html += '<div class="mh-shop__grid">';
+      slice.forEach(function (row) { html += cardHtml(row.it, row.label); });
+      html += '</div>';
       if (pages > 1) {
         html += '<div class="mh-shop__pager">' +
           '<button type="button" class="mh-btn mh-btn--ghost" data-shoppage="-1"' + (M.shopPage === 0 ? ' disabled' : '') + '>◀ 이전</button>' +
