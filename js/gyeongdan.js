@@ -2511,6 +2511,9 @@
       '<button type="button" class="gd-sheet__close" data-sheet-close="1" aria-label="닫기">×</button></div>';
 
     if (guestRank()) { return html + guestRankingBody(); }
+    if (opts.live) {
+      html += '<p class="gd-sheet__note gd-sheet__note--reset">🔄 <b>매주 월요일 0시</b>에 초기화돼요 · 지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</p>';
+    }
 
     if (!opts.live) {
       html += '<div class="gd-rank__empty">체험 모드예요.<br>이 기기의 최고 점수 <b>' + fmtNum(localBest()) +
