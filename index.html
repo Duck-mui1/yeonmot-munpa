@@ -20,6 +20,14 @@
 f();window.addEventListener('resize',f);window.addEventListener('orientationchange',function(){setTimeout(f,150);});window.addEventListener('pageshow',f);window.addEventListener('load',function(){[0,200,600,1500,3000].forEach(function(ms){setTimeout(f,ms);});});
 if(window.visualViewport){window.visualViewport.addEventListener('resize',f);}})();
 </script>
+<script>
+/* v84: 설치앱 새로고침 뒤 하단바 문제 진단 기록 (기기에만 저장 · 내정보 탭 길게 누르면 확인) */
+(function(){function q(s){return document.querySelector(s);}function R(e){if(!e){return null;}var r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom),Math.round(r.height)].join('/');}
+function snap(tag){try{var n=(performance.getEntriesByType('navigation')[0]||{}).type;var vv=window.visualViewport||{};var tb=q('#tabbar');var mv=q('#main-view');var d={t:new Date().toTimeString().slice(0,8),tag:tag,nav:n,ih:innerHeight,oh:outerHeight,sh:screen.height,ch:document.documentElement.clientHeight,vv:Math.round(vv.height||0)+'+'+Math.round(vv.offsetTop||0),dpr:devicePixelRatio,sa:getComputedStyle(document.documentElement).getPropertyValue('--app-h'),std:(matchMedia('(display-mode: standalone)').matches?1:0),shell:R(q('.shell')),app:R(mv),tab:R(tb),tabdisp:tb?getComputedStyle(tb).display:null,mainhid:mv?mv.hidden:null,sy:scrollY,docH:document.documentElement.scrollHeight,sw:(navigator.serviceWorker&&navigator.serviceWorker.controller)?1:0};var a=JSON.parse(localStorage.getItem('yeonmot-diag')||'[]');a.push(d);localStorage.setItem('yeonmot-diag',JSON.stringify(a.slice(-12)));}catch(e){}}
+window.addEventListener('load',function(){[100,1500,4000].forEach(function(ms){setTimeout(function(){snap('load+'+ms);},ms);});});
+document.addEventListener('DOMContentLoaded',function(){var t=document.querySelector('.tab[data-tab=me]');if(!t){return;}var h=null;function show(){var a=localStorage.getItem('yeonmot-diag')||'[]';var o=document.createElement('pre');o.style.cssText='position:fixed;z-index:99999;left:0;right:0;top:0;bottom:0;margin:0;padding:12px;overflow:auto;background:#000;color:#9f9;font:11px/1.4 monospace;white-space:pre-wrap';o.textContent=JSON.parse(a).map(function(x){return JSON.stringify(x);}).join('\n\n');o.onclick=function(){o.remove();};document.body.appendChild(o);}
+t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:true});['touchend','touchmove','touchcancel'].forEach(function(ev){t.addEventListener(ev,function(){clearTimeout(h);},{passive:true});});});})();
+</script>
 <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
