@@ -23,7 +23,7 @@
 
   var CATEGORY_LABEL = {
     room: '방 배경', set: '세트', furniture: '가구', tree: '트리',
-    avatar: '아바타', costume: '코스튬', acc_head: '머리 장식', acc_hand: '손 장식'
+    avatar: '아바타', costume: '코스튬', acc_head: '머리 장식', acc_hand: '잡화'
   };
   var EQUIP_SLOT_BY_CATEGORY = { avatar: 'avatar', costume: 'costume', acc_head: 'acc_head', acc_hand: 'acc_hand' };
   var TIER_LABEL = { 1: '1등', 2: '2등', 3: '3등', 4: '4등', 5: '5등' };
@@ -150,41 +150,62 @@
     var owned = {};
     (M.room && M.room.ownedAll || []).forEach(function (i) { owned[i.item_id] = i; });
 
-    var byCat = {};
-    items.forEach(function (it) {
-      if (it.active === false) { return; }
-      (byCat[it.category] = byCat[it.category] || []).push(it);
-    });
-
-    var html = '';
-    Object.keys(CATEGORY_LABEL).forEach(function (cat) {
-      var list = byCat[cat];
-      if (!list || !list.length) { return; }
-      html += '<section class="mh-shop__cat"><h3 class="mh-shop__cat-title">' + esc(CATEGORY_LABEL[cat]) + '</h3><div class="mh-shop__grid">';
-      list.forEach(function (it) {
-        var mine = owned[it.id];
-        var src = it.asset_path ? './' + it.asset_path : null;
-        html += '<article class="mh-card" data-item="' + esc(it.id) + '">' +
-          (src ? '<img class="mh-card__img" src="' + esc(src) + '" alt="">' : '<div class="mh-card__img mh-card__img--empty">🎁</div>') +
-          '<p class="mh-card__name">' + esc(it.name) + (it.is_limited ? ' <span class="mh-card__limited">한정</span>' : '') + '</p>' +
-          '<p class="mh-card__price">' + fmtP(it.price) + '</p>' +
-          '<div class="mh-card__actions">';
-        if (mine) {
-          var slot = EQUIP_SLOT_BY_CATEGORY[it.category];
-          if (slot) {
-            html += '<button type="button" class="mh-btn mh-btn--ghost" data-equip="' + esc(it.id) + '" data-slot="' + slot + '">' +
-              (mine.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
-          } else {
-            html += '<span class="mh-card__owned">보유 중</span>';
-          }
+    /* v77 — 상점 배치: 최상단 「시즌 한정 / 상시 판매」(is_limited) → 각 구분 안에서 세트 먼저, 그 아래 단품
+       (방 배경 · 아바타 · 가구 · 잡화 · 반려동물). 코스튬→아바타, 트리→가구, 머리/손 장식→잡화로 묶음(가정) */
+    var SINGLE_GROUPS = [
+      { label: '방 배경', cats: ['room'] },
+      { label: '아바타', cats: ['avatar', 'costume'] },
+      { label: '가구', cats: ['furniture', 'tree'] },
+      { label: '잡화', cats: ['acc_head', 'acc_hand'] },
+      { label: '반려동물', cats: ['pet'] }
+    ];
+    function cardHtml(it) {
+      var mine = owned[it.id];
+      var src = it.asset_path ? './' + it.asset_path : null;
+      var h = '<article class="mh-card" data-item="' + esc(it.id) + '">' +
+        (src ? '<img class="mh-card__img" src="' + esc(src) + '" alt="">' : '<div class="mh-card__img mh-card__img--empty">🎁</div>') +
+        '<p class="mh-card__name">' + esc(it.name) + (it.is_limited ? ' <span class="mh-card__limited">한정</span>' : '') + '</p>' +
+        '<p class="mh-card__price">' + fmtP(it.price) + '</p>' +
+        '<div class="mh-card__actions">';
+      if (mine) {
+        var slot = EQUIP_SLOT_BY_CATEGORY[it.category];
+        if (slot) {
+          h += '<button type="button" class="mh-btn mh-btn--ghost" data-equip="' + esc(it.id) + '" data-slot="' + slot + '">' +
+            (mine.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
         } else {
-          html += '<button type="button" class="mh-btn" data-buy="' + esc(it.id) + '" data-cat="' + esc(it.category) + '">사기</button>';
+          h += '<span class="mh-card__owned">보유 중</span>';
         }
-        html += '</div></article>';
+      } else {
+        h += '<button type="button" class="mh-btn" data-buy="' + esc(it.id) + '" data-cat="' + esc(it.category) + '">사기</button>';
+      }
+      return h + '</div></article>';
+    }
+    function sectionHtml(title, list) {
+      if (!list.length) { return ''; }
+      return '<section class="mh-shop__cat"><h3 class="mh-shop__cat-title">' + esc(title) + '</h3><div class="mh-shop__grid">' +
+        list.map(cardHtml).join('') + '</div></section>';
+    }
+    var active = items.filter(function (it) { return it.active !== false; });
+    var html = '';
+    [{ title: '🎄 시즌 한정', limited: true }, { title: '🛍️ 상시 판매', limited: false }].forEach(function (grp) {
+      var gl = active.filter(function (it) { return !!it.is_limited === grp.limited; });
+      html += '<div class="mh-shop__group"><h2 class="mh-shop__group-title">' + grp.title + '</h2>';
+      if (!gl.length) {
+        html += '<p class="mh-empty">지금은 판매 중인 아이템이 없어요.</p></div>';
+        return;
+      }
+      html += sectionHtml('세트', gl.filter(function (it) { return it.category === 'set'; }));
+      var used = { set: true };
+      SINGLE_GROUPS.forEach(function (g) {
+        html += sectionHtml(g.label, gl.filter(function (it) { return g.cats.indexOf(it.category) >= 0; }));
+        g.cats.forEach(function (c) { used[c] = true; });
       });
-      html += '</div></section>';
+      /* 위 칸에 없는 새 카테고리가 생기면 숨기지 않고 맨 아래에 이름 그대로 보여줍니다 */
+      var rest = gl.filter(function (it) { return !used[it.category]; });
+      html += sectionHtml('기타', rest);
+      html += '</div>';
     });
-    wrap.innerHTML = html || '<p class="mh-empty">지금 판매 중인 아이템이 없어요.</p>';
+    wrap.innerHTML = html;
 
     $$('[data-buy]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { onBuy(b.getAttribute('data-buy'), b.getAttribute('data-cat')); });

@@ -6325,3 +6325,7 @@ body.is-locked { overflow: hidden; }
 .ds-pot-tbl tr.is-on td{background:rgba(74,222,128,.1)}
 .ds-pot-tbl em{font-style:normal;opacity:.7;font-size:11px}
 .ds-pot-bad{color:#ff8a8a}
+
+/* v77 상점 최상단 구분 */
+.mh-shop__group { margin-bottom: 24px; }
+.mh-shop__group-title { font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.14); }
