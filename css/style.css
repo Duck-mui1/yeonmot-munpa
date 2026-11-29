@@ -6356,7 +6356,7 @@ body.is-locked { overflow: hidden; }
 .pc__tablewrap { max-height: 320px; overflow: auto; margin-top: 6px; border-radius: 10px; }
 .pc__table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .pc__table th, .pc__table td { padding: 5px 6px; text-align: center; border-bottom: 1px solid rgba(127,217,198,.14); }
-.pc__table th { position: sticky; top: 0; background: rgba(6,32,31,.95); font-weight: 600; }
+.pc__table th { position: sticky; top: 0; background: #06201f; z-index: 1; font-weight: 600; }
 .pc__table td:nth-child(2) { text-align: left; }
 .pc__note { margin: 6px 0 0; font-size: 11px; opacity: .7; }
 .pc__unsure { font-size: 10px; opacity: .7; border: 1px dotted currentColor; border-radius: 6px; padding: 0 3px; }
