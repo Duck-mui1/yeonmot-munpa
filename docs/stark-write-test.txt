@@ -1,0 +1,1 @@
+Stark write-access check. Harmless test file; will be deleted right away. (혜민 허가 테스트)
