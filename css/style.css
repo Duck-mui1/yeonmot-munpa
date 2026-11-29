@@ -5701,7 +5701,7 @@ body.is-locked { overflow: hidden; }
 }
 .gd-sheet__note--guest { color: #b8ead9; }
 /* 🔄 문파 랭킹 머리 — 매주 월요일 0시 초기화 안내 (v94) */
-.gd-sheet__note--reset { margin: 2px 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px dashed rgba(240, 217, 165, .28); background: rgba(240, 217, 165, .07); font-size: 11px; line-height: 1.5; text-align: center; color: rgba(240, 225, 190, .92); }
+.gd-sheet__note--reset { margin: 8px 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px dashed rgba(240, 217, 165, .28); background: rgba(240, 217, 165, .07); font-size: 11px; line-height: 1.5; text-align: center; color: rgba(240, 225, 190, .92); }
 
 @media (min-width: 560px) {
   .guest { padding-top: 34px; }
