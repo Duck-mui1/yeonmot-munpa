@@ -17,6 +17,7 @@
     sub: 'room',           // room | shop | lottery
     shopTab: 'limited',    // limited | regular (v78)
     shopPage: 0,
+    shopCat: 'all',        // 상시 판매 2단 칩 (v86)
     catalog: {},           // item_id -> shop_items row
     room: null,            // view_room 결과
     comments: [],
@@ -189,6 +190,23 @@
     var active = items.filter(function (it) { return it.active !== false; });
     if (M.shopTab !== 'regular') { M.shopTab = 'limited'; }
     var tabItems = active.filter(function (it) { return !!it.is_limited === (M.shopTab === 'limited'); });
+    /* v86 — 상시 판매에만 2단 분류 칩(개수 배지). 시즌 한정은 칩 없이 전체 */
+    var CHIPS = [
+      { key: 'all', label: '전체', cats: null },
+      { key: 'set', label: '세트', cats: ['set'] },
+      { key: 'room', label: '방 배경', cats: ['room'] },
+      { key: 'avatar', label: '아바타', cats: ['avatar', 'costume'] },
+      { key: 'furniture', label: '가구', cats: ['furniture', 'tree'] },
+      { key: 'acc', label: '잡화', cats: ['acc_head', 'acc_hand'] },
+      { key: 'pet', label: '반려동물', cats: ['pet'] }
+    ];
+    function inChip(it, chip) { return !chip.cats || chip.cats.indexOf(it.category) >= 0; }
+    var regularItems = tabItems;
+    if (M.shopTab === 'regular') {
+      var curChip = CHIPS.filter(function (c) { return c.key === M.shopCat; })[0] || CHIPS[0];
+      M.shopCat = curChip.key;
+      tabItems = regularItems.filter(function (it) { return inChip(it, curChip); });
+    }
     var ordered = [];
     function pushGroup(label, list) { list.forEach(function (it) { ordered.push({ label: label, it: it }); }); }
     pushGroup('세트', tabItems.filter(function (it) { return it.category === 'set'; }));
@@ -205,6 +223,12 @@
     var html = '<div class="mh-shop__tabs" role="tablist">' +
       '<button type="button" class="mh-shop__tab' + (M.shopTab === 'limited' ? ' is-active' : '') + '" data-shoptab="limited" role="tab">🎄 시즌 한정 <small>' + nLim + '</small></button>' +
       '<button type="button" class="mh-shop__tab' + (M.shopTab === 'regular' ? ' is-active' : '') + '" data-shoptab="regular" role="tab">🛍️ 상시 판매 <small>' + (active.length - nLim) + '</small></button></div>';
+    if (M.shopTab === 'regular') {
+      html += '<div class="mh-shop__chips">' + CHIPS.map(function (c) {
+        var n = regularItems.filter(function (it) { return inChip(it, c); }).length;
+        return '<button type="button" class="mh-shop__chip' + (M.shopCat === c.key ? ' is-active' : '') + '" data-shopcat="' + c.key + '">' + c.label + ' <small>' + n + '</small></button>';
+      }).join('') + '</div>';
+    }
     if (!ordered.length) {
       html += '<p class="mh-empty">지금은 판매 중인 아이템이 없어요.</p>';
     } else {
@@ -223,7 +247,10 @@
     wrap.innerHTML = html;
 
     $$('[data-shoptab]', wrap).forEach(function (b) {
-      b.addEventListener('click', function () { M.shopTab = b.getAttribute('data-shoptab'); M.shopPage = 0; renderShop(); });
+      b.addEventListener('click', function () { M.shopTab = b.getAttribute('data-shoptab'); M.shopPage = 0; M.shopCat = 'all'; renderShop(); });
+    });
+    $$('[data-shopcat]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { M.shopCat = b.getAttribute('data-shopcat'); M.shopPage = 0; renderShop(); });
     });
     $$('[data-shoppage]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.shopPage = (M.shopPage || 0) + Number(b.getAttribute('data-shoppage')); renderShop(); });

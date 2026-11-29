@@ -6342,6 +6342,11 @@ body.is-locked { overflow: hidden; }
 .mh-shop__tab { flex: 1; padding: 10px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: inherit; font-size: 14px; cursor: pointer; }
 .mh-shop__tab small { opacity: .6; margin-left: 4px; }
 .mh-shop__tab.is-active { background: rgba(127,217,198,.16); border-color: rgba(127,217,198,.45); }
+.mh-shop__chips { display: flex; gap: 6px; overflow-x: auto; margin: -4px 0 12px; padding-bottom: 2px; scrollbar-width: none; }
+.mh-shop__chips::-webkit-scrollbar { display: none; }
+.mh-shop__chip { flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(127,217,198,.35); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.mh-shop__chip small { opacity: .65; margin-left: 2px; }
+.mh-shop__chip.is-active { background: rgba(127,217,198,.22); border-color: rgba(127,217,198,.6); }
 .mh-shop__pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 14px; }
 .mh-shop__pageno { font-size: 13px; opacity: .8; }
 
