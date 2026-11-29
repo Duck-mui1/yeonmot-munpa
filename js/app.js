@@ -1473,10 +1473,18 @@
     var f = function (x) { return (x.getUTCMonth() + 1) + '.' + x.getUTCDate(); };
     return f(a) + '(수)~' + f(b) + '(화) 주';
   }
-  function pcRunLabel(r) { return pcPeriod(r); } /* 원본(영상에 표시된) 기간만 표시. 수~화 주 귀속은 사용자 확인 전이라 화면에 쓰지 않음 */
+  /* v87 — 주 귀속을 사용자가 직접 확인한 기록만 수~화 주로 표시(2026-11-29 사용자 확인: 신기 쟁탈전·미혹의 정원 = 11.25~12.1 주).
+     요신·결계지 등 다른 기록은 귀속이 확정되지 않아 영상 원본 기간만 그대로 보여 줍니다. 원본 기간은 항상 함께 표시. */
+  var PC_WEEK_CONFIRMED = {
+    'singi|2026-11-21': '11.25(수)~12.1(화) 주',
+    'mihok|2026-11-22': '11.25(수)~12.1(화) 주'
+  };
+  function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
+  function pcRunLabel(r) { var w = pcWeekOf(r); return w ? w + ' (영상 ' + pcPeriod(r) + ')' : pcPeriod(r); }
 
   function pcSummary(def, r) {
-    var parts = [pcPeriod(r)];
+    var w = pcWeekOf(r);
+    var parts = [w ? w + ' · 영상 표기 ' + pcPeriod(r) : pcPeriod(r)];
     if (r.best_stage && r.best_score) { parts.push(r.best_stage + '단계 ' + fmtNum(r.best_score) + '점'); }
     if (r.clan_rank) { parts.push('문파 ' + r.clan_rank + '위'); }
     var who = '참여 ' + (r.total || 0) + '명';

@@ -6302,6 +6302,8 @@ body.is-locked { overflow: hidden; }
   border-radius: 6px; padding: 0 4px; margin-left: 2px;
 }
 .mh-card__price { font-size: 12px; margin: 0; opacity: .75; }
+.mh-card__was { opacity: .55; }
+.mh-card__now { color: #c0392b; }
 .mh-card__owned { font-size: 12px; opacity: .6; }
 .mh-card__actions { margin-top: auto; }
 

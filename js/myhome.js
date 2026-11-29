@@ -162,6 +162,19 @@
       { label: '잡화', cats: ['acc_head', 'acc_hand'] },
       { label: '반려동물', cats: ['pet'] }
     ];
+    /* v87 — 상시 상품 12월 20% 할인 표시(화면용). 서버 myhome_effective_price와 같은 규칙: 비한정, KST 2026-12-01~12-31, 내림. 결제 금액은 서버가 정함 */
+    var DISC_FROM = Date.UTC(2026, 10, 30, 15, 0, 0);  /* 2026-12-01 00:00 KST */
+    var DISC_TO = Date.UTC(2026, 11, 31, 15, 0, 0);    /* 2027-01-01 00:00 KST (미포함) */
+    function discounted(it) {
+      var now = Date.now();
+      if (it.is_limited || now < DISC_FROM || now >= DISC_TO) { return null; }
+      return Math.floor(it.price * 0.8);
+    }
+    function priceHtml(it) {
+      var d = discounted(it);
+      if (d === null) { return '<p class="mh-card__price">' + fmtP(it.price) + '</p>'; }
+      return '<p class="mh-card__price"><s class="mh-card__was">' + fmtP(it.price) + '</s> <b class="mh-card__now">' + fmtP(d) + '</b> <small>12월 20%</small></p>';
+    }
     function cardHtml(it, catLabel) {
       var mine = owned[it.id];
       var src = it.asset_path ? './' + it.asset_path : null;
@@ -169,7 +182,7 @@
         (catLabel ? '<span class="mh-card__cat">' + esc(catLabel) + '</span>' : '') +
         (src ? '<img class="mh-card__img" src="' + esc(src) + '" alt="">' : '<div class="mh-card__img mh-card__img--empty">🎁</div>') +
         '<p class="mh-card__name">' + esc(it.name) + (it.is_limited ? ' <span class="mh-card__limited">한정</span>' : '') + '</p>' +
-        '<p class="mh-card__price">' + fmtP(it.price) + '</p>' +
+        priceHtml(it) +
         '<div class="mh-card__actions">';
       if (mine) {
         var slot = EQUIP_SLOT_BY_CATEGORY[it.category];
