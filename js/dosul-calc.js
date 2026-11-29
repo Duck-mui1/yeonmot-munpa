@@ -95,9 +95,15 @@
   }
 
   /* 한 번에 맞히는 최대 대상 수 — 공개값이 없으면 1명으로 봅니다 */
-  function huntTargets(id) {
+  function huntTargets(id, step) {
     var v = HUNT.targets ? HUNT.targets[String(id)] : 0;
     var n = Math.round(Number(v) || 0);
+    /* 돌파 단계에 따라 대상 수가 바뀌는 도술 — from 단계 전에는 base 명 */
+    var sd = HUNT.targetsByStep ? HUNT.targetsByStep[String(id)] : null;
+    if (sd && step != null && Number(step) < (Number(sd.from) || 0)) {
+      var b = Math.round(Number(sd.base) || 0);
+      if (b > 0) { return b; }
+    }
     return n > 0 ? n : 1;
   }
 
@@ -557,7 +563,7 @@
         tr6: tr.t6on, tr6Pct: tr.d6, tr6Text: tr.t6, hasTrans: tr.has,
         tr6Extra: trExtra, tr6ExtraCond: tr.extraCond || 0, tr6Opts: tr.opts, sp: isSpecial(sk.id), grade: gradeOf(sk.id),
         /* 사냥 계산용 — 한 번에 맞히는 최대 대상 수 · 「적을수록 증가」 값 */
-        tgt: huntTargets(sk.id), focusD: tr.focusD || 0,
+        tgt: huntTargets(sk.id, tr.step), focusD: tr.focusD || 0,
         dbKey: db ? (db.k || '') : '', dbPct: db ? (Number(db.pct) || 0) : 0,
         dbTypes: (db && Array.isArray(db.types)) ? db.types.slice() : [],
         dbInflict: dbI ? (dbI.k || '') : '', dbInflictSec: dbI ? (Number(dbI.sec) || 0) : 0,
