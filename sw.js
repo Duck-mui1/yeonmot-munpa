@@ -15,7 +15,7 @@
    v68 (2026-11-28) — 회피 「모르면 빈칸」 정정 — 미입력이면 빗나감 계산 안 함(맞는 피해 그대로) · 2,408은 자리표시 · 명시한 0은 실제 값 · 옛 저장분에 임의 기본값 안 넣음
    v69 (2026-11-29) — 마이홈 뼈대 — 내 방(배경·배치 가구·착용 아바타) · 상점(구매·착용) · 주간 복권(구매·3등 선택 수령) · 일촌평
      · 가구 배치 편집 · 방 배경 지정은 서버 RPC 준비 후 이어서 */
-var CACHE_NAME = 'yeonmot-munpa-v90';
+var CACHE_NAME = 'yeonmot-munpa-v91';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -190,7 +190,16 @@ function cleanupStaleCaches() {
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(CORE_ASSETS);
+      /* 코드·화면 파일은 브라우저 HTTP 캐시(GitHub Pages max-age 600초)를 건너뛰고 새로 받습니다.
+         그렇지 않으면 배포 직전 10분 안에 접속한 기기가 새 캐시 이름에 옛 파일을 담아 버립니다(v90에서 확인).
+         이미지는 이름이 바뀌지 않는 한 그대로라 기본 캐시를 씁니다. */
+      return Promise.all(CORE_ASSETS.map(function (u) {
+        var isMedia = /\.(webp|png|jpe?g|gif|svg|ico|woff2?)(\?|$)/i.test(u);
+        return fetch(new Request(u, { cache: isMedia ? 'default' : 'reload' })).then(function (res) {
+          if (!res || !res.ok) { throw new Error('install fetch failed: ' + u); }
+          return cache.put(u, res);
+        });
+      }));
     }).then(function () {
       return self.skipWaiting();
     })

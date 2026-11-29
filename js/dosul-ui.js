@@ -2134,7 +2134,7 @@
         '<b>' + esc(x.name) + '</b>' +
         '<small>' + (isUlt ? 'R' : x.slot + '번') + ' · ' + esc(x.styleName) +
         ' · <em class="c-tgt">' + x.tgt + '명</em>' +
-        (x.falloff ? ' · 감소' : '') + (x.focus ? ' · 집중' : '') + '</small></span>' +
+        (x.falloff ? ' · 감소' + (x.id === 1070050 ? '(6~9인 곡선은 추정)' : '') : '') + (x.focus ? ' · 집중' : '') + '</small></span>' +
         '<span class="c-num">' + x.casts + '회</span>' +
         '<span class="c-num c-kill">' + x.kills + '</span>' +
         '<span class="c-pct">' + num(x.share, 1) + '%</span>' +
