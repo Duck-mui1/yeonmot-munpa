@@ -610,11 +610,13 @@
        용맹의 기운(1120060) — 시전이 끝난 순간부터 10초 버프
        · 기본 : 그 10초 동안 내가 주는 피해 ×1.15 (공격력 +15%)
          헌신 계열 **강화 레벨**에 따라 0강 +15% → 50강 +20% 로 오릅니다
+         단 6돌파(돌파 6 이상)이면 강화와 상관없이 +20% 고정 — 사용자 지정 계산 기준
+         (게임 화면으로 확인된 건 49강 +20%뿐, 0~5강 6돌파 20%는 실측 확정 아님)
        · 헌신 신식 「하트 3개 → 이로운 효과 +30%」가 켜져 있으면
          그 값에 ×1.3 (0강 0.195 · 50강 0.26)
        · 6돌파 [돌파 효과] 「자신과 아군이 주는 피해 +20%(10초)」는
          trans6 의 k:'aura' 옵션이라 같은 10초 구간에 ×1.20 으로 따로 곱합니다
-       두 배수는 곱이라 6돌파 + 하트면 0강 ×1.195 × 1.20 = ×1.434 입니다.
+       두 배수는 곱이라 6돌파 + 하트면 ×1.26 × 1.20 = ×1.512 입니다(6돌파는 공격력 +20% 고정).
        버프가 켜진 동안 시전한 **다른 모든 도술(궁극기 포함)과 평타**에 붙고,
        10초가 지나면 빠졌다가 다음 시전에 다시 켜집니다.
        --------------------------------------------------------- */
@@ -630,11 +632,12 @@
       var vLv = clamp(Math.round(Number(enh['sacrifice']) || 0), 0, vMaxLv);
       var vAtkBase = (VALOUR.atk != null ? VALOUR.atk : 0.15);
       var vAtkTop = (VALOUR.atk50 != null ? VALOUR.atk50 : 0.20);
-      /* 공격력 버프는 헌신 강화 레벨에 따라 0강 +15% → 50강 +20% (직선 보간) */
-      var vAtkRaw = vAtkBase + (vAtkTop - vAtkBase) * (vMaxLv > 0 ? vLv / vMaxLv : 0);
+      var vInfo = transInfo(VALOUR.id, transCfg[VALOUR.id], tr6Cfg);
+      /* 공격력 버프: 6돌파(돌파 6 이상)이면 강화와 상관없이 +20% 고정(사용자 지정 계산 기준,
+         게임 실측은 49강 +20%만 확인). 6돌파 미만은 기존대로 0강 +15% → 50강 +20% 직선 보간 */
+      var vAtkRaw = vInfo.t6on ? vAtkTop : vAtkBase + (vAtkTop - vAtkBase) * (vMaxLv > 0 ? vLv / vMaxLv : 0);
       var vHeart = (fx.heartBuff || 0) > 0;
       var vAtk = vAtkRaw * (1 + (fx.heartBuff || 0));
-      var vInfo = transInfo(VALOUR.id, transCfg[VALOUR.id], tr6Cfg);
       var vAura = (vInfo.aura || 0) / 100;
       valour = {
         id: VALOUR.id,
@@ -2061,7 +2064,7 @@
     var t = 0;
     var lastT = 0;
     var kills = 0;
-    /* 용맹의 기운 — 시전이 끝난 순간부터 10초간 내가 주는 피해(평타 포함) ×1.15~1.26.
+    /* 용맹의 기운 — 시전이 끝난 순간부터 10초간 내가 주는 피해(평타 포함) ×1.15~1.26(6돌파는 ×1.20~1.26).
        도술 피해는 레이드 계산기의 평균 배수(avgMul)에 이미 들어 있으므로
        자사 루프에서는 **평타**에만 버프 구간을 따라가며 곱합니다. */
     var vFrom = -Infinity;
