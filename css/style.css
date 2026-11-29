@@ -6387,3 +6387,105 @@ body.is-locked { overflow: hidden; }
 .notice-more { margin-top: 8px; }
 .pc__sel { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pc__sel select { min-width: 0; flex: 1; font-size: 12px; }
+
+/* ============================================================
+   🏅 명예의 전당 (v92)
+   ============================================================ */
+.hof-open {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 199, 140, .38);
+  background: rgba(240, 217, 165, .12);
+  color: #f7e4b6;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hof-open:hover { background: rgba(240, 217, 165, .2); color: #fff6e2; }
+@media (max-width: 360px) { .hof-open__text { display: none; } .hof-open { padding: 0; width: 34px; justify-content: center; } }
+
+.hof {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 6, 12, .9);
+  backdrop-filter: blur(6px);
+  padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px));
+}
+.hof[hidden] { display: none; }
+body.is-locked-hof { overflow: hidden; }
+.hof__panel {
+  width: min(440px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid rgba(233, 199, 140, .3);
+  background: linear-gradient(180deg, rgba(22, 30, 54, .98), rgba(12, 18, 34, .98));
+  padding: 10px 12px 14px;
+  color: #eadfc8;
+}
+.hof__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 8px; }
+.hof__title {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0;
+  font-family: var(--serif); font-size: 17px; letter-spacing: .03em; color: #f8eeda;
+}
+.hof__title em {
+  font-style: normal; font-family: var(--sans); font-size: 10.5px; letter-spacing: .04em;
+  color: rgba(230, 199, 146, .9); padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(233, 199, 140, .3);
+}
+.hof__mock { font-family: var(--sans); font-size: 10px; padding: 2px 6px; border-radius: 6px; background: #8a2a3a; color: #fff; }
+.hof__mark { font-size: 18px; line-height: 1; }
+.hof__close {
+  flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid rgba(233, 199, 140, .3); background: rgba(14, 22, 44, .72); color: rgba(240, 217, 165, .85);
+}
+.hof__body { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; }
+.hof__pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 7px; }
+.hof__chip {
+  padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 650;
+  border: 1px solid rgba(233, 199, 140, .26); background: rgba(16, 25, 47, .78); color: #e9dfc9;
+}
+.hof__chip.is-on { background: rgba(240, 217, 165, .2); border-color: rgba(233, 199, 140, .6); color: #fff1cc; }
+.hof__span { margin: 4px 2px 2px; font-size: 11.5px; color: rgba(226, 205, 170, .9); }
+.hof__basis {
+  margin: 4px 0 8px; padding: 7px 10px; border-radius: 10px; font-size: 11.5px; line-height: 1.55;
+  background: rgba(240, 217, 165, .1); border: 1px dashed rgba(233, 199, 140, .35); color: #f0dfb8;
+}
+.hof__empty { padding: 22px 10px; text-align: center; font-size: 13px; line-height: 1.7; color: rgba(226, 214, 190, .85); }
+.hof__retry { margin-top: 8px; padding: 7px 14px; border-radius: 10px; border: 1px solid rgba(233, 199, 140, .4); background: rgba(240, 217, 165, .14); color: #f7e4b6; }
+.hof__list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 7px; }
+.hof-row {
+  display: grid; grid-template-columns: 34px 30px 1fr auto; align-items: center; gap: 9px;
+  padding: 9px 11px; border-radius: 13px; border: 1px solid rgba(233, 199, 140, .16); background: rgba(16, 25, 47, .7);
+}
+.hof-row--m1 { border-color: rgba(246, 205, 98, .7); background: linear-gradient(90deg, rgba(246, 205, 98, .2), rgba(16, 25, 47, .7)); }
+.hof-row--m2 { border-color: rgba(205, 214, 224, .65); background: linear-gradient(90deg, rgba(205, 214, 224, .17), rgba(16, 25, 47, .7)); }
+.hof-row--m3 { border-color: rgba(201, 134, 82, .7); background: linear-gradient(90deg, rgba(201, 134, 82, .2), rgba(16, 25, 47, .7)); }
+.hof-row__rank { text-align: center; font-size: 15px; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+.hof-row__medal {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  font-size: 14px; font-weight: 900; color: #3a2a08; border: 2px solid rgba(255, 255, 255, .45);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 1px 2px rgba(255, 255, 255, .5);
+}
+.hof-row__medal--gold { background: radial-gradient(circle at 35% 30%, #fff0a8, #e6b422 70%); }
+.hof-row__medal--silver { background: radial-gradient(circle at 35% 30%, #ffffff, #b8c2cc 70%); color: #2c3540; }
+.hof-row__medal--bronze { background: radial-gradient(circle at 35% 30%, #f6c79a, #b8733a 70%); color: #3b1d08; }
+.hof__mark svg { display: block; color: #f0d9a5; }
+.hof-row__avatar { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex: none; border: 1px solid rgba(233, 199, 140, .3); }
+.hof-row__avatar.avatar--art { display: block; background: #08282a; }
+.hof-row__avatar .avatar-art, .hof-row__avatar .avatar__img { width: 100%; height: 100%; border-radius: inherit; }
+.hof-row__avatar--letter { display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #f6ecd8; background: rgba(233, 199, 140, .25); }
+.hof-row__who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hof-row__who b { font-size: 13.5px; color: #fff4dc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-row__who em { font-style: normal; font-size: 10.5px; color: rgba(226, 205, 170, .78); }
+.hof-row__score { font-size: 14px; font-weight: 800; color: #f7e4b6; font-variant-numeric: tabular-nums; white-space: nowrap; }
