@@ -2728,7 +2728,7 @@
           avgTargets: en.casts ? round(en.targets / en.casts, 2) : 0,
           share: totalDamage > 0 ? round((en.damage / totalDamage) * 100, 1) : 0,
           cd: round(en.cd, 2), cast: round(en.cast + (en.chain ? en.chain.castLen : 0), 2),
-          falloff: (HUNT.falloff && HUNT.falloff[String(en.id)]) ? (HUNT.falloff[String(en.id)].label || '') : '',
+          falloff: (HUNT.falloff && HUNT.falloff[String(en.id)] && en.tgt >= (Number(HUNT.falloff[String(en.id)].from) || 0)) ? (HUNT.falloff[String(en.id)].label || '') : '',
           focus: en.focusD ? (HUNT.focus && HUNT.focus[String(en.id)] ? (HUNT.focus[String(en.id)].label || '') : '') : ''
         });
       }
