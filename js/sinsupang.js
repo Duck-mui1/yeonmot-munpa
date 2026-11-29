@@ -1704,7 +1704,7 @@
 
     if (guestRank()) { return html + guestRankingBody(); }
     if (opts.live) {
-      html += '<p class="gd-sheet__note gd-sheet__note--reset">🔄 <b>매주 월요일 0시</b>에 초기화돼요 · 지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</p>';
+      html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span><span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span></p>';
     }
 
     if (!opts.live) {
