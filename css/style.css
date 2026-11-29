@@ -4733,6 +4733,7 @@ body.is-locked { overflow: hidden; }
 }
 .ds-tbl__row .c-chain b { font-weight: 800; }
 .ds-tbl__row .c-sin { color: #9fd8ff; }
+.ds-tbl__row .c-note { color: #ffd98a; font-size: 0.82em; display: block; }
 .ds-check--chain {
   flex-direction: row !important;
   align-items: center;
