@@ -1480,14 +1480,13 @@
       (def.split ? '<th>참여 방식</th>' : '') + '<th>' + def.valueLabel + '</th></tr></thead><tbody>';
     list.forEach(function (x) {
       html += '<tr><td>' + x.rank + '</td><td>' + esc(x.name) +
-        (x.unsure ? ' <span class="pc__unsure" title="영상에서 철자를 확실히 읽지 못했어요">?</span>' : '') + '</td>' +
+        '</td>' +
         (def.split ? '<td>' + (x.type === 'direct' ? '직접' : x.type === 'split' ? '분신' : '–') + '</td>' : '') +
         '<td>' + fmtVal(x) + '</td></tr>';
     });
     html += '</tbody></table></div>';
     var missing = (run.total || 0) - rows.length;
     if (missing > 0) { html += '<p class="pc__note">참여 ' + run.total + '명 중 ' + rows.length + '명만 기록돼 있어요.</p>'; }
-    if (rows.some(function (x) { return x.unsure; })) { html += '<p class="pc__note">? 표시는 영상에서 철자를 확실히 읽지 못한 이름이에요.</p>'; }
     if (def.key === 'yosin' || def.key === 'gyegye') { html += '<p class="pc__note">최고 기록을 달성한 회차의 참여자만 표시돼요.</p>'; }
     return html;
   }
