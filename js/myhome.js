@@ -49,6 +49,8 @@
   /* 첫 입장 튜토리얼 (myhome-07): 낡은 방 위의 쓰레기 5개를 모두 눌러 치우면 완료를 한 번 저장하고 꾸미기가 열려요.
      쓰레기는 화면에서만 그리는 장식이에요(서버에는 완료 여부 1칸만 저장). 위치는 방 크기 대비 %. */
   var STARTER_BG = window.YM_MYHOME_STARTER_BG || './assets/img/myhome-starter.webp';
+  // 튜토리얼이 끝난 뒤 기본 방: 그림 속 도깨비 캐릭터를 뺀 빈 방(배치한 아바타와 겹쳐 보이지 않게)
+  var EMPTY_BG = window.YM_MYHOME_EMPTY_BG || './assets/img/myhome-starter-empty.webp';
   var TRASH = [
     { id: 't1', icon: '🥫', x: 22, y: 64 },
     { id: 't2', icon: '🧦', x: 64, y: 72 },
@@ -77,7 +79,7 @@
   function stageHtml(data, tut, card) {
     var bgId = data.room && data.room.bg_item_id;
     var bgSrc = bgId ? assetOf(bgId) : null;
-    if (!bgSrc) { bgSrc = STARTER_BG; }
+    if (!bgSrc) { bgSrc = tut ? STARTER_BG : EMPTY_BG; }
     var placed = (data.items || []).filter(function (i) { return i.placed; });
     var worn = {};
     var wornScale = {};
