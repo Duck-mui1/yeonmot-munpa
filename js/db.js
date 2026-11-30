@@ -830,6 +830,10 @@
 
     /* --- 마이홈 (supabase/migration-myhome-01~05.sql) --- */
     myhome: {
+      // 본인 포인트 잔액 + 최근 내역(읽기 전용 RPC). 서버가 로그인 토큰으로 본인만 돌려줘요
+      myPoints: function (limit) {
+        return withToken(function (t) { return rpc('myhome_my_points', { p_token: t, p_limit: limit || 5 }); });
+      },
       // 상점 카탈로그: 공개 테이블(shop_items)이라 로그인 없이 읽을 수 있어요
       shopItems: function () {
         return select('shop_items', 'select=*&order=price.asc');
