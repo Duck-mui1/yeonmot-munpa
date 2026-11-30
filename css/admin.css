@@ -22,3 +22,13 @@
 .adm__keys--sm{margin-top:6px}.adm__confirm{margin-top:10px;border:1px solid #c9a24a;border-radius:8px;padding:10px;background:#14352f}
 .adm__row{display:flex;gap:8px}.adm__btn--ghost{background:transparent;color:#a9c4bb}
 .adm th,.adm td{word-break:keep-all}.adm th{font-size:11px}
+.adm__pend{margin-top:8px;border:1px solid #2c4a42;border-radius:8px;padding:6px 8px;background:#0a1d1a}
+.adm__pend summary{cursor:pointer;color:#e7c46a;font-size:13px}.adm__pend summary span{color:#a9c4bb;font-size:11px}
+.adm__pendttl{margin:8px 0 3px;font-size:12px;color:#6fd3b4}
+.adm__pt{width:100%;border-collapse:collapse;font-size:12px}.adm__pt td{width:50%;border:1px solid #2c4a42;padding:4px 6px;text-align:left}.adm__pt i{display:block;font-style:normal;color:#8aa89e;font-size:10px}
+.adm__pend{overflow:hidden}.adm__pt{table-layout:fixed}.adm__pt td{word-break:break-all}
+.adm__pt th{font-size:11px;color:#e7c46a;padding:4px 2px}.adm__pt th small{color:#8aa89e;font-weight:normal}.adm__pt td{width:auto;text-align:left;font-size:11px;padding:3px 4px}
+.adm__tabs{display:flex;gap:4px;margin:4px 0 8px}.adm__tab{flex:1;background:#0a1d1a;color:#a9c4bb;border:1px solid #2c4a42;border-radius:8px;padding:6px 2px;font-size:11px;line-height:1.3}.adm__tab small{display:block;font-size:10px;color:#8aa89e}.adm__tab.is-on{border-color:#c9a24a;color:#f2d27a;background:#14463d}
+.adm__roster{border:1px solid #2c4a42;border-radius:8px;max-height:340px;overflow:auto}.adm__rrow{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #1d3a33;font-size:13px}.adm__rrow:last-child{border-bottom:0}.adm__rrow.is-off{color:#6f8a81}
+.adm__plist{margin-top:6px}.adm__plist div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1d3a33;font-size:12px}.adm__plist i{font-style:normal;color:#8aa89e;font-size:10px}
+.adm__roster{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;max-height:none;overflow:visible}.adm__rrow{border-right:1px solid #1d3a33;gap:6px}.adm__rrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
