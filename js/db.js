@@ -557,6 +557,16 @@
         });
       });
     },
+    /* --- 운영진 전용 관리 (초안, 서버 함수 적용 전엔 PGRST202) --- */
+    adminOverview: function (from, to) {
+      return withToken(function (t) { return rpc('admin_attendance_overview', { p_token: t, p_from: from, p_to: to }); });
+    },
+    adminGrantPoints: function (member, amount, note, requestId) {
+      return withToken(function (t) { return rpc('admin_grant_points', { p_token: t, p_member: member, p_amount: amount, p_note: note, p_request: requestId }); });
+    },
+    adminListPointGrants: function (limit) {
+      return withToken(function (t) { return rpc('admin_list_point_grants', { p_token: t, p_limit: limit || 20 }); });
+    },
     /* --- 문파컨텐츠 참여 기록 (v80) — 문파원만. 마이그레이션(supabase/migration-content-records.sql) 전엔 PGRST202 --- */
     listContentRuns: function () {
       return withToken(function (t) { return rpc('list_content_runs', { p_token: t }); });

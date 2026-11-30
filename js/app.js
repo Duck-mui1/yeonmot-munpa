@@ -1270,6 +1270,22 @@
     });
   }
 
+  /* 운영진 전용 관리 화면 (js/admin.js). 서버가 admin/officer만 통과시키고, 화면은 그 위에 한 번 더 막아요. */
+  function renderAdminPage() {
+    var root = $('#admin-body');
+    if (!root) { return; }
+    if (!(isLive() && (myRole() === 'admin' || myRole() === 'officer')) || !window.AdminPage) {
+      root.innerHTML = '<p class="section__note">운영진만 볼 수 있는 화면이에요.</p>';
+      return;
+    }
+    window.AdminPage.render(root, {
+      overview: function (from, to) { return DB.adminOverview(from, to); },
+      grant: function (m, amt, note, req) { return DB.adminGrantPoints(m, amt, note, req); },
+      grants: function (n) { return DB.adminListPointGrants(n); },
+      newId: function () { return (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : null; }
+    });
+  }
+
   function switchTab(tab, silent) {
     if (tab === 'chat') { tab = 'contents'; } /* v81: 문파채팅 탭은 컨텐츠 탭으로 대체 (채팅 기록은 그대로 보존) */
     S.tab = tab;
@@ -1293,6 +1309,7 @@
     }
     if (tab === 'dosul') { renderDosul(); }
     if (tab === 'myhome') { renderMyhome(); }
+    if (tab === 'admin') { renderAdminPage(); }
     if (!silent) {
       if (tab === 'home') { renderHome(); }
       if (tab === 'contents') { renderHome(); }
@@ -1475,9 +1492,17 @@
   }
   /* v87 — 주 귀속을 사용자가 직접 확인한 기록만 수~화 주로 표시(2026-11-29 사용자 확인: 신기 쟁탈전·미혹의 정원 = 11.25~12.1 주).
      요신·결계지 등 다른 기록은 귀속이 확정되지 않아 영상 원본 기간만 그대로 보여 줍니다. 원본 기간은 항상 함께 표시. */
+  /* 주차 번호: 시작일(수) 기준 (사용자 15:36 확정, 시작일의 일자 1~7일=1주차). 요신·결계지 11.18 기록 = 11.18(수) 주 (사용자 15:38 확인). */
+  function pcWeekLabel(startIso) {
+    var p = startIso.split('-'), a = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), b = new Date(a.getTime() + 6 * 86400000);
+    var f = function (x) { return (x.getUTCMonth() + 1) + '.' + x.getUTCDate(); };
+    return (a.getUTCMonth() + 1) + '월 ' + Math.ceil(a.getUTCDate() / 7) + '주차 · ' + f(a) + '(수)~' + f(b) + '(화)';
+  }
   var PC_WEEK_CONFIRMED = {
-    'singi|2026-11-21': '11.25(수)~12.1(화) 주',
-    'mihok|2026-11-22': '11.25(수)~12.1(화) 주'
+    'singi|2026-11-21': pcWeekLabel('2026-11-25'),
+    'mihok|2026-11-22': pcWeekLabel('2026-11-25'),
+    'yosin|2026-11-18': pcWeekLabel('2026-11-18'),
+    'gyegye|2026-11-18': pcWeekLabel('2026-11-18')
   };
   function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
   function pcRunLabel(r) { var w = pcWeekOf(r); return w ? w + ' (영상 ' + pcPeriod(r) + ')' : pcPeriod(r); }
@@ -4260,6 +4285,12 @@
       '<p class="section__note" id="avatar-note">사진은 가운데를 정사각형으로 잘라 128×128 · 10~25KB 로 줄여서 올라가요.</p>' +
       '</div>';
 
+    if (isLive() && (myRole() === 'admin' || myRole() === 'officer')) {
+      html += '<div class="menu-card"><h3 class="menu-card__title">운영진</h3>' +
+        '<button type="button" class="row row--action" id="staff-page-row"><span class="row__icon" aria-hidden="true">🛡️</span>' +
+        '<span class="row__text"><span class="row__label">운영진 전용 관리</span>' +
+        '<span class="row__desc">컨텐츠 참여 현황 · 포인트 수동 지급</span></span></button></div>';
+    }
     if (admin) {
       html += '<div class="menu-card">' +
         '<h3 class="menu-card__title">문주 도구</h3>' +
@@ -4324,6 +4355,8 @@
 
     $('#me-body').innerHTML = html;
 
+    var staffRow = $('#staff-page-row');
+    if (staffRow) { staffRow.addEventListener('click', function () { switchTab('admin'); }); }
     var inviteRow = $('#admin-invite-row');
     if (inviteRow) { inviteRow.addEventListener('click', openInviteModal); }
 
