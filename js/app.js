@@ -1474,7 +1474,7 @@
     { key: 'singi',  title: '신기 쟁탈전', icon: '⚔️', split: false, valueLabel: '기여 점수' },
     { key: 'mihok',  title: '미혹의 정원', icon: '🌿', split: false, valueLabel: '기여 점수' }
   ];
-  var PC = { status: 'idle', runs: [], open: null, runId: {}, filter: {}, detail: {}, detailErr: {} };
+  var PC = { status: 'idle', runs: [], open: null, week: '', runId: {}, filter: {}, detail: {}, detailErr: {} };
 
   function pcRunsOf(key) { return PC.runs.filter(function (r) { return r.key === key; }); }
   function pcMd(d) { var p = String(d || '').split('-'); return p.length === 3 ? Number(p[1]) + '.' + Number(p[2]) : ''; }
@@ -1505,6 +1505,47 @@
     'gyegye|2026-11-18': pcWeekLabel('2026-11-18')
   };
   function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
+  /* 컨텐츠 탭 — 월 탭 + 주차 탭 (사용자 16:25 요청). 주차는 시작일(수) 기준: 12.2(수)~ = 12월 1주차.
+     주 귀속은 위 확정 표를 우선하고, 확정 안 된 기록은 영상 시작일이 속한 수~화 주로 둡니다. */
+  var PC_WEEK_START = { 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25', 'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18' };
+  function pcIsoWed(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    if (!m) { return ''; }
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return new Date(d.getTime() - ((d.getUTCDay() - 3 + 7) % 7) * 86400000).toISOString().slice(0, 10);
+  }
+  function pcWeekStartOf(r) { return PC_WEEK_START[String(r.key) + '|' + String(r.period_start)] || pcIsoWed(r.period_start); }
+  function pcWeekNo(startIso) { return Math.ceil(Number(startIso.slice(8, 10)) / 7); }
+  function pcWeekList() {
+    var seen = {}, out = [];
+    PC.runs.forEach(function (r) { var w = pcWeekStartOf(r); if (w && !seen[w]) { seen[w] = 1; out.push(w); } });
+    var t = pcIsoWed(new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
+    if (t && !seen[t]) { out.push(t); }
+    return out.sort();
+  }
+  function pcSelWeek() {
+    var ws = pcWeekList();
+    if (PC.week && ws.indexOf(PC.week) >= 0) { return PC.week; }
+    var withRec = ws.filter(function (w) { return PC.runs.some(function (r) { return pcWeekStartOf(r) === w; }); });
+    return withRec.length ? withRec[withRec.length - 1] : (ws[ws.length - 1] || '');
+  }
+  function pcRunFor(key) {
+    var w = pcSelWeek();
+    return pcRunsOf(key).filter(function (r) { return pcWeekStartOf(r) === w; })[0] || null;
+  }
+  function pcTabsHtml() {
+    var ws = pcWeekList(); if (!ws.length) { return ''; }
+    var sel = pcSelWeek(), selM = sel.slice(5, 7), months = [];
+    ws.forEach(function (w) { var m = w.slice(5, 7); if (months.indexOf(m) < 0) { months.push(m); } });
+    var f = function (iso) { return Number(iso.slice(5, 7)) + '.' + Number(iso.slice(8, 10)); };
+    var html = '<div class="pc__mtabs" role="tablist" aria-label="월">' + months.map(function (m) {
+      return '<button type="button" class="pc__mtab' + (m === selM ? ' is-on' : '') + '" role="tab" aria-selected="' + (m === selM ? 'true' : 'false') + '" data-pc-month="' + m + '">' + Number(m) + '월</button>';
+    }).join('') + '</div><div class="pc__wtabs" role="tablist" aria-label="주차">' + ws.filter(function (w) { return w.slice(5, 7) === selM; }).map(function (w) {
+      var e = new Date(Date.UTC(+w.slice(0, 4), +w.slice(5, 7) - 1, +w.slice(8, 10)) + 6 * 86400000).toISOString().slice(0, 10);
+      return '<button type="button" class="pc__wtab' + (w === sel ? ' is-on' : '') + '" role="tab" aria-selected="' + (w === sel ? 'true' : 'false') + '" data-pc-week="' + w + '">' + pcWeekNo(w) + '주차<small>' + f(w) + '~' + f(e) + '</small></button>';
+    }).join('') + '</div>';
+    return html;
+  }
   function pcRunLabel(r) { var w = pcWeekOf(r); return w ? w + ' (영상 ' + pcPeriod(r) + ')' : pcPeriod(r); }
 
   function pcSummary(def, r) {
@@ -1559,24 +1600,20 @@
     html += '<div class="pc">';
     PINNED.forEach(function (def) {
       var runs = pcRunsOf(def.key);
-      var runId = PC.runId[def.key] || (runs[0] && runs[0].id);
-      var run = runs.filter(function (r) { return r.id === runId; })[0] || runs[0];
+      var run = pcRunFor(def.key);
       var isOpen = PC.open === def.key;
       html += '<article class="pc__card' + (isOpen ? ' is-open' : '') + '" data-pc-card="' + def.key + '">' +
         '<div class="pc__head"><span class="pc__icon" aria-hidden="true">' + def.icon + '</span>' +
         '<div class="pc__title">' + esc(def.title) + '</div></div>' +
-        '<div class="pc__sum">' + (run ? esc(pcSummary(def, run)) : esc(msg || '아직 올라온 기록이 없어요.')) + '</div>';
-      if (run) {
+        '<div class="pc__sum">' + (run ? esc(pcSummary(def, run)) : esc(msg || (runs.length ? '이 주에는 기록이 아직 없어요.' : '아직 올라온 기록이 없어요.'))) + '</div>';
+      if (run || (runs.length && PC.status === 'ok')) {
         html += '<button type="button" class="tool tool--edit pc__open" data-pc-open="' + def.key + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
           (isOpen ? '참여자 접기' : '참여자 보기') + '</button>';
         if (isOpen) {
-          if (runs.length > 1) {
-            html += '<label class="pc__sel">회차 <select data-pc-run="' + def.key + '">' + runs.map(function (r) {
-              return '<option value="' + esc(r.id) + '"' + (r.id === run.id ? ' selected' : '') + '>' + esc(pcRunLabel(r)) + '</option>';
-            }).join('') + '</select></label>';
-          }
-          var rows = PC.detail[run.id];
-          if (rows) { html += pcTable(def, run, rows); }
+          html += pcTabsHtml();
+          var rows = run && PC.detail[run.id];
+          if (!run) { html += '<p class="pc__note">이 주에는 기록이 아직 없어요.</p>'; }
+          else if (rows) { html += pcTable(def, run, rows); }
           else if (PC.detailErr[run.id]) { html += '<p class="pc__note">참여자를 불러오지 못했어요. 다시 눌러 주세요.</p>'; }
           else { html += '<p class="pc__note">불러오는 중이에요…</p>'; }
         }
@@ -1626,9 +1663,8 @@
         var key = btn.getAttribute('data-pc-open');
         PC.open = PC.open === key ? null : key;
         if (PC.open) {
-          var runs = pcRunsOf(key);
-          var id = PC.runId[key] || (runs[0] && runs[0].id);
-          pcLoadDetail(id);
+          var rr = pcRunFor(key);
+          pcLoadDetail(rr && rr.id);
         }
         pcRerender();
       });
@@ -1639,11 +1675,19 @@
         pcRerender();
       });
     });
-    $$('[data-pc-run]', root).forEach(function (sel) {
-      sel.addEventListener('change', function () {
-        var key = sel.getAttribute('data-pc-run');
-        PC.runId[key] = sel.value;
-        pcLoadDetail(sel.value);
+    $$('[data-pc-week]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        PC.week = btn.getAttribute('data-pc-week');
+        if (PC.open) { var rr = pcRunFor(PC.open); pcLoadDetail(rr && rr.id); }
+        pcRerender();
+      });
+    });
+    $$('[data-pc-month]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var m = btn.getAttribute('data-pc-month');
+        var ws = pcWeekList().filter(function (w) { return w.slice(5, 7) === m; });
+        PC.week = ws[ws.length - 1] || PC.week;
+        if (PC.open) { var rr = pcRunFor(PC.open); pcLoadDetail(rr && rr.id); }
         pcRerender();
       });
     });
