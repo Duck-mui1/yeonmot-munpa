@@ -4325,43 +4325,21 @@
       '<p class="screen__sub">' + (guest ? '체험 모드로 둘러보고 있어요' : '닉네임과 문파 생활을 이곳에서 확인해요') + '</p>' +
       '</header>';
 
-    html += '<section class="profile">' +
-      '<div class="profile__top">' +
-      avatarSpan('profile__avatar', name, myAvatarValue()) +
-      '<div><div class="profile__name"><strong>' + esc(name) + '</strong>' +
-      '<span class="role ' + roleClass + '">' + esc(roleLabel) + '</span></div>' +
-      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="sep">·</span><span>' + esc(sinceText) + '부터</span></p>' +
-      '</div></div>' +
-      '<div class="profile__level">' +
-      '<div class="profile__level-head"><span>오늘의 물결 <b>' + (wave.today_done ? '남겼어요' : '아직이에요') + '</b></span>' +
-      '<span>' + (wave.streak ? wave.streak + '일 연속 · ' : '') + '모두 ' + fmtNum(wave.total) + '번</span></div>' +
-      '<div class="progress"><div class="progress__bar" style="width:' + Math.min(100, Math.max(4, (wave.total || 0) * 4)) + '%"></div></div>' +
-      '<p class="profile__hint">연못 등급 Lv.' + (level || '–') + '</p>' +
-      '</div></section>';
-
-    if (canSeePoints()) {
-      html += '<section class="menu-card points-card" id="points-card"><h3 class="menu-card__title">내 포인트</h3>' +
-        '<p class="points-card__bal"><b data-points>–</b></p>' +
-        '<ul class="points-card__list" data-points-list></ul></section>';
-    }
-
     /* 프로필 그림 — 연못 일러스트 9종 · 내 사진 · 기본 글자 */
     var currentAvatar = myAvatarValue();
     var presetNow = presetName(currentAvatar);
     var photoNow = isImageAvatar(currentAvatar);
 
-    html += '<div class="menu-card avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +
-      '<h3 class="menu-card__title">프로필 그림</h3>' +
-      '<div class="avatar-card__head">' +
-      avatarSpan('avatar-card__preview', name, currentAvatar) +
-      '<div class="avatar-card__text">' +
-      '<p class="avatar-card__now" id="avatar-now">' +
-      (presetNow ? '연못 그림 · ' + esc(ART.avatarLabel[presetNow] || presetNow)
-        : photoNow ? '내 사진' : '기본 글자') + '</p>' +
-      '<p class="avatar-card__hint">' +
-      (guest ? '체험 모드에서는 이 기기에만 저장돼요.' : '고르면 문파원 모두에게 이 그림이 보여요.') +
-      '</p></div>' +
+    html += '<section class="profile">' +
+      '<div class="profile__top">' +
+      avatarSpan('profile__avatar', name, myAvatarValue()) +
+      '<div><div class="profile__name"><strong>' + esc(name) + '</strong>' +
+      '<span class="role ' + roleClass + '">' + esc(roleLabel) + '</span></div>' +
+      '<p class="profile__now" id="avatar-now">' + (presetNow ? '연못 그림 · ' + esc(ART.avatarLabel[presetNow] || presetNow) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
+      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="sep">·</span><span>' + esc(sinceText) + '부터</span></p>' +
+      '</div>' +
       '<button type="button" class="btn btn--ghost btn--small avatar-card__edit" id="avatar-edit" aria-expanded="' + (AVATAR_OPEN ? 'true' : 'false') + '" aria-controls="avatar-body">' + (AVATAR_OPEN ? '접기' : '프로필 수정') + '</button></div>' +
+      '<div class="avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +
       '<div class="avatar-card__body" id="avatar-body"' + (AVATAR_OPEN ? '' : ' hidden') + '>' +
       '<div class="avatar-presets" role="group" aria-label="연못 그림 고르기">' +
       ART.avatarKinds.map(function (kind) {
@@ -4377,7 +4355,22 @@
       '<input type="file" id="avatar-file" accept="image/*" hidden aria-label="프로필 사진 고르기">' +
       '</div>' +
       '<p class="section__note" id="avatar-note">사진은 가운데를 정사각형으로 잘라 128×128 · 10~25KB 로 줄여서 올라가요.</p>' +
-      '</div></div>';
+      '</div>' +
+      '</div>' +
+      '<div class="profile__level">' +
+      '<div class="profile__level-head"><span>오늘의 물결 <b>' + (wave.today_done ? '남겼어요' : '아직이에요') + '</b></span>' +
+      '<span>' + (wave.streak ? wave.streak + '일 연속 · ' : '') + '모두 ' + fmtNum(wave.total) + '번</span></div>' +
+      '<div class="progress"><div class="progress__bar" style="width:' + Math.min(100, Math.max(4, (wave.total || 0) * 4)) + '%"></div></div>' +
+      '<p class="profile__hint">연못 등급 Lv.' + (level || '–') + '</p>' +
+      '</div></section>';
+
+    if (canSeePoints()) {
+      html += '<section class="menu-card points-card" id="points-card"><h3 class="menu-card__title">내 포인트</h3>' +
+        '<p class="points-card__bal"><b data-points>–</b></p>' +
+        '<ul class="points-card__list" data-points-list></ul></section>';
+    }
+
+
 
     if (isLive() && (myRole() === 'admin' || myRole() === 'officer')) {
       html += '<div class="menu-card"><h3 class="menu-card__title">운영진</h3>' +
