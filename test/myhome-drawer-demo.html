@@ -58,6 +58,11 @@
     { item_id: 'furn_tree_mini', placed: false }
   ];
   var room = { bg_item_id: 'bg_09_spring_pond', is_public: true };
+  /* ?tut=1 : 07 튜토리얼 시연 — 기본 낡은 방(배경 없음) + tutorial_done=false, 아바타는 미착용 */
+  var TUT = /[?&]tut=1/.test(location.search);
+  if (TUT) { room = { bg_item_id: null, is_public: true, tutorial_done: false }; owned.forEach(function (r) { r.equipped_slot = null; r.placed = false; }); }
+  var failOnce = /[?&]fail=1/.test(location.search);
+  window.YM_MYHOME_STARTER_BG = '../assets/img/myhome-starter.webp';
   function row(id) { return owned.filter(function (r) { return r.item_id === id; })[0]; }
   function ok(v) { return Promise.resolve(v || { ok: true }); }
   window.YM_DB = {
@@ -80,7 +85,11 @@
       placeItem: function (id, x, y, z, scale) { var r = row(id); r.placed = true; r.x = x; r.y = y; r.z = z; r.scale = scale; return ok(); },
       moveItem: function (id, x, y) { var r = row(id); r.x = x; r.y = y; return ok(); },
       setItemScale: function (id, s) { row(id).scale = s; return ok(); },
-      unplaceItem: function (id) { row(id).placed = false; return ok(); }
+      unplaceItem: function (id) { row(id).placed = false; return ok(); },
+      completeTutorial: function () {
+        if (failOnce) { failOnce = false; return Promise.reject(new Error('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.')); }
+        room.tutorial_done = true; return ok({ ok: true, tutorial_done: true });
+      }
     }
   };
   function toast(m) {
@@ -108,6 +117,15 @@
     var shot = (location.search.match(/shot=(\d)/) || [])[1];
     if (!shot) { return; }
     function click(sel, root) { var el = (root || document).querySelector(sel); if (el) { el.click(); } }
+    if (TUT) {
+      /* 튜토리얼: shot=1 시작 / 2 쓰레기 3개 치움 / 3 전부 치움(꾸미기 열림) / 4 저장 실패(fail=1) 후 재시도 버튼 */
+      setTimeout(function () {
+        var n = shot === '2' ? 3 : (shot === '3' || shot === '4') ? 5 : 0;
+        for (var k = 0; k < n; k++) { click('[data-trash]'); }
+        if (shot === '5') { for (var j = 0; j < 5; j++) { click('[data-trash]'); } setTimeout(function () { click('#mh-tut-retry'); }, 400); }
+      }, 400);
+      return;
+    }
     setTimeout(function () {
       if (shot === '1') { return; }
       click('#mh-drawer-toggle');

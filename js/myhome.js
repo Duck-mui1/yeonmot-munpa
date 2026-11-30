@@ -45,6 +45,17 @@
     { key: 'acc', label: '잡화', cats: ['acc_head', 'acc_hand'] }
   ];
   var SCALE_CLASS = { '작게': 's', '보통': 'm', '크게': 'l' };
+
+  /* 첫 입장 튜토리얼 (myhome-07): 낡은 방 위의 쓰레기 5개를 모두 눌러 치우면 완료를 한 번 저장하고 꾸미기가 열려요.
+     쓰레기는 화면에서만 그리는 장식이에요(서버에는 완료 여부 1칸만 저장). 위치는 방 크기 대비 %. */
+  var STARTER_BG = window.YM_MYHOME_STARTER_BG || './assets/img/myhome-starter.webp';
+  var TRASH = [
+    { id: 't1', icon: '🥫', x: 22, y: 64 },
+    { id: 't2', icon: '🧦', x: 64, y: 72 },
+    { id: 't3', icon: '📦', x: 42, y: 46 },
+    { id: 't4', icon: '🍂', x: 76, y: 50 },
+    { id: 't5', icon: '🗞️', x: 30, y: 80 }
+  ];
   var SCALE_LIST = ['작게', '보통', '크게'];
   var TIER_LABEL = { 1: '1등', 2: '2등', 3: '3등', 4: '4등', 5: '5등' };
 
@@ -82,13 +93,33 @@
     }
     var bgId = data.room && data.room.bg_item_id;
     var bgSrc = bgId ? assetOf(bgId) : null;
+    if (!bgSrc) { bgSrc = STARTER_BG; }   // 배경을 아직 안 정했으면 기본 낡은 방 그림 (빈 초록 바탕 방지)
+    // 튜토리얼: 본인 방이고 서버가 tutorial_done=false 로 줄 때만 (값이 없으면 = 07 미적용이면 건너뜀)
+    var tut = !!(M.room.isOwner && data.room && data.room.tutorial_done === false);
+    if (tut && !M.tutorial) { M.tutorial = { left: TRASH.map(function (t) { return t.id; }), saving: false, error: '' }; }
+    if (!tut) { M.tutorial = null; }
     var placed = (data.items || []).filter(function (i) { return i.placed; });
     var worn = {};
     var wornScale = {};
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
 
-    var html = '<div class="mh-stage' + (M.drawerOpen ? ' is-editing' : '') + '" role="img" aria-label="내 방">';
+    var html = '';
+    if (tut) {
+      var left = M.tutorial.left.length;
+      html += '<div class="mh-tutorial" id="mh-tutorial" role="status">' +
+        (M.tutorial.saving ? '<p class="mh-tutorial__msg">깨끗해졌어요! 저장하는 중이에요…</p>' :
+         M.tutorial.error ? '<p class="mh-tutorial__msg">' + esc(M.tutorial.error) + '</p><button type="button" class="mh-btn" id="mh-tut-retry">다시 시도</button>' :
+         '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 ' + left + '개</b></p>') +
+        '</div>';
+    }
+    html += '<div class="mh-stage' + (M.drawerOpen && !tut ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
     if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
+    if (tut) {
+      TRASH.forEach(function (t) {
+        if (M.tutorial.left.indexOf(t.id) < 0) { return; }
+        html += '<button type="button" class="mh-trash" data-trash="' + t.id + '" aria-label="쓰레기 치우기" style="left:' + t.x + '%;top:' + t.y + '%">' + t.icon + '</button>';
+      });
+    }
     placed.forEach(function (i) {
       var src = assetOf(i.item_id);
       if (!src) { return; }
@@ -111,10 +142,10 @@
     html += '<div class="mh-room__meta">' +
       '<button type="button" class="mh-chip" id="mh-like">❤️ 좋아요</button>' +
       '<span class="mh-chip mh-chip--static" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
-      (M.room.isOwner ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
+      (M.room.isOwner && !tut ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
       '</div>';
 
-    if (M.room.isOwner) {
+    if (M.room.isOwner && !tut) {
       html += '<section class="mh-drawer" id="mh-drawer" aria-label="내 보관함"' + (M.drawerOpen ? '' : ' hidden') + '></section>';
     }
 
@@ -138,10 +169,43 @@
         renderRoom();
       });
     }
-    if (M.drawerOpen && M.room.isOwner) {
+    $$('[data-trash]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { onTrash(b.getAttribute('data-trash')); });
+    });
+    var retry = $('#mh-tut-retry');
+    if (retry) { retry.addEventListener('click', function () { M.tutorial.error = ''; finishTutorial(); }); }
+    if (M.drawerOpen && M.room.isOwner && !tut) {
       renderDrawer();
       wireStageDrag();
     }
+  }
+
+  /* ---------- 첫 입장 튜토리얼 ---------- */
+
+  function onTrash(id) {
+    var t = M.tutorial;
+    if (!t || t.saving) { return; }
+    t.left = t.left.filter(function (x) { return x !== id; });
+    if (t.left.length > 0) { renderRoom(); return; }
+    finishTutorial();
+  }
+
+  function finishTutorial() {
+    var t = M.tutorial;
+    if (!t || t.saving) { return; }
+    t.saving = true;
+    renderRoom();
+    M.api.completeTutorial().then(function () {
+      if (M.room && M.room.data && M.room.data.room) { M.room.data.room.tutorial_done = true; }
+      M.tutorial = null;
+      M.drawerOpen = true;   // 완료하면 꾸미기(보관함)가 바로 열려요
+      M.toast('방이 깨끗해졌어요! 이제 꾸며 보세요.');
+      renderRoom();
+    }).catch(function (e) {
+      t.saving = false;
+      t.error = (e && e.message) || '저장하지 못했어요. 다시 시도해 주세요.';
+      renderRoom();
+    });
   }
 
   /* ---------- 내 보관함(꾸미기 서랍) ---------- */

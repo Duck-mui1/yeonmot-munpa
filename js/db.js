@@ -895,6 +895,10 @@
       // 배치한 가구 빼기 (보유는 유지)
       unplaceItem: function (itemId) {
         return withToken(function (t) { return rpc('myhome_unplace_item', { p_token: t, p_item: itemId }); });
+      },
+      // 첫 입장 튜토리얼 완료 저장 (본인 방, 한 번만 바뀜)
+      completeTutorial: function () {
+        return withToken(function (t) { return rpc('myhome_complete_tutorial', { p_token: t }); });
       }
     }
   };
