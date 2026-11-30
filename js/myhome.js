@@ -21,7 +21,11 @@
     catalog: {},           // item_id -> shop_items row
     room: null,            // view_room 결과
     comments: [],
-    draws: null
+    draws: null,
+    drawerOpen: false,     // 내 보관함(꾸미기 서랍) 열림
+    drawerCat: 'all',      // 서랍 칩: all | room | avatar | furniture | wings | acc
+    drawerPage: 0,
+    drag: null             // 스테이지 드래그 중인 아이템 상태
   };
 
   var CATEGORY_LABEL = {
@@ -29,6 +33,18 @@
     avatar: '아바타', costume: '코스튬', acc_head: '머리 장식', acc_hand: '잡화'
   };
   var EQUIP_SLOT_BY_CATEGORY = { avatar: 'avatar', costume: 'costume', acc_head: 'acc_head', acc_hand: 'acc_hand' };
+  /* 보관함 칩 → 실제 카테고리 (토르 확정 스펙: 전체/배경/아바타/가구/날개/잡화)
+     날개는 아직 상품 카테고리가 없어서 먼저 칩만 두고, 생기면 자동으로 보입니다 */
+  var DRAWER_CHIPS = [
+    { key: 'all', label: '전체', cats: null },
+    { key: 'room', label: '배경', cats: ['room'] },
+    { key: 'avatar', label: '아바타', cats: ['avatar', 'costume'] },
+    { key: 'furniture', label: '가구', cats: ['furniture', 'tree'] },
+    { key: 'wings', label: '날개', cats: ['wings'] },
+    { key: 'acc', label: '잡화', cats: ['acc_head', 'acc_hand'] }
+  ];
+  var SCALE_CLASS = { '작게': 's', '보통': 'm', '크게': 'l' };
+  var SCALE_LIST = ['작게', '보통', '크게'];
   var TIER_LABEL = { 1: '1등', 2: '2등', 3: '3등', 4: '4등', 5: '5등' };
 
   function esc(s) {
@@ -67,19 +83,22 @@
     var bgSrc = bgId ? assetOf(bgId) : null;
     var placed = (data.items || []).filter(function (i) { return i.placed; });
     var worn = {};
-    (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; } });
+    var wornScale = {};
+    (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
 
-    var html = '<div class="mh-stage" role="img" aria-label="내 방">';
+    var html = '<div class="mh-stage' + (M.drawerOpen ? ' is-editing' : '') + '" role="img" aria-label="내 방">';
     if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
     placed.forEach(function (i) {
       var src = assetOf(i.item_id);
       if (!src) { return; }
       var left = (i.x == null ? 500 : i.x) / 10;
       var top = (i.y == null ? 500 : i.y) / 10;
-      html += '<img class="mh-stage__item" src="' + esc(src) + '" alt="" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
+      var sc = SCALE_CLASS[i.scale] || 'm';
+      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
     });
-    // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래
-    html += '<div class="mh-stage__avatar">';
+    // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
+    var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
+    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + '">';
     ['avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
       var src = worn[slot] ? assetOf(worn[slot]) : null;
       if (src) { html += '<img class="mh-stage__worn mh-stage__worn--' + slot + '" src="' + esc(src) + '" alt="">'; }
@@ -91,7 +110,12 @@
     html += '<div class="mh-room__meta">' +
       '<button type="button" class="mh-chip" id="mh-like">❤️ 좋아요</button>' +
       '<span class="mh-chip mh-chip--static" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
+      (M.room.isOwner ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
       '</div>';
+
+    if (M.room.isOwner) {
+      html += '<section class="mh-drawer" id="mh-drawer" aria-label="내 보관함"' + (M.drawerOpen ? '' : ' hidden') + '></section>';
+    }
 
     html += '<section class="mh-comments" aria-label="일촌평">' +
       '<h3 class="mh-comments__title">일촌평</h3>' +
@@ -106,6 +130,206 @@
     renderCommentList();
     $('#mh-like').addEventListener('click', onLike);
     $('#mh-comment-form').addEventListener('submit', onComment);
+    var drawerToggle = $('#mh-drawer-toggle');
+    if (drawerToggle) {
+      drawerToggle.addEventListener('click', function () {
+        M.drawerOpen = !M.drawerOpen;
+        renderRoom();
+      });
+    }
+    if (M.drawerOpen && M.room.isOwner) {
+      renderDrawer();
+      wireStageDrag();
+    }
+  }
+
+  /* ---------- 내 보관함(꾸미기 서랍) ---------- */
+
+  function ownedItems() {
+    return (M.room && M.room.ownedAll) || [];
+  }
+
+  function drawerItems() {
+    var chip = DRAWER_CHIPS.filter(function (c) { return c.key === M.drawerCat; })[0] || DRAWER_CHIPS[0];
+    M.drawerCat = chip.key;
+    return ownedItems().filter(function (i) {
+      var it = M.catalog[i.item_id];
+      if (!it) { return false; }
+      return !chip.cats || chip.cats.indexOf(it.category) >= 0;
+    });
+  }
+
+  function renderDrawer() {
+    var box = $('#mh-drawer');
+    if (!box || !M.drawerOpen) { return; }
+    var PER_PAGE = 6;   /* 토르 확정 스펙: 한 페이지 6개(3열×2행) + 페이지네이션 */
+    var owned = ownedItems();
+    var items = drawerItems();
+    var pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
+    M.drawerPage = Math.max(0, Math.min(pages - 1, M.drawerPage || 0));
+    var bgId = M.room && M.room.data && M.room.data.room && M.room.data.room.bg_item_id;
+
+    var html = '<div class="mh-drawer__chips" role="tablist">' + DRAWER_CHIPS.map(function (c) {
+      var n = owned.filter(function (i) {
+        var it = M.catalog[i.item_id];
+        return it && (!c.cats || c.cats.indexOf(it.category) >= 0);
+      }).length;
+      return '<button type="button" class="mh-drawer__chip' + (M.drawerCat === c.key ? ' is-active' : '') + '" data-dcat="' + c.key + '" role="tab">' + c.label + ' <small>' + n + '</small></button>';
+    }).join('') + '</div>';
+
+    if (!owned.length) {
+      html += '<p class="mh-empty">아직 가진 아이템이 없어요. 상점에서 골라 보세요!</p>';
+    } else if (!items.length) {
+      html += '<p class="mh-empty">이 분류에는 아직 아이템이 없어요.</p>';
+    } else {
+      html += '<div class="mh-drawer__grid">';
+      items.slice(M.drawerPage * PER_PAGE, (M.drawerPage + 1) * PER_PAGE).forEach(function (i) {
+        html += drawerCardHtml(i, bgId);
+      });
+      html += '</div>';
+      if (pages > 1) {
+        html += '<div class="mh-drawer__pager">' +
+          '<button type="button" class="mh-btn mh-btn--ghost" data-dpage="-1"' + (M.drawerPage === 0 ? ' disabled' : '') + '>◀</button>' +
+          '<span class="mh-drawer__pageno">' + (M.drawerPage + 1) + ' / ' + pages + '</span>' +
+          '<button type="button" class="mh-btn mh-btn--ghost" data-dpage="1"' + (M.drawerPage >= pages - 1 ? ' disabled' : '') + '>▶</button></div>';
+      }
+      html += '<p class="mh-drawer__hint">배치한 가구는 방에서 손가락으로 끌어 옮길 수 있어요.</p>';
+    }
+    box.innerHTML = html;
+
+    $$('[data-dcat]', box).forEach(function (b) {
+      b.addEventListener('click', function () { M.drawerCat = b.getAttribute('data-dcat'); M.drawerPage = 0; renderDrawer(); });
+    });
+    $$('[data-dpage]', box).forEach(function (b) {
+      b.addEventListener('click', function () { M.drawerPage = (M.drawerPage || 0) + Number(b.getAttribute('data-dpage')); renderDrawer(); });
+    });
+    $$('[data-dplace]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onPlace(b.getAttribute('data-dplace')); });
+    });
+    $$('[data-dunplace]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onUnplace(b.getAttribute('data-dunplace')); });
+    });
+    $$('[data-dscale]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onScale(b.getAttribute('data-dscale'), b.getAttribute('data-scale')); });
+    });
+    $$('[data-dbg]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onSetBackground(b.getAttribute('data-dbg')); });
+    });
+    $$('[data-dequip]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onEquip(b.getAttribute('data-dequip'), b.getAttribute('data-slot'), b); });
+    });
+  }
+
+  function drawerCardHtml(i, bgId) {
+    var it = M.catalog[i.item_id] || {};
+    var src = it.asset_path ? './' + it.asset_path : null;
+    var badge = '';
+    if (i.item_id === bgId) { badge = '<span class="mh-dcard__badge">배경 사용 중</span>'; }
+    else if (i.placed) { badge = '<span class="mh-dcard__badge">배치됨</span>'; }
+    else if (i.equipped_slot) { badge = '<span class="mh-dcard__badge">착용 중</span>'; }
+    var h = '<article class="mh-dcard" data-item="' + esc(i.item_id) + '">' +
+      badge +
+      (src ? '<img class="mh-dcard__img" src="' + esc(src) + '" alt="">' : '<div class="mh-dcard__img mh-dcard__img--empty">🎁</div>') +
+      '<p class="mh-dcard__name">' + esc(it.name || i.item_id) + '</p>' +
+      '<div class="mh-dcard__actions">';
+    var slot = EQUIP_SLOT_BY_CATEGORY[it.category];
+    if (it.category === 'room') {
+      h += i.item_id === bgId
+        ? '<button type="button" class="mh-btn mh-btn--ghost" data-dbg="">기본 배경으로</button>'
+        : '<button type="button" class="mh-btn" data-dbg="' + esc(i.item_id) + '">배경으로 쓰기</button>';
+    } else if (slot) {
+      if (slot === 'avatar' && i.placed && i.equipped_slot !== 'avatar') {
+        // 배치 중 아바타: 착용은 서버가 거부(상호배타)하므로 버튼 대신 안내 + 크기/빼기만
+        h += '<span class="mh-dcard__hint">방에서 빼면 착용할 수 있어요</span>' +
+          '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
+            return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
+          }).join('') + '</div>' +
+          '<button type="button" class="mh-btn mh-btn--ghost" data-dunplace="' + esc(i.item_id) + '">빼기</button>';
+      } else {
+        if (slot === 'avatar' && i.equipped_slot === 'avatar') {
+          h += '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
+            return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
+          }).join('') + '</div>';
+        }
+        h += '<button type="button" class="mh-btn mh-btn--ghost" data-dequip="' + esc(i.item_id) + '" data-slot="' + slot + '">' +
+          (i.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
+        if (slot === 'avatar' && i.equipped_slot !== 'avatar') {
+          h += '<button type="button" class="mh-btn" data-dplace="' + esc(i.item_id) + '">배치하기</button>';
+        }
+      }
+    } else if (i.placed) {
+      h += '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
+        return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="mh-btn mh-btn--ghost" data-dunplace="' + esc(i.item_id) + '">빼기</button>';
+    } else {
+      h += '<button type="button" class="mh-btn" data-dplace="' + esc(i.item_id) + '">배치하기</button>';
+    }
+    return h + '</div></article>';
+  }
+
+  function afterRoomChange(promise, okMsg) {
+    return promise.then(function () {
+      if (okMsg) { M.toast(okMsg); }
+      return loadRoom();
+    }).then(function () { renderRoom(); }).catch(showErr);
+  }
+
+  function onPlace(itemId) {
+    afterRoomChange(M.api.placeItem(itemId, 500, 700, 0, '보통'), '방에 놓았어요! 손가락으로 끌어 자리를 잡아 주세요 🛋️');
+  }
+  function onUnplace(itemId) {
+    afterRoomChange(M.api.unplaceItem(itemId), '치웠어요. 보관함에는 그대로 있어요');
+  }
+  function onScale(itemId, scale) {
+    afterRoomChange(M.api.setItemScale(itemId, scale), null);
+  }
+  function onSetBackground(itemId) {
+    afterRoomChange(M.api.setBackground(itemId || null), itemId ? '방 배경을 바꿨어요 🖼️' : '기본 배경으로 돌렸어요');
+  }
+
+  /* 스테이지 드래그 배치 — 서랍이 열려 있을 때만 */
+  function wireStageDrag() {
+    var stage = $('.mh-stage');
+    if (!stage) { return; }
+    $$('.mh-stage__item[data-placed]', stage).forEach(function (el) {
+      el.addEventListener('pointerdown', function (ev) {
+        ev.preventDefault();
+        var rect = stage.getBoundingClientRect();
+        M.drag = {
+          el: el, id: el.getAttribute('data-placed'), rect: rect,
+          hw: (el.offsetWidth / 2) / rect.width * 100,
+          hh: (el.offsetHeight / 2) / rect.height * 100
+        };
+        el.classList.add('is-dragging');
+        try { if (el.setPointerCapture) { el.setPointerCapture(ev.pointerId); } } catch (e) { /* 캡처 불가 브라우저는 그냥 진행 */ }
+      });
+      el.addEventListener('pointermove', function (ev) {
+        if (!M.drag || M.drag.el !== el) { return; }
+        var r = M.drag.rect;
+        var left = Math.max(M.drag.hw, Math.min(100 - M.drag.hw, (ev.clientX - r.left) / r.width * 100));
+        var top = Math.max(M.drag.hh, Math.min(100 - M.drag.hh, (ev.clientY - r.top) / r.height * 100));
+        el.style.left = left + '%';
+        el.style.top = top + '%';
+        M.drag.left = left; M.drag.top = top;
+      });
+      el.addEventListener('pointerup', function () {
+        if (!M.drag || M.drag.el !== el) { return; }
+        var d = M.drag; M.drag = null;
+        el.classList.remove('is-dragging');
+        if (d.left == null) { return; }
+        var x = Math.round(d.left * 10), y = Math.round(d.top * 10);
+        M.api.moveItem(d.id, x, y, null).then(function () {
+          return loadRoom();
+        }).then(function () { renderRoom(); }).catch(function (e) {
+          showErr(e);
+          loadRoom().then(function () { renderRoom(); });
+        });
+      });
+      el.addEventListener('pointercancel', function () {
+        if (M.drag && M.drag.el === el) { M.drag = null; el.classList.remove('is-dragging'); }
+      });
+    });
   }
 
   function renderCommentList() {
@@ -371,7 +595,11 @@
   }
   function loadRoom() {
     return M.api.viewRoom(M.myId).then(function (d) {
-      M.room = { data: d, ownedAll: d && d.items ? d.items : [] };
+      /* myhome-06 이후: 보유 전체는 owned_items(본인일 때만 서버가 채움), 방 표시는 items(배치+장착).
+         owned_items가 없으면(06 미적용 서버·방문자 화면) 옛 동작으로 items를 쓰되,
+         서랍은 isOwner일 때만 열어 방문자에게 보관함이 보이지 않게 합니다. */
+      var owned = d && d.owned_items;
+      M.room = { data: d, isOwner: !!owned, ownedAll: owned || (d && d.items ? d.items : []) };
     }).catch(function (e) {
       M.room = { error: (e && e.message) || '내 방을 불러오지 못했어요.' };
     });
@@ -398,7 +626,7 @@
       '<div id="mh-room" class="mh-panel"></div>' +
       '<div id="mh-shop" class="mh-panel" hidden></div>' +
       '<div id="mh-lottery" class="mh-panel" hidden></div>' +
-      '<p class="mh-note">가구 배치 편집 · 방 배경 바꾸기는 준비 중이에요 (서버 기능이 먼저 필요해요).</p>' +
+      '<p class="mh-note">🧺 내 보관함(꾸미기)에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>' +
       '</div>';
     $$('.mh-tab', M.body).forEach(function (b) {
       b.addEventListener('click', function () { switchSub(b.getAttribute('data-mh')); });
