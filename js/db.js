@@ -874,6 +874,27 @@
       },
       lotteryClaim: function (drawId, itemId) {
         return withToken(function (t) { return rpc('myhome_lottery_claim', { p_token: t, p_draw_id: drawId, p_item: itemId }); });
+      },
+      /* --- 보관함(꾸미기 서랍): supabase/migration-myhome-06-drawer.sql 이 먼저 적용돼야 해요 --- */
+      // 방 배경 바꾸기 (itemId null 이면 기본 배경)
+      setBackground: function (itemId) {
+        return withToken(function (t) { return rpc('myhome_set_background', { p_token: t, p_item: itemId }); });
+      },
+      // 가구 배치하기 (x,y 0~1000 · z · 크기 작게/보통/크게)
+      placeItem: function (itemId, x, y, z, scale) {
+        return withToken(function (t) { return rpc('myhome_place_item', { p_token: t, p_item: itemId, p_x: x, p_y: y, p_z: z || 0, p_scale: scale || '보통' }); });
+      },
+      // 배치한 가구 위치 이동
+      moveItem: function (itemId, x, y, z) {
+        return withToken(function (t) { return rpc('myhome_move_item', { p_token: t, p_item: itemId, p_x: x, p_y: y, p_z: (z == null ? null : z) }); });
+      },
+      // 배치한 가구 크기 바꾸기
+      setItemScale: function (itemId, scale) {
+        return withToken(function (t) { return rpc('myhome_set_item_scale', { p_token: t, p_item: itemId, p_scale: scale }); });
+      },
+      // 배치한 가구 빼기 (보유는 유지)
+      unplaceItem: function (itemId) {
+        return withToken(function (t) { return rpc('myhome_unplace_item', { p_token: t, p_item: itemId }); });
       }
     }
   };
