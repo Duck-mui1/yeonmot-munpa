@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../">
+<title>홈 카드 — 실제 방 미리보기 (목업)</title>
+<link rel="stylesheet" href="css/style.css">
+<style>body{background:#0f1d26;color:#eef6f4;margin:0}#w{max-width:420px;margin:0 auto;padding:14px}</style>
+</head><body><div id="w"></div>
+<script>
+/* ?s=room 꾸민 방 / ?s=tut 튜토리얼 전(낡은 방) / ?s=fail 서버 실패(기본 그림 유지) */
+(function () {
+  var S = (location.search.match(/s=(\w+)/) || [,'room'])[1];
+  var A = 'assets/myhome/';
+  var catalog = [
+    { id: 'bg_09_spring_pond', category: 'room', asset_path: A + 'rooms/bg_09_spring_pond.png' },
+    { id: 'av_01_cute_1', category: 'avatar', asset_path: A + 'avatars/av_01_cute_1.png' },
+    { id: 'furn_01_hanok_desk', category: 'furniture', asset_path: A + 'furniture/furn_01_hanok_desk.png' },
+    { id: 'furn_07_cozy_sofa', category: 'furniture', asset_path: A + 'furniture/furn_07_cozy_sofa.png' }
+  ];
+  var room = S === 'tut' ? { bg_item_id: null, tutorial_done: false } : { bg_item_id: 'bg_09_spring_pond' };
+  var items = S === 'tut' ? [] : [
+    { item_id: 'av_01_cute_1', placed: false, equipped_slot: 'avatar', scale: '보통' },
+    { item_id: 'furn_01_hanok_desk', placed: true, x: 240, y: 720, z: 10, scale: '보통' },
+    { item_id: 'furn_07_cozy_sofa', placed: true, x: 760, y: 700, z: 20, scale: '보통' }
+  ];
+  window.YM_MYHOME_STARTER_BG = 'assets/img/myhome-starter.webp';
+  window.YM_DB = { myhome: {
+    shopItems: function () { return S === 'fail' ? Promise.reject(new Error('x')) : Promise.resolve(catalog); },
+    viewRoom: function () { return Promise.resolve({ room: room, items: items, owned_items: items }); }
+  } };
+  window.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('w');
+    el.innerHTML = '<button type="button" class="myhome" id="myhome-card" aria-label="내 마이홈 방">' +
+      '<span class="myhome__room" data-room-slot><img class="myhome__img" src="./assets/img/myhome-starter.webp" width="724" height="543" alt="연못 마이홈"></span>' +
+      '<span class="myhome__veil" aria-hidden="true"></span><span class="myhome__points" data-points>10,000 P</span></button>';
+    var s = document.createElement('script'); s.src = 'js/myhome.js';
+    s.onload = function () { window.YM_MYHOME.renderCard(document.getElementById('myhome-card'), { api: window.YM_DB.myhome, myId: 'me' }); };
+    document.head.appendChild(s);
+  });
+})();
+</script></body></html>
