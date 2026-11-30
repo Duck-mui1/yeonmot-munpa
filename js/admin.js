@@ -24,7 +24,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -44,6 +44,10 @@
       var CONF = { 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25',
         'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18' };  /* 요신·결계지: 사용자 15:38 확인(시작일 기준 11.18(수) 주) */
       var vids = {}, unconf = {};
+      /* 신기 쟁탈전·미혹의 정원: 기록에 직접/분신 구분이 없고 모두 직접 참여(사용자 16:15). 점수 0이면 ○. 서버가 value를 안 주면 판정 보류(확인 필요) */
+      (d.runs || []).forEach(function (r) {
+        if ((r.key === 'singi' || r.key === 'mihok') && !r.join_type && r.value != null) { r.join_type = Number(r.value) === 0 ? 'split' : 'direct'; }
+      });
       (d.runs || []).forEach(function (r) {
         var w = CONF[r.key + '|' + r.period_start];
         if (w) { (vids[w] = vids[w] || []).push(r); } else { var u = r.key + '|' + r.period_start + '|' + r.period_end; (unconf[u] = unconf[u] || []).push(r); }
@@ -53,8 +57,9 @@
       Object.keys(vids).forEach(function (w) {
         if (!weeks[w]) { weeks[w] = {}; }
         vids[w].forEach(function (r) {
-          if (r.join_type === 'direct' && !r.uncertain && r.member_id) {
-            (rec[w] = rec[w] || {}); (rec[w][r.member_id] = rec[w][r.member_id] || {})[r.key] = true;
+          if ((r.join_type === 'direct' || r.join_type === 'split') && !r.uncertain && r.member_id) {
+            (rec[w] = rec[w] || {}); (rec[w][r.member_id] = rec[w][r.member_id] || {});
+            if (r.join_type === 'direct' || !rec[w][r.member_id][r.key]) { rec[w][r.member_id][r.key] = r.join_type; }
             if (!weeks[w][r.member_id]) { weeks[w][r.member_id] = {}; }
           } else if (r.join_type !== 'split') { (pend[w] = pend[w] || []).push(r); }
         });
@@ -64,18 +69,25 @@
       h += '<section class="adm__card"><h3><b>1</b> 주차별 참석 현황</h3>';
       if (!ws.length) { h += '<p class="adm__note">아직 기록이 없어요</p>'; }
       ws.forEach(function (w) {
-        var ids = Object.keys(weeks[w]).sort(function (a, b) { return String(nick[a]).localeCompare(String(nick[b]), 'ko'); });
-        h += '<h4 class="adm__week">' + esc(weekLabel(w)) + '</h4><div class="adm__tbl"><table><thead><tr><th>이름</th>' +
-          KEYS.map(function (k) { return '<th>' + esc(k.title) + '</th>'; }).join('') + '</tr></thead><tbody>';
-        ids.forEach(function (id) {
-          h += '<tr><td>' + esc(nick[id] || '(탈퇴)') + '</td>' +
-            KEYS.map(function (k) { return '<td>' + (weeks[w][id][k.key] ? '✓' : ((rec[w] && rec[w][id] && rec[w][id][k.key]) ? '◎' : '-')) + '</td>'; }).join('') + '</tr>';
-        });
-        h += '</tbody></table></div>';
-        var vv = pend[w] || [];
-        h += '<p class="adm__note">◎ 컨텐츠 기록에서 자동 반영</p>';
+        var present = {}; (vids[w] || []).forEach(function (r) { present[r.key] = true; });
+        Object.keys(weeks[w]).forEach(function (id) { Object.keys(weeks[w][id]).forEach(function (kk) { present[kk] = true; }); });
+        var cur = st.tab[w];
+        if (!cur) { cur = (KEYS.filter(function (k) { return present[k.key]; })[0] || KEYS[0]).key; }
+        var cnt = {}; KEYS.forEach(function (k) { cnt[k.key] = 0; });
+        d.members.forEach(function (m) { KEYS.forEach(function (k) { if (weeks[w][m.id] && weeks[w][m.id][k.key] || (rec[w] && rec[w][m.id] && rec[w][m.id][k.key])) { cnt[k.key]++; } }); });
+        h += '<h4 class="adm__week">' + esc(weekLabel(w)) + '</h4><div class="adm__tabs">' + KEYS.map(function (k) {
+          return '<button type="button" class="adm__tab' + (k.key === cur ? ' is-on' : '') + '" data-w="' + esc(w) + '" data-k="' + k.key + '">' + esc(k.title) + '<small>' + (present[k.key] ? cnt[k.key] + '명' : '기록 없음') + '</small></button>';
+        }).join('') + '</div>';
+        if (!present[cur]) { h += '<p class="adm__note">이 주에는 ' + esc(title[cur]) + ' 기록이 아직 없어요.</p>'; return; }
+        var mem = d.members.slice().sort(function (a, b) { return String(a.nickname).localeCompare(String(b.nickname), 'ko'); });
+        h += '<div class="adm__roster" style="grid-template-rows:repeat(' + Math.ceil(mem.length / 2) + ',auto)">' + mem.map(function (m) {
+          var sym = (weeks[w][m.id] && weeks[w][m.id][cur]) ? '✓' : ((rec[w] && rec[w][m.id] && rec[w][m.id][cur]) ? (rec[w][m.id][cur] === 'direct' ? '●' : '○') : '-');
+          return '<div class="adm__rrow' + (sym === '-' ? ' is-off' : '') + '"><span>' + esc(m.nickname) + '</span><b>' + sym + '</b></div>';
+        }).join('') + '</div><p class="adm__note">● 직접 참여 · ○ 분신 참여 · - 기록 없음 (컨텐츠 기록에서 자동 반영, 포인트와는 무관)</p>';
+        var vv = (pend[w] || []).filter(function (r) { return r.key === cur; });
         if (vv.length) {
-          h += '<p class="adm__note">확인 필요(자동 반영 안 함, 이름 불확실 또는 회원과 일치 안 함): ' + vv.map(function (r) { return esc(title[r.key]) + ' ' + esc(r.nickname) + (r.uncertain ? '(이름 불확실)' : '(회원 불일치)'); }).join(', ') + '</p>';
+          h += '<details class="adm__pend"><summary>확인 필요 ' + vv.length + '명 <span>(자동 반영 안 함 · 눌러서 펼치기)</span></summary><div class="adm__plist">' + vv.map(function (r) {
+            return '<div><span>' + esc(r.nickname) + '</span><i>' + (r.uncertain ? '이름 불확실' : (r.member_id ? '회원 일치 · 판정 보류' : '회원 목록에 없음')) + '</i></div>'; }).join('') + '</div></details>';
         }
       });
       var uk = Object.keys(unconf);
@@ -111,6 +123,7 @@
       h += '</section></div>';
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
+      Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
       q('#adm-gm').onchange = function () { gv(); };
       q('#adm-ga').oninput = function () { if (Number(this.value) > MAXP) { this.value = MAXP; gv(); gs.msg = '1회 최대 ' + MAXP.toLocaleString() + 'P까지예요.'; draw(); return; } gv(); };
