@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded',function(){var t=document.querySele
 t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:true});['touchend','touchmove','touchcancel'].forEach(function(ev){t.addEventListener(ev,function(){clearTimeout(h);},{passive:true});});});})();
 </script>
 <link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/admin.css">
 </head>
 <body>
 
@@ -210,6 +211,10 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
       </section>
 
       <!-- 내정보 -->
+      <section class="screen screen--admin" id="screen-admin" data-screen="admin" aria-label="운영진 전용 관리">
+        <div class="screen__inner" id="admin-body"></div>
+      </section>
+
       <section class="screen screen--me" id="screen-me" data-screen="me" aria-label="내 정보">
         <div class="screen__inner" id="me-body"></div>
       </section>
@@ -440,6 +445,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <script src="./js/dosul-icons.js"></script>
 <script src="./js/dosul-ui.js"></script>
 <script src="./js/myhome.js"></script>
+<script src="./js/admin.js"></script>
 <script src="./js/hall-of-fame.js"></script>
 <script src="./js/app.js"></script>
 </body>

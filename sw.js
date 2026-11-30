@@ -15,7 +15,7 @@
    v68 (2026-11-28) — 회피 「모르면 빈칸」 정정 — 미입력이면 빗나감 계산 안 함(맞는 피해 그대로) · 2,408은 자리표시 · 명시한 0은 실제 값 · 옛 저장분에 임의 기본값 안 넣음
    v69 (2026-11-29) — 마이홈 뼈대 — 내 방(배경·배치 가구·착용 아바타) · 상점(구매·착용) · 주간 복권(구매·3등 선택 수령) · 일촌평
      · 가구 배치 편집 · 방 배경 지정은 서버 RPC 준비 후 이어서 */
-var CACHE_NAME = 'yeonmot-munpa-v97';
+var CACHE_NAME = 'yeonmot-munpa-v98';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -34,6 +34,8 @@ var CORE_ASSETS = [
   './js/dosul-icons.js',
   './js/dosul-ui.js',
   './js/myhome.js',
+  './js/admin.js',
+  './css/admin.css',
   './js/vendor/supabase.js',
   './js/app.js',
   './manifest.json',
