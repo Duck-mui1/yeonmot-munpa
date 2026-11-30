@@ -22,6 +22,7 @@
     room: null,            // view_room 결과
     comments: [],
     draws: null,
+    group: 'home',         // v103: 'home'(내 가방·복권·보유 포인트) | 'shop'(시즌 상점·상시 판매·보유 포인트)
     drawerOpen: false,     // 내 보관함(꾸미기 서랍) 열림
     drawerCat: 'all',      // 서랍 칩: all | room | avatar | furniture | wings | acc
     drawerPage: 0,
@@ -457,9 +458,7 @@
     var pages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
     M.shopPage = Math.max(0, Math.min(pages - 1, M.shopPage || 0));
     var nLim = active.filter(function (it) { return !!it.is_limited; }).length;
-    var html = (M.showPoints ? '<p class="mh-bal">내 포인트 <b data-points>–</b></p>' : '') + '<div class="mh-shop__tabs" role="tablist">' +
-      '<button type="button" class="mh-shop__tab' + (M.shopTab === 'limited' ? ' is-active' : '') + '" data-shoptab="limited" role="tab">🎄 시즌 한정 <small>' + nLim + '</small></button>' +
-      '<button type="button" class="mh-shop__tab' + (M.shopTab === 'regular' ? ' is-active' : '') + '" data-shoptab="regular" role="tab">🛍️ 상시 판매 <small>' + (active.length - nLim) + '</small></button></div>';
+    var html = (M.showPoints ? '<p class="mh-bal">내 포인트 <b data-points>–</b></p>' : '');
     if (M.shopTab === 'regular') {
       html += '<div class="mh-shop__chips">' + CHIPS.map(function (c) {
         var n = regularItems.filter(function (it) { return inChip(it, c); }).length;
@@ -615,35 +614,75 @@
 
   /* ---------- 뼈대 ---------- */
 
+  /* v103: 상단 버튼(마이홈/포인트 샵)별 탭 3칸. 보유 포인트는 운영진 한정(M.showPoints, 서버도 판정) */
+  function tabDefs() {
+    var t = M.group === 'shop' ? [
+      { k: 'shop-limited', l: '🎄 시즌 상점' },
+      { k: 'shop-regular', l: '🛍️ 상시 판매' }
+    ] : [
+      { k: 'room', l: '🧺 내 가방' },
+      { k: 'lottery', l: '🎟️ 복권' }
+    ];
+    if (M.showPoints) { t.push({ k: 'points', l: '💰 보유 포인트' }); }
+    return t;
+  }
+  function curTab() {
+    if (M.group === 'shop') {
+      if (M.sub === 'points') { return 'points'; }
+      return M.shopTab === 'regular' ? 'shop-regular' : 'shop-limited';
+    }
+    return M.sub === 'lottery' || M.sub === 'points' ? M.sub : 'room';
+  }
+
   function renderShell() {
     M.body.innerHTML =
       '<div class="mh-page">' +
       '<nav class="mh-tabs" role="tablist" aria-label="마이홈 메뉴">' +
-      '<button type="button" class="mh-tab is-active" data-mh="room" role="tab">🏠 내 방</button>' +
-      '<button type="button" class="mh-tab" data-mh="shop" role="tab">🛍️ 상점</button>' +
-      '<button type="button" class="mh-tab" data-mh="lottery" role="tab">🎟️ 복권</button>' +
+      tabDefs().map(function (t) { return '<button type="button" class="mh-tab" data-mh="' + t.k + '" role="tab">' + t.l + '</button>'; }).join('') +
       '</nav>' +
       '<div id="mh-room" class="mh-panel"></div>' +
       '<div id="mh-shop" class="mh-panel" hidden></div>' +
       '<div id="mh-lottery" class="mh-panel" hidden></div>' +
-      '<p class="mh-note">🧺 내 보관함(꾸미기)에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>' +
+      '<div id="mh-points" class="mh-panel" hidden></div>' +
+      '<p class="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>' +
       '</div>';
     $$('.mh-tab', M.body).forEach(function (b) {
-      b.addEventListener('click', function () { switchSub(b.getAttribute('data-mh')); });
+      b.addEventListener('click', function () { pickTab(b.getAttribute('data-mh')); });
     });
   }
 
+  function pickTab(k) {
+    if (k === 'shop-limited') { M.sub = 'shop'; M.shopTab = 'limited'; M.shopPage = 0; M.shopCat = 'all'; }
+    else if (k === 'shop-regular') { M.sub = 'shop'; M.shopTab = 'regular'; M.shopPage = 0; M.shopCat = 'all'; }
+    else if (k === 'room') { M.sub = 'room'; M.drawerOpen = true; }
+    else { M.sub = k; }
+    switchSub(M.sub);
+  }
+
+  function renderPointsPanel() {
+    var box = $('#mh-points');
+    if (!box) { return; }
+    if (!M.showPoints) { box.innerHTML = '<p class="mh-empty">운영진만 볼 수 있어요.</p>'; return; }
+    box.innerHTML = '<p class="mh-bal">보유 포인트 <b data-points>–</b></p>' +
+      '<ul class="mh-pts" data-points-list><li><span>불러오는 중이에요…</span><span></span></li></ul>';
+    if (typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }
+  }
+
   function switchSub(sub) {
+    if (sub === 'points' && !M.showPoints) { sub = 'room'; }
     M.sub = sub;
+    var cur = curTab();
     $$('.mh-tab', M.body).forEach(function (b) {
-      b.classList.toggle('is-active', b.getAttribute('data-mh') === sub);
+      b.classList.toggle('is-active', b.getAttribute('data-mh') === cur);
     });
     $('#mh-room').hidden = sub !== 'room';
     $('#mh-shop').hidden = sub !== 'shop';
     $('#mh-lottery').hidden = sub !== 'lottery';
+    $('#mh-points').hidden = sub !== 'points';
     if (sub === 'room') { renderRoom(); }
     if (sub === 'shop') { renderShop(); }
     if (sub === 'lottery') { renderLottery(); }
+    if (sub === 'points') { renderPointsPanel(); }
   }
 
   function mount(opts) {
@@ -661,5 +700,9 @@
     }).catch(showErr);
   }
 
-  window.YM_MYHOME = { mount: mount, go: function (sub) { if (sub) { M.sub = sub; } } };
+  window.YM_MYHOME = { mount: mount, go: function (sub) {
+    /* 상단 🏠 마이홈 → 내 가방 묶음, 🛍️ 포인트 샵 → 상점 묶음 */
+    if (sub === 'shop') { M.group = 'shop'; M.sub = 'shop'; }
+    else { M.group = 'home'; M.sub = 'room'; M.drawerOpen = true; }
+  } };
 })();
