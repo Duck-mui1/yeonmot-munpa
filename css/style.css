@@ -6568,5 +6568,13 @@ body.is-locked-hof { overflow: hidden; }
 .mh-stage.is-editing .mh-stage__avatar { pointer-events: none; }
 .mh-stage__item.is-dragging { opacity: .85; cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
 
+
+/* 마이홈 첫 입장 튜토리얼 (07) */
+.mh-tutorial { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.08); text-align: center; }
+.mh-tutorial__msg { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.mh-tutorial__msg:last-child { margin-bottom: 0; }
+.mh-trash { position: absolute; z-index: 700; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(0,0,0,.35); font-size: 28px; line-height: 44px; text-align: center; cursor: pointer; }
+.mh-trash:active { transform: translate(-50%, -50%) scale(.9); }
 .mh-pts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .mh-pts li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
