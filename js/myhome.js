@@ -73,6 +73,69 @@
     return it && it.asset_path ? './' + it.asset_path : null;
   }
 
+  /* 방 그림(배경·가구·아바타) — 내 방 화면과 홈 카드가 같이 씁니다. tut=true 면 쓰레기를 얹습니다. */
+  function stageHtml(data, tut, card) {
+    var bgId = data.room && data.room.bg_item_id;
+    var bgSrc = bgId ? assetOf(bgId) : null;
+    if (!bgSrc) { bgSrc = STARTER_BG; }
+    var placed = (data.items || []).filter(function (i) { return i.placed; });
+    var worn = {};
+    var wornScale = {};
+    (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
+    var html = '';
+    html += '<div class="mh-stage' + (M.drawerOpen && !tut && !card ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
+    if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
+    if (tut) {
+      TRASH.forEach(function (t) {
+        if (M.tutorial.left.indexOf(t.id) < 0) { return; }
+        html += '<button type="button" class="mh-trash" data-trash="' + t.id + '" aria-label="쓰레기 치우기" style="left:' + t.x + '%;top:' + t.y + '%">' + t.icon + '</button>';
+      });
+    }
+    placed.forEach(function (i) {
+      var src = assetOf(i.item_id);
+      if (!src) { return; }
+      var left = (i.x == null ? 500 : i.x) / 10;
+      var top = (i.y == null ? 500 : i.y) / 10;
+      var sc = SCALE_CLASS[i.scale] || 'm';
+      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
+    });
+    // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
+    var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
+    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + '">';
+    ['avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
+      var src = worn[slot] ? assetOf(worn[slot]) : null;
+      if (src) { html += '<img class="mh-stage__worn mh-stage__worn--' + slot + '" src="' + esc(src) + '" alt="">'; }
+    });
+    html += '</div>';
+    html += '</div>';
+
+    return html;
+  }
+
+  /* 홈 탭 카드: 내 실제 방을 읽기 전용으로 그립니다(튜토리얼·쓰레기·서랍 없음). 실패하면 false 로 알려 주고 카드는 그대로 둡니다. */
+  var cardCache = null;
+  function renderCard(el, opts) {
+    if (!el || !opts || !opts.api || !opts.myId) { return Promise.resolve(false); }
+    function paint(html) {
+      var slot = el.querySelector('[data-room-slot]');
+      if (!slot) { return; }
+      slot.innerHTML = html;
+      slot.classList.add('is-room');
+    }
+    if (cardCache) { paint(cardCache); }
+    var needCat = !M.catalog || !Object.keys(M.catalog).length;
+    var cat = needCat ? opts.api.shopItems().then(function (rows) {
+      M.catalog = {};
+      (rows || []).forEach(function (r) { M.catalog[r.id] = r; });
+    }) : Promise.resolve();
+    return cat.then(function () { return opts.api.viewRoom(opts.myId); }).then(function (d) {
+      if (!d || !d.room) { return false; }
+      cardCache = stageHtml(d, false, true);
+      paint(cardCache);
+      return true;
+    }).catch(function () { return false; });
+  }
+
   /* ---------- 내 방 ---------- */
 
   function renderRoom() {
@@ -112,31 +175,7 @@
          '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 ' + left + '개</b></p>') +
         '</div>';
     }
-    html += '<div class="mh-stage' + (M.drawerOpen && !tut ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
-    if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
-    if (tut) {
-      TRASH.forEach(function (t) {
-        if (M.tutorial.left.indexOf(t.id) < 0) { return; }
-        html += '<button type="button" class="mh-trash" data-trash="' + t.id + '" aria-label="쓰레기 치우기" style="left:' + t.x + '%;top:' + t.y + '%">' + t.icon + '</button>';
-      });
-    }
-    placed.forEach(function (i) {
-      var src = assetOf(i.item_id);
-      if (!src) { return; }
-      var left = (i.x == null ? 500 : i.x) / 10;
-      var top = (i.y == null ? 500 : i.y) / 10;
-      var sc = SCALE_CLASS[i.scale] || 'm';
-      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
-    });
-    // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
-    var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
-    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + '">';
-    ['avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
-      var src = worn[slot] ? assetOf(worn[slot]) : null;
-      if (src) { html += '<img class="mh-stage__worn mh-stage__worn--' + slot + '" src="' + esc(src) + '" alt="">'; }
-    });
-    html += '</div>';
-    html += '</div>';
+    html += stageHtml(data, tut);
 
     html += '<div class="mh-room__meta">' +
       '<button type="button" class="mh-chip" id="mh-like">❤️ 좋아요</button>' +
@@ -763,7 +802,7 @@
     }).catch(showErr);
   }
 
-  window.YM_MYHOME = { mount: mount, go: function (sub) {
+  window.YM_MYHOME = { mount: mount, renderCard: renderCard, go: function (sub) {
     /* 상단 🏠 마이홈 → 내 가방 묶음, 🛍️ 포인트 샵 → 상점 묶음 */
     if (sub === 'shop') { M.group = 'shop'; M.sub = 'shop'; }
     else { M.group = 'home'; M.sub = 'room'; M.drawerOpen = true; }

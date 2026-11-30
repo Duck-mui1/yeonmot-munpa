@@ -873,6 +873,9 @@ svg { max-width: 100%; }
   height: auto;
   aspect-ratio: 724 / 543;
 }
+.myhome__room { display: block; }
+.myhome__room .mh-stage { max-width: none; margin: 0; aspect-ratio: 724 / 543; border: 0; border-radius: 0; pointer-events: none; }
+.myhome__room .mh-stage__item[data-placed] { touch-action: auto; }
 .myhome__veil {
   position: absolute;
   inset: 0;

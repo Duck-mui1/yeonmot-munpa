@@ -1430,14 +1430,15 @@
 
   /**
    * 🏠 마이홈 카드 (v49 시안) — 초기 마이홈 그림 위에 말풍선과 포인트 배지.
-   * 이번 버전은 모양만 먼저 보여 주고, 누르면 준비 중 안내만 띄웁니다.
+   * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 주고, 누르면 마이홈 탭으로 이동합니다.
    */
   function myHomeCard() {
-    return '<button type="button" class="myhome" id="myhome-card" aria-label="마이홈 — 아바타를 준비 중이에요">' +
+    return '<button type="button" class="myhome" id="myhome-card" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
+      '<span class="myhome__room" data-room-slot>' +
       '<img class="myhome__img" src="./assets/img/myhome-starter.webp" width="724" height="543" ' +
-      'alt="연못 마이홈 — 아직 아바타를 준비 중인 방" loading="lazy" decoding="async">' +
+      'alt="연못 마이홈" loading="lazy" decoding="async">' +
+      '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
-      '<span class="myhome__bubble">현재 마이홈 아바타 작업중입니다. 업데이트 이후에 사용 가능합니다</span>' +
       (canSeePoints() ? '<span class="myhome__points" data-points>–</span>' : '') +
       '</button>';
   }
@@ -2028,7 +2029,15 @@
     if (noticeMore) { noticeMore.addEventListener('click', function () { S.noticeAll = !S.noticeAll; renderHome(); }); }
 
     var myHomeEl = $('#myhome-card');
-    if (myHomeEl) { myHomeEl.addEventListener('click', soonNotice); }
+    if (myHomeEl) {
+      myHomeEl.addEventListener('click', function () {
+        if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
+        switchTab('myhome');
+      });
+      if (isLive() && myId() && window.YM_MYHOME && window.YM_MYHOME.renderCard) {
+        window.YM_MYHOME.renderCard(myHomeEl, { api: DB.myhome, myId: myId() });
+      }
+    }
 
     QH('.notice__head').forEach(function (head) {
       head.addEventListener('click', function () {
