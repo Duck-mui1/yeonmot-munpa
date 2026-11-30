@@ -233,7 +233,7 @@
     var pages = Math.max(1, Math.ceil(ordered.length / PER_PAGE));
     M.shopPage = Math.max(0, Math.min(pages - 1, M.shopPage || 0));
     var nLim = active.filter(function (it) { return !!it.is_limited; }).length;
-    var html = '<div class="mh-shop__tabs" role="tablist">' +
+    var html = (M.showPoints ? '<p class="mh-bal">내 포인트 <b data-points>–</b></p>' : '') + '<div class="mh-shop__tabs" role="tablist">' +
       '<button type="button" class="mh-shop__tab' + (M.shopTab === 'limited' ? ' is-active' : '') + '" data-shoptab="limited" role="tab">🎄 시즌 한정 <small>' + nLim + '</small></button>' +
       '<button type="button" class="mh-shop__tab' + (M.shopTab === 'regular' ? ' is-active' : '') + '" data-shoptab="regular" role="tab">🛍️ 상시 판매 <small>' + (active.length - nLim) + '</small></button></div>';
     if (M.shopTab === 'regular') {
@@ -258,6 +258,7 @@
       }
     }
     wrap.innerHTML = html;
+    if (M.showPoints && typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }
 
     $$('[data-shoptab]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.shopTab = b.getAttribute('data-shoptab'); M.shopPage = 0; M.shopCat = 'all'; renderShop(); });
@@ -423,6 +424,7 @@
     M.toast = opts.toast || M.toast;
     M.myId = opts.myId;
     M.myNick = opts.myNick || '';
+    M.showPoints = !!opts.showPoints;
     renderShell();
     loadCatalog().then(function () {
       return Promise.all([loadRoom(), loadComments()]);

@@ -106,6 +106,7 @@
     return (text === '' || text === COUPON_BLANK) ? '' : text;
   }
 
+  var AVATAR_OPEN = false;
   /* ---------- 프로필 그림 (일러스트 preset: / 내 사진 data:image/) ---------- */
   var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
 
@@ -347,6 +348,44 @@
   function myId() { return S.me ? S.me.id : null; }
   function myNick() { return S.me ? S.me.nickname : ''; }
   function myRole() { return S.me ? S.me.role : null; }
+  /* 포인트 표시 가시성: 초기에는 운영진(문주·운영진)만. 전체 공개 결정이 나면 이 값만 false로 */
+  var POINTS_STAFF_ONLY = true;
+  function canSeePoints() {
+    return isLive() && (!POINTS_STAFF_ONLY || myRole() === 'admin' || myRole() === 'officer');
+  }
+  function fmtPoints(n) { return String(Number(n) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' P'; }
+  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급' };
+  function pointsDateKst(at) {
+    var t = Date.parse(at);
+    if (isNaN(t)) { return ''; }
+    var d = new Date(t + 9 * 3600 * 1000);
+    return ('0' + (d.getUTCMonth() + 1)).slice(-2) + '.' + ('0' + d.getUTCDate()).slice(-2);
+  }
+  function pointsRowHtml(r) {
+    var d = Number(r.delta) || 0;
+    var kind = d < 0 ? '사용' : '적립';
+    var date = pointsDateKst(r.at);
+    return '<li><span><em class="pt-kind pt-kind--' + (d < 0 ? 'use' : 'earn') + '">' + kind + '</em> ' + (date ? date + ' · ' : '') +
+      esc(POINT_REASON[r.reason] || '포인트 변동') + '</span><span>' + (d > 0 ? '+' : (d < 0 ? '-' : '')) + fmtPoints(Math.abs(d)) + '</span></li>';
+  }
+  /** 화면의 [data-points] 자리를 서버 값으로 채움. 실패하면 숫자를 지어내지 않고 비워 둠 */
+  function paintPoints() {
+    var p = S.points;
+    var st = S.pointsState || 'loading';
+    var txt = st === 'ok' && p ? fmtPoints(p.balance) : '–';
+    $$('[data-points]', document).forEach(function (el) { el.textContent = txt; });
+    $$('[data-points-list]', document).forEach(function (el) {
+      if (st === 'ok' && p && p.recent && p.recent.length) { el.innerHTML = p.recent.map(pointsRowHtml).join(''); }
+      else if (st === 'ok') { el.innerHTML = '<li><span>아직 내역이 없어요</span><span></span></li>'; }
+      else if (st === 'error') { el.innerHTML = '<li><span>포인트를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요</span><span></span></li>'; }
+      else { el.innerHTML = '<li><span>불러오는 중이에요…</span><span></span></li>'; }
+    });
+  }
+  window.YM_POINTS_PAINT = paintPoints;
+  function loadPoints() {
+    if (!canSeePoints()) { return; }
+    DB.myhome.myPoints(5).then(function (r) { S.points = r; S.pointsState = 'ok'; paintPoints(); }, function () { S.points = null; S.pointsState = 'error'; paintPoints(); });
+  }
   /** 자리비움 삭제는 운영진(문주·운영진)만 */
   function canDeleteAbsence() {
     return isLive() && (myRole() === 'admin' || myRole() === 'officer');
@@ -1246,8 +1285,10 @@
       api: DB.myhome,
       toast: toast,
       myId: myId(),
-      myNick: myNick()
+      myNick: myNick(),
+      showPoints: canSeePoints()
     });
+    loadPoints();
   }
 
   /** ⚔️ 도술 탭 — 계산기 화면을 그립니다 (한 번만 뼈대를 만들고 이후엔 값만 다시 계산) */
@@ -1397,7 +1438,7 @@
       'alt="연못 마이홈 — 아직 아바타를 준비 중인 방" loading="lazy" decoding="async">' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
       '<span class="myhome__bubble">현재 마이홈 아바타 작업중입니다. 업데이트 이후에 사용 가능합니다</span>' +
-      '<span class="myhome__points">10,000 P</span>' +
+      (canSeePoints() ? '<span class="myhome__points" data-points>–</span>' : '') +
       '</button>';
   }
 
@@ -1745,7 +1786,7 @@
       '</div>';
 
     /* 오늘의 물결 남기기 — 예전 연못 배너 안에 있던 버튼 (기능 유지) */
-    html += waveBar(wave);
+    html += '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>';
 
     /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 */
     html += shortcutBar();
@@ -1966,6 +2007,7 @@
       '</div></section>';
 
     $('#home-body').innerHTML = html;
+    paintPoints(); loadPoints();
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
@@ -4297,12 +4339,18 @@
       '<p class="profile__hint">연못 등급 Lv.' + (level || '–') + '</p>' +
       '</div></section>';
 
+    if (canSeePoints()) {
+      html += '<section class="menu-card points-card" id="points-card"><h3 class="menu-card__title">내 포인트</h3>' +
+        '<p class="points-card__bal"><b data-points>–</b></p>' +
+        '<ul class="points-card__list" data-points-list></ul></section>';
+    }
+
     /* 프로필 그림 — 연못 일러스트 9종 · 내 사진 · 기본 글자 */
     var currentAvatar = myAvatarValue();
     var presetNow = presetName(currentAvatar);
     var photoNow = isImageAvatar(currentAvatar);
 
-    html += '<div class="menu-card avatar-card" id="avatar-card">' +
+    html += '<div class="menu-card avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +
       '<h3 class="menu-card__title">프로필 그림</h3>' +
       '<div class="avatar-card__head">' +
       avatarSpan('avatar-card__preview', name, currentAvatar) +
@@ -4312,7 +4360,9 @@
         : photoNow ? '내 사진' : '기본 글자') + '</p>' +
       '<p class="avatar-card__hint">' +
       (guest ? '체험 모드에서는 이 기기에만 저장돼요.' : '고르면 문파원 모두에게 이 그림이 보여요.') +
-      '</p></div></div>' +
+      '</p></div>' +
+      '<button type="button" class="btn btn--ghost btn--small avatar-card__edit" id="avatar-edit" aria-expanded="' + (AVATAR_OPEN ? 'true' : 'false') + '" aria-controls="avatar-body">' + (AVATAR_OPEN ? '접기' : '프로필 수정') + '</button></div>' +
+      '<div class="avatar-card__body" id="avatar-body"' + (AVATAR_OPEN ? '' : ' hidden') + '>' +
       '<div class="avatar-presets" role="group" aria-label="연못 그림 고르기">' +
       ART.avatarKinds.map(function (kind) {
         var on = presetNow === kind;
@@ -4327,7 +4377,7 @@
       '<input type="file" id="avatar-file" accept="image/*" hidden aria-label="프로필 사진 고르기">' +
       '</div>' +
       '<p class="section__note" id="avatar-note">사진은 가운데를 정사각형으로 잘라 128×128 · 10~25KB 로 줄여서 올라가요.</p>' +
-      '</div>';
+      '</div></div>';
 
     if (isLive() && (myRole() === 'admin' || myRole() === 'officer')) {
       html += '<div class="menu-card"><h3 class="menu-card__title">운영진</h3>' +
@@ -4398,6 +4448,7 @@
     html += '<p class="version">연못 · v0.3' + (isLive() ? ' · 실제 문파' : ' · 체험') + '</p>';
 
     $('#me-body').innerHTML = html;
+    paintPoints(); loadPoints();
 
     var staffRow = $('#staff-page-row');
     if (staffRow) { staffRow.addEventListener('click', function () { switchTab('admin'); }); }
@@ -4522,6 +4573,16 @@
   function bindAvatarCard() {
     var host = $('#me-body');
     if (!host) { return; }
+
+    var eb = $('#avatar-edit', host);
+    var flip = function () {
+      AVATAR_OPEN = !AVATAR_OPEN;
+      var card = $('#avatar-card', host), body = $('#avatar-body', host);
+      if (card) { card.classList.toggle('is-open', AVATAR_OPEN); }
+      if (body) { body.hidden = !AVATAR_OPEN; }
+      if (eb) { eb.textContent = AVATAR_OPEN ? '접기' : '프로필 수정'; eb.setAttribute('aria-expanded', AVATAR_OPEN ? 'true' : 'false'); }
+    };
+    if (eb) { eb.addEventListener('click', flip); }
 
     $$('[data-preset]', host).forEach(function (btn) {
       btn.addEventListener('click', function () {
