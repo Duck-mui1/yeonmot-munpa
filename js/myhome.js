@@ -135,7 +135,6 @@
       var src = worn[slot] ? assetOf(worn[slot]) : null;
       if (src) { html += '<img class="mh-stage__worn mh-stage__worn--' + slot + '" src="' + esc(src) + '" alt="">'; }
     });
-    if (!worn.avatar && !worn.costume) { html += '<span class="mh-stage__avatar-fallback" aria-hidden="true">🦆</span>'; }
     html += '</div>';
     html += '</div>';
 
