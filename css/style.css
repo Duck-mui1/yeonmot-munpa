@@ -6275,6 +6275,7 @@ body.is-locked { overflow: hidden; }
 .mh-stage__avatar-fallback { font-size: 44px; display: block; text-align: center; line-height: 2; }
 .mh-stage__worn { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 
+.mh-room__ver { display: block; text-align: center; font-size: 10px; opacity: .4; margin-top: 6px; min-height: 12px; }
 .mh-room__meta { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .mh-chip {
   padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14);
