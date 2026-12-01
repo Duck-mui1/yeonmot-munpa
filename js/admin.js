@@ -120,9 +120,11 @@
       (st.grants || []).slice(0, 10).forEach(function (x) {
         h += '<p class="adm__note">' + esc(String(x.created_at).slice(5, 10).replace('-', '.')) + ' · ' + esc(x.member) + ' +' + Number(x.amount).toLocaleString() + 'P · ' + esc(x.note) + ' (' + esc(x.by) + ')</p>';
       });
+      if (api.renameLog) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section></div>';
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
+      if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
       Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
       q('#adm-gm').onchange = function () { gv(); };
