@@ -682,20 +682,108 @@
     }).catch(showErr);
   }
 
-  /* ---------- 복권 ---------- */
+  /* ---------- 복권 (랜딩: 오즈 시안 기준 재배치, 서버 변경 없음) ---------- */
+
+  /* 한 회차 200장의 고정 구성(규칙). 서버 판정과 같은 값이에요. */
+  var LOTTERY_POOL = [
+    { tier: 1, label: '1등', name: '크리스마스 홈 세트', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
+    { tier: 2, label: '2등', name: '크리스마스 배경', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
+    { tier: 3, label: '3등', name: '크리스마스 코스튬 (남·여 중 직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
+    { tier: 4, label: '4등', name: '500P 반환', cnt: 40, pct: '20%', cls: 'mhl-tier--4' },
+    { tier: 5, label: '5등', name: '100P 위로상', cnt: 60, pct: '30%', cls: 'mhl-tier--5' },
+    { tier: 0, label: '미당첨', name: '다음 기회에', cnt: 90, pct: '45%', cls: 'mhl-tier--miss' }
+  ];
+
+  var LOTTERY_RULES = [
+    '복권은 1장 1,000P예요. 한 번에 1장씩만 뽑을 수 있고, 뽑는 순간 바로 결과를 확인하는 즉석 복권이에요.',
+    '한 회차에 200장이 준비돼요. 회차마다 한 주에 5장까지 살 수 있고, 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.',
+    '1등·2등·3등이 모두 나오면 그 회차는 판매가 종료되고 새 회차가 바로 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.',
+    '4등(500P)·5등(100P)은 당첨 즉시 포인트로 돌려받아요. 1~3등 아이템도 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 직접 골라요.',
+    '복권은 할인 대상이 아니에요 (1장 1,000P 고정).',
+    '새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요.',
+    '1~3등 당첨자는 회차별로 이 페이지에서 누구나 볼 수 있어요.',
+    '이미 가진 상품에 당첨되면 상점가의 30%를 포인트로 돌려받아요.'
+  ];
+
+  var LOTTERY_FAQ = [
+    ['복권은 어떻게 뽑나요?', '위 「복권 뽑기」에서 회차를 고르고 [1장 뽑기]를 누르면 바로 추첨돼요. 1장에 1,000P예요.'],
+    ['한 주에 몇 장까지 살 수 있나요?', '회차마다 한 주에 5장까지예요. 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.'],
+    ['새 회차는 언제 열리나요?', '1·2·3등이 모두 나오면 그 회차가 마감되고 바로 새 회차가 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.'],
+    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 골라 받아요.'],
+    ['당첨자는 어디서 확인하나요?', '이 페이지 아래 「회차별 당첨자」에서 1~3등 당첨자를 누구나 볼 수 있어요.']
+  ];
+
+  function lotterySelectedRound() {
+    var rounds = M.lotteryRounds || [];
+    for (var i = 0; i < rounds.length; i++) { if (rounds[i].round === M.lotteryRoundSel) { return rounds[i]; } }
+    return null;
+  }
 
   function renderLottery() {
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
-    var html = '<section class="mh-lottery">' +
-      '<h3 class="mh-lottery__title">🎟️ 복권</h3>' +
-      '<p class="mh-lottery__desc">1등 크리스마스 홈 세트 · 2등 크리스마스 빈 방 · 3등 코스튬 선택 · 4등 500P · 5등 100P</p>' +
-      '<div id="mh-lottery-rounds" class="mh-lottery__rounds"><p>불러오는 중…</p></div>' +
-      '<div class="mh-lottery__result" id="mh-lottery-result"></div>' +
-      '<div id="mh-lottery-winners" class="mh-lottery__winners"></div>' +
-      '</section>';
-    wrap.innerHTML = html;
+    wrap.innerHTML =
+      '<section class="mhl-hero">' +
+        '<p class="mhl-hero__eyebrow">CHRISTMAS SEASON · 12월 한정</p>' +
+        '<h3 class="mhl-hero__title">🎄 크리스마스 포인트 복권</h3>' +
+        '<p class="mhl-hero__desc">12월 한 달, 연못에 띄워 보내는 크리스마스 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
+        '<div class="mhl-hero__stats">' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">내 보유 포인트</span><b class="mhl-stat__value" id="mh-lottery-bal">–</b></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩</span></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">회차당 총 200장</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">회차별 주 5장</span><b class="mhl-stat__value">회차마다 따로</b></div>' +
+        '</div>' +
+      '</section>' +
+      '<section class="mhl-card">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">회차 선택</h4><span class="mhl-card__badge">회차별 판매</span></div>' +
+        '<div id="mh-lottery-rounds" class="mhl-rounds"><p class="mhl-muted">불러오는 중…</p></div>' +
+        '<div id="mh-lottery-roundinfo"></div>' +
+      '</section>' +
+      '<section class="mhl-card mhl-draw">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">복권 뽑기</h4><span class="mhl-card__badge">즉석 추첨</span></div>' +
+        '<div class="mhl-draw__row"><span>내 보유 포인트</span><b id="mh-lottery-bal2">–</b></div>' +
+        '<div class="mhl-draw__row"><span>이번 주 구매 (이 회차)</span><span id="mh-lottery-weekdots" class="mhl-dots"></span></div>' +
+        '<button type="button" class="mhl-buy" id="mh-lottery-buy">🎟️ <span id="mh-lottery-buy-label">1장 뽑기 · 1,000P</span></button>' +
+        '<p class="mhl-draw__cap">한 번에 한 장씩만 뽑을 수 있어요 · 회차마다 한 주에 5장까지</p>' +
+        '<div id="mh-lottery-result"></div>' +
+      '</section>' +
+      '<section class="mhl-card">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">경품 한눈에 보기</h4></div>' +
+        '<div class="mhl-prizes">' + LOTTERY_POOL.map(function (pp) {
+          return '<div class="mhl-prize ' + pp.cls + '"><div class="mhl-prize__main"><b>' + esc(pp.label) + '</b><span>' + esc(pp.name) + '</span></div><span class="mhl-prize__cnt">전체 ' + pp.cnt + '장</span></div>';
+        }).join('') + '</div>' +
+      '</section>' +
+      '<section class="mhl-card">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">회차 풀 구성</h4><span class="mhl-card__badge">200장 고정</span></div>' +
+        '<div class="mhl-poolbar">' + LOTTERY_POOL.map(function (pp) {
+          return '<span class="mhl-poolbar__seg ' + pp.cls + '" style="flex-grow:' + pp.cnt + '"></span>';
+        }).join('') + '</div>' +
+        '<table class="mhl-table"><thead><tr><th>등수</th><th>경품</th><th>구성 비율</th><th>전체</th></tr></thead><tbody>' +
+        LOTTERY_POOL.map(function (pp) {
+          return '<tr><td><span class="mhl-dot ' + pp.cls + '"></span>' + esc(pp.label) + '</td><td>' + esc(pp.name) + '</td><td>' + pp.pct + '</td><td>' + pp.cnt + '장</td></tr>';
+        }).join('') +
+        '</tbody></table>' +
+        '<p class="mhl-muted mhl-table__note">구성 비율은 200장 기준이에요. 살 때마다 남은 장수 안에서 추첨하므로 실제 당첨 확률은 남은 당첨권 수에 따라 달라져요.</p>' +
+        '<div class="mhl-poolsum"><div class="mhl-poolsum__card"><span>당첨</span><b>110장</b><span class="mhl-poolsum__pct">55%</span></div><div class="mhl-poolsum__card mhl-poolsum__card--miss"><span>미당첨</span><b>90장</b><span class="mhl-poolsum__pct">45%</span></div></div>' +
+      '</section>' +
+      '<section class="mhl-card">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">회차별 당첨자</h4><span class="mhl-card__badge">1~3등 공개</span></div>' +
+        '<div id="mh-lottery-winners"><p class="mhl-muted">회차를 불러오면 함께 보여드릴게요.</p></div>' +
+      '</section>' +
+      '<section class="mhl-card">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">꼭 알아둘 안내</h4></div>' +
+        '<ol class="mhl-rules">' + LOTTERY_RULES.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' +
+      '</section>' +
+      '<section class="mhl-card">' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">궁금한 점</h4></div>' +
+        '<div class="mhl-faq">' + LOTTERY_FAQ.map(function (f) {
+          return '<details class="mhl-faq__item"><summary>' + esc(f[0]) + '</summary><p>' + esc(f[1]) + '</p></details>';
+        }).join('') + '</div>' +
+      '</section>' +
+      '<p class="mhl-footer">크리스마스 포인트 복권 · 연못 — 도깨비의 세계</p>';
+    $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
     if (M.draws) { showDraw(M.draws); }
+    paintLotteryBalance();
     M.api.lotteryRounds().then(function (rounds) {
       M.lotteryRounds = rounds || [];
       if (M.lotteryRoundSel == null && M.lotteryRounds.length) {
@@ -703,10 +791,21 @@
         M.lotteryRoundSel = open.length ? open[0].round : M.lotteryRounds[0].round;
       }
       renderLotteryRounds();
+      renderLotteryWinners();
     }).catch(function () {
       var box = $('#mh-lottery-rounds');
-      if (box) { box.innerHTML = ''; }
+      /* 회차 로드 실패 안내 (오둥이 요청 1줄) */
+      if (box) { box.innerHTML = '<p class="mhl-error">회차를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>'; }
     });
+  }
+
+  function paintLotteryBalance() {
+    if (typeof M.api.myPoints !== 'function') { return; }
+    M.api.myPoints(1).then(function (r) {
+      var bal = r && typeof r.balance === 'number' ? fmtP(r.balance) : '–';
+      var b1 = $('#mh-lottery-bal'); if (b1) { b1.textContent = bal; }
+      var b2 = $('#mh-lottery-bal2'); if (b2) { b2.textContent = bal; }
+    }).catch(function () {});
   }
 
   function renderLotteryRounds() {
@@ -714,41 +813,90 @@
     if (!box) { return; }
     var rounds = M.lotteryRounds || [];
     if (!rounds.length) {
-      box.innerHTML = '<p>아직 열린 회차가 없어요. 첫 구매가 1회차를 열어요.</p>' +
-        '<button type="button" class="mh-btn mh-btn--big" id="mh-lottery-buy">복권 사기</button>';
+      box.innerHTML = '<p class="mhl-muted">아직 열린 회차가 없어요. 첫 구매가 1회차를 열어요.</p>';
       M.lotteryRoundSel = null;
-      $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
+      renderLotteryRoundInfo();
       return;
     }
-    var opts = rounds.map(function (r) {
-      var label = r.round + '회차 · 남은 ' + r.remaining + '장 · 이번 주 내가 산 ' + (r.my_week_count || 0) + '/5장' + (r.closed ? ' (마감)' : '');
-      return '<option value="' + r.round + '"' +
-        (r.round === M.lotteryRoundSel ? ' selected' : '') +
-        (r.closed ? ' disabled' : '') + '>' + esc(label) + '</option>';
+    box.innerHTML = rounds.map(function (r) {
+      return '<button type="button" class="mhl-round' + (r.round === M.lotteryRoundSel ? ' is-selected' : '') + '"' +
+        (r.closed ? ' disabled' : '') + ' data-round="' + r.round + '">' +
+        '<b>' + esc(String(r.round)) + '회차</b>' +
+        '<span>' + (r.closed ? '마감' : esc(String(r.remaining)) + '장 남음') + '</span></button>';
     }).join('');
-    box.innerHTML =
-      '<label class="mh-lottery__roundlabel">회차 고르기 <select id="mh-lottery-roundsel">' + opts + '</select></label>' +
-      '<button type="button" class="mh-btn mh-btn--big" id="mh-lottery-buy">복권 사기</button>' +
-      '<button type="button" class="mh-btn" id="mh-lottery-winners-btn">당첨자 보기</button>';
-    $('#mh-lottery-roundsel').addEventListener('change', function (e) {
-      M.lotteryRoundSel = Number(e.target.value);
+    $$('.mhl-round', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        M.lotteryRoundSel = Number(b.getAttribute('data-round'));
+        renderLotteryRounds();
+      });
     });
-    $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
-    $('#mh-lottery-winners-btn').addEventListener('click', onLotteryWinners);
+    renderLotteryRoundInfo();
   }
 
-  function onLotteryWinners() {
+  function renderLotteryRoundInfo() {
+    var info = $('#mh-lottery-roundinfo');
+    var r = lotterySelectedRound();
+    if (info) {
+      if (!r) { info.innerHTML = ''; }
+      else {
+        var sold = 200 - (r.remaining || 0);
+        var pct = Math.max(0, Math.min(100, Math.round(sold / 200 * 100)));
+        info.innerHTML =
+          '<div class="mhl-progress"><span class="mhl-progress__bar" style="width:' + pct + '%"></span></div>' +
+          '<p class="mhl-progress__text">남은 복권 <b>' + esc(String(r.remaining)) + '/200장</b> · ' + esc(String(sold)) + '장 판매됨</p>' +
+          '<p class="mhl-chip">남은 1~3등 ' + esc(String(r.hi_remaining != null ? r.hi_remaining : '–')) + '장</p>';
+      }
+    }
+    paintLotteryDraw();
+  }
+
+  function paintLotteryDraw() {
+    var r = lotterySelectedRound();
+    var dots = $('#mh-lottery-weekdots');
+    var buy = $('#mh-lottery-buy');
+    var label = $('#mh-lottery-buy-label');
+    if (dots) {
+      var used = r ? (r.my_week_count || 0) : 0;
+      var html = '';
+      for (var i = 0; i < 5; i++) { html += '<i class="mhl-dots__dot' + (i < used ? ' is-used' : '') + '"></i>'; }
+      dots.innerHTML = html + '<b class="mhl-dots__count">' + used + '/5장</b>';
+    }
+    if (buy) {
+      var sel = !!(r && !r.closed);
+      var full = !!(r && (r.my_week_count || 0) >= 5);
+      buy.disabled = !sel || full;
+      if (label) {
+        label.textContent = !r ? '1장 뽑기 · 1,000P'
+          : full ? '이번 주 5장을 모두 샀어요'
+          : (String(r.round) + '회차 1장 뽑기 · 1,000P');
+      }
+    }
+  }
+
+  function renderLotteryWinners() {
     var box = $('#mh-lottery-winners');
-    if (box) { box.innerHTML = '<p>불러오는 중…</p>'; }
-    M.api.lotteryRoundWinners(M.lotteryRoundSel).then(function (rows) {
-      if (!box) { return; }
-      if (!rows || !rows.length) { box.innerHTML = '<p>이 회차 1~3등 당첨자가 아직 없어요.</p>'; return; }
-      box.innerHTML = '<h4>' + esc(String(M.lotteryRoundSel)) + '회차 당첨자 (1~3등)</h4><ul>' +
-        rows.map(function (w) {
+    if (!box) { return; }
+    var rounds = M.lotteryRounds || [];
+    if (!rounds.length) { box.innerHTML = '<p class="mhl-muted">아직 회차가 없어요.</p>'; return; }
+    box.innerHTML = rounds.map(function (r) {
+      return '<div class="mhl-winround" data-winround="' + r.round + '">' +
+        '<div class="mhl-winround__head"><b>' + esc(String(r.round)) + '회차 당첨자</b>' +
+        '<span class="mhl-badge ' + (r.closed ? 'mhl-badge--closed' : 'mhl-badge--open') + '">' + (r.closed ? '마감' : '판매 중') + '</span></div>' +
+        '<div class="mhl-winround__body"><p class="mhl-muted">불러오는 중…</p></div></div>';
+    }).join('');
+    rounds.forEach(function (r) {
+      var body = box.querySelector('[data-winround="' + r.round + '"] .mhl-winround__body');
+      M.api.lotteryRoundWinners(r.round).then(function (rows) {
+        if (!body) { return; }
+        if (!rows || !rows.length) { body.innerHTML = '<p class="mhl-muted">아직 당첨자가 없어요.</p>'; return; }
+        body.innerHTML = '<ul class="mhl-winlist">' + rows.map(function (w) {
           var what = w.points ? fmtP(w.points) : (M.catalog[w.item_id] ? M.catalog[w.item_id].name : (w.item_id || '코스튬 선택'));
-          return '<li>' + esc(w.name) + ' — ' + esc(TIER_LABEL[w.tier] || (w.tier + '등')) + ' ' + esc(what || '') + '</li>';
+          return '<li><b>' + esc(w.name) + '</b><span>' + esc(TIER_LABEL[w.tier] || (w.tier + '등')) + '</span><span>' + esc(what || '') + '</span></li>';
         }).join('') + '</ul>';
-    }).catch(showErr);
+      }).catch(function () {
+        if (body) { body.innerHTML = '<p class="mhl-muted">당첨자를 불러오지 못했어요.</p>'; }
+      });
+    });
   }
 
   function onLotteryBuy() {
@@ -757,14 +905,16 @@
     M.api.lotteryBuy(M.lotteryRoundSel).then(function (r) {
       M.draws = r;
       showDraw(r);
+      paintLotteryBalance();
       return M.api.lotteryRounds().then(function (rounds) {
         M.lotteryRounds = rounds || [];
         renderLotteryRounds();
+        renderLotteryWinners();
       });
     }).catch(function (e) {
       showErr(e);
     }).then(function () {
-      if (btn) { btn.disabled = false; }
+      paintLotteryDraw();
     });
   }
 
@@ -887,7 +1037,7 @@
     ['문파 컨텐츠', '500P / 회', '직접 참여만 해당돼요 (분신 참여 제외)'],
     ['미니게임 달성 보상', '500~2,500P', '게임별 주 1회 · 점수 구간별 500 / 1,000 / 1,500 / 2,000 / 2,500P · 게임이 끝나고 10분 뒤 지급돼요\n경단 3만 / 5만 / 10만 / 15만 / 30만+\n신수팡 5,000 / 7,000 / 8,000 / 10,000 / 15,000+\n신수모아 2만 / 4만 / 7만 / 10만 / 15만+\n생존기 10 / 20 / 30 / 40 / 50초+'],
     ['미니게임 랭킹 보상', '준비 중', '게임별 주간 1~5위 1,000 / 900 / 800 / 700 / 600P 예정 · 아직 지급되지 않아요'],
-    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 크리스마스 홈 세트\n2등 크리스마스 배경\n3등 크리스마스 코스튬 (남·여 한복 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n이미 가진 상품에 당첨되면 상점가의 30%를 돌려받아요']
+    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 크리스마스 홈 세트\n2등 크리스마스 배경\n3등 크리스마스 코스튬 (남·여 한복 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n이미 가진 상품에 당첨되면 상점가의 30%를 돌려받아요']
   ];
 
   function openCriteria() {
