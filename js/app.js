@@ -3093,16 +3093,21 @@
       var statusClass = m.online ? 'on' : 'off';
       var tools = '';
 
+      var renameBtn = admin ? '<button type="button" class="tool" data-rename="' + esc(m.id) + '">이름 변경</button>' : '';
+      if (admin && m.me) {
+        tools = '<div class="member__tools">' + renameBtn + '</div>';
+      }
       if (admin && !m.me) {
         if (m.status === 'active') {
           tools = '<div class="member__tools">' +
             '<button type="button" class="tool" data-role="' + esc(m.id) + '" data-next="' + (m.role === 'officer' ? 'member' : 'officer') + '">' +
             (m.role === 'officer' ? '문파원으로' : '운영진으로') + '</button>' +
+            renameBtn +
             '<button type="button" class="tool" data-kick="' + esc(m.id) + '">내보내기</button>' +
             '<button type="button" class="tool tool--danger" data-ban="' + esc(m.id) + '">차단</button>' +
             '</div>';
         } else {
-          tools = '<div class="member__tools">' +
+          tools = '<div class="member__tools">' + renameBtn +
             '<button type="button" class="tool" data-restore="' + esc(m.id) + '">다시 들이기</button>' +
             '</div>';
         }
@@ -3129,6 +3134,10 @@
     html += '<p class="section__note">' + (isLive()
       ? '연못 등급은 문파 안에서 정한 숫자예요. 접속 상태는 마지막으로 인사한 시각을 기준으로 보여 줍니다.'
       : '접속 상태와 등급은 체험용 예시 데이터예요.') + '</p>';
+
+    if (admin && isLive()) {
+      html += '<p class="section__note"><button type="button" class="tool" id="rename-log-open">이름 변경 기록 보기</button></p>';
+    }
 
     $('#members-body').innerHTML = html;
 
@@ -3159,6 +3168,11 @@
           changeRole(btn.getAttribute('data-role'), btn.getAttribute('data-next'));
         });
       });
+      $$('[data-rename]', $('#members-body')).forEach(function (btn) {
+        btn.addEventListener('click', function () { openRenameModal(btn.getAttribute('data-rename')); });
+      });
+      var logBtn = $('#rename-log-open');
+      if (logBtn) { logBtn.addEventListener('click', openRenameLog); }
       $$('[data-kick]', $('#members-body')).forEach(function (btn) {
         btn.addEventListener('click', function () { confirmMemberAction('kick', btn.getAttribute('data-kick')); });
       });
@@ -3182,6 +3196,51 @@
       toast(m.nickname + ' 님을 ' + (nextRole === 'officer' ? '운영진' : '문파원') + '으로 바꿨어요.');
       refreshMembers();
     }).catch(function (err) { toast(errorMessage(err)); });
+  }
+
+  function openRenameModal(id) {
+    var m = memberById(id);
+    if (!m) { return; }
+    openModal(modalTitle(m.nickname + ' 님 이름 변경') +
+      '<p class="lightbox__meta">바꾸면 이 문파원은 다음 로그인부터 새 닉네임으로 들어와야 해요. 명예의 전당과 결석 표시의 이름도 함께 바뀌고, 컨텐츠 기록은 바뀌지 않아요.</p>' +
+      '<label class="field" style="margin-top:12px"><span class="field__label">새 닉네임 (한글·영문·숫자 2~10자)</span>' +
+      '<input class="field__input" type="text" id="rename-input" maxlength="10" autocomplete="off" value="' + esc(m.nickname) + '"></label>' +
+      '<p class="form__error" id="rename-error" role="alert" hidden></p>' +
+      '<div class="lightbox__actions">' +
+      '<button type="button" class="btn btn--primary" id="rename-ok">이름 바꾸기</button>' +
+      '<button type="button" class="btn btn--ghost" data-close="1">그대로 두기</button>' +
+      '</div>');
+    $('#rename-ok').addEventListener('click', function () {
+      var btn = this;
+      var next = $('#rename-input').value.trim();
+      var problem = validateNick(next);
+      if (!problem && next === m.nickname) { problem = '지금 닉네임과 같아요.'; }
+      var err = $('#rename-error');
+      if (problem) { err.textContent = problem; err.hidden = false; return; }
+      btn.disabled = true;
+      DB.admin.renameMember(id, next).then(function () {
+        closeModal();
+        toast(m.nickname + ' 님의 이름을 ' + next + '(으)로 바꿨어요.');
+        refreshMembers();
+      }).catch(function (e) {
+        btn.disabled = false;
+        err.textContent = errorMessage(e);
+        err.hidden = false;
+      });
+    });
+  }
+
+  function openRenameLog() {
+    DB.admin.listRenames().then(function (rows) {
+      var list = (rows || []).map(function (r) {
+        var when = r.created_at ? new Date(r.created_at).toLocaleString('ko-KR') : '';
+        return '<li>' + esc(r.old || '') + ' → <b>' + esc(r.new || '') + '</b> <span class="lightbox__meta">' +
+          esc(when) + (r.actor ? ' · ' + esc(r.actor) : '') + '</span></li>';
+      }).join('');
+      openModal(modalTitle('이름 변경 기록') +
+        (list ? '<ul style="padding-left:18px;margin:8px 0">' + list + '</ul>' : '<p class="lightbox__meta">아직 이름을 바꾼 기록이 없어요.</p>') +
+        '<div class="lightbox__actions"><button type="button" class="btn btn--ghost" data-close="1">닫기</button></div>');
+    }).catch(function (e) { toast(errorMessage(e)); });
   }
 
   function restoreMember(id) {
