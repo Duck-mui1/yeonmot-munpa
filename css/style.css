@@ -6606,7 +6606,10 @@ body.is-locked-hof { overflow: hidden; }
 /* 포인트 지급 기준 버튼 + 바텀 시트 (설명 전용) */
 .mh-crit-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,217,198,.55); background: rgba(46,139,122,.22); color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .mh-sheet { position: fixed; inset: 0; z-index: 900; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.55); }
-.mh-sheet__panel { width: min(480px, 100%); max-height: 82vh; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: #11231f; border: 1px solid rgba(127,217,198,.3); color: #eef6f4; }
+.mh-sheet__panel { width: min(480px, 100%); max-height: 82vh; max-height: 82svh; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: #11231f; border: 1px solid rgba(127,217,198,.3); color: #eef6f4; }
+/* 82svh: iOS 사파리에서 vh가 툴바 숨김 기준이라 패널이 실제 화면보다 커져 상단 ✕가 잘려 보이는 문제 방지 (12/1 혜민 님 라이브) */
+.mh-sheet__actions { padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255,255,255,.1); }
+.mh-sheet__done { width: 100%; }
 .mh-sheet__head { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 16px 12px; border-bottom: 1px solid rgba(255,255,255,.1); }
 .mh-sheet__title { margin: 0; font-size: 16px; font-weight: 700; }
 .mh-sheet__sub { margin: 4px 0 0; font-size: 12px; opacity: .65; }
