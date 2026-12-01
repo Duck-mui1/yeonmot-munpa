@@ -332,6 +332,9 @@
     $$('[data-dbg]', box).forEach(function (b) {
       b.addEventListener('click', function () { onSetBackground(b.getAttribute('data-dbg')); });
     });
+    $$('[data-dresell]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onResell(b.getAttribute('data-dresell')); });
+    });
     $$('[data-dequip]', box).forEach(function (b) {
       b.addEventListener('click', function () { onEquip(b.getAttribute('data-dequip'), b.getAttribute('data-slot'), b); });
     });
@@ -382,7 +385,43 @@
     } else {
       h += '<button type="button" class="mh-btn" data-dplace="' + esc(i.item_id) + '">배치하기</button>';
     }
+    if (!it.is_limited) {
+      h += '<button type="button" class="mh-btn mh-btn--ghost mh-btn--resell" data-dresell="' + esc(i.item_id) + '">되팔기</button>';
+    }
     return h + '</div></article>';
+  }
+
+  /* 되팔기: 서버 견적(myhome_resell_quote)의 숫자를 확인창에 그대로 보여 주고, 실제 환급은 서버(myhome_resell)가 정해요 */
+  function onResell(itemId) {
+    var it = M.catalog[itemId] || {};
+    M.api.resellQuote(itemId).then(function (q) {
+      if (!q || !q.ok) { M.toast((q && q.reason) || '지금은 되팔 수 없어요'); return; }
+      var old = document.querySelector('.mh-confirm'); if (old) { old.remove(); }
+      var ov = document.createElement('div');
+      ov.className = 'mh-confirm'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      var later = (q.refund_after < q.refund)
+        ? '<p class="mh-confirm__note">12월 2일 0시부터는 산 가격의 30%(' + esc(fmtP(q.refund_after)) + ')만 돌려받아요.</p>' : '';
+      ov.innerHTML = '<div class="mh-confirm__box">' +
+        '<p class="mh-confirm__title">되팔겠습니까?</p>' +
+        '<p class="mh-confirm__item">' + esc(it.name || itemId) + '</p>' +
+        '<p class="mh-confirm__item">' + esc(fmtP(q.paid)) + '에 산 아이템을 팔면<br><b>' + esc(fmtP(q.refund)) + '</b>를 돌려받아요.</p>' +
+        later +
+        '<p class="mh-confirm__note">가방에서 제거돼요. 다시 가지려면 다시 사야 해요.</p>' +
+        '<div class="mh-confirm__btns">' +
+        '<button type="button" class="mh-btn mh-btn--ghost" data-no>취소</button>' +
+        '<button type="button" class="mh-btn" data-yes>되팔기</button></div></div>';
+      function close() { ov.remove(); }
+      ov.addEventListener('click', function (e) { if (e.target === ov) { close(); } });
+      ov.querySelector('[data-no]').addEventListener('click', close);
+      ov.querySelector('[data-yes]').addEventListener('click', function () {
+        this.disabled = true; close();
+        M.api.resell(itemId).then(function (r) {
+          M.toast('되팔았어요 (' + fmtP(r && r.refund || 0) + ' 환급)');
+          return refreshAll();
+        }).catch(showErr);
+      });
+      document.body.appendChild(ov);
+    }).catch(showErr);
   }
 
   function afterRoomChange(promise, okMsg) {

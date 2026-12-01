@@ -856,6 +856,12 @@
       purchaseSet: function (setId) {
         return withToken(function (t) { return rpc('myhome_purchase_set', { p_token: t, p_set: setId }); });
       },
+      resellQuote: function (itemId) {
+        return withToken(function (t) { return rpc('myhome_resell_quote', { p_token: t, p_item: itemId }); });
+      },
+      resell: function (itemId) {
+        return withToken(function (t) { return rpc('myhome_resell', { p_token: t, p_item: itemId }); });
+      },
       equip: function (itemId, slot) {
         return withToken(function (t) { return rpc('myhome_equip', { p_token: t, p_item: itemId, p_slot: slot }); });
       },
