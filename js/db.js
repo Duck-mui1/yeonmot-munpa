@@ -750,6 +750,14 @@
       restore: function (memberId) {
         return withToken(function (t) { return rpc('admin_restore_member', { p_token: t, p_member_id: memberId }); });
       },
+      renameMember: function (memberId, newNickname) {
+        return withToken(function (t) {
+          return rpc('admin_rename_member', { p_token: t, p_member_id: memberId, p_new_nickname: newNickname });
+        });
+      },
+      listRenames: function () {
+        return withToken(function (t) { return rpc('admin_list_renames', { p_token: t, p_limit: 100 }); });
+      },
       setRole: function (memberId, role) {
         return withToken(function (t) {
           return rpc('admin_set_role', { p_token: t, p_member_id: memberId, p_role: role });
