@@ -763,12 +763,44 @@
     switchSub(M.sub);
   }
 
+  /* 포인트 지급 기준 안내 — 설명만 보여 주는 바텀 시트(지급 규칙은 바꾸지 않음). 내용: 뮤즈 최종 문구(-P7j9M45l…) + 푸터(-P7jAzBJ7…) */
+  var CRITERIA = [
+    ['가입 축하', '10,000P', '가입 즉시 1회'],
+    ['출석 체크', '500P / 일', '매일 1회 · 7일 연속 출석하면 보너스 +1,000P (7일을 채울 때마다 반복) · 하루라도 빠지면 연속 기록이 0일부터 다시 시작돼요'],
+    ['공략글', '1,000P / 개', '주 최대 10개(주 최대 10,000P, 월요일부터 한 주) · 승인 없이 올릴 수 있어요\n운영진이 공략글이 아니라고 판단해 삭제하면 그 글로 받은 포인트가 차감돼요. 본인이 삭제해도 차감돼요. 삭제된 글은 주 10개에 포함되지 않아요'],
+    ['문파 컨텐츠', '500P / 회', '직접 참여만 해당돼요 (분신 참여 제외)'],
+    ['미니게임 달성 보상', '500~2,500P', '게임별 주 1회 · 점수 구간별 500 / 1,000 / 1,500 / 2,000 / 2,500P · 게임이 끝나고 10분 뒤 지급돼요\n경단 3만 / 5만 / 10만 / 15만 / 30만+\n신수팡 5,000 / 7,000 / 8,000 / 10,000 / 15,000+\n신수모아 2만 / 4만 / 7만 / 10만 / 15만+\n생존기 10 / 20 / 30 / 40 / 50초+'],
+    ['미니게임 랭킹 보상', '준비 중', '게임별 주간 1~5위 1,000 / 900 / 800 / 700 / 600P 예정 · 아직 지급되지 않아요'],
+    ['복권', '1,000P / 장', '1인 주 최대 5장 · 구매하면 바로 추첨돼요 · 주 총 100장 (12월은 400장)\n1등 0.5% 크리스마스 홈 세트\n2등 1.5% 크리스마스 배경\n3등 3% 크리스마스 코스튬 (남·여 한복 중 직접 선택)\n4등 20% 500P 반환\n5등 30% 100P 위로상\n이미 가진 상품에 당첨되면 상점가의 30%를 돌려받아요\n나머지 45%는 당첨 없음 (상품 없음)']
+  ];
+
+  function openCriteria() {
+    var old = document.querySelector('.mh-sheet'); if (old) { old.remove(); }
+    var ov = document.createElement('div');
+    ov.className = 'mh-sheet'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', '포인트 지급 기준');
+    ov.innerHTML = '<div class="mh-sheet__panel">' +
+      '<div class="mh-sheet__head"><div><p class="mh-sheet__title">포인트 지급 기준</p>' +
+      '<p class="mh-sheet__sub">2026년 12월 1일부터 적용</p></div>' +
+      '<button type="button" class="mh-sheet__close" aria-label="닫기">✕</button></div>' +
+      '<div class="mh-sheet__body"><p class="mh-sheet__sec">포인트 받는 법</p>' +
+      CRITERIA.map(function (r) {
+        return '<div class="mh-sheet__row"><div class="mh-sheet__rowtop"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div><p>' + esc(r[2]) + '</p></div>';
+      }).join('') +
+      '<p class="mh-sheet__foot">포인트 규칙은 2026년 12월 1일 00:00부터 적용됩니다.</p></div></div>';
+    function close() { ov.remove(); }
+    ov.addEventListener('click', function (e) { if (e.target === ov) { close(); } });
+    ov.querySelector('.mh-sheet__close').addEventListener('click', close);
+    document.body.appendChild(ov);
+  }
+
   function renderPointsPanel() {
     var box = $('#mh-points');
     if (!box) { return; }
     if (!M.showPoints) { box.innerHTML = '<p class="mh-empty">운영진만 볼 수 있어요.</p>'; return; }
     box.innerHTML = '<p class="mh-bal">보유 포인트 <b data-points>–</b></p>' +
+      '<button type="button" class="mh-crit-btn" id="mh-crit-open" aria-haspopup="dialog">ⓘ 포인트 지급 기준 보기 <span aria-hidden="true">›</span></button>' +
       '<ul class="mh-pts" data-points-list><li><span>불러오는 중이에요…</span><span></span></li></ul>';
+    $('#mh-crit-open').addEventListener('click', openCriteria);
     if (typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }
   }
 
