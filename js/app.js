@@ -5889,7 +5889,7 @@
         autoTimer = 0;
         if (!pending || !autoArmed) { return; }
         if (unsafeReason()) { return; }
-        applyUpdate();
+        applyUpdate(true);
       }, 5000);
     }
     function markPending() {
@@ -5897,12 +5897,39 @@
       banner.hidden = false;
       scheduleAuto();
     }
-    function applyUpdate() {
-      toast('새 버전으로 업데이트해요…');
+    var applying = false;
+    var applyingOverlay = null;
+    function showUpdatingNotice() {
+      /* v112 — 「업데이트 중」 안내를 2.5초 실제로 보여 준 뒤 새로고침 (준형: 2~3초 노출 요청)
+         기존에는 토스트 후 0.1초 만에 새로고침돼 안내가 보이지 않았다 */
+      banner.hidden = true;
+      applyingOverlay = document.createElement('div');
+      applyingOverlay.className = 'update-overlay';
+      applyingOverlay.setAttribute('role', 'alert');
+      applyingOverlay.innerHTML = '<div class="update-overlay__card">' +
+        '<p class="update-overlay__title">새 버전으로 업데이트 중이에요…</p>' +
+        '<p class="update-overlay__sub">잠시 뒤 자동으로 새로고침돼요</p></div>';
+      document.body.appendChild(applyingOverlay);
+    }
+    function applyUpdate(fromAuto) {
+      if (applying) { return; }
+      applying = true;
+      showUpdatingNotice();
       /* 새 워커는 이미 활성화돼 새 캐시를 들고 있으므로 새로고침만으로 새 버전이 된다.
          (드물게 waiting 워커가 남아 있으면 깨운 뒤 새로고침) */
       if (waitingWorker) { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); }
-      window.setTimeout(function () { location.reload(); }, 120);
+      window.setTimeout(function () {
+        /* 자동 전환은 2.5초 사이에 다시 위험해졌으면(예: 그 사이 글 입력) 멈추고 배너로 되돌린다.
+           수동 확인(손실 동의) 뒤에는 그대로 새로고침한다 */
+        if (fromAuto && unsafeReason()) {
+          applying = false;
+          if (applyingOverlay) { applyingOverlay.remove(); applyingOverlay = null; }
+          banner.hidden = false;
+          scheduleAuto();
+          return;
+        }
+        location.reload();
+      }, 2500);
     }
 
     function armAutoWait() {
@@ -5931,7 +5958,7 @@
           $('#upd-wait').addEventListener('click', function () { closeModal(); armAutoWait(); });
           return;
         }
-        applyUpdate();
+        applyUpdate(false);
       });
     }
     if (laterBtn) {

@@ -481,7 +481,8 @@ svg { max-width: 100%; }
 /* 헤더 오른쪽 버튼(미니게임 · 포인트 샵 · 마이홈)은 나란히, 배지는 맨 끝 */
 .topbar__game + .topbar__game { margin-left: 0; }
 .topbar__game + .topbar__live { margin-left: 0; }
-.topbar__games { gap: 4px; }
+.topbar__games { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.topbar { flex-wrap: wrap; }
 /* 🐾 신수팡 — 경단만들기 옆에 나란히 */
 .topbar__game--paw {
   border-color: rgba(147, 209, 189, .38);
@@ -6358,7 +6359,7 @@ body.is-locked { overflow: hidden; }
 .mh-shop__tab { flex: 1; padding: 10px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: inherit; font-size: 14px; cursor: pointer; }
 .mh-shop__tab small { opacity: .6; margin-left: 4px; }
 .mh-shop__tab.is-active { background: rgba(127,217,198,.16); border-color: rgba(127,217,198,.45); }
-.mh-shop__chips { display: flex; gap: 6px; overflow-x: auto; margin: -4px 0 12px; padding-bottom: 2px; scrollbar-width: none; }
+.mh-shop__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; padding-bottom: 2px; }
 .mh-shop__chips::-webkit-scrollbar { display: none; }
 .mh-shop__chip { flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(127,217,198,.35); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .mh-shop__chip small { opacity: .65; margin-left: 2px; }
@@ -6529,7 +6530,7 @@ body.is-locked-hof { overflow: hidden; }
   margin-top: 10px; padding: 12px; border-radius: 16px;
   border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
 }
-.mh-drawer__chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; scrollbar-width: none; }
+.mh-drawer__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding-bottom: 2px; }
 .mh-drawer__chips::-webkit-scrollbar { display: none; }
 .mh-drawer__chip { flex: 0 0 auto; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(127,217,198,.35); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .mh-drawer__chip small { opacity: .65; margin-left: 2px; }
@@ -6567,7 +6568,7 @@ body.is-locked-hof { overflow: hidden; }
 .mh-stage__item--m { width: 22%; }
 .mh-stage__item--l { width: 32%; }
 .mh-stage__item[data-placed] { touch-action: none; }
-.mh-stage.is-editing .mh-stage__item[data-placed] { cursor: grab; z-index: 600 !important; }
+.mh-stage.is-editing .mh-stage__item[data-placed] { cursor: grab; z-index: 600 !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 .mh-stage.is-editing .mh-stage__avatar { pointer-events: none; }
 .mh-stage__item.is-dragging { opacity: .85; cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
 
@@ -6614,3 +6615,17 @@ body.is-locked-hof { overflow: hidden; }
 .mh-sheet__rowtop span { color: #f0d9a5; font-weight: 700; white-space: nowrap; }
 .mh-sheet__row p { white-space: pre-line; margin: 4px 0 0; font-size: 12px; opacity: .7; word-break: keep-all; line-height: 1.45; }
 .mh-sheet__foot { margin: 14px 0 0; font-size: 12px; opacity: .7; text-align: center; }
+
+/* 구매 확인 창 */
+.mh-confirm { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 20px; }
+.mh-confirm__box { width: min(320px, 100%); border-radius: 18px; padding: 20px 18px 16px; background: #14262b; border: 1px solid rgba(127,217,198,.35); text-align: center; color: #eef6f4; }
+.mh-confirm__title { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.mh-confirm__item { margin: 0 0 16px; font-size: 13px; opacity: .85; word-break: keep-all; }
+.mh-confirm__btns { display: flex; gap: 8px; }
+.mh-confirm__btns .mh-btn { flex: 1; }
+
+/* v112 — 업데이트 중 안내 오버레이: 2.5초 실제로 보여 준 뒤 새로고침 */
+.update-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+.update-overlay__card { border-radius: 16px; padding: 18px 22px; background: #14262b; border: 1px solid rgba(127,217,198,.35); text-align: center; color: #eef6f4; }
+.update-overlay__title { margin: 0; font-size: 15px; font-weight: 700; }
+.update-overlay__sub { margin: 6px 0 0; font-size: 12px; opacity: .7; }
