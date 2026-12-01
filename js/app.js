@@ -3117,7 +3117,7 @@
         }
       }
 
-      html += '<article class="member' + (m.me ? ' member--me' : '') + (admin ? ' member--admin' : '') + '">' +
+      html += '<article class="member' + (m.me ? ' member--me' : '') + (staff ? ' member--admin' : '') + '">' +
         avatarSpan('member__avatar', m.nickname, m.avatar,
           '<span class="status status--' + statusClass + '"></span>') +
         '<div class="member__info">' +
