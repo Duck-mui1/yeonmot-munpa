@@ -6627,7 +6627,9 @@ body.is-locked-hof { overflow: hidden; }
 .mh-confirm__box { width: min(320px, 100%); border-radius: 18px; padding: 20px 18px 16px; background: #14262b; border: 1px solid rgba(127,217,198,.35); text-align: center; color: #eef6f4; }
 .mh-confirm__title { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
 .mh-confirm__item { margin: 0 0 16px; font-size: 13px; opacity: .85; word-break: keep-all; }
+.mh-confirm__note { margin: -8px 0 14px; font-size: 12px; opacity: .7; word-break: keep-all; }
 .mh-confirm__btns { display: flex; gap: 8px; }
+.mh-btn--resell { opacity: .8; font-size: 12px; }
 .mh-confirm__btns .mh-btn { flex: 1; }
 
 /* v112 — 업데이트 중 안내 오버레이: 2.5초 실제로 보여 준 뒤 새로고침 */
