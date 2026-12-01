@@ -34,6 +34,10 @@
     avatar: '아바타', costume: '코스튬', acc_head: '머리 장식', acc_hand: '잡화'
   };
   var EQUIP_SLOT_BY_CATEGORY = { avatar: 'avatar', costume: 'costume', acc_head: 'acc_head', acc_hand: 'acc_hand' };
+  /* 방에 놓을 수 있는 카테고리 — 서버 myhome_place_item / myhome_set_item_scale 의 허용 목록과 같아야 해요.
+     잡화(acc_head·acc_hand)·날개(wings)도 가구처럼 방에 놓는 오브젝트로 다룹니다 (12/2) */
+  var PLACE_CATS = ['furniture', 'tree', 'avatar', 'pet', 'acc_head', 'acc_hand', 'wings'];
+  function isPlaceable(cat) { return PLACE_CATS.indexOf(cat) >= 0; }
   /* 보관함 칩 → 실제 카테고리 (토르 확정 스펙: 전체/배경/아바타/가구/날개/잡화)
      날개는 아직 상품 카테고리가 없어서 먼저 칩만 두고, 생기면 자동으로 보입니다 */
   var DRAWER_CHIPS = [
@@ -353,36 +357,28 @@
       '<p class="mh-dcard__name">' + esc(it.name || i.item_id) + '</p>' +
       '<div class="mh-dcard__actions">';
     var slot = EQUIP_SLOT_BY_CATEGORY[it.category];
+    var scaleRow = '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
+      return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
+    }).join('') + '</div>';
     if (it.category === 'room') {
       h += i.item_id === bgId
         ? '<button type="button" class="mh-btn mh-btn--ghost" data-dbg="">기본 배경으로</button>'
         : '<button type="button" class="mh-btn" data-dbg="' + esc(i.item_id) + '">배경으로 쓰기</button>';
+    } else if (isPlaceable(it.category) && i.placed) {
+      /* 방에 놓인 상태 — 가구·펫·아바타·잡화 모두 같은 조작(크기 4단계 + 빼기).
+         착용 슬롯이 있는 아이템은 서버가 배치와 착용을 함께 두지 않으므로 안내를 붙입니다 */
+      if (slot) { h += '<span class="mh-dcard__hint">방에서 빼면 착용할 수 있어요</span>'; }
+      h += scaleRow +
+        '<button type="button" class="mh-btn mh-btn--ghost" data-dunplace="' + esc(i.item_id) + '">빼기</button>';
     } else if (slot) {
-      if (slot === 'avatar' && i.placed && i.equipped_slot !== 'avatar') {
-        // 배치 중 아바타: 착용은 서버가 거부(상호배타)하므로 버튼 대신 안내 + 크기/빼기만
-        h += '<span class="mh-dcard__hint">방에서 빼면 착용할 수 있어요</span>' +
-          '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
-            return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
-          }).join('') + '</div>' +
-          '<button type="button" class="mh-btn mh-btn--ghost" data-dunplace="' + esc(i.item_id) + '">빼기</button>';
-      } else {
-        if (slot === 'avatar' && i.equipped_slot === 'avatar') {
-          h += '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
-            return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
-          }).join('') + '</div>';
-        }
-        h += '<button type="button" class="mh-btn mh-btn--ghost" data-dequip="' + esc(i.item_id) + '" data-slot="' + slot + '">' +
-          (i.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
-        if (slot === 'avatar' && i.equipped_slot !== 'avatar') {
-          h += '<button type="button" class="mh-btn" data-dplace="' + esc(i.item_id) + '">배치하기</button>';
-        }
+      /* 아직 방에 없음 — 착용(아바타·잡화)과 배치를 모두 고를 수 있어요 */
+      if (slot === 'avatar' && i.equipped_slot === 'avatar') { h += scaleRow; }
+      h += '<button type="button" class="mh-btn mh-btn--ghost" data-dequip="' + esc(i.item_id) + '" data-slot="' + slot + '">' +
+        (i.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
+      if (isPlaceable(it.category)) {
+        h += '<button type="button" class="mh-btn" data-dplace="' + esc(i.item_id) + '">배치하기</button>';
       }
-    } else if (i.placed) {
-      h += '<div class="mh-dcard__scale">' + SCALE_LIST.map(function (s) {
-        return '<button type="button" class="mh-dcard__scalebtn' + ((i.scale || '보통') === s ? ' is-active' : '') + '" data-dscale="' + esc(i.item_id) + '" data-scale="' + s + '">' + s + '</button>';
-      }).join('') + '</div>' +
-      '<button type="button" class="mh-btn mh-btn--ghost" data-dunplace="' + esc(i.item_id) + '">빼기</button>';
-    } else {
+    } else if (isPlaceable(it.category)) {
       h += '<button type="button" class="mh-btn" data-dplace="' + esc(i.item_id) + '">배치하기</button>';
     }
     if (!it.is_limited) {
@@ -432,7 +428,18 @@
   }
 
   function onPlace(itemId) {
-    afterRoomChange(M.api.placeItem(itemId, 500, 700, 0, '보통'), '방에 놓았어요! 손가락으로 끌어 자리를 잡아 주세요 🛋️');
+    /* 착용 중인 아이템(아바타·잡화)은 서버가 배치를 거부하므로 먼저 착용을 풀고 놓습니다 */
+    var mine = ownedItems().filter(function (o) { return o.item_id === itemId; })[0] || {};
+    var p = mine.equipped_slot ? M.api.unequip(itemId) : Promise.resolve();
+    /* 이미 놓인 아이템 수만큼 조금씩 비켜 놓기 — 여러 개를 놓을 때 같은 좌표(500,700)에 겹쳐
+       한 개만 보이던 문제 방지 */
+    var n = ((M.room && M.room.data && M.room.data.items) || []).filter(function (i) { return i.placed; }).length;
+    var x = 380 + (n % 4) * 90;
+    var y = 600 + (Math.floor(n / 4) % 3) * 70;
+    p = p.then(function () { return M.api.placeItem(itemId, x, y, 0, '보통'); });
+    return afterRoomChange(p, '방에 놓았어요! 손가락으로 끌어 자리를 잡아 주세요 🛋️').then(function () {
+      if (M.sub === 'shop') { renderShop(); }
+    });
   }
   function onUnplace(itemId) {
     afterRoomChange(M.api.unplaceItem(itemId), '치웠어요. 보관함에는 그대로 있어요');
@@ -590,7 +597,12 @@
         if (slot) {
           h += '<button type="button" class="mh-btn mh-btn--ghost" data-equip="' + esc(it.id) + '" data-slot="' + slot + '">' +
             (mine.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
-        } else {
+        }
+        if (isPlaceable(it.category)) {
+          h += mine.placed
+            ? '<span class="mh-card__owned">방에 배치됨</span>'
+            : '<button type="button" class="mh-btn" data-place="' + esc(it.id) + '">배치하기</button>';
+        } else if (!slot) {
           h += '<span class="mh-card__owned">보유 중</span>';
         }
       } else {
@@ -673,6 +685,9 @@
     });
     $$('[data-equip]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { onEquip(b.getAttribute('data-equip'), b.getAttribute('data-slot'), b); });
+    });
+    $$('[data-place]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { onPlace(b.getAttribute('data-place')); });
     });
   }
 

@@ -6277,6 +6277,22 @@ body.is-locked { overflow: hidden; }
 .mh-dcard__hint { display: block; font-size: 12px; opacity: .65; margin-bottom: 6px; }
 .mh-stage__avatar-fallback { font-size: 44px; display: block; text-align: center; line-height: 2; }
 .mh-stage__worn { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* 12/2 혜민 님 확정: 잡화는 '착용 + 배치' 둘 다. 착용한 머리·손 소품이 아바타 전신을 덮지 않도록
+   머리·손 위치에 맞춰 줄여 얹습니다. 아래 값은 화면 확인용 출발점이고,
+   av_01·av_10·av_16 세 아바타로 겹쳐 보며 고른 값입니다(볼끼: 귀 높이, 바구니·인형: 손 높이). */
+.mh-stage__worn--acc_head {
+  inset: auto;            /* 부모를 꽉 채우던 inset:0 해제 */
+  left: 24%; top: 6%;
+  width: 52%; height: auto;
+}
+.mh-stage__worn--acc_hand {
+  inset: auto;
+  left: 68%; top: 50%;
+  width: 30%; height: auto;
+}
+/* 아바타가 '아주 작게·작게'일 때는 소품이 너무 작아 보이므로 조금만 키워 균형을 맞춥니다 */
+.mh-stage__avatar--xs .mh-stage__worn--acc_head, .mh-stage__avatar--s .mh-stage__worn--acc_head { width: 58%; left: 21%; }
+.mh-stage__avatar--xs .mh-stage__worn--acc_hand, .mh-stage__avatar--s .mh-stage__worn--acc_hand { width: 34%; left: 66%; }
 
 .mh-room__ver { display: block; text-align: center; font-size: 10px; opacity: .4; margin-top: 6px; min-height: 12px; }
 .mh-room__meta { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
