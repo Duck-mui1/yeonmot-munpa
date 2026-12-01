@@ -348,8 +348,8 @@
   function myId() { return S.me ? S.me.id : null; }
   function myNick() { return S.me ? S.me.nickname : ''; }
   function myRole() { return S.me ? S.me.role : null; }
-  /* 포인트 표시 가시성: 초기에는 운영진(문주·운영진)만. 전체 공개 결정이 나면 이 값만 false로 */
-  var POINTS_STAFF_ONLY = true;
+  /* 포인트 표시 가시성: 12/1 준형 님 승인으로 전체 공개(본인 데이터만). 운영진 전용 복귀 시 이 값만 true로 */
+  var POINTS_STAFF_ONLY = false;
   function canSeePoints() {
     return isLive() && (!POINTS_STAFF_ONLY || myRole() === 'admin' || myRole() === 'officer');
   }
