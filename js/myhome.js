@@ -44,7 +44,7 @@
     { key: 'wings', label: '날개', cats: ['wings'] },
     { key: 'acc', label: '잡화', cats: ['acc_head', 'acc_hand'] }
   ];
-  var SCALE_CLASS = { '작게': 's', '보통': 'm', '크게': 'l' };
+  var SCALE_CLASS = { '아주 작게': 'xs', '작게': 's', '보통': 'm', '크게': 'l' };
 
   /* 첫 입장 튜토리얼 (myhome-07): 낡은 방 위의 쓰레기 5개를 모두 눌러 치우면 완료를 한 번 저장하고 꾸미기가 열려요.
      쓰레기는 화면에서만 그리는 장식이에요(서버에는 완료 여부 1칸만 저장). 위치는 방 크기 대비 %. */
@@ -58,7 +58,7 @@
     { id: 't4', icon: '🍂', x: 76, y: 50 },
     { id: 't5', icon: '🗞️', x: 30, y: 80 }
   ];
-  var SCALE_LIST = ['작게', '보통', '크게'];
+  var SCALE_LIST = ['아주 작게', '작게', '보통', '크게'];
   var TIER_LABEL = { 1: '1등', 2: '2등', 3: '3등', 4: '4등', 5: '5등' };
 
   function esc(s) {
