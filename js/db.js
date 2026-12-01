@@ -874,8 +874,14 @@
       logVisit: function (ownerId) {
         return withToken(function (t) { return rpc('myhome_log_visit', { p_token: t, p_owner: ownerId }); });
       },
-      lotteryBuy: function () {
-        return withToken(function (t) { return rpc('myhome_lottery_buy', { p_token: t }); });
+      lotteryBuy: function (roundId) {
+        return withToken(function (t) { return rpc('myhome_lottery_buy', { p_token: t, p_round_id: roundId || null }); });
+      },
+      lotteryRounds: function () {
+        return withToken(function (t) { return rpc('myhome_lottery_rounds', { p_token: t }); });
+      },
+      lotteryRoundWinners: function (roundId) {
+        return withToken(function (t) { return rpc('myhome_lottery_round_winners', { p_token: t, p_round_id: roundId }); });
       },
       lotteryClaim: function (drawId, itemId) {
         return withToken(function (t) { return rpc('myhome_lottery_claim', { p_token: t, p_draw_id: drawId, p_item: itemId }); });
