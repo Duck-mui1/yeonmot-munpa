@@ -180,7 +180,8 @@
     }
     html += stageHtml(data, tut);
 
-    html += '<div class="mh-room__meta">' +
+    html += '<span class="mh-room__ver" id="mh-room-ver" aria-hidden="true"></span>' +
+      '<div class="mh-room__meta">' +
       '<button type="button" class="mh-chip" id="mh-like">❤️ 좋아요</button>' +
       '<span class="mh-chip mh-chip--static" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
       (M.room.isOwner && !tut ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
@@ -220,6 +221,14 @@
     }
     if (M.room.isOwner && !tut) {
       wireStageDrag();   // 서랍 상태와 무관하게 본인 방에서는 항상 드래그 연결
+    }
+    /* 진단용: 이 기기가 실제로 쓰는 캐시 버전을 방 화면에 작게 표시 (12/1 드래그 디버깅 — 녹화만으로 버전 확인 가능) */
+    var verEl = $('#mh-room-ver');
+    if (verEl && window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        var mine = keys.filter(function (k) { return k.indexOf('yeonmot-munpa-') === 0; }).sort();
+        if (mine.length && verEl.isConnected) { verEl.textContent = mine[mine.length - 1].replace('yeonmot-munpa-', ''); }
+      }).catch(function () { /* 표시 못 해도 방 기능에는 영향 없음 */ });
     }
   }
 
