@@ -1323,6 +1323,7 @@
       overview: function (from, to) { return DB.adminOverview(from, to); },
       grant: function (m, amt, note, req) { return DB.adminGrantPoints(m, amt, note, req); },
       grants: function (n) { return DB.adminListPointGrants(n); },
+      renameLog: function () { openRenameLog(); },
       newId: function () { return (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : null; }
     });
   }
