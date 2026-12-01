@@ -85,7 +85,8 @@
     var wornScale = {};
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
     var html = '';
-    html += '<div class="mh-stage' + (M.drawerOpen && !tut && !card ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
+    var editing = !tut && !card && (M.drawerOpen || !!(M.room && M.room.isOwner));   // 본인 방이면 서랍을 열지 않아도 편집(드래그) 가능 (12/1 혜민 님 녹화: 서랍 닫힌 채 끌기 시도)
+    html += '<div class="mh-stage' + (editing ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
     if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
     if (tut) {
       TRASH.forEach(function (t) {
@@ -216,7 +217,9 @@
     if (retry) { retry.addEventListener('click', function () { M.tutorial.error = ''; finishTutorial(); }); }
     if (M.drawerOpen && M.room.isOwner && !tut) {
       renderDrawer();
-      wireStageDrag();
+    }
+    if (M.room.isOwner && !tut) {
+      wireStageDrag();   // 서랍 상태와 무관하게 본인 방에서는 항상 드래그 연결
     }
   }
 
@@ -393,7 +396,7 @@
     afterRoomChange(M.api.setBackground(itemId || null), itemId ? '방 배경을 바꿨어요 🖼️' : '기본 배경으로 돌렸어요');
   }
 
-  /* 스테이지 드래그 배치 — 서랍이 열려 있을 때만 */
+  /* 스테이지 드래그 배치 — 본인 방이면 서랍이 닫혀 있어도 동작 */
   function wireStageDrag() {
     var stage = $('.mh-stage');
     if (!stage) { return; }
