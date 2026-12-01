@@ -220,7 +220,7 @@
       renderDrawer();
     }
     if (M.room.isOwner && !tut) {
-      wireStageDrag();   // 서랍 상태와 무관하게 본인 방에서는 항상 드래그 연결
+      wireStageDrag(wrap);   // 서랍 상태와 무관하게 본인 방에서는 항상 드래그 연결
     }
     /* 진단용: 이 기기가 실제로 쓰는 캐시 버전을 방 화면에 작게 표시 (12/1 드래그 디버깅 — 녹화만으로 버전 확인 가능) */
     var verEl = $('#mh-room-ver');
@@ -451,8 +451,10 @@
     });
   }
   var stageDocWired = false;
-  function wireStageDrag() {
-    var stage = $('.mh-stage');
+  /* root 안의 스테이지만 고른다 — document 전체에서 찾으면 홈 탭 카드의 읽기 전용 스테이지가
+     먼저 잡혀 방 아이템에 리스너가 안 붙는다 (12/1 혜민 님 드래그 간헐 실패 원인, 토르 지적) */
+  function wireStageDrag(root) {
+    var stage = (root || document).querySelector('.mh-stage');
     if (!stage) { return; }
     $$('.mh-stage__item[data-placed]', stage).forEach(function (el) {
       el.addEventListener('touchstart', function (ev) { dragStart(ev, el, stage); }, { passive: false });
