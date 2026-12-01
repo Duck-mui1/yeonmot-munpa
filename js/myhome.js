@@ -405,51 +405,67 @@
     afterRoomChange(M.api.setBackground(itemId || null), itemId ? '방 배경을 바꿨어요 🖼️' : '기본 배경으로 돌렸어요');
   }
 
-  /* 스테이지 드래그 배치 — 본인 방이면 서랍이 닫혀 있어도 동작 */
+  /* 스테이지 드래그 배치 — 본인 방이면 서랍이 닫혀 있어도 동작
+     v114: iOS 사파리에서 pointerdown + setPointerCapture 조합이 pointermove를 주지 않는 사례
+     (12/1 혜민 님 아이폰 녹화, 토르 분석)가 있어 touch·mouse 이벤트로 분리한다.
+     move/end는 document에 한 번만 걸고 M.drag로 판정 — renderRoom이 반복돼도 중복 등록되지 않는다 */
+  function dragPoint(ev) {
+    if (ev.touches && ev.touches[0]) { return { x: ev.touches[0].clientX, y: ev.touches[0].clientY }; }
+    if (ev.changedTouches && ev.changedTouches[0]) { return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY }; }
+    return { x: ev.clientX, y: ev.clientY };
+  }
+  function dragStart(ev, el, stage) {
+    ev.preventDefault();   /* 스크롤·이미지 끌기·텍스트 선택 차단 */
+    var rect = stage.getBoundingClientRect();
+    M.drag = {
+      el: el, id: el.getAttribute('data-placed'), rect: rect,
+      hw: (el.offsetWidth / 2) / rect.width * 100,
+      hh: (el.offsetHeight / 2) / rect.height * 100
+    };
+    el.classList.add('is-dragging');
+  }
+  function dragMove(ev) {
+    if (!M.drag) { return; }
+    if (ev.cancelable) { ev.preventDefault(); }
+    var p = dragPoint(ev);
+    var r = M.drag.rect;
+    var el = M.drag.el;
+    var left = Math.max(M.drag.hw, Math.min(100 - M.drag.hw, (p.x - r.left) / r.width * 100));
+    var top = Math.max(M.drag.hh, Math.min(100 - M.drag.hh, (p.y - r.top) / r.height * 100));
+    el.style.left = left + '%';
+    el.style.top = top + '%';
+    M.drag.left = left; M.drag.top = top;
+  }
+  function dragEnd() {
+    if (!M.drag) { return; }
+    var d = M.drag;
+    M.drag = null;
+    d.el.classList.remove('is-dragging');
+    if (d.left == null) { return; }
+    var x = Math.round(d.left * 10), y = Math.round(d.top * 10);
+    M.api.moveItem(d.id, x, y, null).then(function () {
+      return loadRoom();
+    }).then(function () { renderRoom(); }).catch(function (e) {
+      showErr(e);
+      loadRoom().then(function () { renderRoom(); });
+    });
+  }
+  var stageDocWired = false;
   function wireStageDrag() {
     var stage = $('.mh-stage');
     if (!stage) { return; }
     $$('.mh-stage__item[data-placed]', stage).forEach(function (el) {
-      el.addEventListener('pointerdown', function (ev) {
-        ev.preventDefault();
-        var rect = stage.getBoundingClientRect();
-        M.drag = {
-          el: el, id: el.getAttribute('data-placed'), rect: rect,
-          hw: (el.offsetWidth / 2) / rect.width * 100,
-          hh: (el.offsetHeight / 2) / rect.height * 100
-        };
-        el.classList.add('is-dragging');
-        try { if (el.setPointerCapture) { el.setPointerCapture(ev.pointerId); } } catch (e) { /* 캡처 불가 브라우저는 그냥 진행 */ }
-      });
-      el.addEventListener('pointermove', function (ev) {
-        if (!M.drag || M.drag.el !== el) { return; }
-        var r = M.drag.rect;
-        var left = Math.max(M.drag.hw, Math.min(100 - M.drag.hw, (ev.clientX - r.left) / r.width * 100));
-        var top = Math.max(M.drag.hh, Math.min(100 - M.drag.hh, (ev.clientY - r.top) / r.height * 100));
-        el.style.left = left + '%';
-        el.style.top = top + '%';
-        M.drag.left = left; M.drag.top = top;
-      });
-      el.addEventListener('pointerup', function () {
-        if (!M.drag || M.drag.el !== el) { return; }
-        var d = M.drag; M.drag = null;
-        el.classList.remove('is-dragging');
-        if (d.left == null) { return; }
-        var x = Math.round(d.left * 10), y = Math.round(d.top * 10);
-        M.api.moveItem(d.id, x, y, null).then(function () {
-          return loadRoom();
-        }).then(function () { renderRoom(); }).catch(function (e) {
-          showErr(e);
-          loadRoom().then(function () { renderRoom(); });
-        });
-      });
-      el.addEventListener('pointercancel', function () {
-        if (M.drag && M.drag.el === el) { M.drag = null; el.classList.remove('is-dragging'); }
-      });
-      /* iOS 사파리 보강: touch-action만으로 페이지 스크롤이 막히지 않는 사례(12/1 혜민 님 녹화)가 있어,
-         배치 아이템 위 터치의 기본 동작(스크롤·이미지 끌어다 놓기)을 막는다. 포인터 이벤트는 그대로 발생한다 */
-      el.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
+      el.addEventListener('touchstart', function (ev) { dragStart(ev, el, stage); }, { passive: false });
+      el.addEventListener('mousedown', function (ev) { dragStart(ev, el, stage); });
     });
+    if (!stageDocWired) {
+      stageDocWired = true;
+      document.addEventListener('touchmove', dragMove, { passive: false });
+      document.addEventListener('touchend', dragEnd);
+      document.addEventListener('touchcancel', dragEnd);
+      document.addEventListener('mousemove', dragMove);
+      document.addEventListener('mouseup', dragEnd);
+    }
   }
 
   function renderCommentList() {
