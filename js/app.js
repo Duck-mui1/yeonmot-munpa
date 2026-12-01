@@ -3093,8 +3093,11 @@
       var statusClass = m.online ? 'on' : 'off';
       var tools = '';
 
-      var renameBtn = admin ? '<button type="button" class="tool" data-rename="' + esc(m.id) + '">이름 변경</button>' : '';
+      var staff = isLive() && (admin || myRole() === 'officer');
+      var renameBtn = (staff && (admin || m.role !== 'admin')) ? '<button type="button" class="tool" data-rename="' + esc(m.id) + '">이름 변경</button>' : '';
       if (admin && m.me) {
+        tools = '<div class="member__tools">' + renameBtn + '</div>';
+      } else if (!admin && renameBtn) {
         tools = '<div class="member__tools">' + renameBtn + '</div>';
       }
       if (admin && !m.me) {
@@ -3135,7 +3138,7 @@
       ? '연못 등급은 문파 안에서 정한 숫자예요. 접속 상태는 마지막으로 인사한 시각을 기준으로 보여 줍니다.'
       : '접속 상태와 등급은 체험용 예시 데이터예요.') + '</p>';
 
-    if (admin && isLive()) {
+    if (isLive() && (admin || myRole() === 'officer')) {
       html += '<p class="section__note"><button type="button" class="tool" id="rename-log-open">이름 변경 기록 보기</button></p>';
     }
 
@@ -3162,17 +3165,20 @@
       });
     }
 
+    if (isLive() && (admin || myRole() === 'officer')) {
+      $$('[data-rename]', $('#members-body')).forEach(function (btn) {
+        btn.addEventListener('click', function () { openRenameModal(btn.getAttribute('data-rename')); });
+      });
+      var logBtn = $('#rename-log-open');
+      if (logBtn) { logBtn.addEventListener('click', openRenameLog); }
+    }
+
     if (admin) {
       $$('[data-role]', $('#members-body')).forEach(function (btn) {
         btn.addEventListener('click', function () {
           changeRole(btn.getAttribute('data-role'), btn.getAttribute('data-next'));
         });
       });
-      $$('[data-rename]', $('#members-body')).forEach(function (btn) {
-        btn.addEventListener('click', function () { openRenameModal(btn.getAttribute('data-rename')); });
-      });
-      var logBtn = $('#rename-log-open');
-      if (logBtn) { logBtn.addEventListener('click', openRenameLog); }
       $$('[data-kick]', $('#members-body')).forEach(function (btn) {
         btn.addEventListener('click', function () { confirmMemberAction('kick', btn.getAttribute('data-kick')); });
       });
