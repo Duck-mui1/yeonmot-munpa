@@ -5993,8 +5993,12 @@
         });
       });
       /* 다른 탭이 먼저 새 버전을 적용하면 이 탭의 지배 워커도 바뀐다 —
-         이 탭을 강제로 새로고침하지는 않고, 안내 뒤 이 탭이 안전해지면 스스로 새로고침 */
+         이 탭을 강제로 새로고침하지는 않고, 안내 뒤 이 탭이 안전해지면 스스로 새로고침.
+         v116 — 첫 방문 오탐 수정: 이 탭을 지배하는 워커가 없던 상태에서의 최초 claim은
+         「새 버전」이 아니라 최초 설치이므로 1회는 무시한다 (오둥이 12/1 지적) */
+      var hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) { hadController = true; return; }
         if (!pending) { markPending(); }
       });
       /* 탭으로 돌아올 때와 30분마다 새 버전 확인 */

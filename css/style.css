@@ -3624,8 +3624,10 @@ body.is-locked { overflow: hidden; }
   letter-spacing: .04em;
   color: #eefaf7;
 }
+.survival__title { white-space: nowrap; }   /* v116 — 390px에서 「연못 생존/기」 두 줄 접힘 방지 (오둥이 12/1 지적) */
 .survival__title em {
   font-style: normal;
+  white-space: nowrap;   /* 「도깨비의 세/계」 접힘 방지 */
   font-family: var(--sans);
   font-size: 9.5px;
   letter-spacing: .06em;
