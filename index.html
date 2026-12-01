@@ -32,6 +32,14 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <link rel="stylesheet" href="./css/admin.css">
 </head>
 <body>
+  <div class="update-banner" id="update-banner" hidden role="status">
+    <span class="update-banner__text">✨ 새 버전이 도착했어요</span>
+    <span class="update-banner__actions">
+      <button type="button" class="btn btn--primary update-banner__btn" id="update-now-btn">지금 업데이트</button>
+      <button type="button" class="btn btn--ghost update-banner__btn" id="update-later-btn">나중에</button>
+    </span>
+  </div>
+
 
 <div class="pond-decor" aria-hidden="true">
   <div class="pond-decor__glow"></div>

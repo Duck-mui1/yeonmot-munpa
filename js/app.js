@@ -5806,18 +5806,18 @@
   }
 
   /* v64 — 상단 「🌸 연못」 누르면 최신 버전 캐시까지 받아 새로고침 (로그인 세션 localStorage 는 그대로) */
+  var clearYeonmotCaches = function () {
+    if (!('caches' in window)) { return Promise.resolve(); }
+    return caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        if (key.indexOf('yeonmot-munpa-') === 0) { return caches.delete(key); }
+        return null;
+      }));
+    });
+  };
   function bindAppRefresh() {
     var btn = $('#refresh-app-btn');
     if (!btn) { return; }
-    var clearYeonmotCaches = function () {
-      if (!('caches' in window)) { return Promise.resolve(); }
-      return caches.keys().then(function (keys) {
-        return Promise.all(keys.map(function (key) {
-          if (key.indexOf('yeonmot-munpa-') === 0) { return caches.delete(key); }
-          return null;
-        }));
-      });
-    };
     btn.addEventListener('click', function () {
       if (btn.getAttribute('aria-busy') === 'true') { return; }
       btn.setAttribute('aria-busy', 'true');
@@ -5845,8 +5845,144 @@
     });
   }
 
+  /* v110 — 새 버전 감지 · 안내 배너 · 안전한 시점 자동 전환
+     · 새 워커가 waiting이 되면 배너를 띄우고, 글 작성 중/게임 중/구매 등 RPC 진행 중이 아닐 때만 자동 전환
+     · [지금 업데이트]도 진행 중 RPC는 끊지 않고, 작성/게임 중에는 손실을 알리는 확인을 한 번 더 거침
+     · 다른 탭을 강제로 새로고침하지 않음(controllerchange 리스너를 두지 않음) */
+  function bindAutoUpdate() {
+    if (!('serviceWorker' in navigator) || window.location.protocol.indexOf('http') !== 0) { return; }
+    var banner = $('#update-banner');
+    if (!banner) { return; }
+    var nowBtn = $('#update-now-btn');
+    var laterBtn = $('#update-later-btn');
+    var waitingWorker = null;
+    var pending = false;
+    var autoArmed = true;
+
+    function isWriting() {
+      var modal = $('#modal');
+      if (modal && !modal.hidden) { return true; }
+      /* 포커스 여부와 무관하게, 화면에 보이는 글 입력칸에 내용이 있으면 작성 중으로 본다
+         (긴 글을 쓰다 다른 곳을 눌러 포커스가 빠져도 잃지 않게) */
+      var fields = document.querySelectorAll('textarea, input');
+      for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        var t = (f.type || 'text').toLowerCase();
+        if (t === 'password' || t === 'number' || t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'file') { continue; }
+        if (f.readOnly || f.disabled) { continue; }
+        if (f.offsetParent === null) { continue; }
+        if ((f.value || '').length > 0) { return true; }
+      }
+      return false;
+    }
+    function unsafeReason() {
+      if ((window.YM_RPC_BUSY || 0) > 0) { return 'rpc'; }
+      if (window.YM_GAME_ACTIVE) { return 'game'; }
+      if (isWriting()) { return 'write'; }
+      return null;
+    }
+    var autoTimer = 0;
+    function scheduleAuto() {
+      if (!pending || !autoArmed || autoTimer) { return; }
+      /* 안내가 눈에 보이도록 5초 뒤, 그 시점이 안전하면 전환 (아니면 30초 주기가 다시 시도) */
+      autoTimer = window.setTimeout(function () {
+        autoTimer = 0;
+        if (!pending || !autoArmed) { return; }
+        if (unsafeReason()) { return; }
+        applyUpdate();
+      }, 5000);
+    }
+    function markPending() {
+      pending = true;
+      banner.hidden = false;
+      scheduleAuto();
+    }
+    function applyUpdate() {
+      toast('새 버전으로 업데이트해요…');
+      /* 새 워커는 이미 활성화돼 새 캐시를 들고 있으므로 새로고침만으로 새 버전이 된다.
+         (드물게 waiting 워커가 남아 있으면 깨운 뒤 새로고침) */
+      if (waitingWorker) { waitingWorker.postMessage({ type: 'SKIP_WAITING' }); }
+      window.setTimeout(function () { location.reload(); }, 120);
+    }
+
+    function armAutoWait() {
+      autoArmed = true;
+      banner.hidden = false;
+      toast('안전한 시점에 자동으로 전환할게요');
+    }
+
+    if (nowBtn) {
+      nowBtn.addEventListener('click', function () {
+        if (!pending) { return; }
+        var why = unsafeReason();
+        if (why === 'rpc') {
+          /* 진행 중인 구매 등 서버 요청은 수동 버튼으로도 끊지 않고, 끝나면 자동 전환 */
+          toast('처리 중인 요청이 끝나면 이어서 전환할게요…');
+          return;
+        }
+        if (why) {
+          openModal(modalTitle('지금 업데이트할까요?') +
+            '<p style="margin:8px 0 14px">작성 중이거나 진행 중인 내용이 사라질 수 있어요. 그래도 지금 새 버전으로 바꿀까요?</p>' +
+            '<div class="lightbox__actions">' +
+            '<button type="button" class="btn btn--primary" id="upd-force">지금 업데이트</button>' +
+            '<button type="button" class="btn btn--ghost" id="upd-wait">안전해지면 자동으로</button>' +
+            '</div>');
+          $('#upd-force').addEventListener('click', function () { closeModal(); applyUpdate(); });
+          $('#upd-wait').addEventListener('click', function () { closeModal(); armAutoWait(); });
+          return;
+        }
+        applyUpdate();
+      });
+    }
+    if (laterBtn) {
+      laterBtn.addEventListener('click', function () {
+        /* 「나중에」는 이번 버전의 자동 전환을 멈추고 배너를 닫음 — 다음 버전 감지 시 다시 안내 */
+        autoArmed = false;
+        banner.hidden = true;
+      });
+    }
+
+    /* ready는 활성 워커가 생기면 그 등록을 돌려준다 — 첫 방문에는 getRegistration()이
+       아직 등록을 못 찾아(null) 안내가 영구히 꺼지는 경쟁을 피하기 위함 */
+    navigator.serviceWorker.ready.then(function (reg) {
+      if (!reg) { return; }
+      /* 이미 대기 중인 새 워커가 있으면 바로 안내 (다른 탭이 받아둔 경우) */
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        waitingWorker = reg.waiting;
+        markPending();
+      }
+      reg.addEventListener('updatefound', function () {
+        /* 첫 방문의 최초 설치는 업데이트가 아님 — 이 탭을 이미 지배하는 워커가 있을 때만 */
+        if (!navigator.serviceWorker.controller) { return; }
+        var w = reg.installing;
+        if (!w) { return; }
+        w.addEventListener('statechange', function () {
+          /* 새 워커는 install 즉시 skipWaiting으로 활성화되므로 waiting 상태를 요구하지 않고,
+             installed/activated 어느 쪽이든 감지되면 새 버전 도착으로 본다 */
+          if ((w.state === 'installed' || w.state === 'activated') && !pending) {
+            waitingWorker = reg.waiting;
+            markPending();
+          }
+        });
+      });
+      /* 다른 탭이 먼저 새 버전을 적용하면 이 탭의 지배 워커도 바뀐다 —
+         이 탭을 강제로 새로고침하지는 않고, 안내 뒤 이 탭이 안전해지면 스스로 새로고침 */
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!pending) { markPending(); }
+      });
+      /* 탭으로 돌아올 때와 30분마다 새 버전 확인 */
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { reg.update().catch(function () {}); }
+        scheduleAuto();
+      });
+      window.setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+      window.setInterval(scheduleAuto, 30 * 1000);
+    }).catch(function () {});
+  }
+
   bindInstall();
   bindAppRefresh();
+  bindAutoUpdate();
   renderInstallBanners();
 
   document.addEventListener('DOMContentLoaded', init);

@@ -405,6 +405,7 @@
   function startGame(first) {
     S = newState();
     S.running = true;
+    window.YM_GAME_ACTIVE = true;
     if (el.time) { el.time.textContent = fmtSec(0); }
     if (el.best) { el.best.textContent = fmtSec(S.best); }
     hideOver();
@@ -1273,6 +1274,7 @@
     if (!opened) { return; }
     window.clearTimeout(restartArmTimer);
     stopLoop();
+    window.YM_GAME_ACTIVE = false;
     closeSheet();
     hideOver();
     if (el.root) { el.root.hidden = true; }

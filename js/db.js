@@ -86,7 +86,12 @@
 
   /* ---------------- RPC ---------------- */
   function rpc(name, args) {
-    return request('/rest/v1/rpc/' + name, { method: 'POST', body: args || {} });
+    /* v110: 진행 중인 RPC(구매 등) 개수 — 자동 업데이트가 요청을 끊지 않게 하는 표시 */
+    window.YM_RPC_BUSY = (window.YM_RPC_BUSY || 0) + 1;
+    var done = function () { window.YM_RPC_BUSY = Math.max(0, (window.YM_RPC_BUSY || 1) - 1); };
+    return request('/rest/v1/rpc/' + name, { method: 'POST', body: args || {} }).then(function (r) {
+      done(); return r;
+    }, function (e) { done(); throw e; });
   }
 
   /* ---------------- 공개 테이블 읽기 ----------------

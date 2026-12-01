@@ -1509,10 +1509,12 @@
     if (raf) { window.cancelAnimationFrame(raf); }
     lastT = 0;
     running = true;
+    window.YM_GAME_ACTIVE = true;
     raf = window.requestAnimationFrame(frame);
   }
   function stopLoop() {
     running = false;
+    window.YM_GAME_ACTIVE = false;
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
   }
   function pause() {
