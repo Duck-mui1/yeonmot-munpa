@@ -99,7 +99,7 @@
       var left = (i.x == null ? 500 : i.x) / 10;
       var top = (i.y == null ? 500 : i.y) / 10;
       var sc = SCALE_CLASS[i.scale] || 'm';
-      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
+      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" draggable="false" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
     });
     // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
     var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
@@ -434,6 +434,9 @@
       el.addEventListener('pointercancel', function () {
         if (M.drag && M.drag.el === el) { M.drag = null; el.classList.remove('is-dragging'); }
       });
+      /* iOS 사파리 보강: touch-action만으로 페이지 스크롤이 막히지 않는 사례(12/1 혜민 님 녹화)가 있어,
+         배치 아이템 위 터치의 기본 동작(스크롤·이미지 끌어다 놓기)을 막는다. 포인터 이벤트는 그대로 발생한다 */
+      el.addEventListener('touchstart', function (ev) { ev.preventDefault(); }, { passive: false });
     });
   }
 
@@ -604,7 +607,33 @@
     });
   }
 
+  /* 구매 확인 창 — 「사기」를 누르면 바로 사지 않고 한 번 더 물어봅니다 (실수 구매 방지) */
+  function confirmBuy(itemId, onYes) {
+    var it = M.catalog[itemId] || {};
+    var card = M.body.querySelector('[data-item="' + itemId + '"]');
+    var priceEl = card && (card.querySelector('.mh-card__now') || card.querySelector('.mh-card__price'));
+    var priceTxt = priceEl ? priceEl.textContent.replace(/\s*12월 20%\s*$/, '').trim() : '';
+    var old = M.body.querySelector('.mh-confirm'); if (old) { old.remove(); }
+    var ov = document.createElement('div');
+    ov.className = 'mh-confirm'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = '<div class="mh-confirm__box">' +
+      '<p class="mh-confirm__title">구매하시겠습니까?</p>' +
+      '<p class="mh-confirm__item">' + esc(it.name || itemId) + (priceTxt ? ' · ' + esc(priceTxt) : '') + '</p>' +
+      '<div class="mh-confirm__btns">' +
+      '<button type="button" class="mh-btn mh-btn--ghost" data-no>취소</button>' +
+      '<button type="button" class="mh-btn" data-yes>구매하기</button></div></div>';
+    function close() { ov.remove(); }
+    ov.addEventListener('click', function (e) { if (e.target === ov) { close(); } });
+    ov.querySelector('[data-no]').addEventListener('click', close);
+    ov.querySelector('[data-yes]').addEventListener('click', function () { this.disabled = true; close(); onYes(); });
+    document.body.appendChild(ov);
+  }
+
   function onBuy(itemId, cat) {
+    confirmBuy(itemId, function () { doBuy(itemId, cat); });
+  }
+
+  function doBuy(itemId, cat) {
     var call = cat === 'set' ? M.api.purchaseSet(itemId) : M.api.purchase(itemId);
     call.then(function (r) {
       var msg = '샀어요! 🎉 (' + fmtP(r && r.price || 0) + ')';
