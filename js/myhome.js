@@ -902,10 +902,12 @@
       CRITERIA.map(function (r) {
         return '<div class="mh-sheet__row"><div class="mh-sheet__rowtop"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div><p>' + esc(r[2]) + '</p></div>';
       }).join('') +
-      '<p class="mh-sheet__foot">포인트 규칙은 2026년 12월 1일 00:00부터 적용됩니다.</p></div></div>';
+      '<p class="mh-sheet__foot">포인트 규칙은 2026년 12월 1일 00:00부터 적용됩니다.</p></div>' +
+      '<div class="mh-sheet__actions"><button type="button" class="mh-btn mh-sheet__done">닫기</button></div></div>';
     function close() { ov.remove(); }
     ov.addEventListener('click', function (e) { if (e.target === ov) { close(); } });
     ov.querySelector('.mh-sheet__close').addEventListener('click', close);
+    ov.querySelector('.mh-sheet__done').addEventListener('click', close);   // 하단 닫기 (12/1 혜민 님 요청)
     document.body.appendChild(ov);
   }
 
