@@ -6602,6 +6602,14 @@ body.is-locked-hof { overflow: hidden; }
   color: #f2fbf7;
 }
 .update-banner[hidden] { display: none; }
+/* v127 — 배너가 앱 본체(.shell, z-index 1·fixed) 뒤에 깔려 헤더에 가려지던 문제: 화면 맨 위에 고정하고 헤더보다 위에 그린다.
+   문구·동작은 그대로. 눌러도 아래 헤더 버튼이 막히지 않게 pointer-events 를 끈다 */
+.update-banner {
+  position: fixed; z-index: 1500;
+  top: calc(6px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px;
+  margin: 0 auto; max-width: 456px;
+  pointer-events: none;
+}
 .update-banner__text { font-weight: 700; font-size: 14px; line-height: 1.5; }
 /* 포인트 지급 기준 버튼 + 바텀 시트 (설명 전용) */
 .mh-crit-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,217,198,.55); background: rgba(46,139,122,.22); color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
