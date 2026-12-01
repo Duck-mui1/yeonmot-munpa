@@ -5853,11 +5853,13 @@
     if (!('serviceWorker' in navigator) || window.location.protocol.indexOf('http') !== 0) { return; }
     var banner = $('#update-banner');
     if (!banner) { return; }
-    var nowBtn = $('#update-now-btn');
-    var laterBtn = $('#update-later-btn');
+    var msgEl = $('#update-banner-msg');
     var waitingWorker = null;
     var pending = false;
-    var autoArmed = true;
+    /* v123 — 버튼 없는 자동 전환 (준형 12/1): 안전할 때만 「5초 후 새로고침」 문구를 띄우고 5초 뒤 전환.
+       글 작성·게임·서버 요청 중에는 문구가 거짓이 되지 않게 대기 안내만 띄우고 30초 주기가 다시 확인한다 */
+    var MSG_WAIT = '✨ 새 버전이 도착했어요 · 지금 하는 일이 끝나면 자동으로 바뀔게요';
+    var MSG_SOON = '✨ 새 버전이 도착했어요 · 5초 후 새로고침됩니다';
 
     function isWriting() {
       var modal = $('#modal');
@@ -5883,12 +5885,13 @@
     }
     var autoTimer = 0;
     function scheduleAuto() {
-      if (!pending || !autoArmed || autoTimer) { return; }
-      /* 안내가 눈에 보이도록 5초 뒤, 그 시점이 안전하면 전환 (아니면 30초 주기가 다시 시도) */
+      if (!pending || autoTimer) { return; }
+      if (unsafeReason()) { if (msgEl) { msgEl.textContent = MSG_WAIT; } return; }
+      if (msgEl) { msgEl.textContent = MSG_SOON; }
       autoTimer = window.setTimeout(function () {
         autoTimer = 0;
-        if (!pending || !autoArmed) { return; }
-        if (unsafeReason()) { return; }
+        if (!pending) { return; }
+        if (unsafeReason()) { if (msgEl) { msgEl.textContent = MSG_WAIT; } return; }
         applyUpdate(true);
       }, 5000);
     }
@@ -5925,48 +5928,12 @@
           applying = false;
           if (applyingOverlay) { applyingOverlay.remove(); applyingOverlay = null; }
           banner.hidden = false;
+          if (msgEl) { msgEl.textContent = MSG_WAIT; }
           scheduleAuto();
           return;
         }
         location.reload();
       }, 2500);
-    }
-
-    function armAutoWait() {
-      autoArmed = true;
-      banner.hidden = false;
-      toast('안전한 시점에 자동으로 전환할게요');
-    }
-
-    if (nowBtn) {
-      nowBtn.addEventListener('click', function () {
-        if (!pending) { return; }
-        var why = unsafeReason();
-        if (why === 'rpc') {
-          /* 진행 중인 구매 등 서버 요청은 수동 버튼으로도 끊지 않고, 끝나면 자동 전환 */
-          toast('처리 중인 요청이 끝나면 이어서 전환할게요…');
-          return;
-        }
-        if (why) {
-          openModal(modalTitle('지금 업데이트할까요?') +
-            '<p style="margin:8px 0 14px">작성 중이거나 진행 중인 내용이 사라질 수 있어요. 그래도 지금 새 버전으로 바꿀까요?</p>' +
-            '<div class="lightbox__actions">' +
-            '<button type="button" class="btn btn--primary" id="upd-force">지금 업데이트</button>' +
-            '<button type="button" class="btn btn--ghost" id="upd-wait">안전해지면 자동으로</button>' +
-            '</div>');
-          $('#upd-force').addEventListener('click', function () { closeModal(); applyUpdate(); });
-          $('#upd-wait').addEventListener('click', function () { closeModal(); armAutoWait(); });
-          return;
-        }
-        applyUpdate(false);
-      });
-    }
-    if (laterBtn) {
-      laterBtn.addEventListener('click', function () {
-        /* 「나중에」는 이번 버전의 자동 전환을 멈추고 배너를 닫음 — 다음 버전 감지 시 다시 안내 */
-        autoArmed = false;
-        banner.hidden = true;
-      });
     }
 
     /* ready는 활성 워커가 생기면 그 등록을 돌려준다 — 첫 방문에는 getRegistration()이
