@@ -6588,3 +6588,14 @@ body.is-locked-hof { overflow: hidden; }
 .profile .avatar-card { position: relative; z-index: 1; margin: 0; background: none; border: 0; box-shadow: none; }
 .profile .avatar-card__body { padding-top: 10px; }
 .profile .avatar-card:not(.is-open) { display: none; }
+
+/* v110 — 새 버전 안내 배너 */
+.update-banner {
+  display: flex; flex-direction: column; align-items: stretch; text-align: center; gap: 8px;
+  margin: 8px 12px 0; padding: 10px 12px;
+  background: rgba(23, 74, 64, .92); border: 1px solid rgba(46, 139, 122, .45); border-radius: 12px;
+}
+.update-banner[hidden] { display: none; }
+.update-banner__text { font-weight: 700; }
+.update-banner__actions { display: flex; gap: 8px; justify-content: center; }
+.update-banner__btn { padding: 6px 12px; font-size: 14px; }

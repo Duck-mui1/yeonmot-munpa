@@ -2062,6 +2062,7 @@
     S.aiming = false;
     S.over = false;
     S.running = true;
+    window.YM_GAME_ACTIVE = true;
     lastT = 0;
     acc = 0;
     hideOver();
@@ -2846,6 +2847,7 @@
     saveGame(true);
     pause();
     if (S) { S.running = false; }
+    window.YM_GAME_ACTIVE = false;
     closeSheet();
     hideOver();
     if (el.root) { el.root.hidden = true; }
