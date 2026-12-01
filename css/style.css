@@ -6293,6 +6293,12 @@ body.is-locked { overflow: hidden; }
 /* 아바타가 '아주 작게·작게'일 때는 소품이 너무 작아 보이므로 조금만 키워 균형을 맞춥니다 */
 .mh-stage__avatar--xs .mh-stage__worn--acc_head, .mh-stage__avatar--s .mh-stage__worn--acc_head { width: 58%; left: 21%; }
 .mh-stage__avatar--xs .mh-stage__worn--acc_hand, .mh-stage__avatar--s .mh-stage__worn--acc_hand { width: 34%; left: 66%; }
+/* 12/2 혜민 님 요청: 착용한 잡화도 보관함에서 크기 4단계 — 위 기준 폭(머리 52% / 손 30%)에 배율만 곱합니다.
+   박스 크기는 아바타를 따라가므로 아바타를 키우면 소품도 같이 커집니다. '보통'은 배율 1(클래스 없음).
+   배율은 방에 놓은 아이템 4단계 폭(9/15/22/32%) 비율을 따라 잡았고, 화면에서 보고 다듬을 수 있어요. */
+.mh-stage__worn--sc-xs { transform: scale(.45); transform-origin: 50% 50%; }
+.mh-stage__worn--sc-s { transform: scale(.7); transform-origin: 50% 50%; }
+.mh-stage__worn--sc-l { transform: scale(1.45); transform-origin: 50% 50%; }
 
 .mh-room__ver { display: block; text-align: center; font-size: 10px; opacity: .4; margin-top: 6px; min-height: 12px; }
 .mh-room__meta { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
