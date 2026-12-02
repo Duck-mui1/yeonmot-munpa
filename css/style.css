@@ -6806,3 +6806,8 @@ body.is-locked-hof { overflow: hidden; }
 .game-tiers .gt-pt { font-weight: 700; }
 .game-tiers .gt-cell.is-done { background: rgba(217, 184, 120, .28); border-color: #d9b878; color: #f0d9a5; }
 .game-tiers .gt-cell.is-done .gt-at::before { content: "✓ "; }
+
+/* 12/2 혜민 님 결정: 서랍 앞으로/뒤로 버튼 */
+.mh-dcard__order { display: flex; gap: 3px; width: 100%; }
+.mh-dcard__orderbtn { flex: 1 1 0; min-width: 0; padding: 4px 2px; border-radius: 6px; border: 1px solid rgba(127,217,198,.45); background: rgba(127,217,198,.1); color: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; }
+.mh-dcard__orderbtn:disabled { opacity: .35; cursor: default; }
