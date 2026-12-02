@@ -1555,6 +1555,7 @@
     if (el.score) { el.score.textContent = '0'; }
     if (el.combo) { el.combo.textContent = '0'; }
     if (el.best) { el.best.textContent = fmtNum(S.best); }
+    if (window.YM_TIERS) { window.YM_TIERS.update('sinsumoa', 0); }
     hideOver();
     closeSheet();
     if (el.restartBtn) {
