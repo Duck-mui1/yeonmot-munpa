@@ -193,9 +193,12 @@
     } else {
       if (v.fallback) { html += '<p class="mh-vlist__note">최근에 내 방에 온 문파원부터 보여 주는 정렬은 준비 중이에요.</p>'; }
       html += '<ul class="mh-vlist__rows">' + v.rows.map(function (r) {
-        return '<li><button type="button" class="mh-vlist__row" data-vid="' + esc(r.member_id) + '" data-vnick="' + esc(r.nickname) + '">' +
+        /* is_public을 모르면(RPC 실패 폴백·SQL 09 미적용) 방문 비활성화 + 안내 (myhome-09, 12/2 결정) */
+        var unknown = typeof r.is_public !== 'boolean';
+        return '<li><button type="button" class="mh-vlist__row" data-vid="' + esc(r.member_id) + '" data-vnick="' + esc(r.nickname) + '"' + (unknown ? ' disabled' : '') + '>' +
           '<span class="mh-vlist__nick">' + esc(r.nickname) + (r.is_public === false ? ' <span class="mh-vlist__lock" title="비공개 방">🔒</span>' : '') + '</span>' +
-          (r.last_visit_at ? '<span class="mh-vlist__seen">최근 내 방에 다녀감</span>' : '') +
+          (unknown ? '<span class="mh-vlist__unknown">공개 여부를 확인할 수 없음</span>' :
+           (r.last_visit_at ? '<span class="mh-vlist__seen">최근 내 방에 다녀감</span>' : '')) +
           '</button></li>';
       }).join('') + '</ul>';
     }
