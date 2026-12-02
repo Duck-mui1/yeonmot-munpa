@@ -613,6 +613,7 @@
   }
 
   function onPlace(itemId) {
+    if (M.reordering) { M.toast('순서를 저장하는 중이에요. 잠깐만요'); return; }
     /* 착용 중인 아이템(아바타·잡화)은 서버가 배치를 거부하므로 먼저 착용을 풀고 놓습니다 */
     var mine = ownedItems().filter(function (o) { return o.item_id === itemId; })[0] || {};
     var p = mine.equipped_slot ? M.api.unequip(itemId) : Promise.resolve();
@@ -659,16 +660,20 @@
       M.toast(dir === 'front' ? '한 칸 앞으로 보냈어요' : '한 칸 뒤로 보냈어요');
     }).catch(function (e) {
       showErr(e);
-      loadRoom().then(function () { renderRoom(); });
+      /* 일부만 저장된 채 실패해도 서버 상태를 다시 읽어 화면을 맞춘 뒤에 잠금을 풉니다 (v151) */
+      return loadRoom().then(function () { renderRoom(); }).catch(function () { /* 다시 읽기도 실패하면 그대로 */ });
     }).then(function () { M.reordering = false; });
   }
   function onUnplace(itemId) {
+    if (M.reordering) { M.toast('순서를 저장하는 중이에요. 잠깐만요'); return; }
     afterRoomChange(M.api.unplaceItem(itemId), '치웠어요. 보관함에는 그대로 있어요');
   }
   function onScale(itemId, scale) {
+    if (M.reordering) { M.toast('순서를 저장하는 중이에요. 잠깐만요'); return; }
     afterRoomChange(M.api.setItemScale(itemId, scale), null);
   }
   function onSetBackground(itemId) {
+    if (M.reordering) { M.toast('순서를 저장하는 중이에요. 잠깐만요'); return; }
     afterRoomChange(M.api.setBackground(itemId || null), itemId ? '방 배경을 바꿨어요 🖼️' : '기본 배경으로 돌렸어요');
   }
 
@@ -683,6 +688,7 @@
   }
   function dragStart(ev, el, stage) {
     ev.preventDefault();   /* 스크롤·이미지 끌기·텍스트 선택 차단 */
+    if (M.reordering) { return; }   /* 앞/뒤 순서를 저장하는 동안은 끌기 막음 (v151) */
     var rect = stage.getBoundingClientRect();
     M.drag = {
       el: el, id: el.getAttribute('data-placed'), rect: rect,
