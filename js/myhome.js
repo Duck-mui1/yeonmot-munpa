@@ -29,6 +29,7 @@
     catalog: {},           // item_id -> shop_items row
     room: null,            // view_room 결과
     comments: [],
+    editingComment: null,  // 수정 중인 일촌평 id
     draws: null,
     group: 'home',         // v103: 'home'(내 가방·복권·보유 포인트) | 'shop'(시즌 상점·상시 판매·보유 포인트)
     drawerOpen: false,     // 내 보관함(꾸미기 서랍) 열림
@@ -355,14 +356,33 @@
     html += stageHtml(data, tut);
 
     html += '<span class="mh-room__ver" id="mh-room-ver" aria-hidden="true"></span>' +
-      '<div class="mh-room__meta">' +
-      '<button type="button" class="mh-chip" id="mh-like">❤️ 좋아요</button>' +
-      '<span class="mh-chip mh-chip--static" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
-      (M.room.isOwner && !tut && !visiting() ? '<label class="mh-chip mh-chip--static mh-public"><input type="checkbox" id="mh-public"' + ((data.room && data.room.is_public === false) ? '' : ' checked') + '> 방 공개</label>' : '') +
-      (M.room.isOwner && !tut && !visiting() && M.members ? '<button type="button" class="mh-chip" id="mh-random-visit">🎲 아무 방이나 놀러가기</button>' : '') +
-      (M.room.isOwner && !tut && !visiting() ? '<button type="button" class="mh-chip" id="mh-visit-list">👥 문파원 방 놀러가기</button>' : '') +
-      (M.room.isOwner && !tut ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
+      /* C안 그룹 정리 (12/2): 현황 줄(작은 표시) → 내 방 관리 → 놀러가기 → 내 보관함. 기능은 그대로, 위치만 정리 */
+      '<div class="mh-room__meta mh-room__meta--status">' +
+      '<button type="button" class="mh-status-like" id="mh-like" aria-pressed="false">🤍 좋아요</button>' +
+      '<span class="mh-status-item" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
+      (M.room.isOwner && !tut && !visiting() ? '<span class="mh-status-item" id="mh-pubstate">' + ((data.room && data.room.is_public === false) ? '🔒 비공개' : '🌐 공개 중') + '</span>' : '') +
       '</div>';
+    if (M.room.isOwner && !tut && !visiting()) {
+      var isPub = !(data.room && data.room.is_public === false);
+      html += '<section class="mh-group" aria-label="내 방 관리"><h4 class="mh-group__title">내 방 관리</h4>' +
+        '<label class="mh-switch"><span class="mh-switch__label">방 공개</span>' +
+        '<input type="checkbox" id="mh-public" role="switch"' + (isPub ? ' checked' : '') + '><span class="mh-switch__track" aria-hidden="true"></span>' +
+        '<span class="mh-switch__state" id="mh-public-state">' + (isPub ? '켜짐' : '꺼짐') + '</span></label>' +
+        '<p class="mh-group__note">방을 비공개로 바꾸면 지금 놀러 온 문파원은 바로 나가요.</p></section>';
+      html += '<section class="mh-group" aria-label="놀러가기"><h4 class="mh-group__title">놀러가기</h4><div class="mh-group__cards">' +
+        (M.members ? '<button type="button" class="mh-gcard" id="mh-random-visit"><span class="mh-gcard__ico">🎲</span>아무 방이나<br>놀러가기</button>' : '') +
+        '<button type="button" class="mh-gcard" id="mh-visit-list"><span class="mh-gcard__ico">👥</span>문파원 방<br>놀러가기<small>🔒는 비공개</small></button>' +
+        '</div></section>';
+    }
+    if (M.room.isOwner && !tut) {
+      var ownedNow = ownedItems();
+      html += '<section class="mh-group" aria-label="내 보관함"><h4 class="mh-group__title">내 보관함</h4>' +
+        '<div class="mh-drawer__chips" role="tablist">' + DRAWER_CHIPS.map(function (c) {
+          var n = ownedNow.filter(function (i) { var it = M.catalog[i.item_id]; return it && (!c.cats || c.cats.indexOf(it.category) >= 0); }).length;
+          return '<button type="button" class="mh-drawer__chip' + (M.drawerCat === c.key ? ' is-active' : '') + (n === 0 ? ' is-zero' : '') + '" data-dcat="' + c.key + '" role="tab">' + c.label + ' <small>' + n + '</small></button>';
+        }).join('') + '</div>' +
+        '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 ' + (M.drawerOpen ? '보관함 닫기' : '보관함 열고 꾸미기') + '</button></section>';
+    }
 
     if (M.room.isOwner && !tut) {
       html += '<section class="mh-drawer" id="mh-drawer" aria-label="내 보관함"' + (M.drawerOpen ? '' : ' hidden') + '></section>';
@@ -388,6 +408,9 @@
     if (vlistBtn) { vlistBtn.addEventListener('click', openVisitList); }
     $('#mh-like').addEventListener('click', onLike);
     $('#mh-comment-form').addEventListener('submit', onComment);
+    $$('[data-dcat]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { M.drawerCat = b.getAttribute('data-dcat'); M.drawerPage = 0; M.drawerOpen = true; renderRoom(); });
+    });
     var drawerToggle = $('#mh-drawer-toggle');
     if (drawerToggle) {
       drawerToggle.addEventListener('click', function () {
@@ -470,13 +493,7 @@
     M.drawerPage = Math.max(0, Math.min(pages - 1, M.drawerPage || 0));
     var bgId = M.room && M.room.data && M.room.data.room && M.room.data.room.bg_item_id;
 
-    var html = '<div class="mh-drawer__chips" role="tablist">' + DRAWER_CHIPS.map(function (c) {
-      var n = owned.filter(function (i) {
-        var it = M.catalog[i.item_id];
-        return it && (!c.cats || c.cats.indexOf(it.category) >= 0);
-      }).length;
-      return '<button type="button" class="mh-drawer__chip' + (M.drawerCat === c.key ? ' is-active' : '') + '" data-dcat="' + c.key + '" role="tab">' + c.label + ' <small>' + n + '</small></button>';
-    }).join('') + '</div>';
+    var html = '';   /* 분류 칩은 방 화면의 「내 보관함」 그룹이 그립니다 */
 
     if (!owned.length) {
       html += '<p class="mh-empty">아직 가진 아이템이 없어요. 상점에서 골라 보세요!</p>';
@@ -498,9 +515,6 @@
     }
     box.innerHTML = html;
 
-    $$('[data-dcat]', box).forEach(function (b) {
-      b.addEventListener('click', function () { M.drawerCat = b.getAttribute('data-dcat'); M.drawerPage = 0; renderDrawer(); });
-    });
     $$('[data-dpage]', box).forEach(function (b) {
       b.addEventListener('click', function () { M.drawerPage = (M.drawerPage || 0) + Number(b.getAttribute('data-dpage')); renderDrawer(); });
     });
@@ -754,10 +768,46 @@
       ul.innerHTML = '<li class="mh-comments__empty">첫 일촌평을 남겨 보세요!</li>';
       return;
     }
+    var ownerIsMe = roomOwnerId() === M.myId;
     ul.innerHTML = M.comments.map(function (c) {
-      return '<li class="mh-comment"><b>' + esc(c.author_nickname || c.nickname || '문파원') + '</b> ' + esc(c.body) +
-        ' <time>' + esc((c.created_at || '').slice(0, 10)) + '</time></li>';
+      var mine = !!(c.author_id && c.author_id === M.myId);
+      var id = esc(c.id);
+      var who = '<b>' + esc(c.author_nickname || c.nickname || '문파원') + '</b> ';
+      var time = ' <time>' + esc((c.created_at || '').slice(0, 10)) + '</time>';
+      if (M.editingComment != null && String(M.editingComment) === String(c.id) && mine) {
+        return '<li class="mh-comment is-editing">' + who +
+          '<input class="mh-comment__edit" id="mh-comment-edit" maxlength="200" value="' + esc(c.body) + '">' +
+          '<span class="mh-comment__acts"><button type="button" class="mh-comment__btn" data-csave="' + id + '">저장</button>' +
+          '<button type="button" class="mh-comment__btn" data-ccancel="1">취소</button></span></li>';
+      }
+      /* 수정은 작성자 본인만, 삭제는 작성자 본인 + 방 주인(남의 글) — 서버도 같은 규칙으로 판정 */
+      var acts = (mine ? '<button type="button" class="mh-comment__btn" data-cedit="' + id + '">수정</button>' : '') +
+        ((mine || ownerIsMe) ? '<button type="button" class="mh-comment__btn" data-cdel="' + id + '">삭제</button>' : '');
+      return '<li class="mh-comment">' + who + esc(c.body) + time + (acts ? ' <span class="mh-comment__acts">' + acts + '</span>' : '') + '</li>';
     }).join('');
+    $$('[data-cedit]', ul).forEach(function (b) { b.addEventListener('click', function () { M.editingComment = b.getAttribute('data-cedit'); renderCommentList(); var i = $('#mh-comment-edit'); if (i) { i.focus(); } }); });
+    $$('[data-ccancel]', ul).forEach(function (b) { b.addEventListener('click', function () { M.editingComment = null; renderCommentList(); }); });
+    $$('[data-csave]', ul).forEach(function (b) { b.addEventListener('click', function () { onCommentSave(b.getAttribute('data-csave')); }); });
+    $$('[data-cdel]', ul).forEach(function (b) { b.addEventListener('click', function () { onCommentDelete(b.getAttribute('data-cdel')); }); });
+  }
+
+  function onCommentSave(id) {
+    var inp = $('#mh-comment-edit');
+    var body = inp ? (inp.value || '').trim() : '';
+    if (!body) { M.toast('내용을 입력해 주세요'); return; }
+    M.api.updateComment(id, body).then(function () {
+      M.editingComment = null;
+      M.toast('일촌평을 고쳤어요');
+      return loadComments();
+    }).then(renderCommentList).catch(actionErr);
+  }
+  function onCommentDelete(id) {
+    if (!window.confirm('이 일촌평을 삭제할까요?')) { return; }
+    M.api.deleteComment(id).then(function () {
+      if (String(M.editingComment) === String(id)) { M.editingComment = null; }
+      M.toast('일촌평을 삭제했어요');
+      return loadComments();
+    }).then(renderCommentList).catch(actionErr);
   }
 
   function fmtNum0(n) { var v = Number(n); return (n == null || isNaN(v)) ? '0' : v.toLocaleString(); }
@@ -767,6 +817,8 @@
     box.disabled = true;
     M.api.setRoomPublic(want).then(function () {
       if (M.room && M.room.data && M.room.data.room) { M.room.data.room.is_public = want; }
+      var st = $('#mh-public-state'); if (st) { st.textContent = want ? '켜짐' : '꺼짐'; }
+      var ps = $('#mh-pubstate'); if (ps) { ps.textContent = want ? '🌐 공개 중' : '🔒 비공개'; }
       M.toast(want ? '방을 공개했어요' : '방을 비공개로 바꿨어요. 이제 다른 문파원은 들어올 수 없어요');
     }).catch(function (e) { box.checked = !want; showErr(e); }).then(function () { box.disabled = false; });
   }
@@ -777,7 +829,9 @@
 
   function onLike() {
     M.api.toggleLike(roomOwnerId()).then(function (r) {
-      M.toast(r && r.liked ? '좋아요를 눌렀어요 ❤️' : '좋아요를 취소했어요');
+      var on = !!(r && r.liked), lk = $('#mh-like');
+      if (lk) { lk.textContent = on ? '❤️ 좋아요' : '🤍 좋아요'; lk.setAttribute('aria-pressed', on ? 'true' : 'false'); lk.classList.toggle('is-on', on); }
+      M.toast(on ? '좋아요를 눌렀어요 ❤️' : '좋아요를 취소했어요');
     }).catch(actionErr);
   }
 

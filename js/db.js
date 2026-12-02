@@ -886,6 +886,13 @@
       addComment: function (ownerId, body) {
         return withToken(function (t) { return rpc('myhome_add_comment', { p_token: t, p_owner: ownerId, p_body: body }); });
       },
+      // 일촌평 수정(작성자 본인만) / 삭제(작성자 본인 + 방 주인). 서버: supabase/migration-myhome-11-comment-edit.sql (draft)
+      updateComment: function (commentId, body) {
+        return withToken(function (t) { return rpc('myhome_update_comment', { p_token: t, p_comment: commentId, p_body: body }); });
+      },
+      deleteComment: function (commentId) {
+        return withToken(function (t) { return rpc('myhome_delete_comment', { p_token: t, p_comment: commentId }); });
+      },
       // 내 방 공개/비공개(본인 방만). 서버 myhome_set_room_public (draft)
       setRoomPublic: function (pub) {
         return withToken(function (t) { return rpc('myhome_set_room_public', { p_token: t, p_public: !!pub }); });
