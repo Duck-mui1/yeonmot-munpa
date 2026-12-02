@@ -558,8 +558,8 @@
       if (M.sub === 'shop') { renderShop(); }
     });
   }
-  /* 앞/뒤 순서 (12/2 혜민 님 결정, 뮤즈 전달): 놓인 아이템을 z 순서대로 세운 뒤 한 칸이 아니라
-     맨 앞/맨 뒤로 보냅니다. z가 같은 아이템끼리도 순서가 분명해지도록 0부터 다시 번호를 매기고,
+  /* 앞/뒤 순서 (12/2 혜민 님 결정, 뮤즈 전달): 놓인 아이템을 z 순서대로 세운 뒤 한 칸씩
+     앞/뒤로 옮깁니다 (혜민 님 11:29 「한칸씩이 좋아」). z가 같은 아이템끼리도 순서가 분명해지도록 0부터 다시 번호를 매기고,
      값이 바뀐 아이템만 서버(myhome_move_item)로 보냅니다. x·y는 현재 값 그대로. */
   function placedList() {
     var items = (M.room && M.room.data && M.room.data.items) || [];
@@ -572,8 +572,12 @@
     var list = placedList();
     var cur = list.filter(function (o) { return o.i.item_id === itemId; })[0];
     if (!cur || list.length < 2 || list.length > 999) { return; }
-    var rest = list.filter(function (o) { return o !== cur; });
-    var next = dir === 'front' ? rest.concat([cur]) : [cur].concat(rest);
+    var at = list.indexOf(cur);
+    var to = dir === 'front' ? at + 1 : at - 1;
+    if (to < 0 || to >= list.length) { return; }
+    var next = list.slice();
+    next.splice(at, 1);
+    next.splice(to, 0, cur);
     var jobs = [];
     next.forEach(function (o, n) {
       if ((o.i.z || 0) !== n) { jobs.push({ id: o.i.item_id, x: o.i.x == null ? 500 : o.i.x, y: o.i.y == null ? 500 : o.i.y, z: n }); }
@@ -584,7 +588,7 @@
     jobs.forEach(function (j) { chain = chain.then(function () { return M.api.moveItem(j.id, j.x, j.y, j.z); }); });
     chain.then(function () { return loadRoom(); }).then(function () {
       renderRoom();
-      M.toast(dir === 'front' ? '맨 앞으로 보냈어요' : '맨 뒤로 보냈어요');
+      M.toast(dir === 'front' ? '한 칸 앞으로 보냈어요' : '한 칸 뒤로 보냈어요');
     }).catch(function (e) {
       showErr(e);
       loadRoom().then(function () { renderRoom(); });
