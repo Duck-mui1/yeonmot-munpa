@@ -24,7 +24,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -124,14 +124,15 @@
       if (api.eventGrant) {
         var ev = st.ev, nMem = d.members.length, one = ev.member && ev.member !== 'ALL';
         h += '<section class="adm__card"><h3><b>3</b> 이벤트 복권 지급</h3>' +
-          '<p class="adm__note">이벤트 복권을 지급해요. 받은 사람이 열면 5,000~30,000P(1,000P 단위, 같은 확률)가 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
+          '<p class="adm__note">이벤트 복권을 지급해요. 받은 사람이 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
           '<label class="adm__lbl">지급 대상</label><select id="adm-evm"><option value="ALL"' + (one ? '' : ' selected') + '>가입 회원 전체 (' + nMem + '명)</option>' +
           d.members.map(function (m) { return '<option value="' + esc(m.id) + '"' + (ev.member === m.id ? ' selected' : '') + '>' + esc(m.nickname) + '</option>'; }).join('') + '</select>' +
+          '<label class="adm__lbl">복권 종류</label><select id="adm-evk"><option value="big"' + (ev.kind === 'small' ? '' : ' selected') + '>큰 복권 (5,000~30,000P, 1,000P 단위)</option><option value="small"' + (ev.kind === 'small' ? ' selected' : '') + '>작은 복권 (500~3,000P, 500P 단위)</option></select>' +
           '<label class="adm__lbl">이벤트 이름 (30자까지)</label><input type="text" id="adm-evt" maxlength="30" placeholder="예) 12월 감사 이벤트" value="' + esc(ev.title) + '">';
         if (ev.confirm) {
-          var cnt = one ? 1 : nMem;
-          h += '<div class="adm__confirm"><b>' + esc(one ? (nick[ev.member] || '') + '님' : '가입 회원 전체 ' + nMem + '명') + '</b>에게 <b>' + esc(ev.title) + '</b> 이벤트 복권을 1장씩 지급할까요?<br>' +
-            '<small>' + (one ? '' : '실제 인원은 서버가 지급 시점의 활성 회원 수로 정해요. ') + '당첨은 5,000~30,000P 균등, 총량 상한 없음. (' + cnt + '장 기준 기대 ' + (cnt * 17500).toLocaleString() + 'P, 최대 ' + (cnt * 30000).toLocaleString() + 'P)</small>' +
+          var cnt = one ? 1 : nMem, sm = ev.kind === 'small', lo = sm ? 500 : 5000, hi = sm ? 3000 : 30000, av = sm ? 1750 : 17500;
+          h += '<div class="adm__confirm"><b>' + esc(one ? (nick[ev.member] || '') + '님' : '가입 회원 전체 ' + nMem + '명') + '</b>에게 <b>' + esc(ev.title) + '</b> ' + (sm ? '작은' : '큰') + ' 복권을 1장씩 지급할까요?<br>' +
+            '<small>' + (one ? '' : '실제 인원은 서버가 지급 시점의 활성 회원 수로 정해요. ') + '당첨은 ' + lo.toLocaleString() + '~' + hi.toLocaleString() + 'P 균등, 총량 상한 없음. (' + cnt + '장 기준 기대 ' + (cnt * av).toLocaleString() + 'P, 최대 ' + (cnt * hi).toLocaleString() + 'P)</small>' +
             '<div class="adm__row"><button type="button" class="adm__btn adm__btn--ghost" id="adm-evc">돌아가기</button><button type="button" class="adm__btn" id="adm-evok"' + (ev.busy ? ' disabled' : '') + '>맞아요, 지급</button></div></div>';
         } else {
           h += '<button type="button" class="adm__btn" id="adm-evnext">지급 확인</button>';
@@ -140,7 +141,7 @@
         h += '<h4 class="adm__week">최근 이벤트 복권 지급 내역</h4>';
         if (!(ev.list || []).length) { h += '<p class="adm__note">아직 없어요</p>'; }
         (ev.list || []).slice(0, 5).forEach(function (x) {
-          h += '<p class="adm__note">' + esc(String(x.created_at).slice(5, 10).replace('-', '.')) + ' · ' + esc(x.title) + ' · ' + (x.scope === 'one' ? esc(x.target_nick || '개인') : '전체') + ' · 지급 ' + x.tickets + '장 · 연 ' + x.drawn + '장 · 나간 포인트 ' + Number(x.paid || 0).toLocaleString() + 'P</p>';
+          h += '<p class="adm__note">' + esc(String(x.created_at).slice(5, 10).replace('-', '.')) + ' · ' + esc(x.title) + ' · ' + (x.kind === 'small' ? '작은' : '큰') + ' · ' + (x.scope === 'one' ? esc(x.target_nick || '개인') : '전체') + ' · 지급 ' + x.tickets + '장 · 연 ' + x.drawn + '장 · 나간 포인트 ' + Number(x.paid || 0).toLocaleString() + 'P</p>';
         });
         h += '</section>';
       }
@@ -164,16 +165,17 @@
         var es = st.ev;
         q('#adm-evt').oninput = function () { es.title = this.value; };
         q('#adm-evm').onchange = function () { es.member = this.value; };
+        q('#adm-evk').onchange = function () { es.kind = this.value; };
         if (q('#adm-evnext')) { q('#adm-evnext').onclick = function () {
-          es.title = q('#adm-evt').value; es.member = q('#adm-evm').value;
+          es.title = q('#adm-evt').value; es.member = q('#adm-evm').value; es.kind = q('#adm-evk').value;
           if (!es.title.trim()) { es.msg = '이벤트 이름을 적어 주세요.'; return draw(); }
           es.req = api.newId(); es.confirm = true; es.msg = ''; draw(); }; }
         if (q('#adm-evc')) { q('#adm-evc').onclick = function () { es.confirm = false; draw(); }; }
         if (q('#adm-evok')) { q('#adm-evok').onclick = function () {
           if (es.busy) { return; } es.busy = true; draw();
-          api.eventGrant(es.member === 'ALL' ? null : es.member, es.title.trim(), es.req).then(function (r) {
+          api.eventGrant(es.member === 'ALL' ? null : es.member, es.title.trim(), es.kind, es.req).then(function (r) {
             es.msg = (r && r.status === 'already') ? '이미 처리된 지급이에요. 중복 지급은 없어요.' : ('지급했어요. ' + (r && r.tickets) + '명에게 1장씩.');
-            es.title = ''; es.member = 'ALL'; es.confirm = false; es.busy = false; es.req = null;
+            es.title = ''; es.member = 'ALL'; es.kind = 'big'; es.confirm = false; es.busy = false; es.req = null;
             return api.eventList(5).then(function (x) { es.list = x || []; draw(); }); })
             .catch(function (e) { es.msg = (e && e.message) || '지급하지 못했어요. 지급됐는지 아래 내역을 확인한 뒤 다시 시도해 주세요.'; es.confirm = false; es.busy = false; draw(); }); }; }
       }
