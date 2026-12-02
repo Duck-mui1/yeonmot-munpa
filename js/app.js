@@ -1441,7 +1441,7 @@
   function myHomeCard() {
     return '<button type="button" class="myhome" id="myhome-card" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
       '<span class="myhome__room" data-room-slot>' +
-      '<img class="myhome__img" src="./assets/img/myhome-starter.webp" width="724" height="543" ' +
+      '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" ' +
       'alt="연못 마이홈" loading="lazy" decoding="async">' +
       '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
