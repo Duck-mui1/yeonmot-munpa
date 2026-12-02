@@ -1089,13 +1089,13 @@
   function fmtEvDate(s) { return String(s || '').slice(0, 10); }
   function renderEventLottery(wrap) {
     wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
-      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권을 한 번 열면 5,000P~30,000P 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권을 한 번 열면 복권 종류에 맞는 금액(큰 복권 5,000~30,000P, 작은 복권 500~3,000P) 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
       '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
     function paint(rows) {
       var box = $('#mh-ev-list'); if (!box) { return; }
       if (!rows.length) { box.innerHTML = '<p class="mhl-muted">받은 이벤트 복권이 아직 없어요.</p>'; return; }
       box.innerHTML = rows.map(function (r) {
-        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small></div>' +
+        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + (r.kind === 'small' ? '🍀 작은 · ' : '🎁 큰 · ') + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small></div>' +
           (r.drawn_at ? '<span class="mhl-ev__won">🎉 ' + esc(fmtP(r.prize)) + ' 받았어요</span>'
                       : '<button type="button" class="mhl-buy" data-evdraw="' + esc(r.lottery_id) + '">🎟️ 복권 열기</button>') + '</div>';
       }).join('');

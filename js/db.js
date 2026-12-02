@@ -567,8 +567,8 @@
       return withToken(function (t) { return rpc('admin_attendance_overview', { p_token: t, p_from: from, p_to: to }); });
     },
     // 이벤트 복권 지급(개인 또는 가입자 전체, 운영진 전용; p_member null = 전체). 서버: migration-myhome-13-event-lottery.sql (draft)
-    adminEventLotteryGrant: function (memberId, title, requestId) {
-      return withToken(function (t) { return rpc('admin_event_lottery_grant', { p_token: t, p_member: memberId || null, p_title: title, p_request: requestId }); });
+    adminEventLotteryGrant: function (memberId, title, kind, requestId) {
+      return withToken(function (t) { return rpc('admin_event_lottery_grant', { p_token: t, p_member: memberId || null, p_title: title, p_kind: kind || 'big', p_request: requestId }); });
     },
     adminEventLotteryList: function (limit) {
       return withToken(function (t) { return rpc('admin_event_lottery_list', { p_token: t, p_limit: limit || 10 }); });
