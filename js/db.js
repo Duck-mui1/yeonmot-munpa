@@ -882,6 +882,10 @@
       addComment: function (ownerId, body) {
         return withToken(function (t) { return rpc('myhome_add_comment', { p_token: t, p_owner: ownerId, p_body: body }); });
       },
+      // 내 방 공개/비공개(본인 방만). 서버 myhome_set_room_public (draft)
+      setRoomPublic: function (pub) {
+        return withToken(function (t) { return rpc('myhome_set_room_public', { p_token: t, p_public: !!pub }); });
+      },
       toggleLike: function (ownerId) {
         return withToken(function (t) { return rpc('myhome_toggle_like', { p_token: t, p_owner: ownerId }); });
       },
