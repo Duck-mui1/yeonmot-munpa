@@ -39,12 +39,12 @@
 
   var CATEGORY_LABEL = {
     room: '방 배경', set: '세트', furniture: '가구', tree: '트리',
-    avatar: '아바타', costume: '코스튬', acc_head: '머리 장식', acc_hand: '잡화'
+    avatar: '아바타', costume: '코스튬', acc_head: '머리 장식', acc_hand: '잡화', wings: '날개'
   };
-  var EQUIP_SLOT_BY_CATEGORY = { avatar: 'avatar', costume: 'costume', acc_head: 'acc_head', acc_hand: 'acc_hand' };
+  var EQUIP_SLOT_BY_CATEGORY = { avatar: 'avatar', costume: 'costume', acc_head: 'acc_head', acc_hand: 'acc_hand', wings: 'acc_back' };
   /* 착용한 채로 크기를 바꿀 수 있는 슬롯 — 서버 myhome_set_item_scale 의 착용 허용 목록과 같아야 해요.
      아바타·머리 장식·잡화는 착용 중에도 4단계 크기를 쓰고, 코스튬은 전신 그림이라 크기를 두지 않습니다 (12/2) */
-  var WORN_SCALABLE_SLOTS = ['avatar', 'acc_head', 'acc_hand'];
+  var WORN_SCALABLE_SLOTS = ['avatar', 'acc_head', 'acc_hand', 'acc_back'];
   /* 방에 놓을 수 있는 카테고리 — 서버 myhome_place_item / myhome_set_item_scale 의 허용 목록과 같아야 해요.
      잡화(acc_head·acc_hand)·날개(wings)도 가구처럼 방에 놓는 오브젝트로 다룹니다 (12/2) */
   var PLACE_CATS = ['furniture', 'tree', 'avatar', 'pet', 'acc_head', 'acc_hand', 'wings'];
@@ -262,12 +262,13 @@
     // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
     var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
     html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + '">';
-    ['avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
+    /* acc_back(날개)은 아바타보다 먼저 넣어 뒤에 깔리게 합니다 (12/2 날개 착용 슬롯) */
+    ['acc_back', 'avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
       var src = worn[slot] ? assetOf(worn[slot]) : null;
       if (!src) { return; }
-      /* 착용한 머리 장식·잡화도 아이템에 저장된 크기(아주 작게~크게)를 그대로 반영합니다 (12/2 혜민 님 요청).
+      /* 착용한 머리 장식·잡화·날개도 아이템에 저장된 크기(아주 작게~크게)를 그대로 반영합니다 (12/2 혜민 님 요청).
          기준 위치·폭은 CSS(.mh-stage__worn--acc_*)가 잡고, 배율만 --sc-* 클래스가 곱합니다 */
-      var wornSc = (slot === 'acc_head' || slot === 'acc_hand') ? (' mh-stage__worn--sc-' + (SCALE_CLASS[wornScale[slot]] || 'm')) : '';
+      var wornSc = (slot === 'acc_head' || slot === 'acc_hand' || slot === 'acc_back') ? (' mh-stage__worn--sc-' + (SCALE_CLASS[wornScale[slot]] || 'm')) : '';
       html += '<img class="mh-stage__worn mh-stage__worn--' + slot + wornSc + '" src="' + esc(src) + '" alt="">';
     });
     html += '</div>';
@@ -811,6 +812,7 @@
       { label: '아바타', cats: ['avatar', 'costume'] },
       { label: '가구', cats: ['furniture', 'tree'] },
       { label: '잡화', cats: ['acc_head', 'acc_hand'] },
+      { label: '날개', cats: ['wings'] },
       { label: '반려동물', cats: ['pet'] }
     ];
     /* v87 — 상시 상품 12월 20% 할인 표시(화면용). 서버 myhome_effective_price와 같은 규칙: 비한정, KST 2026-12-01~12-31, 내림. 결제 금액은 서버가 정함 */
@@ -867,6 +869,7 @@
       { key: 'avatar', label: '아바타', cats: ['avatar', 'costume'] },
       { key: 'furniture', label: '가구', cats: ['furniture', 'tree'] },
       { key: 'acc', label: '잡화', cats: ['acc_head', 'acc_hand'] },
+      { key: 'wings', label: '날개', cats: ['wings'] },
       { key: 'pet', label: '반려동물', cats: ['pet'] }
     ];
     function inChip(it, chip) { return !chip.cats || chip.cats.indexOf(it.category) >= 0; }
