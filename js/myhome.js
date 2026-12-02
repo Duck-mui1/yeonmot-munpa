@@ -633,7 +633,7 @@
       return;
     }
     ul.innerHTML = M.comments.map(function (c) {
-      return '<li class="mh-comment"><b>' + esc(c.nickname || '문파원') + '</b> ' + esc(c.body) +
+      return '<li class="mh-comment"><b>' + esc(c.author_nickname || c.nickname || '문파원') + '</b> ' + esc(c.body) +
         ' <time>' + esc((c.created_at || '').slice(0, 10)) + '</time></li>';
     }).join('');
   }
