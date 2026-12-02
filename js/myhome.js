@@ -1138,7 +1138,9 @@
         info.innerHTML =
           '<div class="mhl-progress"><span class="mhl-progress__bar" style="width:' + pct + '%"></span></div>' +
           '<p class="mhl-progress__text">남은 복권 <b>' + esc(String(r.remaining)) + '/200장</b> · ' + esc(String(sold)) + '장 판매됨</p>' +
-          '<p class="mhl-chip">남은 1~3등 ' + esc(String(r.hi_remaining != null ? r.hi_remaining : '–')) + '장</p>';
+          '<p class="mhl-chip">' + (r.t1 != null && r.t2 != null && r.t3 != null
+            ? '남은 1등 ' + esc(String(r.t1)) + '장 · 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장'
+            : '남은 1~3등 ' + esc(String(r.hi_remaining != null ? r.hi_remaining : '–')) + '장') + '</p>';
       }
     }
     paintLotteryDraw();
