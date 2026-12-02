@@ -6804,6 +6804,7 @@ body.is-locked-hof { overflow: hidden; }
 }
 .mh-vlist__row:active { background: rgba(255,255,255,.12); }
 .mh-vlist__seen { font-size: 11px; opacity: .8; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.mh-vlist__lock { font-size: 12px; opacity: .85; }   /* 비공개 방 표시 (myhome-09, 목록에서 빼지 않고 표시만) */
 
 /* 미니게임 달성 보상 구간표 (12/2 준형 님 요청) — 게임 화면 하단, 작게 한 줄 5칸 */
 .game-tiers { flex: none; margin: 4px 6px 0; }
