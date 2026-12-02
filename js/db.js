@@ -896,6 +896,10 @@
       logVisit: function (ownerId) {
         return withToken(function (t) { return rpc('myhome_log_visit', { p_token: t, p_owner: ownerId }); });
       },
+      // 문파원 방문 목록(방 있는 문파원 전체, 최근에 내 방에 온 사람 먼저). 서버 myhome_visit_list: supabase/migration-myhome-08-visitlist.sql (draft)
+      visitList: function () {
+        return withToken(function (t) { return rpc('myhome_visit_list', { p_token: t }); });
+      },
       lotteryBuy: function (roundId) {
         return withToken(function (t) { return rpc('myhome_lottery_buy', { p_token: t, p_round_id: roundId || null }); });
       },

@@ -20,7 +20,9 @@
     pollTimer: null,
     pollFails: 0,
     pollWarned: false,
-    sub: 'room',           // room | shop | lottery
+    sub: 'room',           // room | shop | lottery | visitlist
+    fromList: false,       // 목록 화면에서 방문에 들어온 상태 (뒤로 가기 = 목록으로)
+    vlist: null,           // 문파원 방문 목록 화면 상태 {loading, rows, fallback}
     shopTab: 'limited',    // limited | regular (v78)
     shopPage: 0,
     shopCat: 'all',        // 상시 판매 2단 칩 (v86)
@@ -112,9 +114,13 @@
     M.room = { locked: true };
     renderRoom();
   }
+  /* 목록에서 들어온 방문의 뒤로 가기는 목록으로, 그 외(랜덤 방문 등)는 내 방으로 (myhome-08) */
   function leaveVisit() {
     stopPoll();
+    var toList = !!M.fromList;
+    M.fromList = false;
     M.viewId = null; M.viewNick = ''; M.sub = 'room'; M.drawerOpen = true;
+    if (toList) { openVisitList(); return; }
     renderShell();
     Promise.all([loadRoom(), loadComments()]).then(function () { switchSub('room'); }).catch(showErr);
   }
@@ -149,6 +155,65 @@
       }).catch(function () { return next(k + 1); });
     }
     return next(0);
+  }
+
+  /* ---------- 문파원 방문 목록 (myhome-08, draft) ----------
+     방 행이 있는 문파원 전체(본인 제외). 최근에 "내 방"에 온 사람이 위에 오도록 서버(myhome_visit_list)가 정렬해 줍니다.
+     서버에 RPC가 아직 없으면 앱에 이미 있는 문파원 목록으로 대체합니다(방 보유 여부·최근 방문 정렬은 서버 적용 뒤에 가능). */
+  function openVisitList() {
+    M.sub = 'visitlist';
+    M.vlist = { loading: true, rows: [], fallback: false };
+    renderShell();
+    switchSub('visitlist');
+    M.api.visitList().then(function (rows) {
+      if (M.sub !== 'visitlist') { return; }
+      M.vlist = { loading: false, rows: rows || [], fallback: false };
+      renderVisitList();
+    }).catch(function () {
+      if (M.sub !== 'visitlist') { return; }
+      var mem = M.members ? M.members() : [];
+      M.vlist = {
+        loading: false,
+        rows: mem.map(function (m) { return { member_id: m.id, nickname: m.nick, last_visit_at: null }; }),
+        fallback: true
+      };
+      renderVisitList();
+    });
+  }
+  function renderVisitList() {
+    var box = $('#mh-visitlist');
+    if (!box) { return; }
+    var v = M.vlist || { loading: true, rows: [] };
+    var html = '<div class="mh-vlist__head"><h3 class="mh-vlist__title">문파원 방 놀러가기</h3>' +
+      '<button type="button" class="mh-btn" id="mh-vlist-back">← 내 방으로</button></div>';
+    if (v.loading) {
+      html += '<p class="mh-empty">목록을 불러오는 중이에요…</p>';
+    } else if (!v.rows.length) {
+      html += '<p class="mh-empty">아직 놀러 갈 수 있는 방이 없어요.</p>';
+    } else {
+      if (v.fallback) { html += '<p class="mh-vlist__note">최근에 내 방에 온 문파원부터 보여 주는 정렬은 준비 중이에요.</p>'; }
+      html += '<ul class="mh-vlist__rows">' + v.rows.map(function (r) {
+        return '<li><button type="button" class="mh-vlist__row" data-vid="' + esc(r.member_id) + '" data-vnick="' + esc(r.nickname) + '">' +
+          '<span class="mh-vlist__nick">' + esc(r.nickname) + '</span>' +
+          (r.last_visit_at ? '<span class="mh-vlist__seen">최근 내 방에 다녀감</span>' : '') +
+          '</button></li>';
+      }).join('') + '</ul>';
+    }
+    box.innerHTML = html;
+    var back = $('#mh-vlist-back');
+    if (back) { back.addEventListener('click', leaveList); }
+    $$('.mh-vlist__row', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        M.fromList = true;
+        enterVisit(b.getAttribute('data-vid'), b.getAttribute('data-vnick'));
+      });
+    });
+  }
+  /* 목록에서 내 방으로 돌아가기 */
+  function leaveList() {
+    M.sub = 'room'; M.drawerOpen = true;
+    renderShell();
+    Promise.all([loadRoom(), loadComments()]).then(function () { switchSub('room'); }).catch(showErr);
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -249,7 +314,7 @@
       wrap.innerHTML = '<div class="mh-locked" role="status"><p class="mh-locked__icon" aria-hidden="true">🔒</p>' +
         '<p class="mh-locked__title">지금은 들어갈 수 없는 방이에요</p>' +
         '<p class="mh-locked__sub">방 주인이 방을 닫았어요.</p>' +
-        '<button type="button" class="mh-btn" id="mh-leave-visit">← 내 방으로</button></div>';
+        '<button type="button" class="mh-btn" id="mh-leave-visit">' + (M.fromList ? '← 목록으로' : '← 내 방으로') + '</button></div>';
       $('#mh-leave-visit').addEventListener('click', leaveVisit);
       return;
     }
@@ -272,7 +337,7 @@
 
     var html = '';
     if (visiting()) {
-      html += '<div class="mh-visitbar"><button type="button" class="mh-btn mh-visitbar__back" id="mh-leave-visit">← 내 방으로</button>' +
+      html += '<div class="mh-visitbar"><button type="button" class="mh-btn mh-visitbar__back" id="mh-leave-visit">' + (M.fromList ? '← 목록으로' : '← 내 방으로') + '</button>' +
         '<span class="mh-visitbar__who">' + esc(M.viewNick || '문파원') + ' 님의 방</span></div>';
     }
     if (tut) {
@@ -291,6 +356,7 @@
       '<span class="mh-chip mh-chip--static" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
       (M.room.isOwner && !tut && !visiting() ? '<label class="mh-chip mh-chip--static mh-public"><input type="checkbox" id="mh-public"' + ((data.room && data.room.is_public === false) ? '' : ' checked') + '> 방 공개</label>' : '') +
       (M.room.isOwner && !tut && !visiting() && M.members ? '<button type="button" class="mh-chip" id="mh-random-visit">🎲 아무 방이나 놀러가기</button>' : '') +
+      (M.room.isOwner && !tut && !visiting() ? '<button type="button" class="mh-chip" id="mh-visit-list">👥 문파원 방 놀러가기</button>' : '') +
       (M.room.isOwner && !tut ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
       '</div>';
 
@@ -314,6 +380,8 @@
     if (pubBox) { pubBox.addEventListener('change', function () { onPublic(pubBox); }); }
     var rndBtn = $('#mh-random-visit');
     if (rndBtn) { rndBtn.addEventListener('click', function () { visitRandom(M.members()); }); }
+    var vlistBtn = $('#mh-visit-list');
+    if (vlistBtn) { vlistBtn.addEventListener('click', openVisitList); }
     $('#mh-like').addEventListener('click', onLike);
     $('#mh-comment-form').addEventListener('submit', onComment);
     var drawerToggle = $('#mh-drawer-toggle');
@@ -1237,6 +1305,7 @@
       '<div id="mh-shop" class="mh-panel" hidden></div>' +
       '<div id="mh-lottery" class="mh-panel" hidden></div>' +
       '<div id="mh-points" class="mh-panel" hidden></div>' +
+      '<div id="mh-visitlist" class="mh-panel" hidden></div>' +
       (visiting() ? '' : '<p class="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>') +
       '</div>';
     $$('.mh-tab', M.body).forEach(function (b) {
@@ -1245,6 +1314,7 @@
   }
 
   function pickTab(k) {
+    M.fromList = false;
     if (k === 'shop-limited') { M.sub = 'shop'; M.shopTab = 'limited'; M.shopPage = 0; M.shopCat = 'all'; }
     else if (k === 'shop-regular') { M.sub = 'shop'; M.shopTab = 'regular'; M.shopPage = 0; M.shopCat = 'all'; }
     else if (k === 'room') { M.sub = 'room'; M.drawerOpen = true; }
@@ -1307,10 +1377,12 @@
     $('#mh-shop').hidden = sub !== 'shop';
     $('#mh-lottery').hidden = sub !== 'lottery';
     $('#mh-points').hidden = sub !== 'points';
+    $('#mh-visitlist').hidden = sub !== 'visitlist';
     if (sub === 'room') { renderRoom(); }
     if (sub === 'shop') { renderShop(); }
     if (sub === 'lottery') { renderLottery(); }
     if (sub === 'points') { renderPointsPanel(); }
+    if (sub === 'visitlist') { renderVisitList(); }
   }
 
   function mount(opts) {
@@ -1321,7 +1393,7 @@
     M.myNick = opts.myNick || '';
     M.showPoints = !!opts.showPoints;
     M.members = typeof opts.members === 'function' ? opts.members : null;
-    stopPoll(); M.viewId = null; M.viewNick = '';
+    stopPoll(); M.viewId = null; M.viewNick = ''; M.fromList = false; M.vlist = null;
     var pendingVisit = opts.visit && opts.visit.id && opts.visit.id !== M.myId ? opts.visit : null;
     renderShell();
     if (pendingVisit) {
