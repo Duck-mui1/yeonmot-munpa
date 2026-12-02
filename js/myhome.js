@@ -14,6 +14,12 @@
     toast: function (m) { window.alert(m); },
     myId: null,
     myNick: '',
+    viewId: null,          // 보고 있는 방 주인(없으면 내 방). 방문 모드 = viewId가 있고 내 id와 다름
+    viewNick: '',
+    locked: false,
+    pollTimer: null,
+    pollFails: 0,
+    pollWarned: false,
     sub: 'room',           // room | shop | lottery
     shopTab: 'limited',    // limited | regular (v78)
     shopPage: 0,
@@ -68,6 +74,82 @@
   var SCALE_LIST = ['아주 작게', '작게', '보통', '크게'];
   var TIER_LABEL = { 1: '1등', 2: '2등', 3: '3등', 4: '4등', 5: '5등' };
 
+  /* ---------- 방문 모드 (draft v1) ---------- */
+  function visiting() { return !!(M.viewId && M.viewId !== M.myId); }
+  function roomOwnerId() { return visiting() ? M.viewId : M.myId; }
+  function stopPoll() { if (M.pollTimer) { clearInterval(M.pollTimer); M.pollTimer = null; } }
+  /* 방문 중인 방이 비공개로 바뀌면 안에 있는 방문자를 바로 내보내요(잠긴 방 화면). 20초마다 + 화면이 다시 보일 때 확인 */
+  function startPoll() {
+    stopPoll();
+    if (!visiting()) { return; }
+    M.pollTimer = setInterval(function () {
+      if (!visiting() || !M.body || !M.body.isConnected) { stopPoll(); return; }
+      if (document.hidden) { return; }
+      checkLocked();
+    }, 20000);
+  }
+  /* 화면이 다시 보일 때(앱 복귀) 바로 한 번 확인 */
+  if (typeof document !== 'undefined' && !window.__mhVisBound) {
+    window.__mhVisBound = true;
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && visiting()) { checkLocked(); } });
+  }
+  function checkLocked() {
+    if (!visiting()) { return Promise.resolve(); }
+    var id = M.viewId;
+    return M.api.viewRoom(id).then(function (d) {
+      if (!visiting() || M.viewId !== id) { return; }
+      M.pollFails = 0; M.pollWarned = false;
+      if (!d) { lockRoom(); }
+    }).catch(function () {
+      /* 확인 실패는 잠금이 아니에요(방 상태를 모름). 잠그지 않고, 연속 2번 실패하면 한 번만 알려요 */
+      if (!visiting() || M.viewId !== id) { return; }
+      M.pollFails = (M.pollFails || 0) + 1;
+      if (M.pollFails >= 2 && !M.pollWarned) { M.pollWarned = true; M.toast('연결이 불안정해서 방 상태를 확인하지 못했어요'); }
+    });
+  }
+  function lockRoom() {
+    stopPoll();
+    M.room = { locked: true };
+    renderRoom();
+  }
+  function leaveVisit() {
+    stopPoll();
+    M.viewId = null; M.viewNick = ''; M.sub = 'room'; M.drawerOpen = true;
+    renderShell();
+    Promise.all([loadRoom(), loadComments()]).then(function () { switchSub('room'); }).catch(showErr);
+  }
+  function enterVisit(ownerId, nick) {
+    M.pollFails = 0; M.pollWarned = false;
+    M.viewId = ownerId; M.viewNick = nick || ''; M.sub = 'room'; M.drawerOpen = false; M.group = 'home';
+    renderShell();
+    return loadRoom().then(function () {
+      if (M.room && M.room.locked) { M.toast('지금은 놀러 갈 수 없는 방이에요'); leaveVisit(); return false; }   // 입장 시점의 null = 비공개 또는 방 없음(구분 안 함)
+      if (!M.room || M.room.error || !M.room.data) {
+        /* 방을 못 불러옴(네트워크 오류 등): 방문 기록·확인 타이머를 시작하지 않고 내 방으로 돌아가요 */
+        M.toast((M.room && M.room.error) || '방을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        leaveVisit(); return false;
+      }
+      return loadComments().then(function () {
+        switchSub('room');
+        startPoll();
+        M.api.logVisit(ownerId).catch(function () { /* 방문 기록 실패는 화면에 영향 없음 */ });
+        return true;
+      });
+    });
+  }
+  function visitRandom(candidates) {
+    var pool = (candidates || []).filter(function (c) { return c && c.id && c.id !== M.myId; });
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    pool = pool.slice(0, 6);   // 방 없는 회원이 많아서(11/30) 최대 6명까지 시도
+    function next(k) {
+      if (k >= pool.length) { M.toast('지금 놀러 갈 수 있는 방이 없어요'); return Promise.resolve(false); }
+      return M.api.viewRoom(pool[k].id).then(function (d) {
+        if (!d) { return next(k + 1); }
+        return enterVisit(pool[k].id, pool[k].nick);
+      }).catch(function () { return next(k + 1); });
+    }
+    return next(0);
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -92,7 +174,7 @@
     var wornScale = {};
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
     var html = '';
-    var editing = !tut && !card && (M.drawerOpen || !!(M.room && M.room.isOwner));   // 본인 방이면 서랍을 열지 않아도 편집(드래그) 가능 (12/1 혜민 님 녹화: 서랍 닫힌 채 끌기 시도)
+    var editing = !tut && !card && !visiting() && (M.drawerOpen || !!(M.room && M.room.isOwner));   // 본인 방이면 서랍을 열지 않아도 편집(드래그) 가능 (12/1 혜민 님 녹화: 서랍 닫힌 채 끌기 시도)
     html += '<div class="mh-stage' + (editing ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
     if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
     if (tut) {
@@ -163,6 +245,14 @@
       wrap.innerHTML = '<p class="mh-empty">' + esc(M.room.error) + '</p>';
       return;
     }
+    if (M.room.locked) {
+      wrap.innerHTML = '<div class="mh-locked" role="status"><p class="mh-locked__icon" aria-hidden="true">🔒</p>' +
+        '<p class="mh-locked__title">지금은 들어갈 수 없는 방이에요</p>' +
+        '<p class="mh-locked__sub">방 주인이 방을 닫았어요.</p>' +
+        '<button type="button" class="mh-btn" id="mh-leave-visit">← 내 방으로</button></div>';
+      $('#mh-leave-visit').addEventListener('click', leaveVisit);
+      return;
+    }
     var data = M.room.data;
     if (!data) {
       wrap.innerHTML = '<p class="mh-empty">아직 방이 만들어지지 않았어요. 잠시 뒤 다시 열어 주세요.</p>';
@@ -181,6 +271,10 @@
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
 
     var html = '';
+    if (visiting()) {
+      html += '<div class="mh-visitbar"><button type="button" class="mh-btn mh-visitbar__back" id="mh-leave-visit">← 내 방으로</button>' +
+        '<span class="mh-visitbar__who">' + esc(M.viewNick || '문파원') + ' 님의 방</span></div>';
+    }
     if (tut) {
       var left = M.tutorial.left.length;
       html += '<div class="mh-tutorial" id="mh-tutorial" role="status">' +
@@ -195,6 +289,8 @@
       '<div class="mh-room__meta">' +
       '<button type="button" class="mh-chip" id="mh-like">❤️ 좋아요</button>' +
       '<span class="mh-chip mh-chip--static" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
+      (M.room.isOwner && !tut && !visiting() ? '<label class="mh-chip mh-chip--static mh-public"><input type="checkbox" id="mh-public"' + ((data.room && data.room.is_public === false) ? '' : ' checked') + '> 방 공개</label>' : '') +
+      (M.room.isOwner && !tut && !visiting() && M.members ? '<button type="button" class="mh-chip" id="mh-random-visit">🎲 아무 방이나 놀러가기</button>' : '') +
       (M.room.isOwner && !tut ? '<button type="button" class="mh-chip mh-chip--drawer' + (M.drawerOpen ? ' is-active' : '') + '" id="mh-drawer-toggle" aria-expanded="' + (M.drawerOpen ? 'true' : 'false') + '">🧺 내 보관함(꾸미기)</button>' : '') +
       '</div>';
 
@@ -213,6 +309,11 @@
 
     wrap.innerHTML = html;
     renderCommentList();
+    var leaveBtn = $('#mh-leave-visit'); if (leaveBtn) { leaveBtn.addEventListener('click', leaveVisit); }
+    var pubBox = $('#mh-public');
+    if (pubBox) { pubBox.addEventListener('change', function () { onPublic(pubBox); }); }
+    var rndBtn = $('#mh-random-visit');
+    if (rndBtn) { rndBtn.addEventListener('click', function () { visitRandom(M.members()); }); }
     $('#mh-like').addEventListener('click', onLike);
     $('#mh-comment-form').addEventListener('submit', onComment);
     var drawerToggle = $('#mh-drawer-toggle');
@@ -539,10 +640,23 @@
 
   function fmtNum0(n) { var v = Number(n); return (n == null || isNaN(v)) ? '0' : v.toLocaleString(); }
 
+  function onPublic(box) {
+    var want = box.checked;
+    box.disabled = true;
+    M.api.setRoomPublic(want).then(function () {
+      if (M.room && M.room.data && M.room.data.room) { M.room.data.room.is_public = want; }
+      M.toast(want ? '방을 공개했어요' : '방을 비공개로 바꿨어요. 이제 다른 문파원은 들어올 수 없어요');
+    }).catch(function (e) { box.checked = !want; showErr(e); }).then(function () { box.disabled = false; });
+  }
+
+  /* 서버가 「들어갈 수 없는 방」으로 거절하면(방이 막 비공개가 됨) 20초 확인을 기다리지 않고 바로 잠긴 방 화면 */
+  function isLockedErr(e) { return !!(e && e.message && String(e.message).indexOf('들어갈 수 없는 방') >= 0); }
+  function actionErr(e) { if (visiting() && isLockedErr(e)) { lockRoom(); } else { showErr(e); } }
+
   function onLike() {
-    M.api.toggleLike(M.myId).then(function (r) {
+    M.api.toggleLike(roomOwnerId()).then(function (r) {
       M.toast(r && r.liked ? '좋아요를 눌렀어요 ❤️' : '좋아요를 취소했어요');
-    }).catch(showErr);
+    }).catch(actionErr);
   }
 
   function onComment(ev) {
@@ -550,10 +664,10 @@
     var input = $('#mh-comment-input');
     var body = (input.value || '').trim();
     if (!body) { return; }
-    M.api.addComment(M.myId, body).then(function () {
+    M.api.addComment(roomOwnerId(), body).then(function () {
       input.value = '';
       return loadComments();
-    }).then(renderCommentList).catch(showErr);
+    }).then(renderCommentList).catch(actionErr);
   }
 
   /* ---------- 상점 ---------- */
@@ -1025,18 +1139,20 @@
     });
   }
   function loadRoom() {
-    return M.api.viewRoom(M.myId).then(function (d) {
+    var vid = roomOwnerId();
+    return M.api.viewRoom(vid).then(function (d) {
+      if (visiting() && !d) { M.room = { locked: true }; return; }
       /* myhome-06 이후: 보유 전체는 owned_items(본인일 때만 서버가 채움), 방 표시는 items(배치+장착).
          owned_items가 없으면(06 미적용 서버·방문자 화면) 옛 동작으로 items를 쓰되,
          서랍은 isOwner일 때만 열어 방문자에게 보관함이 보이지 않게 합니다. */
       var owned = d && d.owned_items;
-      M.room = { data: d, isOwner: !!owned, ownedAll: owned || (d && d.items ? d.items : []) };
+      M.room = { data: d, isOwner: !!owned && !visiting(), ownedAll: owned || (d && d.items ? d.items : []) };
     }).catch(function (e) {
       M.room = { error: (e && e.message) || '내 방을 불러오지 못했어요.' };
     });
   }
   function loadComments() {
-    return M.api.listComments(M.myId).then(function (rows) {
+    return M.api.listComments(roomOwnerId()).then(function (rows) {
       M.comments = rows || [];
     }).catch(function () { M.comments = []; });
   }
@@ -1048,6 +1164,7 @@
 
   /* v103: 상단 버튼(마이홈/포인트 샵)별 탭 3칸. 보유 포인트는 운영진 한정(M.showPoints, 서버도 판정) */
   function tabDefs() {
+    if (visiting()) { return [{ k: 'room', l: '🏠 방문 중' }]; }   // 방문 중에는 복권·보유 포인트·상점 탭 숨김
     var t = M.group === 'shop' ? [
       { k: 'shop-limited', l: '🎄 시즌 상점' },
       { k: 'shop-regular', l: '🛍️ 상시 판매' }
@@ -1076,7 +1193,7 @@
       '<div id="mh-shop" class="mh-panel" hidden></div>' +
       '<div id="mh-lottery" class="mh-panel" hidden></div>' +
       '<div id="mh-points" class="mh-panel" hidden></div>' +
-      '<p class="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>' +
+      (visiting() ? '' : '<p class="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>') +
       '</div>';
     $$('.mh-tab', M.body).forEach(function (b) {
       b.addEventListener('click', function () { pickTab(b.getAttribute('data-mh')); });
@@ -1136,6 +1253,7 @@
 
   function switchSub(sub) {
     if (sub === 'points' && !M.showPoints) { sub = 'room'; }
+    if (visiting()) { sub = 'room'; }
     M.sub = sub;
     var cur = curTab();
     $$('.mh-tab', M.body).forEach(function (b) {
@@ -1158,7 +1276,14 @@
     M.myId = opts.myId;
     M.myNick = opts.myNick || '';
     M.showPoints = !!opts.showPoints;
+    M.members = typeof opts.members === 'function' ? opts.members : null;
+    stopPoll(); M.viewId = null; M.viewNick = '';
+    var pendingVisit = opts.visit && opts.visit.id && opts.visit.id !== M.myId ? opts.visit : null;
     renderShell();
+    if (pendingVisit) {
+      loadCatalog().then(function () { return enterVisit(pendingVisit.id, pendingVisit.nick); }).catch(showErr);
+      return;
+    }
     loadCatalog().then(function () {
       return Promise.all([loadRoom(), loadComments()]);
     }).then(function () {
@@ -1166,7 +1291,7 @@
     }).catch(showErr);
   }
 
-  window.YM_MYHOME = { mount: mount, renderCard: renderCard, go: function (sub) {
+  window.YM_MYHOME = { mount: mount, visitRandom: visitRandom, renderCard: renderCard, go: function (sub) {
     /* 상단 🏠 마이홈 → 내 가방 묶음, 🛍️ 포인트 샵 → 상점 묶음 */
     if (sub === 'shop') { M.group = 'shop'; M.sub = 'shop'; }
     else { M.group = 'home'; M.sub = 'room'; M.drawerOpen = true; }

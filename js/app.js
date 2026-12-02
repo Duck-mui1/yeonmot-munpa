@@ -1286,7 +1286,12 @@
       toast: toast,
       myId: myId(),
       myNick: myNick(),
-      showPoints: canSeePoints()
+      showPoints: canSeePoints(),
+      visit: (function () { var v = S.pendingVisit; S.pendingVisit = null; return v; })(),
+      members: function () {
+        return (S.members || []).filter(function (m) { return !m.me && m.status === 'active'; })
+          .map(function (m) { return { id: m.id, nick: m.nickname }; });
+      }
     });
     loadPoints();
   }
@@ -3117,6 +3122,12 @@
         }
       }
 
+      var visitBtn = (isLive() && !m.me && m.status === 'active') ? '<button type="button" class="tool" data-visit="' + esc(m.id) + '" data-visit-nick="' + esc(m.nickname) + '">🏠 놀러 가기</button>' : '';
+      if (visitBtn) {
+        if (tools) { tools = tools.replace('<div class="member__tools">', '<div class="member__tools">' + visitBtn); }
+        else { tools = '<div class="member__tools">' + visitBtn + '</div>'; }
+      }
+
       html += '<article class="member' + (m.me ? ' member--me' : '') + (staff ? ' member--admin' : '') + '">' +
         avatarSpan('member__avatar', m.nickname, m.avatar,
           '<span class="status status--' + statusClass + '"></span>') +
@@ -3144,6 +3155,14 @@
     }
 
     $('#members-body').innerHTML = html;
+
+    $$('[data-visit]', $('#members-body')).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-visit'), nick = btn.getAttribute('data-visit-nick');
+        S.pendingVisit = { id: id, nick: nick };   // 마이홈 화면이 열리면서 이 방으로 바로 들어가요
+        switchTab('myhome');
+      });
+    });
 
     $$('[data-mfilter]', $('#members-body')).forEach(function (btn) {
       btn.addEventListener('click', function () {
