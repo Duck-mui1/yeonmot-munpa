@@ -566,6 +566,13 @@
     adminOverview: function (from, to) {
       return withToken(function (t) { return rpc('admin_attendance_overview', { p_token: t, p_from: from, p_to: to }); });
     },
+    // 이벤트 복권 지급(개인 또는 가입자 전체, 운영진 전용; p_member null = 전체). 서버: migration-myhome-13-event-lottery.sql (draft)
+    adminEventLotteryGrant: function (memberId, title, requestId) {
+      return withToken(function (t) { return rpc('admin_event_lottery_grant', { p_token: t, p_member: memberId || null, p_title: title, p_request: requestId }); });
+    },
+    adminEventLotteryList: function (limit) {
+      return withToken(function (t) { return rpc('admin_event_lottery_list', { p_token: t, p_limit: limit || 10 }); });
+    },
     adminGrantPoints: function (member, amount, note, requestId) {
       return withToken(function (t) { return rpc('admin_grant_points', { p_token: t, p_member: member, p_amount: amount, p_note: note, p_request: requestId }); });
     },
@@ -892,6 +899,13 @@
       },
       deleteComment: function (commentId) {
         return withToken(function (t) { return rpc('myhome_delete_comment', { p_token: t, p_comment: commentId }); });
+      },
+      // 이벤트 복권 (운영진 지급분): 내 복권 목록 / 열기. 서버: supabase/migration-myhome-13-event-lottery.sql (draft)
+      eventLotteryMy: function () {
+        return withToken(function (t) { return rpc('myhome_event_lottery_my', { p_token: t }); });
+      },
+      eventLotteryDraw: function (lotteryId) {
+        return withToken(function (t) { return rpc('myhome_event_lottery_draw', { p_token: t, p_lottery: lotteryId }); });
       },
       // 내 방 공개/비공개(본인 방만). 서버 myhome_set_room_public (draft)
       setRoomPublic: function (pub) {

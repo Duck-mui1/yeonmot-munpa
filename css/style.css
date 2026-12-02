@@ -6866,3 +6866,12 @@ body.is-locked-hof { overflow: hidden; }
 .mh-switch__state { font-size: 12px; opacity: .75; min-width: 28px; }
 .mh-drawer__chip.is-zero { opacity: .4; }
 .mh-group .mh-chip--drawer { display: block; width: 100%; margin-top: 4px; }
+
+/* 복권 메뉴 분리 (이벤트 복권, draft) */
+.mhl-kind { display: flex; gap: 6px; margin: 0 0 10px; }
+.mhl-kind__btn { flex: 1; padding: 8px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.mhl-kind__btn.is-on { background: rgba(127,217,198,.22); border-color: rgba(127,217,198,.6); }
+.mhl-ev { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.mhl-ev__t { display: flex; flex-direction: column; gap: 2px; }
+.mhl-ev__t small { opacity: .6; font-size: 11px; }
+.mhl-ev__won { font-size: 13px; font-weight: 700; }
