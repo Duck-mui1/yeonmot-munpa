@@ -435,6 +435,9 @@
     $$('[data-dplace]', box).forEach(function (b) {
       b.addEventListener('click', function () { onPlace(b.getAttribute('data-dplace')); });
     });
+    $$('[data-dz]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onReorder(b.getAttribute('data-dzid'), b.getAttribute('data-dz')); });
+    });
     $$('[data-dunplace]', box).forEach(function (b) {
       b.addEventListener('click', function () { onUnplace(b.getAttribute('data-dunplace')); });
     });
@@ -476,7 +479,12 @@
       /* 방에 놓인 상태 — 가구·펫·아바타·잡화 모두 같은 조작(크기 4단계 + 빼기).
          착용 슬롯이 있는 아이템은 서버가 배치와 착용을 함께 두지 않으므로 안내를 붙입니다 */
       if (slot) { h += '<span class="mh-dcard__hint">방에서 빼면 착용할 수 있어요</span>'; }
+      var ord = placedOrder(), pos = ord.indexOf(i.item_id);
       h += scaleRow +
+        '<div class="mh-dcard__order">' +
+        '<button type="button" class="mh-dcard__orderbtn" data-dz="back" data-dzid="' + esc(i.item_id) + '"' + (pos <= 0 ? ' disabled' : '') + '>뒤로</button>' +
+        '<button type="button" class="mh-dcard__orderbtn" data-dz="front" data-dzid="' + esc(i.item_id) + '"' + (pos < 0 || pos >= ord.length - 1 ? ' disabled' : '') + '>앞으로</button>' +
+        '</div>' +
         '<button type="button" class="mh-btn mh-btn--ghost" data-dunplace="' + esc(i.item_id) + '">빼기</button>';
     } else if (slot) {
       /* 아직 방에 없음 — 착용(아바타·잡화)과 배치를 모두 고를 수 있어요
@@ -549,6 +557,38 @@
     return afterRoomChange(p, '방에 놓았어요! 손가락으로 끌어 자리를 잡아 주세요 🛋️').then(function () {
       if (M.sub === 'shop') { renderShop(); }
     });
+  }
+  /* 앞/뒤 순서 (12/2 혜민 님 결정, 뮤즈 전달): 놓인 아이템을 z 순서대로 세운 뒤 한 칸이 아니라
+     맨 앞/맨 뒤로 보냅니다. z가 같은 아이템끼리도 순서가 분명해지도록 0부터 다시 번호를 매기고,
+     값이 바뀐 아이템만 서버(myhome_move_item)로 보냅니다. x·y는 현재 값 그대로. */
+  function placedList() {
+    var items = (M.room && M.room.data && M.room.data.items) || [];
+    return items.map(function (i, idx) { return { i: i, idx: idx }; }).filter(function (o) { return o.i.placed; })
+      .sort(function (a, b) { return ((a.i.z || 0) - (b.i.z || 0)) || (a.idx - b.idx); });
+  }
+  function placedOrder() { return placedList().map(function (o) { return o.i.item_id; }); }
+  function onReorder(itemId, dir) {
+    if (M.reordering) { return; }
+    var list = placedList();
+    var cur = list.filter(function (o) { return o.i.item_id === itemId; })[0];
+    if (!cur || list.length < 2 || list.length > 999) { return; }
+    var rest = list.filter(function (o) { return o !== cur; });
+    var next = dir === 'front' ? rest.concat([cur]) : [cur].concat(rest);
+    var jobs = [];
+    next.forEach(function (o, n) {
+      if ((o.i.z || 0) !== n) { jobs.push({ id: o.i.item_id, x: o.i.x == null ? 500 : o.i.x, y: o.i.y == null ? 500 : o.i.y, z: n }); }
+    });
+    if (!jobs.length) { return; }
+    M.reordering = true;
+    var chain = Promise.resolve();
+    jobs.forEach(function (j) { chain = chain.then(function () { return M.api.moveItem(j.id, j.x, j.y, j.z); }); });
+    chain.then(function () { return loadRoom(); }).then(function () {
+      renderRoom();
+      M.toast(dir === 'front' ? '맨 앞으로 보냈어요' : '맨 뒤로 보냈어요');
+    }).catch(function (e) {
+      showErr(e);
+      loadRoom().then(function () { renderRoom(); });
+    }).then(function () { M.reordering = false; });
   }
   function onUnplace(itemId) {
     afterRoomChange(M.api.unplaceItem(itemId), '치웠어요. 보관함에는 그대로 있어요');
