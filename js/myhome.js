@@ -30,6 +30,7 @@
     room: null,            // view_room 결과
     comments: [],
     editingComment: null,  // 수정 중인 일촌평 id
+    lotteryKind: 'xmas',   // xmas | event (복권 메뉴 분리)
     draws: null,
     group: 'home',         // v103: 'home'(내 가방·복권·보유 포인트) | 'shop'(시즌 상점·상시 판매·보유 포인트)
     drawerOpen: false,     // 내 보관함(꾸미기 서랍) 열림
@@ -1073,7 +1074,46 @@
     return null;
   }
 
+  /* 복권 메뉴 분리 (이벤트 복권, draft): 🎄 크리스마스 복권(기존, 상시 판매) / 🎁 이벤트 복권(운영진이 지급, 당첨 5,000~30,000P) */
   function renderLottery() {
+    var wrap = $('#mh-lottery');
+    if (!wrap) { return; }
+    if (M.lotteryKind === 'event') { renderEventLottery(wrap); } else { renderXmasLottery(); }
+    wrap.insertAdjacentHTML('afterbegin', '<div class="mhl-kind" role="tablist">' +
+      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">🎄 크리스마스 복권</button>' +
+      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? ' is-on' : '') + '" data-lkind="event" role="tab">🎁 이벤트 복권</button></div>');
+    $$('[data-lkind]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { M.lotteryKind = b.getAttribute('data-lkind'); renderLottery(); });
+    });
+  }
+  function fmtEvDate(s) { return String(s || '').slice(0, 10); }
+  function renderEventLottery(wrap) {
+    wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권을 한 번 열면 5,000P~30,000P 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
+      '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
+    function paint(rows) {
+      var box = $('#mh-ev-list'); if (!box) { return; }
+      if (!rows.length) { box.innerHTML = '<p class="mhl-muted">받은 이벤트 복권이 아직 없어요.</p>'; return; }
+      box.innerHTML = rows.map(function (r) {
+        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small></div>' +
+          (r.drawn_at ? '<span class="mhl-ev__won">🎉 ' + esc(fmtP(r.prize)) + ' 받았어요</span>'
+                      : '<button type="button" class="mhl-buy" data-evdraw="' + esc(r.lottery_id) + '">🎟️ 복권 열기</button>') + '</div>';
+      }).join('');
+      $$('[data-evdraw]', box).forEach(function (b) {
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          M.api.eventLotteryDraw(b.getAttribute('data-evdraw')).then(function (r) {
+            M.toast('🎉 ' + fmtP(r && r.prize) + ' 당첨! 포인트가 들어왔어요');
+            if (typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }
+            return M.api.eventLotteryMy();
+          }).then(function (rows2) { paint(rows2 || []); }).catch(function (e) { b.disabled = false; showErr(e); });
+        });
+      });
+    }
+    M.api.eventLotteryMy().then(function (rows) { paint(rows || []); })
+      .catch(function () { var box = $('#mh-ev-list'); if (box) { box.innerHTML = '<p class="mhl-muted">이벤트 복권을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; } });
+  }
+  function renderXmasLottery() {
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
     wrap.innerHTML =
