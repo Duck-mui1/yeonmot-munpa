@@ -42,7 +42,7 @@
   var TYPE_COUNT = TYPES.length;
 
   var SPRITE_PATH = 'assets/gyeongdan/tier-';
-  var CREDIT = '경단 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
+  var CREDIT = '신수 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
   var ROLE_LABEL = { admin: '문주', officer: '운영진', member: '문파원' };
   var SPECIAL_LABEL = { row: '가로 줄', col: '세로 줄', bomb: '대폭발', rainbow: '무지개' };
 
