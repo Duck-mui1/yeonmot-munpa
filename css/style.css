@@ -6805,6 +6805,7 @@ body.is-locked-hof { overflow: hidden; }
 }
 .game-tiers .gt-pt { font-weight: 700; }
 .game-tiers .gt-cell.is-done { background: rgba(217, 184, 120, .28); border-color: #d9b878; color: #f0d9a5; }
+.game-tiers .gt-cell.is-pending { border-style: dashed; border-color: rgba(217, 184, 120, .7); }
 .game-tiers .gt-cell.is-done .gt-at::before { content: "✓ "; }
 
 /* 12/2 혜민 님 결정: 서랍 앞으로/뒤로 버튼 */

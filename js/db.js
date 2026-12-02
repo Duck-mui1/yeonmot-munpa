@@ -639,6 +639,10 @@
         });
       });
     },
+    /* --- 미니게임 받은 보상 (v148, myhome_game_rewards 읽기 전용) — 본인 지급 기록만 돌려줘요 --- */
+    gameRewards: function () {
+      return withToken(function (t) { return rpc('myhome_game_rewards', { p_token: t }); });
+    },
     /* --- 🔄 점수 초기화 번호 (v93) — 서버 점수 초기화 뒤 기기의 옛 '내 최고'를 지우기 위한 번호 --- */
     getScoreEpoch: function () {
       return withToken(function (t) { return rpc('get_score_epoch', { p_token: t }); });
