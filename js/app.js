@@ -839,6 +839,15 @@
     $('#auth-art').innerHTML = ART.hero();
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
+    (function () {   /* 연못 글씨 옆에 이 기기가 실제로 쓰는 캐시 버전 표시 */
+      var v = $('#topbar-ver');
+      if (v && window.caches && caches.keys) {
+        caches.keys().then(function (keys) {
+          var mine = keys.filter(function (k) { return k.indexOf('yeonmot-munpa-') === 0; }).sort();
+          if (mine.length) { v.textContent = mine[mine.length - 1].replace('yeonmot-munpa-', ''); }
+        }).catch(function () { /* 표시 못 해도 앱 기능에는 영향 없음 */ });
+      }
+    })();
 
     bindAuth();
     bindTabs();
