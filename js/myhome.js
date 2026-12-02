@@ -175,7 +175,7 @@
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
     var html = '';
     var editing = !tut && !card && !visiting() && (M.drawerOpen || !!(M.room && M.room.isOwner));   // 본인 방이면 서랍을 열지 않아도 편집(드래그) 가능 (12/1 혜민 님 녹화: 서랍 닫힌 채 끌기 시도)
-    html += '<div class="mh-stage' + (editing ? ' is-editing' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
+    html += '<div class="mh-stage' + (editing ? ' is-editing' : '') + (visiting() ? ' is-visiting' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
     if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
     if (tut) {
       TRASH.forEach(function (t) {
