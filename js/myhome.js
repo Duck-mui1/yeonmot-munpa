@@ -1326,7 +1326,7 @@
          owned_items가 없으면(06 미적용 서버·방문자 화면) 옛 동작으로 items를 쓰되,
          서랍은 isOwner일 때만 열어 방문자에게 보관함이 보이지 않게 합니다. */
       var owned = d && d.owned_items;
-      M.room = { data: d, isOwner: !!owned && !visiting(), ownedAll: owned || (d && d.items ? d.items : []) };
+      M.room = { data: d, isOwner: !!owned && !visiting(), ownedAll: owned || (d && d.items ? d.items : []), visits: (d && d.visits != null) ? d.visits : 0 };
     }).catch(function (e) {
       M.room = { error: (e && e.message) || '내 방을 불러오지 못했어요.' };
     });
