@@ -533,6 +533,7 @@
     if (el.score) { el.score.textContent = fmtNum(S.score); }
     if (el.combo) { el.combo.textContent = S.maxCombo > 0 ? (S.maxCombo + 'x') : '0'; }
     if (el.best) { el.best.textContent = fmtNum(S.best); }
+    if (window.YM_TIERS) { window.YM_TIERS.update('sinsumoa', S.score); }
   }
 
   /* ===================================================================

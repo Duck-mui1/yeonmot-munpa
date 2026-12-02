@@ -550,6 +550,7 @@
 
   function renderTime() {
     if (!S) { return; }
+    if (window.YM_TIERS) { window.YM_TIERS.update('survival', S.score); }
     if (el.time) {
       var text = fmtSec(S.score);
       if (el.time.textContent !== text) { el.time.textContent = text; }

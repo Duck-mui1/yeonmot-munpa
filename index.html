@@ -287,6 +287,8 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
     </div>
 
     <p class="gyeongdan__hint" id="gd-hint"></p>
+    <div class="game-tiers" id="gd-tiers" aria-label="점수 구간별 달성 보상"></div>
+
     <p class="gyeongdan__credit">경단 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.</p>
 
     <div class="gyeongdan__sheet" id="gd-sheet" hidden></div>
@@ -326,7 +328,9 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
     </div>
 
     <p class="sinsupang__hint" id="sp-hint"></p>
-    <p class="sinsupang__credit">경단 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.</p>
+    <div class="game-tiers" id="sp-tiers" aria-label="점수 구간별 달성 보상"></div>
+
+    <p class="sinsupang__credit">신수 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.</p>
 
     <div class="sinsupang__sheet" id="sp-sheet" hidden></div>
   </div>
@@ -365,6 +369,8 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
     </div>
 
     <p class="sinsumoa__hint" id="sm-hint"></p>
+    <div class="game-tiers" id="sm-tiers" aria-label="점수 구간별 달성 보상"></div>
+
     <p class="sinsumoa__credit">경단 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.</p>
 
     <div class="sinsumoa__sheet" id="sm-sheet" hidden></div>
@@ -398,6 +404,8 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
     </div>
 
     <p class="survival__hint" id="sv-hint"></p>
+    <div class="game-tiers" id="sv-tiers" aria-label="점수 구간별 달성 보상"></div>
+
     <p class="survival__credit">오리와 연못은 이 앱을 위해 직접 그린 그림이에요 · 아이템 없이 한 번의 목숨으로 겨루는 고전 방식입니다.</p>
 
     <div class="survival__sheet" id="sv-sheet" hidden></div>
@@ -440,6 +448,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <!-- Supabase 실시간 구독용 (문파 채팅 · 공지 · 문파컨텐츠). 오프라인에서도 열리도록 저장소에 함께 둡니다. -->
 <script src="./js/vendor/supabase.js"></script>
 <script src="./js/db.js"></script>
+<script src="./js/game-tiers.js"></script>
 <script src="./js/gyeongdan.js"></script>
 <script src="./js/sinsupang.js"></script>
 <script src="./js/sinsumoa.js"></script>

@@ -2112,6 +2112,7 @@
   function renderScore() {
     if (el.score) { el.score.textContent = fmtNum(S.score); }
     if (el.best) { el.best.textContent = fmtNum(S.best); }
+    if (window.YM_TIERS) { window.YM_TIERS.update('gyeongdan', S.score); }
   }
 
   function renderHud() {
