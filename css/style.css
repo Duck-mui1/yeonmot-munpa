@@ -434,7 +434,7 @@ svg { max-width: 100%; }
   letter-spacing: .1em;
   color: #f2faf6;
 }
-.topbar__ver { font-family: var(--sans, inherit); font-size: 9px; font-weight: 400; letter-spacing: 0; opacity: .5; margin-left: 5px; vertical-align: baseline; }   /* 기기가 실제로 쓰는 캐시 버전 (12/2 준형 님 요청) */
+.topbar__ver { font-family: var(--sans, inherit); font-size: 10px; font-weight: 400; letter-spacing: 0; opacity: .75; margin-left: 5px; vertical-align: baseline; }   /* 기기가 실제로 쓰는 캐시 버전 (12/2 준형 님 요청) */
 .topbar__sub { font-size: 9.5px; letter-spacing: .16em; color: var(--muted); margin-top: 2px; }
 /* 🎮 미니게임 — 상단 버튼 하나와 고르기 메뉴 */
 .topbar__games {
