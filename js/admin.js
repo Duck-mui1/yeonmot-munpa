@@ -145,6 +145,14 @@
         });
       }
       h += '</section>'; }
+      if (api.aiList) {
+        h += '<section class="adm__card"><h3>AI관리자</h3><p class="adm__note">읽기 전용 확인용 계정이에요. 문파원 수·랭킹·포인트에는 들어가지 않아요.</p>';
+        if (!(st.ai || []).length) { h += '<p class="adm__note">없어요</p>'; }
+        (st.ai || []).forEach(function (x) {
+          h += '<p class="adm__note"><b>' + esc(x.nickname) + '</b> <span class="adm__badge">AI관리자</span> · 마지막 접속 ' + (x.last_seen_at ? esc(new Date(x.last_seen_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })) : '기록 없음') + '</p>';
+        });
+        h += '</section>';
+      }
       var g = st.grant;
       if (!opts.readOnly) {
       h += '<section class="adm__card"><h3><b>2</b> 개별 포인트 수동 지급</h3>' +
@@ -243,6 +251,7 @@
     function refresh() {
       var from = new Date(Date.now() - 30 * 86400000);
       api.grants(10).then(function (x) { st.grants = x; });
+      if (api.aiList) { api.aiList().then(function (x) { st.ai = x || []; draw(); }, function () {}); }
       if (api.eventList) { api.eventList(5).then(function (x) { st.ev.list = x || []; }, function () {}); }
       return api.overview(ymd(from), opts.today || ymd(new Date())).then(function (data) { st.data = data; st.busy = false; loadChecked(); draw(); })
         .catch(function () { st.msg = '불러오지 못했어요.'; st.busy = false; draw(); });

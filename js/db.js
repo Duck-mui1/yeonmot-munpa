@@ -583,6 +583,9 @@
     adminGrantPoints: function (member, amount, note, requestId) {
       return withToken(function (t) { return rpc('admin_grant_points', { p_token: t, p_member: member, p_amount: amount, p_note: note, p_request: requestId }); });
     },
+    adminListAiAdmins: function () {
+      return withToken(function (t) { return rpc('admin_list_ai_admins', { p_token: t }); });
+    },
     adminListPointGrants: function (limit) {
       return withToken(function (t) { return rpc('admin_list_point_grants', { p_token: t, p_limit: limit || 20 }); });
     },
