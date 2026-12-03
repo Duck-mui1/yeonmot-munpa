@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v182';
+      var APP_BUILD_VER = 'v183';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1179,11 +1179,7 @@
 
   /** ?trial=1 체험 링크 — 문파원 로그인 세션이 있으면 무시합니다(실제 계정 유지). */
   function trialLinkFromUrl() {
-    var search = String(window.location.search || '');
-    if (search.indexOf('trial=') === -1) { return false; }
-    var v = null;
-    try { v = new URLSearchParams(search).get('trial'); } catch (e) { v = null; }
-    return v === '1';
+    return window.__ymTrialLink === true;   /* index.html 맨 위에서 ?trial=1 이고 실제 로그인 세션이 없을 때만 켜짐 */
   }
 
   function profileGreeting() {
