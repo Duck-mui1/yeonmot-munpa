@@ -1152,7 +1152,7 @@
         '<div class="mhl-poolbar">' + LOTTERY_POOL.map(function (pp) {
           return '<span class="mhl-poolbar__seg ' + pp.cls + '" style="flex-grow:' + pp.cnt + '"></span>';
         }).join('') + '</div>' +
-        '<table class="mhl-table"><thead><tr><th>등수</th><th>경품</th><th>구성 비율</th><th>전체</th></tr></thead><tbody>' +
+        '<table class="mhl-table"><thead><tr><th>등수</th><th>경품</th><th>비율</th><th>전체</th></tr></thead><tbody>' +
         LOTTERY_POOL.map(function (pp) {
           return '<tr><td><span class="mhl-dot ' + pp.cls + '"></span>' + esc(pp.label) + '</td><td>' + esc(pp.name) + '</td><td>' + pp.pct + '</td><td>' + pp.cnt + '장</td></tr>';
         }).join('') +
@@ -1196,6 +1196,8 @@
   function paintLotteryBalance() {
     if (typeof M.api.myPoints !== 'function') { return; }
     M.api.myPoints(1).then(function (r) {
+      M.lotteryBal = r && typeof r.balance === 'number' ? r.balance : null;
+      paintLotteryDraw();
       var bal = r && typeof r.balance === 'number' ? fmtP(r.balance) : '–';
       var b1 = $('#mh-lottery-bal'); if (b1) { b1.textContent = bal; }
       var b2 = $('#mh-lottery-bal2'); if (b2) { b2.textContent = bal; }
@@ -1238,6 +1240,7 @@
         info.innerHTML =
           '<div class="mhl-progress"><span class="mhl-progress__bar" style="width:' + pct + '%"></span></div>' +
           '<p class="mhl-progress__text">남은 복권 <b>' + esc(String(r.remaining)) + '/200장</b> · ' + esc(String(sold)) + '장 판매됨</p>' +
+          (r.t1 === 0 ? '<p class="mhl-chip-row"><span class="mhl-badge mhl-badge--closed">1등 마감</span></p>' : '') +
           '<p class="mhl-chip">' + (r.t1 != null && r.t2 != null && r.t3 != null
             ? '남은 1등 ' + esc(String(r.t1)) + '장 · 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장'
             : '남은 1~3등 ' + esc(String(r.hi_remaining != null ? r.hi_remaining : '–')) + '장') + '</p>';
@@ -1260,10 +1263,13 @@
     if (buy) {
       var sel = !!(r && !r.closed);
       var full = !!(r && (r.my_week_count || 0) >= 5);
-      buy.disabled = !sel || full;
+      /* 보유 포인트를 알고 1,000P 미만일 때만 화면에서 막음 (서버 규칙은 그대로) */
+      var poor = !!(sel && !full && typeof M.lotteryBal === 'number' && M.lotteryBal < 1000);
+      buy.disabled = !sel || full || poor;
       if (label) {
         label.textContent = !r ? '1장 뽑기 · 1,000P'
           : full ? '이번 주 5장을 모두 샀어요'
+          : poor ? '포인트 부족 · 1,000P 필요'
           : (String(r.round) + '회차 1장 뽑기 · 1,000P');
       }
     }

@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v173';
+      var APP_BUILD_VER = 'v174';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1882,8 +1882,8 @@
         var dd = ddayOf(date);
         html += '<article class="event' + (repeat ? ' event--weekly' : '') + '">' +
           '<div class="event__main">' +
-          '<div class="event__date"><span class="event__d">' + date.getDate() + '</span>' +
-          '<span class="event__m">' + (date.getMonth() + 1) + '월 · ' + WEEKDAYS[date.getDay()] + '</span></div>' +
+          '<div class="event__date"><span class="event__d">' + (date.getMonth() + 1) + '.' + date.getDate() + '</span>' +
+          '<span class="event__m">' + WEEKDAYS[date.getDay()] + '</span></div>' +
           '<div class="event__info"><div class="event__title">' + esc(ev.title) + '</div>' +
           '<div class="event__meta">' +
           (repeat

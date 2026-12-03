@@ -432,6 +432,13 @@
       '<div class="ds-sticky" id="ds-sticky" role="button" tabindex="0" data-ds-sticky="1"',
       ' aria-label="실시간 요약 — 누르면 계산 결과로 이동">',
       '  <div class="ds-sticky__in" id="ds-sticky-in"></div>',
+      '  <nav class="ds-chips" aria-label="구역 바로가기">',
+      '    <button type="button" data-ds-chip="#ds-presets-sec">프리셋</button>',
+      '    <button type="button" data-ds-chip="#ds-slots-sec">8칸</button>',
+      '    <button type="button" data-ds-chip="#ds-order-sec">순서</button>',
+      '    <button type="button" data-ds-chip="#ds-enhance-sec">강화</button>',
+      '    <button type="button" data-ds-chip="#ds-result-sec">결과</button>',
+      '  </nav>',
       '</div>',
 
       '<div class="ds-head">',
@@ -453,11 +460,11 @@
       '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="hunt"><b>자사계산기</b><em>자동사냥 · 분당 마릿수</em></button>',
       '</div>',
 
-      '<section class="ds-sec ds-sec--gold">',
+      '<section class="ds-sec ds-sec--gold" id="ds-presets-sec">',
       '  <div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>인기 프리셋</h3><button type="button" class="ds-link" data-act="clear">전부 비우기</button></div>',
       '  <p class="ds-sec__sub">실제 공략에서 쓰는 조합 — 누르면 8칸이 한 번에 채워집니다.</p>',
       '  <div class="ds-presets" id="ds-presets"></div>',
-      '</section>',
+      '</details>',
 
       '<section class="ds-sec ds-sec--rose ds-shared" id="ds-shared">',
       '  <div class="ds-sec__head"><span class="ds-sec__num">2</span><h3>문파 공유 조합</h3><span class="ds-hint" id="ds-shared-hint">눌러서 불러오기</span></div>',
@@ -479,8 +486,8 @@
       '  <div class="ds-order" id="ds-order"></div>',
       '</section>',
 
-      '<section class="ds-sec ds-sec--gold" id="ds-enhance-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">5</span><h3>강화 · 돌파</h3><span class="ds-hint" id="ds-enh-sum"></span></div>',
+      '<details class="ds-sec ds-sec--gold ds-tune ds-enh-fold" id="ds-enhance-sec">',
+      '  <summary><span class="ds-sec__num">5</span><span class="ds-tune__title">강화 · 돌파 (도술 9종)</span><em id="ds-enh-sum"></em></summary>',
       '  <p class="ds-sec__sub">강화는 <b>계열 단위</b>(Lv50 · 피해 +75%), 돌파는 <b>도술 하나씩</b>(10단계 · 단계마다 피해 +3% · 쿨 -1.5%). <b>특별</b> 도술 17개만 6돌파에서 <b>[돌파 효과]</b>가 열립니다.</p>',
       '  <div class="ds-enh-wrap" id="ds-enhance"></div>',
       '</section>',
@@ -2871,6 +2878,21 @@
       var t = e.target;
       if (!t || !t.closest) { return; }
       /* v55 — 고정 요약 바: 누르면 결과로, 상태 배지를 누르면 버티기 카드로 부드럽게 이동 */
+      var chip = t.closest('[data-ds-chip]');
+      if (chip) {
+        e.stopPropagation();
+        var csel = chip.getAttribute('data-ds-chip');
+        if (csel === '#ds-result-sec' && S && S.mode === 'hunt') { csel = '#ds-hunt-out'; }
+        var ct = document.querySelector(csel);
+        if (ct) {
+          if (ct.tagName === 'DETAILS') { ct.open = true; }
+          var coff = el.sticky ? el.sticky.offsetHeight + 8 : 0;
+          var ctop = ct.getBoundingClientRect().top - el.root.getBoundingClientRect().top + el.root.scrollTop - coff;
+          if (typeof el.root.scrollTo === 'function') { el.root.scrollTo({ top: Math.max(0, ctop), behavior: 'smooth' }); }
+          else { el.root.scrollTop = Math.max(0, ctop); }
+        }
+        return;
+      }
       var stk = t.closest('[data-ds-sticky]');
       if (stk) {
         stickyJump(t.closest('[data-sticky-jump]') ? 'surv' : 'out');

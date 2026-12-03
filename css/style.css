@@ -6876,3 +6876,32 @@ body.is-locked-hof { overflow: hidden; }
 .mhl-ev .mhl-buy { width: auto; margin-top: 0; padding: 10px 12px; font-size: 14px; flex: 0 0 auto; }   /* 전체폭 버튼 규칙 때문에 제목이 3줄로 쪼개지던 것 방지 */
 .mhl-ev__t small { opacity: .6; font-size: 11px; }
 .mhl-ev__won { font-size: 13px; font-weight: 700; }
+
+/* v174 (표시만) — 모바일 400px 이하 정리 */
+@media (max-width: 400px) {
+  .gyeongdan__title em, .sinsupang__title em, .sinsumoa__title em, .survival__title em { display: none; }
+  .gyeongdan__title, .sinsupang__title, .sinsumoa__title, .survival__title { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hof-open__text { display: none; }
+  .hof-open { padding: 0; width: 34px; min-width: 34px; justify-content: center; }
+}
+.event__date { width: 52px; }
+.event__d { font-size: 16px; white-space: nowrap; letter-spacing: .01em; }
+.event__m { font-size: 10.5px; margin-top: 1px; }
+.mhl-table th, .mhl-table td { white-space: nowrap; }
+.mhl-table th:nth-child(2), .mhl-table td:nth-child(2) { white-space: normal; }
+.mhl-table th:nth-child(4), .mhl-table td:nth-child(4) { text-align: right; min-width: 44px; }
+.mhl-chip-row { margin: 8px 0 0; }
+
+/* v174 (표시만) — 도술 탭 */
+.ds-sticky__in { flex-wrap: nowrap; min-height: 28px; }
+.ds-sticky__main { flex-direction: row; align-items: baseline; gap: 6px; }
+.ds-sticky__note { display: none; }
+.ds-chips { display: flex; gap: 6px; margin-top: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ds-chips::-webkit-scrollbar { display: none; }
+.ds-chips button { flex: none; min-height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(127, 209, 189, .35); background: rgba(4, 24, 28, .8); color: rgba(214, 240, 232, .92); font-size: 11.5px; font-weight: 700; }
+.ds-chips button:active { background: rgba(46, 139, 122, .4); }
+.ds-slot__move { gap: 3px; right: 4px; }
+.ds-slot__move button { width: 32px; height: 32px; font-size: 12px; border-radius: 8px; }
+.ds-slot { padding-right: 42px; }
+.ds-ord__move button { width: 34px; height: 34px; font-size: 12px; }
+.ds-enh-fold > .ds-enh-wrap { margin-top: 8px; }
