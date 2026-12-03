@@ -6623,11 +6623,11 @@ body.is-locked-hof { overflow: hidden; }
 .mh-stage__item--m { width: 22%; }
 .mh-stage__item--l { width: 32%; }
 .mh-stage__item[data-placed] { touch-action: none; }
-.mh-stage.is-editing .mh-stage__item[data-placed] { cursor: grab; z-index: 600 !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+/* v191: 배치 아이템의 앞뒤 순서는 인라인 z-index(501~599)로 정합니다 — 착용 아바타(500)보다는 앞, 서로는 저장된 순서대로. 예전엔 편집·방문 화면에서 전부 600으로 고정돼 앞으로/뒤로가 안 보였음 */
+.mh-stage.is-editing .mh-stage__item[data-placed] { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 .mh-stage.is-editing .mh-stage__avatar { pointer-events: none; }
 /* 12/2 혜민 님 요청: 방문 화면에서도 놓인 아이템이 아바타 앞에 그려지게(본인 편집 화면과 같게 600). 보기 전용이라 드래그 규칙은 건드리지 않음 */
-.mh-stage.is-visiting .mh-stage__item[data-placed] { z-index: 600 !important; }
-.mh-stage__item.is-dragging { opacity: .85; cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+.mh-stage__item.is-dragging { z-index: 700 !important; opacity: .85; cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
 
 
 /* 마이홈 첫 입장 튜토리얼 (07) */
