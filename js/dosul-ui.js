@@ -432,13 +432,6 @@
       '<div class="ds-sticky" id="ds-sticky" role="button" tabindex="0" data-ds-sticky="1"',
       ' aria-label="실시간 요약 — 누르면 계산 결과로 이동">',
       '  <div class="ds-sticky__in" id="ds-sticky-in"></div>',
-      '  <nav class="ds-chips" aria-label="구역 바로가기">',
-      '    <button type="button" data-ds-chip="#ds-presets-sec">프리셋</button>',
-      '    <button type="button" data-ds-chip="#ds-slots-sec">8칸</button>',
-      '    <button type="button" data-ds-chip="#ds-order-sec">순서</button>',
-      '    <button type="button" data-ds-chip="#ds-enhance-sec">강화</button>',
-      '    <button type="button" data-ds-chip="#ds-result-sec">결과</button>',
-      '  </nav>',
       '</div>',
 
       '<div class="ds-head">',
