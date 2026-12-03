@@ -6931,3 +6931,19 @@ body.is-locked-hof { overflow: hidden; }
 .ds-ico--oinfo { --ds-ico-size: 40px; flex: none; }
 .ds-oinfo__meta { white-space: nowrap; }
 @media (max-width: 400px) { .ds-oinfo { gap: 6px; padding: 8px 6px; } .ds-oinfo__mv { width: 36px; height: 40px; } .ds-ico--oinfo { --ds-ico-size: 36px; } .ds-oinfo__meta { font-size: 10px; } }
+
+/* ?trial=1 체험 링크 — 열 범위: 홈(예시 공지) · 도술(선택·장착·순서) · 미니게임. 계산 결과는 화면에서 잠금 */
+.topbar__game--exit { display: none; }
+body.is-trial-link .topbar__game--exit { display: inline-flex; }
+body.is-trial-link #shop-btn, body.is-trial-link #myhome-btn,
+body.is-trial-link .tab[data-tab="contents"], body.is-trial-link .tab[data-tab="album"],
+body.is-trial-link .tab[data-tab="members"], body.is-trial-link .tab[data-tab="me"] { display: none !important; }
+body.is-trial-link .ds-head__sub, body.is-trial-link .ds-lead, body.is-trial-link .ds-mode, body.is-trial-link .ds-sticky,
+body.is-trial-link #ds-shared, body.is-trial-link #ds-tune, body.is-trial-link #ds-hunt-sec,
+body.is-trial-link #ds-result-sec > *, body.is-trial-link .ds-share { display: none !important; }
+body.is-trial-link #ds-result-sec { display: block; text-align: center; border: 1px dashed rgba(240,217,165,.45); }
+body.is-trial-link #ds-result-sec::before { content: "🔒 계산 결과는 문파원에게만 열려요\A 체험에서는 도술 고르기 · 장착 · 사용 순서까지 해 볼 수 있어요. 피해량 · 초당 피해 · 분당 처치 결과는 가입 후에 확인해요."; white-space: pre-line; display: block; padding: 6px 4px; font-size: 12.5px; line-height: 1.7; color: var(--gold-soft); }
+body.is-trial-link .tabbar { grid-template-columns: repeat(2, 1fr); }
+body.is-trial-link #sec-events, body.is-trial-link #sec-coupons, body.is-trial-link #sec-guides,
+body.is-trial-link #sec-absences, body.is-trial-link .install-banner { display: none !important; }
+body.is-trial-link .shortcuts, body.is-trial-link .section--about, body.is-trial-link .today__item[data-jump="sec-events"] { display: none !important; }
