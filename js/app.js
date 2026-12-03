@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v186';
+      var APP_BUILD_VER = 'v187';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1500,10 +1500,19 @@
    * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 주고, 누르면 마이홈 탭으로 이동합니다.
    */
   function myHomeCard() {
-    return '<button type="button" class="myhome" id="myhome-card" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
+    /* v187: 「체험 모드로 둘러보기」(body.is-trial)에서만 크리스마스 세트 방 위에 버니 산타 아바타를
+       오른쪽 구석에 세워 보여 줍니다. 실제 문파원(isLive)은 아래에서 renderCard()가 본인 방을 그리고,
+       ?trial=1 외부 체험 링크는 is-trial 이 붙지 않으므로 둘 다 그대로입니다. */
+    var trial = isTrialBrowse();
+    return '<button type="button" class="myhome' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
       '<span class="myhome__room" data-room-slot>' +
-      '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" ' +
-      'alt="연못 마이홈" loading="lazy" decoding="async">' +
+      (trial
+        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.png" width="800" height="600" ' +
+          'alt="연못 크리스마스 마이홈" loading="lazy" decoding="async">' +
+          '<img class="myhome__xmas-avatar" src="./assets/myhome/avatars/av_32_snow_bunny.png" width="739" height="900" ' +
+          'alt="버니 산타 아바타" loading="lazy" decoding="async">'
+        : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" ' +
+          'alt="연못 마이홈" loading="lazy" decoding="async">') +
       '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
       (canSeePoints() ? '<span class="myhome__points" data-points>–</span>' : '') +
