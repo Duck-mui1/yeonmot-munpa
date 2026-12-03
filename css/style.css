@@ -876,6 +876,19 @@ svg { max-width: 100%; }
   aspect-ratio: 724 / 543;
 }
 .myhome__room { display: block; }
+/* v187: 체험 모드 마이홈 카드 — 크리스마스 세트 방(set_xmas_2026) 위에 버니 산타 아바타를
+   오른쪽 구석에 세웁니다. 카드 안 배경·소품보다 위에 그려져 가려지지 않게 z-index 를 줍니다. */
+.myhome--xmas .myhome__room { position: relative; }
+.myhome__xmas-avatar {
+  position: absolute;
+  right: 2%;
+  bottom: 2.5%;
+  width: 22%;
+  height: auto;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45));
+}
 .myhome__room .mh-stage { max-width: none; margin: 0; aspect-ratio: 724 / 543; border: 0; border-radius: 0; pointer-events: none; }
 .myhome__room .mh-stage__item[data-placed] { touch-action: auto; }
 .myhome__veil {
