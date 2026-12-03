@@ -30,6 +30,8 @@
       st.checked = {};
 
     }
+    var WTITLE = { singi: '신기 쟁탈전', mihok: '미혹의 정원', gyegye: '결계지 방어', yosin: '요신 토벌령' };
+    var NOSPLIT = { singi: true, mihok: true };  /* 사용자 지시(12/3): 신기·미혹은 분신이 없어 0점은 '0점'으로 표기 */
     var WSTAT = { direct: ['b-d', '직접'], split: ['b-b', '분신'], zero: ['b-b', '분신·0점'], miss: ['b-m', '미참여'], none: ['b-n', '-'], 'new': ['b-w', '신규'] };
     function weeklyHtml() {
       if (!api.weeklyList) { return ''; }
@@ -46,18 +48,18 @@
       h += '<h4 class="adm__week">이번 주 결과 · ' + esc(weekLabel(w.rep.week_start)) + '</h4><p class="adm__note">컨텐츠마다 직접 참여한 인원이에요. 아래 명단에서 이름별로 볼 수 있어요.</p>';
       (r.summary || []).forEach(function (c) {
         var tot = (c.direct || 0) + (c.split || 0) + (c.miss || 0) || 1, pct = function (n) { return (n * 100 / tot).toFixed(1); };
-        h += '<div class="adm__rc"><div class="adm__rc-top"><b>' + esc(c.title) + '</b><span><em>' + (c.direct || 0) + '</em>명 직접 · ' + Math.round((c.direct || 0) * 100 / tot) + '%</span></div>' +
+        h += '<div class="adm__rc"><div class="adm__rc-top"><b>' + esc(WTITLE[c.key] || c.title) + '</b><span><em>' + (c.direct || 0) + '</em>명 직접 · ' + Math.round((c.direct || 0) * 100 / tot) + '%</span></div>' +
           '<div class="adm__bar"><i class="b-d" style="width:' + pct(c.direct || 0) + '%"></i><i class="b-b" style="width:' + pct(c.split || 0) + '%"></i><i class="b-m" style="width:' + pct(c.miss || 0) + '%"></i></div>' +
-          '<small>직접 ' + (c.direct || 0) + ' · 분신 ' + (c.split || 0) + ' · 미참여 ' + (c.miss || 0) + '</small></div>';
+          '<small>직접 ' + (c.direct || 0) + ' · ' + (NOSPLIT[c.key] ? '0점' : '분신') + ' ' + (c.split || 0) + ' · 미참여 ' + (c.miss || 0) + '</small></div>';
       });
       if (r.note) { h += '<p class="adm__note">' + esc(r.note) + '</p>'; }
-      h += '<h4 class="adm__week">문파원 명단</h4><div class="adm__tbl"><table class="adm__wt"><thead><tr><th>이름</th>' + (r.runs || []).map(function (c) { return '<th>' + esc(c.title) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      h += '<h4 class="adm__week">문파원 명단</h4><div class="adm__tbl"><table class="adm__wt"><thead><tr><th>이름</th>' + (r.runs || []).map(function (c) { return '<th>' + esc(WTITLE[c.key] || c.title) + '</th>'; }).join('') + '</tr></thead><tbody>';
       var grp = { active: '현역 문파원', ext: '앱 미연결 이름', 'new': '신규 가입(이번 주 제외)' }, last = '';
       (r.rows || []).forEach(function (m) {
         if (m.group !== last) { last = m.group; var n = (r.rows || []).filter(function (x) { return x.group === last; }).length; h += '<tr class="adm__wg"><td colspan="' + (1 + (r.runs || []).length) + '">' + esc(grp[last] || last) + ' · ' + n + '명</td></tr>'; }
-        h += '<tr><th scope="row">' + esc(m.nick) + (m.tag ? ' <small>(' + esc(m.tag) + ')</small>' : '') + '</th>' + (m.st || []).map(function (x) { var b = WSTAT[x] || ['b-n', x]; return '<td><span class="adm__bd ' + b[0] + '">' + esc(b[1]) + '</span></td>'; }).join('') + '</tr>';
+        h += '<tr><th scope="row">' + esc(m.nick) + (m.tag ? ' <small>(' + esc(m.tag) + ')</small>' : '') + '</th>' + (m.st || []).map(function (x, i) { var b = WSTAT[x] || ['b-n', x]; var lbl = (x === 'zero' && r.runs && r.runs[i] && NOSPLIT[r.runs[i].key]) ? '0점' : b[1]; return '<td><span class="adm__bd ' + b[0] + '">' + esc(lbl) + '</span></td>'; }).join('') + '</tr>';
       });
-      h += '</tbody></table></div><p class="adm__note">직접 · 분신(0점 포함) · 미참여 · 신규. 회색 -는 그 회차 기록 없음, (탈퇴)는 탈퇴한 사람, (앱미가입)은 게임엔 있고 앱 미가입이에요.</p></section>';
+      h += '</tbody></table></div><p class="adm__note">직접 · 분신 · 미참여 · 신규. 신기 쟁탈전·미혹의 정원은 분신이 없어 0점으로 표시해요. 회색 -는 그 회차 기록 없음, (탈퇴)는 탈퇴한 사람, (앱미가입)은 게임엔 있고 앱 미가입이에요.</p></section>';
       return h;
     }
     function loadWeekly(week) {
@@ -126,7 +128,7 @@
         h += '<div class="adm__roster" style="grid-template-rows:repeat(' + Math.ceil(mem.length / 2) + ',auto)">' + mem.map(function (m) {
           var sym = (weeks[w][m.id] && weeks[w][m.id][cur]) ? '✓' : ((rec[w] && rec[w][m.id] && rec[w][m.id][cur]) ? (rec[w][m.id][cur] === 'direct' ? '●' : '○') : '-');
           return '<div class="adm__rrow' + (sym === '-' ? ' is-off' : '') + '"><span>' + esc(m.nickname) + '</span><b>' + sym + '</b></div>';
-        }).join('') + '</div><p class="adm__note">● 직접 참여 · ○ 분신 참여 · - 기록 없음 (컨텐츠 기록에서 자동 반영, 포인트와는 무관)</p>';
+        }).join('') + '</div><p class="adm__note">● 직접 참여 · ○ 분신 참여(신기 쟁탈전·미혹의 정원은 0점) · - 기록 없음 (컨텐츠 기록에서 자동 반영, 포인트와는 무관)</p>';
         var vv = (pend[w] || []).filter(function (r) { return r.key === cur; });
         if (vv.length) {
           h += '<details class="adm__pend"><summary>확인 필요 ' + vv.length + '명 <span>(자동 반영 안 함 · 눌러서 펼치기)</span></summary><div class="adm__plist">' + vv.map(function (r) {
@@ -139,7 +141,7 @@
         uk.forEach(function (u) {
           var a = unconf[u], p = u.split('|');
           h += '<p class="adm__note">' + esc(title[p[0]]) + ' (영상 ' + md(p[1]) + '~' + md(p[2]) + '): 직접 ' +
-            a.filter(function (r) { return r.join_type === 'direct'; }).length + '명 · 분신 ' + a.filter(function (r) { return r.join_type === 'split'; }).length + '명</p>';
+            a.filter(function (r) { return r.join_type === 'direct'; }).length + '명 · ' + (NOSPLIT[p[0]] ? '0점' : '분신') + ' ' + a.filter(function (r) { return r.join_type === 'split'; }).length + '명</p>';
         });
       }
       h += '</section>'; }
