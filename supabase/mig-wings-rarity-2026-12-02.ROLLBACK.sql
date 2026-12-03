@@ -1,0 +1,1 @@
+update public.shop_items set rarity='normal' where id in ('acc_back_crystal_wings','acc_back_fairy_wings','acc_back_filigree_wings','acc_back_forest_wings','acc_back_mecha_wings','acc_back_purple_wings','acc_back_starry_wings');
