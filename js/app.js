@@ -4479,7 +4479,7 @@
       html += '<div class="menu-card"><h3 class="menu-card__title">운영진</h3>' +
         '<button type="button" class="row row--action" id="staff-page-row"><span class="row__icon" aria-hidden="true">🛡️</span>' +
         '<span class="row__text"><span class="row__label">운영진 전용 관리</span>' +
-        '<span class="row__desc">컨텐츠 참여 현황 · 포인트 수동 지급</span></span></button></div>';
+        '<span class="row__desc">' + (myRole() === 'ai_admin' ? '주간보고 · 참석 현황 보기' : '컨텐츠 참여 현황 · 포인트 수동 지급') + '</span></span></button></div>';
     }
     if (admin) {
       html += '<div class="menu-card">' +
