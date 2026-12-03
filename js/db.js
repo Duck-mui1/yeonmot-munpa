@@ -563,6 +563,13 @@
       });
     },
     /* --- 운영진 전용 관리 (초안, 서버 함수 적용 전엔 PGRST202) --- */
+    // 문파 주간보고(운영진 전용, 주별 저장). 서버: migration mig-weekly-report-20.sql
+    adminWeeklyList: function () {
+      return withToken(function (t) { return rpc('admin_weekly_report_list', { p_token: t }); });
+    },
+    adminWeeklyGet: function (week) {
+      return withToken(function (t) { return rpc('admin_weekly_report_get', { p_token: t, p_week: week || null }); });
+    },
     adminOverview: function (from, to) {
       return withToken(function (t) { return rpc('admin_attendance_overview', { p_token: t, p_from: from, p_to: to }); });
     },

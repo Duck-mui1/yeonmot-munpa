@@ -32,3 +32,12 @@
 .adm__roster{border:1px solid #2c4a42;border-radius:8px;max-height:340px;overflow:auto}.adm__rrow{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #1d3a33;font-size:13px}.adm__rrow:last-child{border-bottom:0}.adm__rrow.is-off{color:#6f8a81}
 .adm__plist{margin-top:6px}.adm__plist div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1d3a33;font-size:12px}.adm__plist i{font-style:normal;color:#8aa89e;font-size:10px}
 .adm__roster{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;max-height:none;overflow:visible}.adm__rrow{border-right:1px solid #1d3a33;gap:6px}.adm__rrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* v163: 문파 주간보고 (운영진 전용) */
+.adm__rc{border:1px solid #2c4a42;background:#0a1d1a;border-radius:10px;padding:10px;margin-top:8px}
+.adm__rc-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.adm__rc-top b{font-size:14px}.adm__rc-top span{font-size:12px;color:#a9c4bb}.adm__rc-top em{font-style:normal;font-size:22px;color:#f2d27a;margin-right:2px}
+.adm__bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#1b3a33;margin:8px 0 4px}.adm__bar i{display:block;height:100%}
+.adm__rc small{color:#a9c4bb;font-size:11px}
+.adm__bd{display:inline-block;min-width:44px;padding:3px 5px;border-radius:6px;font-size:11px;color:#fff;white-space:nowrap}
+.b-d{background:#2ea05a}.b-b{background:#4682d2}.b-m{background:#cd4646}.b-n{background:#5d6e68}.b-w{background:#8c8c8c}
+.adm__wt{table-layout:auto}.adm__wt th{font-size:11px}.adm__wt tbody th{text-align:left;font-weight:normal;color:#e8f3ee;white-space:nowrap}.adm__wt tbody th small{color:#8aa89e}
+.adm__wt td{padding:3px}.adm__wg td{background:#14352f;color:#e7c46a;text-align:left;font-size:12px}

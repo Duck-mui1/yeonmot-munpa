@@ -24,11 +24,48 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { wr: { list: [], sel: '', rep: null, loaded: false, busy: false, msg: '' }, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
 
+    }
+    var WSTAT = { direct: ['b-d', '직접'], split: ['b-b', '분신'], zero: ['b-b', '분신·0점'], miss: ['b-m', '미참여'], none: ['b-n', '-'], 'new': ['b-w', '신규'] };
+    function weeklyHtml() {
+      if (!api.weeklyList) { return ''; }
+      var w = st.wr, h = '<section class="adm__card adm__wr"><h3>문파 주간보고</h3>';
+      if (!w.loaded) { return h + '<p class="adm__note">' + esc(w.msg || '불러오는 중이에요…') + '</p></section>'; }
+      if (!w.list.length) { return h + '<p class="adm__note">' + esc(w.msg || '아직 올라온 주간보고가 없어요. 매주 목요일 아침에 올라와요.') + '</p></section>'; }
+      h += '<label class="adm__lbl">주 선택</label><select id="adm-wr-sel">' + w.list.map(function (x) {
+        return '<option value="' + esc(x.week_start) + '"' + (x.week_start === w.sel ? ' selected' : '') + '>' + esc(weekLabel(x.week_start)) + '</option>'; }).join('') + '</select>';
+      var r = w.rep && w.rep.data;
+      if (!r) { return h + '<p class="adm__note">' + esc(w.busy ? '불러오는 중이에요…' : (w.msg || '보고를 불러오지 못했어요.')) + '</p></section>'; }
+      h += '<h4 class="adm__week">이번 주 결과 · ' + esc(weekLabel(w.rep.week_start)) + '</h4><p class="adm__note">컨텐츠마다 직접 참여한 인원이에요. 아래 명단에서 이름별로 볼 수 있어요.</p>';
+      (r.summary || []).forEach(function (c) {
+        var tot = (c.direct || 0) + (c.split || 0) + (c.miss || 0) || 1, pct = function (n) { return (n * 100 / tot).toFixed(1); };
+        h += '<div class="adm__rc"><div class="adm__rc-top"><b>' + esc(c.title) + '</b><span><em>' + (c.direct || 0) + '</em>명 직접 · ' + Math.round((c.direct || 0) * 100 / tot) + '%</span></div>' +
+          '<div class="adm__bar"><i class="b-d" style="width:' + pct(c.direct || 0) + '%"></i><i class="b-b" style="width:' + pct(c.split || 0) + '%"></i><i class="b-m" style="width:' + pct(c.miss || 0) + '%"></i></div>' +
+          '<small>직접 ' + (c.direct || 0) + ' · 분신 ' + (c.split || 0) + ' · 미참여 ' + (c.miss || 0) + '</small></div>';
+      });
+      if (r.note) { h += '<p class="adm__note">' + esc(r.note) + '</p>'; }
+      h += '<h4 class="adm__week">문파원 명단</h4><div class="adm__tbl"><table class="adm__wt"><thead><tr><th>이름</th>' + (r.runs || []).map(function (c) { return '<th>' + esc(c.title) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      var grp = { active: '현역 문파원', ext: '앱 미연결 이름', 'new': '신규 가입(이번 주 제외)' }, last = '';
+      (r.rows || []).forEach(function (m) {
+        if (m.group !== last) { last = m.group; var n = (r.rows || []).filter(function (x) { return x.group === last; }).length; h += '<tr class="adm__wg"><td colspan="' + (1 + (r.runs || []).length) + '">' + esc(grp[last] || last) + ' · ' + n + '명</td></tr>'; }
+        h += '<tr><th scope="row">' + esc(m.nick) + (m.tag ? ' <small>(' + esc(m.tag) + ')</small>' : '') + '</th>' + (m.st || []).map(function (x) { var b = WSTAT[x] || ['b-n', x]; return '<td><span class="adm__bd ' + b[0] + '">' + esc(b[1]) + '</span></td>'; }).join('') + '</tr>';
+      });
+      h += '</tbody></table></div><p class="adm__note">직접 · 분신(0점 포함) · 미참여 · 신규. 회색 -는 그 회차 기록 없음, (탈퇴)는 탈퇴한 사람, (앱미가입)은 게임엔 있고 앱 미가입이에요.</p></section>';
+      return h;
+    }
+    function loadWeekly(week) {
+      var w = st.wr; w.busy = true; w.msg = '';
+      return api.weeklyGet(week || null).then(function (rep) { w.rep = rep || null; if (rep) { w.sel = rep.week_start; } w.busy = false; draw(); },
+        function () { w.busy = false; w.msg = '주간보고를 불러오지 못했어요.'; draw(); });
+    }
+    function initWeekly() {
+      if (!api.weeklyList) { return; }
+      api.weeklyList().then(function (list) { st.wr.list = list || []; st.wr.loaded = true; if (st.wr.list.length) { return loadWeekly(st.wr.list[0].week_start); } draw(); },
+        function () { st.wr.loaded = true; st.wr.msg = '주간보고를 불러오지 못했어요.'; draw(); });
     }
     function draw() {
       var d = st.data, h = '';
@@ -66,6 +103,7 @@
       });
       ws = Object.keys(weeks).sort().reverse();
       var title = {}; KEYS.forEach(function (k) { title[k.key] = k.title; });
+      h += weeklyHtml();
       h += '<section class="adm__card"><h3><b>1</b> 주차별 참석 현황</h3>';
       if (!ws.length) { h += '<p class="adm__note">아직 기록이 없어요</p>'; }
       ws.forEach(function (w) {
@@ -150,6 +188,7 @@
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
+      if (q('#adm-wr-sel')) { q('#adm-wr-sel').onchange = function () { st.wr.sel = this.value; st.wr.rep = null; loadWeekly(this.value); }; }
       Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
       q('#adm-gm').onchange = function () { gv(); };
@@ -195,7 +234,7 @@
       return api.overview(ymd(from), opts.today || ymd(new Date())).then(function (data) { st.data = data; st.busy = false; loadChecked(); draw(); })
         .catch(function () { st.msg = '불러오지 못했어요.'; st.busy = false; draw(); });
     }
-    draw(); refresh();
+    draw(); initWeekly(); refresh();
   }
   window.AdminPage = { render: render };
 })();
