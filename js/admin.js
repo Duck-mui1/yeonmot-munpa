@@ -24,7 +24,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { wr: { list: [], sel: '', rep: null, loaded: false, busy: false, msg: '' }, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { wr: { list: [], sel: '', rep: null, loaded: false, busy: false, msg: '', open: null }, attOpen: null, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -33,7 +33,10 @@
     var WSTAT = { direct: ['b-d', '직접'], split: ['b-b', '분신'], zero: ['b-b', '분신·0점'], miss: ['b-m', '미참여'], none: ['b-n', '-'], 'new': ['b-w', '신규'] };
     function weeklyHtml() {
       if (!api.weeklyList) { return ''; }
-      var w = st.wr, h = '<section class="adm__card adm__wr"><h3>문파 주간보고</h3>';
+      var w = st.wr;
+      if (w.open === null) { try { w.open = localStorage.getItem('adm-wr-open') !== '0'; } catch (e) { w.open = true; } }
+      var h = '<section class="adm__card adm__wr"><h3 class="adm__wr-h"><button type="button" id="adm-wr-toggle" class="adm__wr-tgl" aria-expanded="' + (w.open ? 'true' : 'false') + '">문파 주간보고<span class="adm__wr-ico">' + (w.open ? '▾' : '▸') + '</span></button></h3>';
+      if (!w.open) { return h + '</section>'; }
       if (!w.loaded) { return h + '<p class="adm__note">' + esc(w.msg || '불러오는 중이에요…') + '</p></section>'; }
       if (!w.list.length) { return h + '<p class="adm__note">' + esc(w.msg || '아직 올라온 주간보고가 없어요. 매주 목요일 아침에 올라와요.') + '</p></section>'; }
       h += '<label class="adm__lbl">주 선택</label><select id="adm-wr-sel">' + w.list.map(function (x) {
@@ -104,7 +107,9 @@
       ws = Object.keys(weeks).sort().reverse();
       var title = {}; KEYS.forEach(function (k) { title[k.key] = k.title; });
       h += weeklyHtml();
-      h += '<section class="adm__card"><h3><b>1</b> 주차별 참석 현황</h3>';
+      if (st.attOpen === null) { try { st.attOpen = localStorage.getItem('adm-att-open') !== '0'; } catch (e) { st.attOpen = true; } }
+      h += '<section class="adm__card"><h3 class="adm__wr-h"><button type="button" id="adm-att-toggle" class="adm__wr-tgl" aria-expanded="' + (st.attOpen ? 'true' : 'false') + '"><b>1</b> 주차별 참석 현황<span class="adm__wr-ico">' + (st.attOpen ? '▾' : '▸') + '</span></button></h3>';
+      if (!st.attOpen) { h += '</section>'; } else {
       if (!ws.length) { h += '<p class="adm__note">아직 기록이 없어요</p>'; }
       ws.forEach(function (w) {
         var present = {}; (vids[w] || []).forEach(function (r) { present[r.key] = true; });
@@ -137,7 +142,7 @@
             a.filter(function (r) { return r.join_type === 'direct'; }).length + '명 · 분신 ' + a.filter(function (r) { return r.join_type === 'split'; }).length + '명</p>';
         });
       }
-      h += '</section>';
+      h += '</section>'; }
       var g = st.grant;
       h += '<section class="adm__card"><h3><b>2</b> 개별 포인트 수동 지급</h3>' +
         '<p class="adm__note">자동 지급 규칙과 별개의 예외 지급이에요. 원장에는 "운영진 수동 지급"으로 따로 남아요. 1회 최대 ' + MAXP.toLocaleString() + 'P.</p>' +
@@ -189,6 +194,8 @@
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
       if (q('#adm-wr-sel')) { q('#adm-wr-sel').onchange = function () { st.wr.sel = this.value; st.wr.rep = null; loadWeekly(this.value); }; }
+      if (q('#adm-wr-toggle')) { q('#adm-wr-toggle').onclick = function () { st.wr.open = !st.wr.open; try { localStorage.setItem('adm-wr-open', st.wr.open ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
+      if (q('#adm-att-toggle')) { q('#adm-att-toggle').onclick = function () { st.attOpen = !st.attOpen; try { localStorage.setItem('adm-att-open', st.attOpen ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
       Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
       q('#adm-gm').onchange = function () { gv(); };
