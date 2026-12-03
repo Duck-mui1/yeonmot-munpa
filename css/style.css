@@ -6905,3 +6905,26 @@ body.is-locked-hof { overflow: hidden; }
 .ds-slot__body { padding-right: 0; }
 .ds-ord__move button { width: 30px; height: 28px; font-size: 11px; }
 .ds-enh-fold > .ds-enh-wrap { margin-top: 8px; }
+
+/* v177 — 사용 순서: 아이콘 가로 나열 + '>' + ◀▶ (표시만) */
+.ds-oiwrap { display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; }
+.ds-oi__cell { display: inline-flex; align-items: center; }
+.ds-oi { position: relative; width: 46px; height: 46px; padding: 2px; display: grid; place-items: center; border-radius: 10px; border: 1.5px solid rgba(127, 209, 189, .25); background: rgba(4, 24, 28, .8); }
+.ds-oi.is-ult { border-color: rgba(240, 217, 165, .6); }
+.ds-oi.is-sel { border-color: #f0d9a5; box-shadow: 0 0 0 2px rgba(240, 217, 165, .35); }
+.ds-oi__no { position: absolute; left: 2px; top: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: rgba(0, 0, 0, .65); color: #f4fbf7; font-size: 9px; line-height: 14px; text-align: center; }
+.ds-oi__r { position: absolute; right: 2px; bottom: 2px; padding: 0 3px; border-radius: 6px; background: #f0d9a5; color: #1b2a25; font-size: 9px; font-style: normal; font-weight: 800; line-height: 13px; }
+.ds-oi__gt { font-style: normal; font-size: 12px; font-weight: 800; color: rgba(200, 232, 224, .6); width: 10px; text-align: center; }
+.ds-oinfo { margin-top: 10px; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px; border: 1px solid rgba(240, 217, 165, .35); background: rgba(4, 24, 28, .7); }
+.ds-oinfo__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ds-oinfo__name { font-size: 13px; font-weight: 700; color: #f2faf6; }
+.ds-oinfo__meta { font-size: 10.5px; color: var(--muted); }
+.ds-oinfo__mv { flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(127, 209, 189, .3); background: rgba(4, 24, 28, .85); color: rgba(214, 240, 232, .95); font-size: 14px; }
+.ds-oinfo__mv:active { background: rgba(46, 139, 122, .4); }
+.ds-oinfo__mv:disabled { opacity: .28; }
+.ds-oinfo__tip { margin: 8px 2px 0; font-size: 11px; color: var(--muted); }
+@media (max-width: 400px) { .ds-oi { width: 42px; height: 42px; } .ds-ico--oi { --ds-ico-size: 36px; } }
+
+.ds-ico--oinfo { --ds-ico-size: 40px; flex: none; }
+.ds-oinfo__meta { white-space: nowrap; }
+@media (max-width: 400px) { .ds-oinfo { gap: 6px; padding: 8px 6px; } .ds-oinfo__mv { width: 36px; height: 40px; } .ds-ico--oinfo { --ds-ico-size: 36px; } .ds-oinfo__meta { font-size: 10px; } }

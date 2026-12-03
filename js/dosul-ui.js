@@ -665,12 +665,13 @@
      · 장착 칸과 별개인 castOrder 를 그립니다. 게임의 「사용 순서 설정」 화면처럼
        1번 → 2번 → … 순서로 늘어놓고 ▲/▼ 로 자리를 바꿉니다(궁극기 R 포함).
      --------------------------------------------------------- */
+  var ordSel = null; /* 화면에서만 쓰는 선택값 (저장·계산과 무관) */
   function renderOrder() {
     if (!el.order) { return; }
     syncOrder();
     if (el.orderHint) {
       el.orderHint.textContent = S.castOrder.length
-        ? (S.castOrder.length + '개 · ▲▼로 자리 바꾸기')
+        ? (S.castOrder.length + '개 · ◀▶로 옮기기')
         : '시전 · DPS 계산 순서';
     }
     if (!S.castOrder.length) {
@@ -678,25 +679,36 @@
         '신식이 열리면 <b>궁극기(R)</b>도 함께 들어옵니다.</p>';
       return;
     }
-    el.order.innerHTML = S.castOrder.map(function (id, i) {
+    if (ordSel != null && S.castOrder.indexOf(ordSel) < 0) { ordSel = null; }
+    var n = S.castOrder.length;
+    var icons = S.castOrder.map(function (id, i) {
       var sk = C.skillById(id);
       if (!sk) { return ''; }
       var isUlt = sk.k === 'ult';
-      return '<div class="ds-ord' + (isUlt ? ' is-ult' : '') + '" data-ord-row="' + sk.id + '" style="--ds-style:' + C.styleColor(sk.st) + '">' +
-        '<span class="ds-ord__no">' + (i + 1) + '</span>' +
-        ico(sk.id, 'ds-ico--ord', 30) +
-        '<span class="ds-ord__body">' +
-        '<span class="ds-ord__name">' + esc(sk.n) + (isUlt ? '<em class="ds-ord__r">R</em>' : '') + chainBadge(sk.id) + '</span>' +
-        '<span class="ds-ord__meta">' + esc(C.styleName(sk.st)) + ' · ' + num(sk.cd) + '초 · 시전 ' + num(sk.ct, 2) + '초</span>' +
-        '</span>' +
-        '<span class="ds-ord__move">' +
-        '<button type="button" data-omv="up" data-ord="' + sk.id + '" aria-label="' + esc(sk.n) + ' 앞으로"' +
-        (i === 0 ? ' disabled' : '') + '>▲</button>' +
-        '<button type="button" data-omv="down" data-ord="' + sk.id + '" aria-label="' + esc(sk.n) + ' 뒤로"' +
-        (i === S.castOrder.length - 1 ? ' disabled' : '') + '>▼</button>' +
-        '</span>' +
-        '</div>';
+      return '<span class="ds-oi__cell">' +
+        '<button type="button" class="ds-oi' + (isUlt ? ' is-ult' : '') + (id === ordSel ? ' is-sel' : '') + '" data-ord-pick="' + sk.id + '"' +
+        ' aria-pressed="' + (id === ordSel ? 'true' : 'false') + '" aria-label="' + (i + 1) + '번째 ' + esc(sk.n) + '" style="--ds-style:' + C.styleColor(sk.st) + '">' +
+        ico(sk.id, 'ds-ico--oi', 40) +
+        '<b class="ds-oi__no">' + (i + 1) + '</b>' + (isUlt ? '<em class="ds-oi__r">R</em>' : '') +
+        '</button>' +
+        (i < n - 1 ? '<i class="ds-oi__gt" aria-hidden="true">&gt;</i>' : '') +
+        '</span>';
     }).join('');
+    var detail;
+    var sel = ordSel != null ? C.skillById(ordSel) : null;
+    if (sel) {
+      var k = S.castOrder.indexOf(ordSel);
+      detail = '<div class="ds-oinfo" style="--ds-style:' + C.styleColor(sel.st) + '">' +
+        '<button type="button" class="ds-oinfo__mv" data-omv="up" data-ord="' + sel.id + '" aria-label="' + esc(sel.n) + ' 앞으로"' + (k === 0 ? ' disabled' : '') + '>◀</button>' +
+        ico(sel.id, 'ds-ico--oinfo', 40) +
+        '<span class="ds-oinfo__body"><span class="ds-oinfo__name">' + (k + 1) + '. ' + gradeBadge(sel.id, { specialOnly: true }) + esc(sel.n) + (sel.k === 'ult' ? '<em class="ds-ord__r">R</em>' : '') + chainBadge(sel.id) + '</span>' +
+        '<span class="ds-oinfo__meta">' + esc(C.styleName(sel.st)) + ' · 쿨 ' + num(sel.cd) + '초 · 시전 ' + num(sel.ct, 2) + '초</span></span>' +
+        '<button type="button" class="ds-oinfo__mv" data-omv="down" data-ord="' + sel.id + '" aria-label="' + esc(sel.n) + ' 뒤로"' + (k === n - 1 ? ' disabled' : '') + '>▶</button>' +
+        '</div>';
+    } else {
+      detail = '<p class="ds-oinfo__tip">아이콘을 누르면 이름이 나오고, ◀ ▶ 로 순서를 옮길 수 있어요.</p>';
+    }
+    el.order.innerHTML = '<div class="ds-oiwrap">' + icons + '</div>' + detail;
   }
 
   function moveOrder(id, dir) {
@@ -3077,6 +3089,13 @@
       var mv = t.closest('[data-mv]');
       if (mv) {
         moveSlot(Number(mv.getAttribute('data-slot')), mv.getAttribute('data-mv') === 'up' ? -1 : 1);
+        return;
+      }
+      var opick = t.closest('[data-ord-pick]');
+      if (opick) {
+        var oid = Number(opick.getAttribute('data-ord-pick'));
+        ordSel = (ordSel === oid) ? null : oid;
+        renderOrder();
         return;
       }
       var omv = t.closest('[data-omv]');
