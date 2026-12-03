@@ -47,3 +47,10 @@
 .adm__tab{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;padding:6px 3px;font-size:11px}
 .adm__tab small{white-space:nowrap}
 .adm__wt thead th{word-break:keep-all;overflow-wrap:anywhere;font-size:10.5px}
+
+.adm__ev{border:1px solid #3b5a50;background:#0b211e;border-radius:8px;padding:10px;margin-top:8px}
+.adm__ev-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.adm__ev-head b{font-size:13px;color:#e8f3ee;word-break:break-all}.adm__ev-head span{font-size:12px;color:#e7c46a;white-space:nowrap}
+.adm__ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.adm__kv{display:flex;justify-content:space-between;gap:6px;font-size:12px;border-top:1px solid rgba(127,209,189,.1);padding-top:4px}
+.adm__kv span{color:#a9c4bb}.adm__kv b{color:#e8f3ee;font-weight:600;text-align:right}
