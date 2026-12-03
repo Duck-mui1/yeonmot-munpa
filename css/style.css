@@ -6872,6 +6872,7 @@ body.is-locked-hof { overflow: hidden; }
 .mhl-kind__btn { flex: 1; padding: 8px 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .mhl-kind__btn.is-on { background: rgba(127,217,198,.22); border-color: rgba(127,217,198,.6); }
 .mhl-ev { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); }
-.mhl-ev__t { display: flex; flex-direction: column; gap: 2px; }
+.mhl-ev__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; word-break: keep-all; }
+.mhl-ev .mhl-buy { width: auto; margin-top: 0; padding: 10px 12px; font-size: 14px; flex: 0 0 auto; }   /* 전체폭 버튼 규칙 때문에 제목이 3줄로 쪼개지던 것 방지 */
 .mhl-ev__t small { opacity: .6; font-size: 11px; }
 .mhl-ev__won { font-size: 13px; font-weight: 700; }
