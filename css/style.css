@@ -6949,3 +6949,14 @@ body.is-trial-link #sec-absences, body.is-trial-link .install-banner { display: 
 body.is-trial-link .shortcuts, body.is-trial-link .section--about, body.is-trial-link .today__item[data-jump="sec-events"] { display: none !important; }
 /* v182: 체험 링크 도술 탭은 '사용 순서 설정'까지만 — 그 아래(강화·돌파, 잠금 카드 포함)는 아무것도 보이지 않게 */
 body.is-trial-link #ds-enhance-sec, body.is-trial-link #ds-result-sec { display: none !important; }
+
+/* v185 — 「체험 모드로 둘러보기」 전용: 내정보 탭 숨김 · 도술 탭은 「3. 도술 장착 8칸」(+신식·궁극기)까지만
+   실제 문파원 로그인(body 에 is-trial 이 없음)과 ?trial=1 체험 링크(is-trial-link)에는 붙지 않습니다. */
+body.is-trial .tabbar { grid-template-columns: repeat(5, 1fr); }
+body.is-trial .tab[data-tab="me"] { display: none !important; }
+/* 내정보 탭이 없어도 로그인·가입 화면으로 돌아갈 길은 남깁니다 (상단 「가입·로그인」) */
+body.is-trial .topbar__game--exit { display: inline-flex; }
+body.is-trial .ds-sticky, body.is-trial .ds-mode,
+body.is-trial #ds-order-sec, body.is-trial #ds-enhance-sec, body.is-trial #ds-tune,
+body.is-trial #ds-result-sec, body.is-trial #ds-hunt-sec, body.is-trial .ds-share { display: none !important; }
+body.is-trial #ds-slots-sec::after { content: "🔒 사용 순서 설정 · 강화·돌파 · 계산 결과는 문파원으로 들어오면 볼 수 있어요."; display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(240,217,165,.45); font-size: 12px; line-height: 1.6; color: var(--gold-soft); text-align: center; }
