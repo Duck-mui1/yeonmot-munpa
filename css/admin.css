@@ -44,3 +44,6 @@
 .adm__wr-h{margin:0 0 8px}
 .adm__wr-tgl{background:none;border:0;padding:0;color:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .adm__wr-ico{color:#e7c46a;margin-left:6px;font-size:13px}
+.adm__tab{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:keep-all;padding:6px 3px;font-size:11px}
+.adm__tab small{white-space:nowrap}
+.adm__wt thead th{word-break:keep-all;overflow-wrap:anywhere;font-size:10.5px}
