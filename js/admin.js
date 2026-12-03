@@ -244,9 +244,9 @@
       if (q('#adm-att-toggle')) { q('#adm-att-toggle').onclick = function () { st.attOpen = !st.attOpen; try { localStorage.setItem('adm-att-open', st.attOpen ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
       Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
-      q('#adm-gm').onchange = function () { gv(); };
-      q('#adm-ga').oninput = function () { if (Number(this.value) > MAXP) { this.value = MAXP; gv(); gs.msg = '1회 최대 ' + MAXP.toLocaleString() + 'P까지예요.'; draw(); return; } gv(); };
-      q('#adm-gn').oninput = function () { gv(); };
+      if (q('#adm-gm')) { q('#adm-gm').onchange = function () { gv(); }; }
+      if (q('#adm-ga')) { q('#adm-ga').oninput = function () { if (Number(this.value) > MAXP) { this.value = MAXP; gv(); gs.msg = '1회 최대 ' + MAXP.toLocaleString() + 'P까지예요.'; draw(); return; } gv(); }; }
+      if (q('#adm-gn')) { q('#adm-gn').oninput = function () { gv(); }; }
       if (q('#adm-gnext')) { q('#adm-gnext').onclick = function () {
         gv(); var amt = Number(gs.amount);
         if (!gs.member) { gs.msg = '회원을 선택해 주세요.'; return draw(); }
