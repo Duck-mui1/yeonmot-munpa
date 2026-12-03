@@ -34,7 +34,7 @@
     function weeklyHtml() {
       if (!api.weeklyList) { return ''; }
       var w = st.wr;
-      if (w.open === null) { try { w.open = localStorage.getItem('adm-wr-open') !== '0'; } catch (e) { w.open = true; } }
+      if (w.open === null) { try { w.open = localStorage.getItem('adm-wr-open') === '1'; } catch (e) { w.open = false; } }
       var h = '<section class="adm__card adm__wr"><h3 class="adm__wr-h"><button type="button" id="adm-wr-toggle" class="adm__wr-tgl" aria-expanded="' + (w.open ? 'true' : 'false') + '">문파 주간보고<span class="adm__wr-ico">' + (w.open ? '▾' : '▸') + '</span></button></h3>';
       if (!w.open) { return h + '</section>'; }
       if (!w.loaded) { return h + '<p class="adm__note">' + esc(w.msg || '불러오는 중이에요…') + '</p></section>'; }
@@ -107,7 +107,7 @@
       ws = Object.keys(weeks).sort().reverse();
       var title = {}; KEYS.forEach(function (k) { title[k.key] = k.title; });
       h += weeklyHtml();
-      if (st.attOpen === null) { try { st.attOpen = localStorage.getItem('adm-att-open') !== '0'; } catch (e) { st.attOpen = true; } }
+      if (st.attOpen === null) { try { st.attOpen = localStorage.getItem('adm-att-open') === '1'; } catch (e) { st.attOpen = false; } }
       h += '<section class="adm__card"><h3 class="adm__wr-h"><button type="button" id="adm-att-toggle" class="adm__wr-tgl" aria-expanded="' + (st.attOpen ? 'true' : 'false') + '"><b>1</b> 주차별 참석 현황<span class="adm__wr-ico">' + (st.attOpen ? '▾' : '▸') + '</span></button></h3>';
       if (!st.attOpen) { h += '</section>'; } else {
       if (!ws.length) { h += '<p class="adm__note">아직 기록이 없어요</p>'; }
