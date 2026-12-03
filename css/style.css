@@ -6960,3 +6960,8 @@ body.is-trial .ds-sticky, body.is-trial .ds-mode,
 body.is-trial #ds-order-sec, body.is-trial #ds-enhance-sec, body.is-trial #ds-tune,
 body.is-trial #ds-result-sec, body.is-trial #ds-hunt-sec, body.is-trial .ds-share { display: none !important; }
 body.is-trial #ds-slots-sec::after { content: "🔒 사용 순서 설정 · 강화·돌파 · 계산 결과는 문파원으로 들어오면 볼 수 있어요."; display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(240,217,165,.45); font-size: 12px; line-height: 1.6; color: var(--gold-soft); text-align: center; }
+
+/* v186 — 「체험 모드로 둘러보기」: 🎮 미니게임 목록(드롭다운)은 어떤 경우에도 펼쳐지지 않습니다.
+   누르면 js/app.js 의 trialMiniGameNotice() 가 로그인(가입) 안내를 띄웁니다.
+   ?trial=1 체험 링크(body.is-trial-link)와 실제 문파원에게는 붙지 않습니다. */
+body.is-trial #game-menu { display: none !important; }

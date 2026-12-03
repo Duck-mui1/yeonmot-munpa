@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v185';
+      var APP_BUILD_VER = 'v186';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1182,6 +1182,32 @@
   /** v185: 「체험 모드로 둘러보기」 전용 화면 표시 — body.is-trial 일 때만 내정보 탭·도술 아래 섹션을 CSS 로 가립니다. 실제 문파원 화면에는 붙지 않습니다. */
   function setTrialBrowse(on) {
     document.body.classList.toggle('is-trial', !!on);
+  }
+
+  /** v186: 「체험 모드로 둘러보기」인지 — body.is-trial 은 그 버튼으로 들어온 체험에만 붙습니다.
+      ?trial=1 외부 체험 링크(body.is-trial-link)와 실제 문파원에게는 붙지 않으므로 미니게임을 막지 않습니다. */
+  function isTrialBrowse() {
+    return document.body.classList.contains('is-trial');
+  }
+
+  /** v186: 체험 모드에서 🎮 미니게임을 누르면 게임 목록·화면 대신 로그인(가입) 안내만 띄웁니다.
+      포인트 샵·마이홈과 같은 톤(「문파원 로그인 후에 쓸 수 있어요」)에 맞췄습니다. */
+  function trialMiniGameNotice() {
+    openModal(modalTitle('🎮 미니게임') +
+      '<p class="lightbox__meta">미니게임은 문파원 로그인(가입) 후에 이용할 수 있어요.</p>' +
+      '<p class="lightbox__meta" style="margin-top:6px">지금은 연못 둘러보기로 열려 있어요. 가입하면 경단만들기 · 신수팡 · 신수모아 · 연못 생존기를 할 수 있어요.</p>' +
+      '<div class="lightbox__actions">' +
+      '<button type="button" class="btn btn--primary" id="trial-game-login">가입·로그인 하러 가기</button>' +
+      '<button type="button" class="btn btn--ghost" data-close="1">계속 둘러보기</button>' +
+      '</div>');
+    var go = $('#trial-game-login');
+    if (go) {
+      go.addEventListener('click', function () {
+        closeModal();
+        var exit = $('#trial-exit');   /* v185 상단 「가입·로그인」과 같은 길 — 체험 표시를 떼고 로그인 화면으로 */
+        if (exit) { exit.click(); } else { document.body.classList.remove('is-trial-link'); logout(); }
+      });
+    }
   }
 
   /** ?trial=1 체험 링크 — 문파원 로그인 세션이 있으면 무시합니다(실제 계정 유지). */
@@ -5150,6 +5176,8 @@
     var menu = $('#game-menu');
     var btn = $('#game-btn');
     if (!menu || !btn) { return; }
+    /* v186: 체험 모드에서는 어떤 경로로 불려도 목록을 펼치지 않고 로그인 안내만 */
+    if (open && isTrialBrowse()) { trialMiniGameNotice(); open = false; }
     gameMenuOpen = !!open;
     menu.hidden = !gameMenuOpen;
     btn.setAttribute('aria-expanded', gameMenuOpen ? 'true' : 'false');
@@ -5174,6 +5202,7 @@
 
   function openGamePick(which) {
     closeGameMenu();
+    if (isTrialBrowse()) { trialMiniGameNotice(); return; }   /* v186: 체험 모드 — 게임 화면 자체를 열지 않음 */
     if (which === 'gyeongdan') { openGyeongdan(); return; }
     if (which === 'sinsupang') { openSinsupang(); return; }
     if (which === 'sinsumoa') { openSinsumoa(); return; }
@@ -5195,6 +5224,7 @@
     if (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
+        if (isTrialBrowse()) { setGameMenu(false); trialMiniGameNotice(); return; }   /* v186: 체험 모드 — 목록 대신 로그인 안내 */
         setGameMenu(!gameMenuOpen);
       });
     }
