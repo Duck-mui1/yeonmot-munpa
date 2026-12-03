@@ -701,7 +701,7 @@
       detail = '<div class="ds-oinfo" style="--ds-style:' + C.styleColor(sel.st) + '">' +
         '<button type="button" class="ds-oinfo__mv" data-omv="up" data-ord="' + sel.id + '" aria-label="' + esc(sel.n) + ' 앞으로"' + (k === 0 ? ' disabled' : '') + '>◀</button>' +
         ico(sel.id, 'ds-ico--oinfo', 40) +
-        '<span class="ds-oinfo__body"><span class="ds-oinfo__name">' + (k + 1) + '. ' + gradeBadge(sel.id, { specialOnly: true }) + esc(sel.n) + (sel.k === 'ult' ? '<em class="ds-ord__r">R</em>' : '') + chainBadge(sel.id) + '</span>' +
+        '<span class="ds-oinfo__body"><span class="ds-oinfo__name">' + gradeBadge(sel.id, { specialOnly: true }) + esc(sel.n) + (sel.k === 'ult' ? '<em class="ds-ord__r">R</em>' : '') + chainBadge(sel.id) + '</span>' +
         '<span class="ds-oinfo__meta">' + esc(C.styleName(sel.st)) + ' · 쿨 ' + num(sel.cd) + '초 · 시전 ' + num(sel.ct, 2) + '초</span></span>' +
         '<button type="button" class="ds-oinfo__mv" data-omv="down" data-ord="' + sel.id + '" aria-label="' + esc(sel.n) + ' 뒤로"' + (k === n - 1 ? ' disabled' : '') + '>▶</button>' +
         '</div>';
