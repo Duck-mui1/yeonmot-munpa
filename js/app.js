@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v180';
+      var APP_BUILD_VER = 'v181';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -856,6 +856,12 @@
     S.likes = store.get('likes', {}) || {};
     S.attendance = store.get('attendance', null);
 
+    var liveS = DB && DB.session ? DB.session() : null;
+    if (trialLinkFromUrl() && !(liveS && liveS.token)) {
+      document.body.classList.add('is-trial-link');
+      enterTrial(false);
+      return;
+    }
     resume();
   }
 
@@ -1155,15 +1161,29 @@
       });
     });
 
-    $('#trial-btn').addEventListener('click', function () {
-      S.mode = 'trial';
-      S.user = { nick: '연못손님', guest: true, since: new Date().toISOString(), avatar: store.get('avatar', null) || null };
-      store.set('session', S.user);
-      showMain(true);
-      buildTrialState();
-      afterEnter();
-      toast('체험 모드예요. 편하게 둘러보세요 🌿');
-    });
+    $('#trial-btn').addEventListener('click', function () { enterTrial(true); });
+    var exitBtn = $('#trial-exit');
+    if (exitBtn) { exitBtn.addEventListener('click', function () { document.body.classList.remove('is-trial-link'); logout(); }); }
+  }
+
+  /** 체험 모드로 들어갑니다. persist=false(체험 링크)면 이 기기에 세션을 남기지 않아 다음에 열면 로그인 화면이 나옵니다. */
+  function enterTrial(persist) {
+    S.mode = 'trial';
+    S.user = { nick: '연못손님', guest: true, since: new Date().toISOString(), avatar: store.get('avatar', null) || null };
+    if (persist) { store.set('session', S.user); }
+    showMain(true);
+    buildTrialState();
+    afterEnter();
+    toast('체험 모드예요. 편하게 둘러보세요 🌿');
+  }
+
+  /** ?trial=1 체험 링크 — 문파원 로그인 세션이 있으면 무시합니다(실제 계정 유지). */
+  function trialLinkFromUrl() {
+    var search = String(window.location.search || '');
+    if (search.indexOf('trial=') === -1) { return false; }
+    var v = null;
+    try { v = new URLSearchParams(search).get('trial'); } catch (e) { v = null; }
+    return v === '1';
   }
 
   function profileGreeting() {
@@ -2017,7 +2037,7 @@
     }
     html += '</section>';
 
-    html += '<section class="section"><div class="privacy"><strong>이 연못에 대해</strong>' +
+    html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
       (isLive()
         ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 앨범 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
           '<p>이름 · 전화번호 · 이메일은 받지 않아요. 닉네임과 PIN 만 쓰고, PIN 은 되돌릴 수 없는 암호로만 저장돼요.</p>'
