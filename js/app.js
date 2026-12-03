@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v162';
+      var APP_BUILD_VER = 'v163';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1331,6 +1331,8 @@
     }
     window.AdminPage.render(root, {
       overview: function (from, to) { return DB.adminOverview(from, to); },
+      weeklyList: function () { return DB.adminWeeklyList(); },
+      weeklyGet: function (week) { return DB.adminWeeklyGet(week); },
       grant: function (m, amt, note, req) { return DB.adminGrantPoints(m, amt, note, req); },
       grants: function (n) { return DB.adminListPointGrants(n); },
       eventGrant: function (member, title, kind, req) { return DB.adminEventLotteryGrant(member, title, kind, req); },
