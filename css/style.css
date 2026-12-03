@@ -877,13 +877,15 @@ svg { max-width: 100%; }
 }
 .myhome__room { display: block; }
 /* v187: 체험 모드 마이홈 카드 — 크리스마스 세트 방(set_xmas_2026) 위에 버니 산타 아바타를
-   오른쪽 구석에 세웁니다. 카드 안 배경·소품보다 위에 그려져 가려지지 않게 z-index 를 줍니다. */
+   오른쪽 구석에 세웁니다. 카드 안 배경·소품보다 위에 그려져 가려지지 않게 z-index 를 줍니다.
+   v188: 바닥에 서 있던 아바타를 오른쪽 소파 방석 위로 올렸습니다 — 발끝이 방석 윗면
+   (800×600 방 그림의 y≈430, 아래에서 28%)에 닿고, 등 뒤로 초록 눈꽃 쿠션과 팔걸이가 오도록. */
 .myhome--xmas .myhome__room { position: relative; }
 .myhome__xmas-avatar {
   position: absolute;
   right: 2%;
-  bottom: 2.5%;
-  width: 22%;
+  bottom: 28%;
+  width: 20%;
   height: auto;
   z-index: 3;
   pointer-events: none;
