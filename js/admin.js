@@ -21,6 +21,20 @@
   }
   function md(s) { var p = s.split('-'); return p[1] + '.' + p[2]; }
 
+  function evHistoryHtml(list) {
+    list = list || [];
+    if (!list.length) { return '<p class="adm__note">아직 없어요</p>'; }
+    return list.slice(0, 5).map(function (x) {
+      var row = function (k, v) { return '<div class="adm__kv"><span>' + k + '</span><b>' + v + '</b></div>'; };
+      return '<div class="adm__ev"><div class="adm__ev-head"><b>' + esc(x.title) + '</b><span>' + esc(String(x.created_at).slice(5, 10).replace('-', '.')) + '</span></div><div class="adm__ev-grid">' +
+        row('복권 종류', x.kind === 'small' ? '작은 복권' : '큰 복권') +
+        row('대상', x.scope === 'one' ? esc(x.target_nick || '개인') : '전체') +
+        row('지급 장수', esc(String(x.tickets)) + '장') +
+        row('연 장수', esc(String(x.drawn)) + '장') +
+        row('나간 포인트', Number(x.paid || 0).toLocaleString() + 'P') +
+        '</div></div>';
+    }).join('');
+  }
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
@@ -195,15 +209,11 @@
           h += '<button type="button" class="adm__btn" id="adm-evnext">지급 확인</button>';
         }
         if (ev.msg) { h += '<p class="adm__note">' + esc(ev.msg) + '</p>'; }
-        h += '<h4 class="adm__week">최근 이벤트 복권 지급 내역</h4>';
-        if (!(ev.list || []).length) { h += '<p class="adm__note">아직 없어요</p>'; }
-        (ev.list || []).slice(0, 5).forEach(function (x) {
-          h += '<p class="adm__note">' + esc(String(x.created_at).slice(5, 10).replace('-', '.')) + ' · ' + esc(x.title) + ' · ' + (x.kind === 'small' ? '작은' : '큰') + ' · ' + (x.scope === 'one' ? esc(x.target_nick || '개인') : '전체') + ' · 지급 ' + x.tickets + '장 · 연 ' + x.drawn + '장 · 나간 포인트 ' + Number(x.paid || 0).toLocaleString() + 'P</p>';
-        });
+        h += '<h4 class="adm__week">최근 이벤트 복권 지급 내역</h4>' + evHistoryHtml(ev.list);
         h += '</section>';
       }
       } else {
-        h += '<section class="adm__card"><h3>읽기 전용</h3><p class="adm__note">AI관리자 계정은 화면을 보기만 할 수 있어요. 포인트 지급과 이름 변경은 막혀 있어요.</p></section><section>';
+        h += '<section class="adm__card"><h3>읽기 전용</h3><p class="adm__note">AI관리자 계정은 화면을 보기만 할 수 있어요. 포인트 지급과 이름 변경은 막혀 있어요.</p></section>' + (api.eventList ? '<section class="adm__card"><h3>이벤트 복권 지급 내역</h3>' + evHistoryHtml(st.ev.list) + '</section>' : '') + '<section>';
       }
       if (api.renameLog && !opts.readOnly) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section>' + aiHtml + '</div>';
