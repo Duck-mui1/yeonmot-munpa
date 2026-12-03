@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../css/style.css"></head>
+<body><div id="b"></div><div id="a"></div><pre id="out"></pre>
+<script src="../js/myhome.js"></script><script src="../js/admin.js"></script>
+<script>
+/* 방문수 + 이벤트 복권 + 관리자 지급 헤드리스 테스트 (가짜 API) */
+var log=[],drawn=false,drawCalls=0;
+var api={shopItems:function(){return Promise.resolve([]);},viewRoom:function(){return Promise.resolve({room:{is_public:true,tutorial_done:true},items:[],owned_items:[],visits:37});},
+ listComments:function(){return Promise.resolve([]);},logVisit:function(){return Promise.resolve();},visitList:function(){return Promise.resolve([]);},
+ lotteryRounds:function(){return Promise.resolve([]);},lotteryRoundWinners:function(){return Promise.resolve([]);},
+ eventLotteryMy:function(){return Promise.resolve([{lottery_id:'L1',title:'12월 감사 이벤트',kind:'small',created_at:'2026-12-02T10:00:00Z',drawn_at:drawn?'x':null,prize:drawn?17000:null}]);},
+ eventLotteryDraw:function(id){drawCalls++;drawn=true;return Promise.resolve({prize:17000});}};
+function tick(){return new Promise(function(r){setTimeout(r,80);});}
+(async function(){
+ var b=document.getElementById('b'),toasts=[];
+ window.YM_MYHOME.mount({body:b,api:api,toast:function(m){toasts.push(m);},myId:'me',myNick:'나',showPoints:false,members:function(){return [];}});
+ await tick();
+ log.push('1) 방문 표시: '+(b.querySelector('.mh-room__meta')||b.querySelector('#mh-room')).textContent.replace(/\s+/g,' ').match(/방문[^·]{0,12}/));
+ b.querySelector('[data-mh="lottery"]').click(); await tick();
+ log.push('2) 스위치: '+Array.prototype.map.call(b.querySelectorAll('[data-lkind]'),function(x){return x.textContent+(x.classList.contains('is-on')?'(on)':'');}).join(' | ')+' 크리스마스뷰='+!!b.querySelector('#mh-lottery-buy'));
+ b.querySelector('[data-lkind="event"]').click(); await tick();
+ log.push('3a) 라벨: '+b.querySelector('.mhl-ev__t b').textContent);
+ log.push('3) 이벤트뷰: rows='+b.querySelectorAll('.mhl-ev').length+' 열기버튼='+b.querySelectorAll('[data-evdraw]').length+' 크리스마스구매버튼='+!!b.querySelector('#mh-lottery-buy'));
+ b.querySelector('[data-evdraw]').click(); await tick();
+ log.push('4) 연 뒤: draws='+drawCalls+' 결과='+b.querySelector('.mhl-ev__won').textContent+' 버튼='+b.querySelectorAll('[data-evdraw]').length+' toast='+toasts.join('/'));
+ b.querySelector('[data-lkind="xmas"]').click(); await tick();
+ log.push('5) 다시 크리스마스: buy='+!!b.querySelector('#mh-lottery-buy')+' 스위치='+b.querySelectorAll('[data-lkind]').length);
+ // admin
+ var grants=[],ids=[];
+ var aapi={overview:function(){return Promise.resolve({members:[{id:'1',nickname:'가'},{id:'2',nickname:'나'},{id:'3',nickname:'다'}],records:[],attendance:[]});},save:function(){return Promise.resolve();},
+  newId:function(){var i='req-'+(ids.length+1)+'-xxxxxxxx';ids.push(i);return i;},grants:function(){return Promise.resolve([]);},
+  eventGrant:function(m,t,k,r){grants.push(m+'|'+t+'|'+k+'|'+r);return Promise.resolve({status:grants.length>1?'already':'ok',tickets:3});},eventList:function(){return Promise.resolve(grants.length?[{created_at:'2026-12-02T01:00:00Z',title:'T',tickets:3,drawn:1,paid:17000}]:[]);}};
+ var a=document.getElementById('a');
+ window.AdminPage.render(a,aapi,{today:'2026-12-02'}); await tick();
+ log.push('6) 관리자 섹션='+!!a.querySelector('#adm-evt'));
+ a.querySelector('#adm-evnext').click(); await tick();
+ log.push('7) 이름 없이 확인: confirm창='+!!a.querySelector('#adm-evok'));
+ a.querySelector('#adm-evt').value='12월 감사'; a.querySelector('#adm-evt').oninput&&a.querySelector('#adm-evt').oninput.call(a.querySelector('#adm-evt'));
+ a.querySelector('#adm-evnext').click(); await tick();
+ log.push('8) 확인창: '+a.querySelector('.adm__confirm').textContent.replace(/\s+/g,' ').slice(0,160));
+ a.querySelector('#adm-evok').click(); await tick();
+ a.querySelector('#adm-evk').value='small'; a.querySelector('#adm-evk').onchange.call(a.querySelector('#adm-evk'));
+ a.querySelector('#adm-evm').value='2'; a.querySelector('#adm-evm').onchange.call(a.querySelector('#adm-evm')); a.querySelector('#adm-evt').value='개인 선물'; a.querySelector('#adm-evt').oninput.call(a.querySelector('#adm-evt'));
+ a.querySelector('#adm-evnext').click(); await tick();
+ log.push('10) 개인 확인창: '+a.querySelector('.adm__confirm').textContent.replace(/\s+/g,' ').slice(0,70));
+ a.querySelector('#adm-evok').click(); await tick();
+ log.push('11) 호출들='+grants.join(' ; '));
+ log.push('9) 지급 호출='+grants.join(',')+' 메시지='+Array.prototype.map.call(a.querySelectorAll('.adm__note'),function(x){return x.textContent;}).filter(function(t){return /지급했어요|나간 포인트/.test(t);}).join(' / '));
+ document.getElementById('out').textContent=log.join('\n');
+})();
+</script></body></html>

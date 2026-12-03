@@ -1,0 +1,36 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../css/style.css"></head>
+<body><div id="b"></div><pre id="out"></pre>
+<script src="../js/myhome.js"></script>
+<script>
+/* 일촌평 수정·삭제 헤드리스 테스트 — 가짜 API. 내 방: 내 글(1)·남의 글(2). 남의 방: 내 글(3)·남의 글(4) */
+var log=[],calls=[];
+var rooms={me:[{id:1,author_id:'me',author_nickname:'나',body:'내글',created_at:'2026-12-02'},{id:2,author_id:'u2',author_nickname:'다른이',body:'남글',created_at:'2026-12-02'}],
+ o:[{id:3,author_id:'me',author_nickname:'나',body:'내글2',created_at:'2026-12-02'},{id:4,author_id:'u2',author_nickname:'다른이',body:'남글2',created_at:'2026-12-02'}]};
+var room={room:{is_public:true,tutorial_done:true},items:[],owned_items:[]};
+var api={shopItems:function(){return Promise.resolve([]);},viewRoom:function(){return Promise.resolve(room);},
+ listComments:function(o){return Promise.resolve(rooms[o].slice());},logVisit:function(){return Promise.resolve();},
+ updateComment:function(id,b){calls.push('upd:'+id+':'+b);return Promise.resolve({ok:true});},
+ deleteComment:function(id){calls.push('del:'+id);var l=rooms.me.concat(rooms.o);[rooms.me,rooms.o].forEach(function(a){for(var i=a.length-1;i>=0;i--){if(String(a[i].id)===String(id)){a.splice(i,1);}}});return Promise.resolve({ok:true});}};
+window.confirm=function(){return true;};
+function tick(){return new Promise(function(r){setTimeout(r,60);});}
+function acts(b){return Array.prototype.slice.call(b.querySelectorAll('.mh-comment')).map(function(li){return (li.querySelector('b')||{}).textContent+':'+Array.prototype.slice.call(li.querySelectorAll('.mh-comment__btn')).map(function(x){return x.textContent;}).join('/');}).join(' | ');}
+(async function(){
+ var b=document.getElementById('b');
+ window.YM_MYHOME.mount({body:b,api:api,toast:function(){},myId:'me',myNick:'나',showPoints:false,members:function(){return [];},visit:null});
+ await tick();
+ log.push('1) my room buttons: '+acts(b));
+ b.querySelector('[data-cedit="1"]').click(); var inp=b.querySelector('#mh-comment-edit'); inp.value='고침';
+ b.querySelector('[data-csave="1"]').click(); await tick();
+ log.push('2) edit save: '+calls.join(' '));
+ b.querySelector('[data-cedit="1"]').click(); b.querySelector('[data-ccancel]').click();
+ log.push('3) edit cancel: input-gone='+!b.querySelector('#mh-comment-edit'));
+ b.querySelector('[data-cdel="2"]').click(); await tick();
+ log.push('4) owner deletes other: '+calls.slice(-1)+' left='+acts(b));
+ /* 남의 방 방문 */
+ room.room.is_public=true;
+ window.YM_MYHOME.mount({body:b,api:api,toast:function(){},myId:'me',myNick:'나',showPoints:false,members:function(){return [];},visit:{id:'o',nick:'오너'}});
+ await tick();await tick();
+ log.push('5) visiting o: '+acts(b));
+ document.getElementById('out').textContent=log.join('\n');
+})();
+</script></body></html>

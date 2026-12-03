@@ -74,7 +74,7 @@
     }
     function draw() {
       var d = st.data, h = '';
-      h += '<div class="adm"><header class="adm__head"><h2>🛡️ 운영진 전용 관리</h2><span class="adm__badge">운영진 전용</span></header>';
+      h += '<div class="adm"><header class="adm__head"><h2>🛡️ 운영진 전용 관리</h2><span class="adm__badge">' + (opts.readOnly ? 'AI관리자 · 읽기 전용' : '운영진 전용') + '</span></header>';
       if (!d) { root.innerHTML = h + '<p class="adm__note">' + (st.msg || '불러오는 중이에요…') + '</p></div>'; return; }
       var nick = {}; d.members.forEach(function (m) { nick[m.id] = m.nickname; });
       var weeks = {}, ws;
@@ -146,6 +146,7 @@
       }
       h += '</section>'; }
       var g = st.grant;
+      if (!opts.readOnly) {
       h += '<section class="adm__card"><h3><b>2</b> 개별 포인트 수동 지급</h3>' +
         '<p class="adm__note">자동 지급 규칙과 별개의 예외 지급이에요. 원장에는 "운영진 수동 지급"으로 따로 남아요. 1회 최대 ' + MAXP.toLocaleString() + 'P.</p>' +
         '<label class="adm__lbl">회원 선택</label><select id="adm-gm"><option value="">회원을 선택하세요</option>' +
@@ -190,7 +191,10 @@
         });
         h += '</section>';
       }
-      if (api.renameLog) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
+      } else {
+        h += '<section class="adm__card"><h3>읽기 전용</h3><p class="adm__note">AI관리자 계정은 화면을 보기만 할 수 있어요. 포인트 지급과 이름 변경은 막혀 있어요.</p></section><section>';
+      }
+      if (api.renameLog && !opts.readOnly) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section></div>';
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };

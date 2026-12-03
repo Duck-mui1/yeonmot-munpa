@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../css/style.css"><style>body{max-width:420px;margin:0 auto}</style></head>
+<body><div id="b"></div><pre id="out" style="font-size:9px"></pre>
+<script src="../js/myhome.js"></script>
+<script>
+/* 마이홈 화면 정리 C안 헤드리스 테스트 — 가짜 API */
+var log=[],calls=[];
+var cat=[{id:'av',name:'아바타',category:'avatar',price:1,asset_path:'assets/myhome/avatars/av_01_cute_1.png'},{id:'f1',name:'가구',category:'furniture',price:1,asset_path:'assets/myhome/furniture/fn_circus_lamb.png'}];
+var pub=true,liked=false;
+function items(){return [{item_id:'av',placed:false,equipped_slot:null,scale:'보통'},{item_id:'f1',placed:false,equipped_slot:null,scale:'보통'}];}
+var api={shopItems:function(){return Promise.resolve(cat);},viewRoom:function(){return Promise.resolve({room:{is_public:pub,tutorial_done:true},items:[],owned_items:items()});},
+ listComments:function(){return Promise.resolve([]);},logVisit:function(){return Promise.resolve();},
+ setRoomPublic:function(p){calls.push('pub:'+p);pub=p;return Promise.resolve({});},toggleLike:function(){liked=!liked;return Promise.resolve({liked:liked});},
+ visitList:function(){return Promise.resolve([]);}};
+function tick(){return new Promise(function(r){setTimeout(r,60);});}
+(async function(){
+ var b=document.getElementById('b');
+ window.YM_MYHOME.mount({body:b,api:api,toast:function(){},myId:'me',myNick:'나',showPoints:false,members:function(){return [{id:'a',nick:'a'}];}});
+ await tick();
+ var groups=Array.prototype.slice.call(b.querySelectorAll('.mh-group__title')).map(function(x){return x.textContent;});
+ log.push('1) groups: '+groups.join(','));
+ log.push('2) status: '+b.querySelector('.mh-room__meta--status').textContent.replace(/\s+/g,' '));
+ log.push('3) chips: '+Array.prototype.slice.call(b.querySelectorAll('[data-dcat]')).map(function(c){return c.textContent.replace(/\s+/g,' ')+(c.classList.contains('is-zero')?'(흐림)':'');}).join(','));
+ log.push('4) drawer closed by default? hidden='+b.querySelector('#mh-drawer').hidden+' dup-chips-in-drawer='+b.querySelectorAll('#mh-drawer [data-dcat]').length);
+ b.querySelector('[data-dcat="furniture"]').click(); await tick();
+ log.push('5) chip click opens drawer: hidden='+b.querySelector('#mh-drawer').hidden+' active='+b.querySelector('.mh-drawer__chip.is-active').textContent.trim()+' cards='+b.querySelectorAll('#mh-drawer .mh-dcard').length);
+ b.querySelector('#mh-public').click(); await tick();
+ log.push('6) public off: '+calls.join(' ')+' state='+b.querySelector('#mh-public-state').textContent+' badge='+b.querySelector('#mh-pubstate').textContent+' note='+!!b.querySelector('.mh-group__note'));
+ b.querySelector('#mh-like').click(); await tick();
+ log.push('7) like toggle: '+b.querySelector('#mh-like').textContent+' pressed='+b.querySelector('#mh-like').getAttribute('aria-pressed'));
+ log.push('8) cards: random='+!!b.querySelector('#mh-random-visit')+' list='+!!b.querySelector('#mh-visit-list'));
+ b.querySelector('#mh-visit-list').click(); await tick();
+ log.push('9) list opens: '+!!b.querySelector('#mh-vlist-back'));
+ document.getElementById('out').textContent=log.join('\n');
+})();
+</script></body></html>
