@@ -259,7 +259,7 @@
       var left = (i.x == null ? 500 : i.x) / 10;
       var top = (i.y == null ? 500 : i.y) / 10;
       var sc = SCALE_CLASS[i.scale] || 'm';
-      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" draggable="false" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (i.z || 0) + '">';
+      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" draggable="false" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (501 + Math.min(Math.max(i.z || 0, 0), 98)) + '">';
     });
     // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
     var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
