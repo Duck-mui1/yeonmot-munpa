@@ -1087,16 +1087,26 @@
     });
   }
   function fmtEvDate(s) { return String(s || '').slice(0, 10); }
+  /* 만료 표시: KST 'M.D HH:MM' */
+  function fmtEvUntil(iso) {
+    var t = Date.parse(iso); if (isNaN(t)) { return ''; }
+    var d = new Date(t + 9 * 3600000);
+    var z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getUTCMonth() + 1) + '.' + d.getUTCDate() + ' ' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes());
+  }
+  function evExpired(r) { return !r.drawn_at && (r.expired === true || (r.expires_at && Date.parse(r.expires_at) <= Date.now())); }
   function renderEventLottery(wrap) {
     wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
-      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권을 한 번 열면 복권 종류에 맞는 금액(큰 복권 5,000~30,000P, 작은 복권 500~3,000P) 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 받은 날부터 7일 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 금액(큰 복권 5,000~30,000P, 작은 복권 500~3,000P) 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
       '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
     function paint(rows) {
       var box = $('#mh-ev-list'); if (!box) { return; }
       if (!rows.length) { box.innerHTML = '<p class="mhl-muted">받은 이벤트 복권이 아직 없어요.</p>'; return; }
       box.innerHTML = rows.map(function (r) {
-        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + (r.kind === 'small' ? '🍀 작은 · ' : '🎁 큰 · ') + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small></div>' +
+        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + (r.kind === 'small' ? '🍀 작은 · ' : '🎁 큰 · ') + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small>' +
+          (r.drawn_at || !r.expires_at ? '' : '<small class="mhl-ev__until' + (evExpired(r) ? ' is-expired' : '') + '">' + (evExpired(r) ? '기간이 지났어요 (~' + esc(fmtEvUntil(r.expires_at)) + ')' : '~' + esc(fmtEvUntil(r.expires_at)) + '까지') + '</small>') + '</div>' +
           (r.drawn_at ? '<span class="mhl-ev__won">🎉 ' + esc(fmtP(r.prize)) + ' 받았어요</span>'
+                      : evExpired(r) ? '<span class="mhl-ev__exp">만료됨</span>'
                       : '<button type="button" class="mhl-buy" data-evdraw="' + esc(r.lottery_id) + '">🎟️ 복권 열기</button>') + '</div>';
       }).join('');
       $$('[data-evdraw]', box).forEach(function (b) {
