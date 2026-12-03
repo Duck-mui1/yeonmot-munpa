@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v183';
+      var APP_BUILD_VER = 'v184';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5007,7 +5007,7 @@
   var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best'];
   function openGameAfterEpoch(G, options) {
     var opened = false;
-    function go() { if (!opened) { opened = true; G.open(options); } }
+    function go() { if (!opened) { opened = true; window.YM_GAME_KEY_PREFIX = isLive() ? '' : 'yt.'; G.open(options); } }   /* 체험(서버 점수 없음)은 실제 문파원 '내 최고'·진행 저장과 다른 칸을 쓴다 */
     if (!isLive() || !DB.getScoreEpoch) { go(); return; }
     var timer = setTimeout(go, 2500);
     DB.getScoreEpoch().then(function (epoch) {

@@ -99,12 +99,12 @@
 
   function storeGet(key, fallback) {
     try {
-      var raw = window.localStorage.getItem(key);
+      var raw = window.localStorage.getItem((window.YM_GAME_KEY_PREFIX || '') + key);
       return raw === null ? fallback : JSON.parse(raw);
     } catch (e) { return fallback; }
   }
   function storeSet(key, value) {
-    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 사생활 보호 모드 */ }
+    try { window.localStorage.setItem((window.YM_GAME_KEY_PREFIX || '') + key, JSON.stringify(value)); } catch (e) { /* 사생활 보호 모드 */ }
   }
   function localBest() {
     var v = Number(storeGet(BEST_KEY, 0));
