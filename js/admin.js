@@ -21,6 +21,12 @@
   }
   function md(s) { var p = s.split('-'); return p[1] + '.' + p[2]; }
 
+  function evUntilFmt(iso) {
+    var t = Date.parse(iso); if (isNaN(t)) { return ''; }
+    var d = new Date(t + 9 * 3600000), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getUTCMonth() + 1) + '.' + d.getUTCDate() + ' ' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes());
+  }
+  function evUntilText() { return evUntilFmt(new Date(Date.now() + 7 * 86400000).toISOString()); }
   function evHistoryHtml(list) {
     list = list || [];
     if (!list.length) { return '<p class="adm__note">아직 없어요</p>'; }
@@ -31,6 +37,8 @@
         row('대상', x.scope === 'one' ? esc(x.target_nick || '개인') : '전체') +
         row('지급 장수', esc(String(x.tickets)) + '장') +
         row('연 장수', esc(String(x.drawn)) + '장') +
+        (x.expires_at ? row('유효기간', '~' + esc(evUntilFmt(x.expires_at)) + (Date.parse(x.expires_at) <= Date.now() ? ' (만료됨)' : '까지')) : '') +
+        (x.expired_unopened != null ? row('안 연 장수', esc(String(x.open_unopened || 0)) + '장 (만료 ' + esc(String(x.expired_unopened)) + '장)') : '') +
         row('나간 포인트', Number(x.paid || 0).toLocaleString() + 'P') +
         '</div></div>';
     }).join('');
@@ -196,7 +204,7 @@
       if (api.eventGrant) {
         var ev = st.ev, nMem = d.members.length, one = ev.member && ev.member !== 'ALL';
         h += '<section class="adm__card"><h3><b>3</b> 이벤트 복권 지급</h3>' +
-          '<p class="adm__note">이벤트 복권을 지급해요. 받은 사람이 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
+          '<p class="adm__note">이벤트 복권을 지급해요. 받은 날부터 7일 안에 열어야 하고, 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
           '<label class="adm__lbl">지급 대상</label><select id="adm-evm"><option value="ALL"' + (one ? '' : ' selected') + '>가입 회원 전체 (' + nMem + '명)</option>' +
           d.members.map(function (m) { return '<option value="' + esc(m.id) + '"' + (ev.member === m.id ? ' selected' : '') + '>' + esc(m.nickname) + '</option>'; }).join('') + '</select>' +
           '<label class="adm__lbl">복권 종류</label><select id="adm-evk"><option value="big"' + (ev.kind === 'small' ? '' : ' selected') + '>큰 복권 (5,000~30,000P, 1,000P 단위)</option><option value="small"' + (ev.kind === 'small' ? ' selected' : '') + '>작은 복권 (500~3,000P, 500P 단위)</option></select>' +
@@ -204,7 +212,7 @@
         if (ev.confirm) {
           var cnt = one ? 1 : nMem, sm = ev.kind === 'small', lo = sm ? 500 : 5000, hi = sm ? 3000 : 30000, av = sm ? 1750 : 17500;
           h += '<div class="adm__confirm"><b>' + esc(one ? (nick[ev.member] || '') + '님' : '가입 회원 전체 ' + nMem + '명') + '</b>에게 <b>' + esc(ev.title) + '</b> ' + (sm ? '작은' : '큰') + ' 복권을 1장씩 지급할까요?<br>' +
-            '<small>' + (one ? '' : '실제 인원은 서버가 지급 시점의 활성 회원 수로 정해요. ') + '당첨은 ' + lo.toLocaleString() + '~' + hi.toLocaleString() + 'P 균등, 총량 상한 없음. (' + cnt + '장 기준 기대 ' + (cnt * av).toLocaleString() + 'P, 최대 ' + (cnt * hi).toLocaleString() + 'P)</small>' +
+            '<small>' + (one ? '' : '실제 인원은 서버가 지급 시점의 활성 회원 수로 정해요. ') + '유효기간은 지급 시각부터 7일(' + evUntilText() + '까지)이고, 기간이 지나면 열 수 없어요. ' + '당첨은 ' + lo.toLocaleString() + '~' + hi.toLocaleString() + 'P 균등, 총량 상한 없음. (' + cnt + '장 기준 기대 ' + (cnt * av).toLocaleString() + 'P, 최대 ' + (cnt * hi).toLocaleString() + 'P)</small>' +
             '<div class="adm__row"><button type="button" class="adm__btn adm__btn--ghost" id="adm-evc">돌아가기</button><button type="button" class="adm__btn" id="adm-evok"' + (ev.busy ? ' disabled' : '') + '>맞아요, 지급</button></div></div>';
         } else {
           h += '<button type="button" class="adm__btn" id="adm-evnext">지급 확인</button>';
