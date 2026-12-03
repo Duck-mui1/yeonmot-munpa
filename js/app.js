@@ -24,8 +24,8 @@
     'linear-gradient(145deg,#cfe6c0,#7aa86f)',
     'linear-gradient(145deg,#e6d0ea,#9a7bb0)'
   ];
-  var ROLE_LABEL = { admin: '문주', officer: '운영진', member: '문파원', guest: '체험' };
-  var ROLE_CLASS = { admin: 'role--master', officer: 'role--elder', member: '', guest: 'role--elite' };
+  var ROLE_LABEL = { admin: '문주', officer: '운영진', member: '문파원', ai_admin: 'AI관리자', guest: '체험' };
+  var ROLE_CLASS = { admin: 'role--master', officer: 'role--elder', member: '', ai_admin: '', guest: 'role--elite' };
   var CATEGORY = {
     '전체': null,
     '풍경': ['moon', 'firefly', 'reed'],
@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v166';
+      var APP_BUILD_VER = 'v167';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1325,7 +1325,7 @@
   function renderAdminPage() {
     var root = $('#admin-body');
     if (!root) { return; }
-    if (!(isLive() && (myRole() === 'admin' || myRole() === 'officer')) || !window.AdminPage) {
+    if (!(isLive() && (myRole() === 'admin' || myRole() === 'officer' || myRole() === 'ai_admin')) || !window.AdminPage) {
       root.innerHTML = '<p class="section__note">운영진만 볼 수 있는 화면이에요.</p>';
       return;
     }
@@ -1339,7 +1339,7 @@
       eventList: function (n) { return DB.adminEventLotteryList(n); },
       renameLog: function () { openRenameLog(); },
       newId: function () { return (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : null; }
-    });
+    }, { readOnly: myRole() === 'ai_admin' });
   }
 
   function switchTab(tab, silent) {
@@ -4475,7 +4475,7 @@
 
 
 
-    if (isLive() && (myRole() === 'admin' || myRole() === 'officer')) {
+    if (isLive() && (myRole() === 'admin' || myRole() === 'officer' || myRole() === 'ai_admin')) {
       html += '<div class="menu-card"><h3 class="menu-card__title">운영진</h3>' +
         '<button type="button" class="row row--action" id="staff-page-row"><span class="row__icon" aria-hidden="true">🛡️</span>' +
         '<span class="row__text"><span class="row__label">운영진 전용 관리</span>' +
