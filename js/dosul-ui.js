@@ -616,10 +616,6 @@
         esc(C.styleName(sk.st)) + ' · ' + num(sk.cd) + '초 · ' + num(sk.ct, 2) + '초</span>' +
         '</span>' +
         '</button>' +
-        '<span class="ds-slot__move">' +
-        '<button type="button" data-mv="up" data-slot="' + i + '" aria-label="' + (i + 1) + '번 칸 앞으로">▲</button>' +
-        '<button type="button" data-mv="down" data-slot="' + i + '" aria-label="' + (i + 1) + '번 칸 뒤로">▼</button>' +
-        '</span>' +
         '</div>';
     }).join('');
     el.slots.innerHTML = html;
