@@ -25,7 +25,7 @@
      · 아바타는 배경·소품에 가려지지 않게 오른쪽 구석에 세움 · 실제 문파원 로그인과 ?trial=1 체험 링크는 그대로
    v188 (2026-12-03) — 그 버니 산타 아바타를 바닥에서 오른쪽 소파 방석 위로 올림 (bottom 2.5% → 28%, width 22% → 20%, right 2% 그대로)
      · 발끝이 소파 방석 윗면에 닿고 등 뒤로 초록 눈꽃 쿠션·팔걸이 · 실제 문파원 로그인과 ?trial=1 체험 링크는 그대로 */
-var CACHE_NAME = 'yeonmot-munpa-v192';
+var CACHE_NAME = 'yeonmot-munpa-v193';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
