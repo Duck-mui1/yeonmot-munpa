@@ -151,7 +151,7 @@
         h += '<section class="adm__card"><h3>AI관리자</h3><p class="adm__note">읽기 전용 확인용 계정이에요. 문파원 수·랭킹·포인트에는 들어가지 않아요.</p>';
         if (!(st.ai || []).length) { h += '<p class="adm__note">없어요</p>'; }
         (st.ai || []).forEach(function (x) {
-          h += '<p class="adm__note"><b>' + esc(x.nickname) + '</b> <span class="adm__badge">AI관리자</span> · 마지막 접속 ' + (x.last_seen_at ? esc(new Date(x.last_seen_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })) : '기록 없음') + '</p>';
+          h += '<p class="adm__note"><b>' + esc(x.nickname) + '</b>' + (x.label ? ' (' + esc(x.label) + ')' : '') + ' <span class="adm__badge">AI관리자</span> · 마지막 접속 ' + (x.last_seen_at ? esc(new Date(x.last_seen_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })) : '기록 없음') + '</p>';
         });
         h += '</section>';
         aiHtml = h; h = hh;
