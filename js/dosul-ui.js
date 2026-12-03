@@ -457,7 +457,7 @@
       '  <div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>인기 프리셋</h3><button type="button" class="ds-link" data-act="clear">전부 비우기</button></div>',
       '  <p class="ds-sec__sub">실제 공략에서 쓰는 조합 — 누르면 8칸이 한 번에 채워집니다.</p>',
       '  <div class="ds-presets" id="ds-presets"></div>',
-      '</details>',
+      '</section>',
 
       '<section class="ds-sec ds-sec--rose ds-shared" id="ds-shared">',
       '  <div class="ds-sec__head"><span class="ds-sec__num">2</span><h3>문파 공유 조합</h3><span class="ds-hint" id="ds-shared-hint">눌러서 불러오기</span></div>',
@@ -483,7 +483,7 @@
       '  <summary><span class="ds-sec__num">5</span><span class="ds-tune__title">강화 · 돌파 (도술 9종)</span><em id="ds-enh-sum"></em></summary>',
       '  <p class="ds-sec__sub">강화는 <b>계열 단위</b>(Lv50 · 피해 +75%), 돌파는 <b>도술 하나씩</b>(10단계 · 단계마다 피해 +3% · 쿨 -1.5%). <b>특별</b> 도술 17개만 6돌파에서 <b>[돌파 효과]</b>가 열립니다.</p>',
       '  <div class="ds-enh-wrap" id="ds-enhance"></div>',
-      '</section>',
+      '</details>',
 
       '<details class="ds-sec ds-tune" id="ds-tune">',
       '  <summary><span class="ds-sec__num">6</span><span class="ds-tune__title">내 스펙 조정</span><em id="ds-tune-sum">쿨감 0% · 60초</em></summary>',
