@@ -179,6 +179,16 @@
         h += '</section>';
         aiHtml = h; h = hh;
       }
+      var ovHtml = '';
+      if (api.overlaps && !opts.readOnly) {
+        ovHtml = '<section class="adm__card"><h3>접속 겹침 참고</h3><p class="adm__note">같은 와이파이·같은 기기를 쓰는 가족·친구도 겹쳐 보일 수 있어요. 참고만 하고, 이것만으로 중복 가입이라고 단정하지 마세요. 접속 정보는 되돌릴 수 없는 값으로만 저장하고 화면에는 겹침 여부만 보여요.</p>';
+        if (st.ov === null || st.ov === undefined) { ovHtml += '<p class="adm__note">불러오는 중이에요…</p>'; }
+        else if (!st.ov.length) { ovHtml += '<p class="adm__note">겹치는 계정이 아직 없어요. (기록은 이 기능이 켜진 뒤 가입·로그인부터 쌓여요.)</p>'; }
+        else { st.ov.forEach(function (x, i) {
+          ovHtml += '<p class="adm__note"><b>접속 겹침 참고(그룹 #' + (i + 1) + ')</b> · ' + x.members.map(function (m) { return esc(m.nickname); }).join(', ') + '</p>';
+        }); }
+        ovHtml += '</section>';
+      }
       var g = st.grant;
       if (!opts.readOnly) {
       h += '<section class="adm__card"><h3><b>2</b> 개별 포인트 수동 지급</h3>' +
@@ -225,7 +235,7 @@
         h += '<section class="adm__card"><h3>읽기 전용</h3><p class="adm__note">AI관리자 계정은 화면을 보기만 할 수 있어요. 포인트 지급과 이름 변경은 막혀 있어요.</p></section>' + (api.eventList ? '<section class="adm__card"><h3>이벤트 복권 지급 내역</h3>' + evHistoryHtml(st.ev.list) + '</section>' : '') + '<section>';
       }
       if (api.renameLog && !opts.readOnly) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
-      h += '</section>' + aiHtml + '</div>';
+      h += '</section>' + ovHtml + aiHtml + '</div>';
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
@@ -274,6 +284,7 @@
       var from = new Date(Date.now() - 30 * 86400000);
       api.grants(10).then(function (x) { st.grants = x; });
       if (api.aiList) { api.aiList().then(function (x) { st.ai = x || []; draw(); }, function () {}); }
+      if (api.overlaps && !opts.readOnly) { api.overlaps().then(function (x) { st.ov = x || []; draw(); }, function () { st.ov = []; draw(); }); }
       if (api.eventList) { api.eventList(5).then(function (x) { st.ev.list = x || []; }, function () {}); }
       return api.overview(ymd(from), opts.today || ymd(new Date())).then(function (data) { st.data = data; st.busy = false; loadChecked(); draw(); })
         .catch(function () { st.msg = '불러오지 못했어요.'; st.busy = false; draw(); });
