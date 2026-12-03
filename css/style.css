@@ -6901,7 +6901,7 @@ body.is-locked-hof { overflow: hidden; }
 .ds-chips button { flex: none; min-height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(127, 209, 189, .35); background: rgba(4, 24, 28, .8); color: rgba(214, 240, 232, .92); font-size: 11.5px; font-weight: 700; }
 .ds-chips button:active { background: rgba(46, 139, 122, .4); }
 .ds-slot__move { gap: 3px; right: 4px; }
-.ds-slot__move button { width: 32px; height: 32px; font-size: 12px; border-radius: 8px; }
-.ds-slot { padding-right: 42px; }
-.ds-ord__move button { width: 34px; height: 34px; font-size: 12px; }
+.ds-slot__move button { width: 28px; height: 28px; font-size: 11px; border-radius: 7px; }
+.ds-slot__body { padding-right: 28px; }
+.ds-ord__move button { width: 30px; height: 28px; font-size: 11px; }
 .ds-enh-fold > .ds-enh-wrap { margin-top: 8px; }
