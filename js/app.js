@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v184';
+      var APP_BUILD_VER = 'v185';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -901,6 +901,7 @@
     if (session && session.nick) {
       S.mode = 'trial';
       S.user = { nick: session.nick, guest: !!session.guest, since: session.since, avatar: store.get('avatar', null) || null };
+      setTrialBrowse(true);   /* v185: 이 기기에 남은 체험 세션도 내정보 탭·도술 아래 섹션을 그대로 가립니다 */
       showMain(true);
       buildTrialState();
       afterEnter();
@@ -1171,10 +1172,16 @@
     S.mode = 'trial';
     S.user = { nick: '연못손님', guest: true, since: new Date().toISOString(), avatar: store.get('avatar', null) || null };
     if (persist) { store.set('session', S.user); }
+    setTrialBrowse(!!persist);   /* v185: 「체험 모드로 둘러보기」는 내정보 탭·도술 아래 섹션을 가림. ?trial=1 체험 링크(가림 범위가 더 넓음)는 그대로 둡니다 */
     showMain(true);
     buildTrialState();
     afterEnter();
     toast('체험 모드예요. 편하게 둘러보세요 🌿');
+  }
+
+  /** v185: 「체험 모드로 둘러보기」 전용 화면 표시 — body.is-trial 일 때만 내정보 탭·도술 아래 섹션을 CSS 로 가립니다. 실제 문파원 화면에는 붙지 않습니다. */
+  function setTrialBrowse(on) {
+    document.body.classList.toggle('is-trial', !!on);
   }
 
   /** ?trial=1 체험 링크 — 문파원 로그인 세션이 있으면 무시합니다(실제 계정 유지). */
@@ -1250,6 +1257,8 @@
     var wasLive = isLive();
     var finish = function () {
       if (wasLive) { DB.stopRealtime(); }
+      document.body.classList.remove('is-trial-link');
+      setTrialBrowse(false);
       S.mode = 'trial';
       S.user = null;
       S.me = null;
