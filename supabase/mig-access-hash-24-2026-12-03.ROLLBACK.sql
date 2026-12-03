@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION private.issue_session(p_member_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_token text;
   v_hash  text;
