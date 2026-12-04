@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마이홈 앉기/서기 — 로컬 목업 데모 (토르)</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  body { background: #0f1d26; color: #eef6f4; font-family: 'Noto Sans KR', sans-serif; margin: 0; }
+  #demo-wrap { max-width: 420px; margin: 0 auto; padding: 14px 14px 40px; }
+  #demo-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+    background: rgba(20,34,44,.95); border: 1px solid rgba(127,217,198,.5); border-radius: 999px;
+    padding: 8px 16px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  h1 { font-size: 15px; }
+  #demo-note { font-size: 12px; opacity: .7; line-height: 1.5; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<div id="demo-wrap">
+  <h1>🏠 마이홈 — 앉기 / 서기 (목업 데모)</h1>
+  <p id="demo-note">?who=av32 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
+  <div id="mh-body"></div>
+</div>
+<div id="demo-toast"></div>
+<script>
+/* ---- 목업 DB: 서버 없이 myhome.js를 그대로 돌려 보는 시연용 (12/3 앉기 포즈) ---- */
+(function () {
+  var A = '../assets/myhome/';
+  var catalog = [
+    { id: 'bg_xmas_2026',        name: '크리스마스 방',      category: 'room',      price: 9000, asset_path: A + 'rooms/bg_xmas_2026.png' },
+    { id: 'av_01_cute_1',        name: '귀염둥이 아바타',    category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_01_cute_1.png' },
+    { id: 'av_32',               name: '스노우버니 산타',    category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_32_snow_bunny.png' },
+    { id: 'costume_xmas_f',      name: '레드 크리스마스 한복 (여)', category: 'costume', price: 5000, asset_path: A + 'avatars/costume_xmas_f.png' },
+    { id: 'costume_xmas_m',      name: '딥그린 크리스마스 한복 (남)', category: 'costume', price: 5000, asset_path: A + 'avatars/costume_xmas_m.png' },
+    { id: 'furn_07_cozy_sofa',   name: '포근 소파',          category: 'furniture', price: 3200, asset_path: A + 'furniture/furn_07_cozy_sofa.png' },
+    { id: 'furn_12_cozy_rug',    name: '포근 러그',          category: 'furniture', price: 1500, asset_path: A + 'furniture/furn_12_cozy_rug.png' },
+    { id: 'furn_tree_mini',      name: '미니 트리',          category: 'tree',      price: 2000, asset_path: A + 'furniture/furn_tree_mini.png' }
+  ];
+  var who = (location.search.match(/who=(\w+)/) || [])[1] || 'av32';
+  var owned = [
+    { item_id: 'bg_xmas_2026', placed: false },
+    { item_id: 'av_01_cute_1', placed: false },
+    { item_id: 'av_32', placed: false },
+    { item_id: 'costume_xmas_f', placed: false },
+    { item_id: 'costume_xmas_m', placed: false },
+    { item_id: 'furn_07_cozy_sofa', placed: true, x: 780, y: 760, z: 10, scale: '보통' },
+    { item_id: 'furn_12_cozy_rug', placed: true, x: 480, y: 900, z: 5, scale: '큼' },
+    { item_id: 'furn_tree_mini', placed: true, x: 170, y: 640, z: 8, scale: '보통' }
+  ];
+  function equip(id, slot) { owned.forEach(function (r) { if (r.equipped_slot === slot) { r.equipped_slot = null; } if (r.item_id === id) { r.equipped_slot = slot; } }); }
+  if (who === 'av32') { equip('av_32', 'avatar'); }
+  else if (who === 'f') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_f', 'costume'); }
+  else if (who === 'm') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_m', 'costume'); }
+  else { equip('av_01_cute_1', 'avatar'); }
+  var room = { bg_item_id: 'bg_xmas_2026', is_public: true, tutorial_done: true };
+  if (/[?&]sit=1/.test(location.search)) { try { localStorage.setItem('ym.mhpose', 'sit'); } catch (e) { /* noop */ } }
+  if (who === 'plain') { try { localStorage.removeItem('ym.mhpose'); } catch (e) { /* noop */ } }
+  function row(id) { return owned.filter(function (r) { return r.item_id === id; })[0]; }
+  function ok(v) { return Promise.resolve(v || { ok: true }); }
+  window.YM_DB = {
+    myhome: {
+      shopItems: function () { return ok(catalog); },
+      viewRoom: function () {
+        return ok({
+          room: room,
+          items: owned.filter(function (r) { return r.placed || r.equipped_slot; }),
+          owned_items: owned,
+          isOwner: true
+        });
+      },
+      listComments: function () { return ok([{ nickname: '오둥이', body: '방 예쁘다!', created_at: '2026-12-03' }]); },
+      toggleLike: function () { return ok({ liked: true }); },
+      addComment: function () { return ok(); },
+      equip: function (id, slot) { equip(id, slot); return ok(); },
+      unequip: function (id) { row(id).equipped_slot = null; return ok(); },
+      setBackground: function (id) { room.bg_item_id = id || null; return ok(); },
+      placeItem: function (id, x, y, z, scale) { var r = row(id); r.placed = true; r.x = x; r.y = y; r.z = z; r.scale = scale; return ok(); },
+      moveItem: function (id, x, y) { var r = row(id); r.x = x; r.y = y; return ok(); },
+      setItemScale: function (id, s) { row(id).scale = s; return ok(); },
+      unplaceItem: function (id) { row(id).placed = false; return ok(); },
+      completeTutorial: function () { room.tutorial_done = true; return ok({ ok: true, tutorial_done: true }); }
+    }
+  };
+  function toast(m) {
+    var t = document.getElementById('demo-toast');
+    t.textContent = m; t.style.opacity = 1;
+    clearTimeout(t._tm); t._tm = setTimeout(function () { t.style.opacity = 0; }, 1600);
+  }
+  window.addEventListener('DOMContentLoaded', function () {
+    var s = document.createElement('script');
+    s.src = '../js/myhome.js';
+    s.onload = function () {
+      window.YM_MYHOME.mount({
+        body: document.getElementById('mh-body'),
+        api: window.YM_DB.myhome,
+        toast: toast,
+        myId: 'demo-me',
+        myNick: '혜민'
+      });
+      /* ?shot=1 앉기 버튼을 누른 화면 / shot=2 앉은 뒤 다시 서기 */
+      if (/[?&]shot=1/.test(location.search)) {
+        setTimeout(function () { var b = document.querySelector('#mh-pose'); if (b) { b.click(); } }, 500);
+      }
+      if (/[?&]shot=2/.test(location.search)) {
+        setTimeout(function () {
+          var b = document.querySelector('#mh-pose'); if (b) { b.click(); }
+          setTimeout(function () { var b2 = document.querySelector('#mh-pose'); if (b2) { b2.click(); } }, 400);
+        }, 500);
+      }
+    };
+    document.head.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>
