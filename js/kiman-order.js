@@ -318,7 +318,7 @@
 
   /* 전수 탐색 — 후보 풀에서 빈 칸을 채우는 모든 구성 × 각 구성의 모든 사용 순서.
      빗나감 0회(매번 걸림)부터 보고, 없으면 1회, 2회… 순으로 넓힙니다(최대 3회).
-     한 번에 hooks.budgetMs(기본 90초)만 돌리고, 끝나지 않으면 확인한 범위를 알려 주며 멈춥니다. 돌려받은 controller.resume() 으로 이어서 합니다.
+     한 번에 hooks.budgetMs(기본 30초)만 돌리고, 끝나지 않으면 확인한 범위를 알려 주며 멈춥니다. 돌려받은 controller.resume() 으로 이어서 합니다.
      hooks.progress · hooks.partial(찾은 목록) · hooks.cancelled() · hooks.workers(false 면 워커 안 씀) · hooks.nWorkers */
   var CHUNK = 120;
   function exactSearch(mustIds, stepOf, poolMode, hooks, done) {
@@ -442,7 +442,7 @@
     function pump() { if (useWorkers) { pumpThreads(); } else { pumpLocal(); } }
     function start(ms) {
       if (ended || running) { return; }
-      running = true; budget = ms || hooks.budgetMs || 90000; segStart = Date.now();
+      running = true; budget = ms || hooks.budgetMs || 30000; segStart = Date.now();
       pump();
     }
     start();
@@ -505,6 +505,7 @@
      화면
      --------------------------------------------------------- */
   var SHOW_N = 5;
+  var SEG_MS = 30000;   /* 한 번에 30초씩 계산하고 중간 결과를 보여 줌 */
   var NOTE = '앱 규칙 기준 계산이며 인게임 실측과 다를 수 있어요. 버프·회복 도술이 3회 세기에 포함되는지는 아직 확인하지 못했습니다(이 계산은 포함으로 봅니다).';
 
   var S = { partial: null, must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, poolMode: 'all', metric: 'ratio', show: SHOW_N, prog: null, cancel: false, runId: 0, ctl: null };
@@ -647,7 +648,7 @@
         part = '<p class="km-sub">지금까지 빗나감 ' + (S.prog ? S.prog.K : 0) + '회 이하로 ' + S.partial.length + '개 구성을 찾았어요(확인이 끝나기 전의 일부이고 더 늘 수 있어요).</p><div class="km-list">' +
           rowsP.map(function (x) { return resultCard(x, -1, S.must, S.prep); }).join('') + '</div>';
       }
-      box.innerHTML = '<p class="km-empty">확인하는 중… ' + (pg ? ('빗나감 ' + pg.K + '회 이하 기준 구성 ' + fmt(pg.done) + ' / ' + fmt(pg.total) + ' (' + pc + '%) · ' + Math.round(pg.ms / 1000) + '초') : '') + '</p>' +
+      box.innerHTML = '<p class="km-sum"><b>30초만 기다려 주세요.</b> 30초마다 확인한 범위와 지금까지 찾은 후보를 보여 드려요.</p><p class="km-empty">확인하는 중… ' + (pg ? ('빗나감 ' + pg.K + '회 이하 기준 구성 ' + fmt(pg.done) + ' / ' + fmt(pg.total) + ' (' + pc + '%) · ' + Math.round(pg.ms / 1000) + '초') : '') + '</p>' +
         '<button type="button" class="ds-btn" data-km-cancel>중단</button>' + part;
       return;
     }
@@ -656,10 +657,10 @@
     var scope = '후보 ' + POOL_NAME[S.poolMode] + '(' + r.prep.pool.length + '개)에서 빈 칸 ' + r.prep.need + '칸을 채우는 구성 ' + fmt(r.totalComps) + '개(도술로 세면 ' + fmt(r.totalDecks) + '덱, 같은 묶음끼리 바꾼 것은 한 구성으로 묶음)';
     var lastK = r.checkedK.length ? r.checkedK[r.checkedK.length - 1] : -1;
     var pct = r.totalComps ? Math.floor(r.processed / r.totalComps * 100) : 0;
-    var resume = r.canResume ? '<button type="button" class="ds-btn ds-btn--accent" data-km-resume>이어서 확인 (+90초)</button>' : '';
+    var resume = r.canResume ? '<button type="button" class="ds-btn ds-btn--accent" data-km-resume>이어서 확인 (+30초)</button>' : '';
     var partial = '';
     if (!r.complete) {
-      partial = '<p class="km-warn km-sum"><b>전수 확인이 끝나지 않았어요.</b> ' + (r.stopped === 'cancel' ? '중단했습니다. ' : secs(r.ms) + '초 동안 확인했습니다. ') +
+      partial = '<p class="km-warn km-sum"><b>전수 확인이 끝나지 않았어요.</b> ' + (r.stopped === 'cancel' ? '중단했습니다. ' : '지금까지 합쳐 ' + secs(r.ms) + '초 동안 확인했습니다(30초마다 끊어 보여 드려요). ') +
         (lastK >= 0 ? '빗나감 ' + lastK + '회 이하는 끝까지 확인했고, ' : '') + '빗나감 ' + r.K + '회 이하 기준으로 구성 ' + fmt(r.processed) + ' / ' + fmt(r.totalComps) + '개(' + pct + '%)까지 봤습니다. 나머지는 아직 보지 못해, 아래 결과보다 나은 덱이 남은 구성에 있을 수 있어요.</p>';
     }
     if (!r.list.length) {
@@ -720,7 +721,7 @@
     renderResult();
     var lastDraw = 0;
     var hooks = {
-      budgetMs: global.YM_KM_BUDGET || 90000,
+      budgetMs: global.YM_KM_BUDGET || SEG_MS,
       partial: function (list) { if (my === S.runId) { S.partial = list; } },
       progress: function (p) { if (my === S.runId) { S.prog = p; var nowT = Date.now(); if (nowT - lastDraw > 400) { lastDraw = nowT; renderResult(); } } },
       cancelled: function () { return S.cancel || my !== S.runId; }
@@ -743,7 +744,7 @@
     S.partial = S.result.list;
     S.result = null;
     renderResult();
-    S.ctl.resume(global.YM_KM_BUDGET || 90000);
+    S.ctl.resume(global.YM_KM_BUDGET || SEG_MS);
   }
 
   function addId(id) {
@@ -839,7 +840,7 @@
       '<button type="button" class="ds-btn ds-btn--accent km-run" data-km-run>순서 찾기</button>',
       '<div data-km-out></div>',
       '<p class="km-note">' + esc(NOTE) + '</p>',
-      '<p class="km-note">계산 기준: 돌파 단계에 따른 쿨 감소만 반영(강화는 피해에만 붙어 쿨에 영향이 없고, 캐릭터 스펙·장비 쿨감은 입력받지 않아요). 궁극기·이동 시간 제외, 시작 시 모든 도술 쿨 0, 쿨이 돈 도술 중 사용 순서가 앞선 것부터 시전, ' + DURATION + '초. 나머지 칸은 위에서 고른 후보 풀(궁극기 제외, 버프·이동 포함, 헌신·강인 도술은 제외하고 필수 칸에 직접 넣어야 함)에서 채우고 기만 도술은 3개 이상 넣습니다. 쿨·시전시간·기만 여부·단일/범위가 같은 도술은 바꿔 써도 결과가 같아 한 묶음으로 보고, 묶음별 개수의 모든 구성과 각 구성의 모든 사용 순서를 확인합니다. 빗나감 0회부터 보고 없으면 1회, 2회, 3회까지 넓히며, 빈 칸이 많아 90초 안에 끝나지 않으면 확인한 범위를 그대로 보여 주고 「이어서 확인」으로 계속할 수 있어요(끝까지 확인하지 않은 범위를 전수라고 표시하지 않습니다). 단일·범위는 도술의 최대 타격 대상 수(1명이면 단일, 2명 이상이면 범위)로 나눕니다.</p>'
+      '<p class="km-note">계산 기준: 돌파 단계에 따른 쿨 감소만 반영(강화는 피해에만 붙어 쿨에 영향이 없고, 캐릭터 스펙·장비 쿨감은 입력받지 않아요). 궁극기·이동 시간 제외, 시작 시 모든 도술 쿨 0, 쿨이 돈 도술 중 사용 순서가 앞선 것부터 시전, ' + DURATION + '초. 나머지 칸은 위에서 고른 후보 풀(궁극기 제외, 버프·이동 포함, 헌신·강인 도술은 제외하고 필수 칸에 직접 넣어야 함)에서 채우고 기만 도술은 3개 이상 넣습니다. 쿨·시전시간·기만 여부·단일/범위가 같은 도술은 바꿔 써도 결과가 같아 한 묶음으로 보고, 묶음별 개수의 모든 구성과 각 구성의 모든 사용 순서를 확인합니다. 빗나감 0회부터 보고 없으면 1회, 2회, 3회까지 넓히며, 빈 칸이 많아 30초 안에 끝나지 않으면 확인한 범위를 그대로 보여 주고 「이어서 확인」으로 계속할 수 있어요(끝까지 확인하지 않은 범위를 전수라고 표시하지 않습니다). 단일·범위는 도술의 최대 타격 대상 수(1명이면 단일, 2명 이상이면 범위)로 나눕니다.</p>'
     ].join('\n');
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
