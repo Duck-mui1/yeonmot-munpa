@@ -4618,3 +4618,165 @@ end $fn$;
 revoke all on function public.admin_reset_member_pin(text, uuid) from public;
 grant execute on function public.admin_reset_member_pin(text, uuid) to anon, authenticated;
 
+
+-- 임시 PIN 24시간 만료 (mig-30 · 2026-12-04): pin_reset_at 컬럼, login_member/change_pin/reset_member_pin 갱신.
+-- 임시 PIN 값과 해시는 저장소에 두지 않습니다(private.pin_reset_config 는 DB에서만 관리).
+alter table private.members add column if not exists pin_reset_at timestamptz;
+CREATE OR REPLACE FUNCTION public.login_member(p_nickname text, p_pin text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_nick    text := btrim(coalesce(p_nickname, ''));
+  v_member  private.members;
+  v_token   text;
+  v_fails   integer;
+  v_wait    integer;
+begin
+  if p_pin is null or p_pin !~ '^[0-9]{4}$' then
+    return jsonb_build_object(
+      'ok', false, 'code', 'invalid_credentials',
+      'message', '닉네임 또는 PIN이 맞지 않아요.');
+  end if;
+
+  select * into v_member
+    from private.members m
+   where m.nickname_key = lower(v_nick)
+   for update;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false, 'code', 'invalid_credentials',
+      'message', '닉네임 또는 PIN이 맞지 않아요.');
+  end if;
+
+  if v_member.locked_until is not null and v_member.locked_until > now() then
+    return jsonb_build_object(
+      'ok', false, 'code', 'locked',
+      'message', 'PIN을 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.',
+      'retry_after', ceil(extract(epoch from (v_member.locked_until - now())))::integer);
+  end if;
+
+  if not private.pin_matches(p_pin, v_member.pin_hash) then
+    v_fails := v_member.failed_login_count + 1;
+    v_wait  := case when v_fails >= 5 then least(300, 30 * (v_fails - 4)) else 0 end;
+
+    update private.members
+       set failed_login_count = v_fails,
+           locked_until = case
+             when v_wait > 0 then now() + (v_wait * interval '1 second')
+             else null
+           end
+     where id = v_member.id;
+
+    return jsonb_build_object(
+      'ok', false,
+      'code', case when v_wait > 0 then 'locked' else 'invalid_credentials' end,
+      'message', case when v_wait > 0
+                      then 'PIN을 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.'
+                      else '닉네임 또는 PIN이 맞지 않아요.' end,
+      'retry_after', v_wait);
+  end if;
+
+  if v_member.must_change_pin and v_member.pin_reset_at is not null
+     and v_member.pin_reset_at + interval '24 hours' <= now() then
+    return jsonb_build_object(
+      'ok', false, 'code', 'pin_expired',
+      'message', '임시 PIN 사용 시간이 지났어요. 운영진에게 PIN 초기화를 다시 요청해 주세요.');
+  end if;
+  -- PIN 이 맞은 뒤에야 상태를 알려 줍니다(닉네임 존재 여부 노출 최소화).
+  if v_member.status <> 'active' then
+    return jsonb_build_object(
+      'ok', false, 'code', 'blocked',
+      'message', '이 닉네임으로는 접속할 수 없어요. 운영진에게 문의해 주세요.');
+  end if;
+
+  update private.members
+     set failed_login_count = 0,
+         locked_until = null,
+         last_seen_at = now()
+   where id = v_member.id;
+
+  v_token := private.issue_session(v_member.id);
+
+  return jsonb_build_object(
+    'ok', true,
+    'token', v_token,
+    'member', jsonb_build_object(
+      'id', v_member.id,
+      'nickname', v_member.nickname,
+      'role', v_member.member_role,
+      'level', v_member.member_level,
+      'avatar', v_member.avatar
+    ),
+    'must_change_pin', v_member.must_change_pin
+  );
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.change_pin(p_token text, p_current_pin text, p_new_pin text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_actor   private.session_actor := private.current_member_core(p_token);
+  v_member  private.members;
+begin
+  select * into v_member from private.members m where m.id = v_actor.member_id;
+
+  if not private.pin_matches(p_current_pin, v_member.pin_hash) then
+    raise exception '지금 PIN이 맞지 않아요.' using errcode = '28P01';
+  end if;
+
+  if p_new_pin is not distinct from p_current_pin then
+    raise exception '새 PIN은 지금 PIN과 다르게 정해 주세요.' using errcode = '22023';
+  end if;
+  if v_member.must_change_pin and v_member.pin_reset_at is not null
+     and v_member.pin_reset_at + interval '24 hours' <= now() then
+    raise exception '임시 PIN 사용 시간이 지났어요. 운영진에게 PIN 초기화를 다시 요청해 주세요.' using errcode = '28P01';
+  end if;
+  update private.members
+     set pin_reset_at = null,
+         must_change_pin = false,
+         pin_hash = private.pin_hash(p_new_pin),
+         failed_login_count = 0,
+         locked_until = null
+   where id = v_actor.member_id;
+
+  update private.member_sessions
+     set revoked_at = now(), revoked_reason = 'pin_changed'
+   where member_id = v_actor.member_id
+     and revoked_at is null
+     and token_hash <> private.token_hash(p_token);
+
+  return jsonb_build_object('ok', true);
+end;
+$function$;
+CREATE OR REPLACE FUNCTION private.reset_member_pin(p_actor_id uuid, p_target_id uuid, p_via text DEFAULT 'app'::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_t private.members;
+  v_h text;
+begin
+  select * into v_t from private.members m where m.id = p_target_id for update;
+  if not found then raise exception '대상 문파원을 찾을 수 없어요.' using errcode = 'P0002'; end if;
+  if v_t.status <> 'active' then raise exception '활동 중인 문파원만 초기화할 수 있어요.' using errcode = '22023'; end if;
+  if v_t.member_role not in ('member','officer') then raise exception '이 계정은 초기화할 수 없어요.' using errcode = '42501'; end if;
+  select c.default_hash into v_h from private.pin_reset_config c where c.id = 1;
+  if v_h is null then raise exception '초기화 설정이 아직 없어요.' using errcode = '55000'; end if;
+  update private.members
+     set pin_hash = v_h, must_change_pin = true, pin_reset_at = now(), failed_login_count = 0, locked_until = null
+   where id = p_target_id;
+  update private.member_sessions
+     set revoked_at = now(), revoked_reason = 'pin_reset'
+   where member_id = p_target_id and revoked_at is null;
+  perform private.log_admin(p_actor_id, 'pin_reset', 'member', p_target_id::text,
+    jsonb_build_object('via', coalesce(p_via,'app'), 'at', now()));
+end $function$;
