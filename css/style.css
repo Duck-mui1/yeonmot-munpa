@@ -6040,7 +6040,7 @@ body.is-locked { overflow: hidden; }
 /* =========================================================
    계산 모드 전환 — 단일 보스 DPS / 자사계산기 (2026-11-27)
    ========================================================= */
-.ds-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 0 10px; }
+.ds-mode { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; margin: 0 0 10px; }
 .ds-mode__btn {
   display: flex;
   flex-direction: column;
@@ -7054,3 +7054,17 @@ body.is-trial #game-menu { display: none !important; }
 .km-tbl th { font-size: 9.5px; color: var(--muted); font-weight: 600; }
 .km-tbl tr.is-half td { background: rgba(240, 217, 165, .12); color: #fff6e2; }
 .km-tbl td.km-must { font-weight: 700; }
+
+/* v201 — 기만계산기는 도술 계산기 위쪽 세 번째 탭. 이 탭에서는 모드 막대와 기만 카드만 보입니다 */
+#dosul-body #km-sec { display: none; }
+#dosul-body.ds-page--kiman #km-sec { display: block; }
+#dosul-body.ds-page--kiman > :not(.ds-head):not(.ds-mode):not(#km-sec):not(.ds-credit) { display: none !important; }
+#dosul-body.ds-page--kiman .ds-head__sub, #dosul-body.ds-page--kiman .ds-lead { display: none; }
+.ds-mode__btn[data-calc-mode="kiman"].is-on {
+  border-color: rgba(240, 160, 190, .62);
+  background: linear-gradient(180deg, rgba(220, 110, 150, .24), rgba(130, 50, 90, .16));
+  box-shadow: 0 0 0 1px rgba(240, 160, 190, .16) inset;
+}
+.ds-mode__btn[data-calc-mode="kiman"].is-on b { color: #fff0f5; }
+.ds-mode__btn[data-calc-mode="kiman"].is-on em { color: rgba(250, 190, 210, .85); }
+.ds-mode__btn em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
