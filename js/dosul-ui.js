@@ -295,7 +295,7 @@
       base.allDosulDmgPct = clampPct(base.allDosulDmgPct);
       base.styleDmgPct = cleanStyleDmg(base.styleDmgPct);
       base.picker = { slot: -1, style: '', q: '' };
-      base.mode = base.mode === 'hunt' ? 'hunt' : 'raid';
+      base.mode = (base.mode === 'hunt' || base.mode === 'kiman') ? base.mode : 'raid';
       base.castOrder = C.syncCastOrder(base.slots, base.castOrder, { ultFirst: base.ultFirst !== false });
     } catch (e) { /* 깨진 저장값은 기본값으로 */ }
     /* 저장된 신식 토글 중 지금 활성 계열이 아닌 것은 그대로 두되 화면에는 활성만 보입니다 */
@@ -451,6 +451,7 @@
       '<div class="ds-mode" role="tablist" aria-label="계산 모드">',
       '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="raid"><b>단일 보스 DPS</b><em>레이드 · 보스 한 마리</em></button>',
       '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="hunt"><b>자사계산기</b><em>자동사냥 · 분당 마릿수</em></button>',
+      '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="kiman"><b>기만계산기</b><em>신식 3회째 순서</em></button>',
       '</div>',
 
       '<section class="ds-sec ds-sec--gold" id="ds-presets-sec">',
@@ -504,10 +505,10 @@
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
-      '<details class="ds-sec ds-tune ds-sec--rose km" id="km-sec">',
-      '  <summary><span class="ds-tune__title">🎭 기만 순서 찾기</span><em>신식 3회째 쿨 -50% 순서</em></summary>',
+      '<section class="ds-sec ds-sec--rose km" id="km-sec">',
+      '  <div class="ds-sec__head"><h3>🎭 기만계산기</h3><span class="ds-hint">신식 3회째 쿨 -50% 순서</span></div>',
       '  <div class="km-body" id="km-body"></div>',
-      '</details>',
+      '</section>',
 
       '<p class="ds-credit">' + esc((global.YM_DOSUL_ICONS && global.YM_DOSUL_ICONS.credit) ||
         '도술 아이콘의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.') + '</p>',
@@ -2908,7 +2909,7 @@
       /* ⑦/⑧ 모드 전환 — 단일 보스 DPS ↔ 자사계산기 */
       var md = t.closest('[data-calc-mode]');
       if (md) {
-        var mk = md.getAttribute('data-calc-mode') === 'hunt' ? 'hunt' : 'raid';
+        var mk0 = md.getAttribute('data-calc-mode'); var mk = (mk0 === 'hunt' || mk0 === 'kiman') ? mk0 : 'raid';
         if (S.mode !== mk) {
           S.mode = mk;
           applyMode();
@@ -3444,10 +3445,12 @@
     if (!el.body) { return; }
     var hunt = !!(S && S.mode === 'hunt');
     el.body.classList.toggle('ds-page--hunt', hunt);
-    el.body.classList.toggle('ds-page--raid', !hunt);
+    var kiman = !!(S && S.mode === 'kiman');
+    el.body.classList.toggle('ds-page--raid', !hunt && !kiman);
+    el.body.classList.toggle('ds-page--kiman', kiman);
     var btns = el.body.querySelectorAll('[data-calc-mode]');
     for (var i = 0; i < btns.length; i++) {
-      var on = btns[i].getAttribute('data-calc-mode') === (hunt ? 'hunt' : 'raid');
+      var on = btns[i].getAttribute('data-calc-mode') === (hunt ? 'hunt' : (kiman ? 'kiman' : 'raid'));
       btns[i].classList.toggle('is-on', on);
       btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
