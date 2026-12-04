@@ -6988,3 +6988,69 @@ body.is-trial #ds-slots-sec::after { content: "🔒 사용 순서 설정 · 강�
    누르면 js/app.js 의 trialMiniGameNotice() 가 로그인(가입) 안내를 띄웁니다.
    ?trial=1 체험 링크(body.is-trial-link)와 실제 문파원에게는 붙지 않습니다. */
 body.is-trial #game-menu { display: none !important; }
+
+/* =========================================================
+   🎭 기만 순서 찾기 (js/kiman-order.js)
+   ========================================================= */
+.km-body { padding: 0 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+.km-lead, .km-note, .km-sub, .km-sum, .km-empty { margin: 0; font-size: 10.5px; line-height: 1.65; color: var(--muted); }
+.km-lead b, .km-sum b { color: #f6fffb; }
+.km-note { font-size: 9.5px; }
+.km-subhead { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.km-subhead > b { font-size: 12px; color: #f6fffb; }
+.km-subhead > span { font-size: 9.5px; color: var(--muted); }
+.km-chips { display: flex; flex-direction: column; gap: 6px; }
+.km-chip {
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+  border-radius: 12px; border: 1px solid rgba(127, 209, 189, .25);
+  border-left: 3px solid var(--ds-style, rgba(127, 209, 189, .8));
+  background: rgba(3, 18, 21, .55);
+}
+.km-chip__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.km-chip__body b { font-size: 12px; color: #f6fffb; }
+.km-chip__body em { font-style: normal; font-size: 9.5px; color: var(--muted); }
+.km-ico { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 7px; }
+.km-sel {
+  flex: 0 0 auto; padding: 6px 6px; border-radius: 9px; font-size: 11px;
+  border: 1px solid rgba(127, 209, 189, .28); background: rgba(3, 18, 21, .85); color: #eaf6f1;
+}
+.km-x {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; font-size: 16px; line-height: 1;
+  border: 1px solid rgba(242, 162, 185, .4); background: rgba(242, 162, 185, .12); color: #ffd9e4;
+}
+.km-find { display: flex; flex-direction: column; gap: 6px; }
+.km-q {
+  width: 100%; padding: 8px 11px; border-radius: 10px; font-size: 12px;
+  border: 1px solid rgba(127, 209, 189, .22); background: rgba(3, 18, 21, .85); color: #eaf6f1;
+}
+.km-hits { display: flex; flex-direction: column; gap: 5px; }
+.km-hit {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; text-align: left;
+  border-radius: 10px; border: 1px solid rgba(127, 209, 189, .22);
+  border-left: 3px solid var(--ds-style, rgba(127, 209, 189, .8));
+  background: rgba(3, 18, 21, .55); color: #eaf6f1; font-size: 12px;
+}
+.km-hit span { font-weight: 700; }
+.km-hit em { margin-left: auto; font-style: normal; font-size: 9.5px; color: var(--muted); }
+.km-fill { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: #dff3ec; }
+.km-run { margin-top: 2px; }
+.km-list { display: flex; flex-direction: column; gap: 6px; }
+.km-res {
+  display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 8px 9px; text-align: left;
+  border-radius: 12px; border: 1px solid rgba(127, 209, 189, .25); background: rgba(3, 18, 21, .55); color: #eaf6f1;
+}
+.km-res.is-sel { border-color: rgba(240, 217, 165, .75); background: rgba(240, 217, 165, .1); }
+.km-res__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.km-res__top b { font-size: 11.5px; color: #fff6e2; }
+.km-res__top em { font-style: normal; font-size: 10px; color: var(--muted); }
+.km-ord { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 2px; font-size: 10.5px; line-height: 1.5; }
+.km-ord__i { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 8px; background: rgba(127, 209, 189, .1); color: #cfe9e0; }
+.km-ord__i i { font-style: normal; font-size: 9px; color: var(--muted); }
+.km-ord__i.is-must { background: rgba(240, 217, 165, .22); color: #fff6e2; font-weight: 700; }
+.km-gt { color: var(--muted); font-size: 10px; }
+.km-tbl { overflow-x: auto; border-radius: 10px; border: 1px solid rgba(127, 209, 189, .2); }
+.km-tbl table { width: 100%; border-collapse: collapse; font-size: 10.5px; color: #dff3ec; }
+.km-tbl th, .km-tbl td { padding: 5px 6px; text-align: left; white-space: nowrap; border-bottom: 1px solid rgba(127, 209, 189, .12); }
+.km-tbl th { font-size: 9.5px; color: var(--muted); font-weight: 600; }
+.km-tbl tr.is-half td { background: rgba(240, 217, 165, .12); color: #fff6e2; }
+.km-tbl td.km-must { font-weight: 700; }

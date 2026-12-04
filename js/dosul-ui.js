@@ -504,6 +504,11 @@
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
+      '<details class="ds-sec ds-tune ds-sec--rose km" id="km-sec">',
+      '  <summary><span class="ds-tune__title">🎭 기만 순서 찾기</span><em>신식 3회째 쿨 -50% 순서</em></summary>',
+      '  <div class="km-body" id="km-body"></div>',
+      '</details>',
+
       '<p class="ds-credit">' + esc((global.YM_DOSUL_ICONS && global.YM_DOSUL_ICONS.credit) ||
         '도술 아이콘의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.') + '</p>',
 
@@ -561,6 +566,7 @@
     el.pickerFilters = $('#ds-picker-filters');
     el.pickerQ = $('#ds-picker-q');
     el.pickerList = $('#ds-picker-list');
+    if (global.YM_KIMAN && global.YM_KIMAN.mount) { global.YM_KIMAN.mount($('#km-body')); }
   }
 
   /* ---------------------------------------------------------
