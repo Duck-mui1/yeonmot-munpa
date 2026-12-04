@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마이홈 앉기/서기 — 화면 폭 확인용 프레임</title>
+<style>
+  body { margin: 0; background: #12202a; color: #cfe6e0; font-family: 'Noto Sans KR', sans-serif; }
+  .row { display: flex; align-items: flex-start; gap: 16px; padding: 12px; }
+  .frame { background: #0f1d26; border: 1px solid rgba(127,217,198,.3); border-radius: 14px; overflow: hidden; }
+  .cap { font-size: 12px; opacity: .7; padding: 6px 2px 0; }
+  iframe { display: block; border: 0; }
+</style>
+</head>
+<body>
+<!-- ?w=390 처럼 폭을 넘기면 그 폭의 iframe 안에서 demo 페이지를 띄웁니다(미디어 쿼리 기준 폭 = iframe 폭).
+     ?who= f | m | plain | av32, ?sit=1 도 그대로 iframe 주소에 붙습니다. -->
+<div class="row" id="row"></div>
+<script>
+(function () {
+  var q = location.search;
+  var w = parseInt((q.match(/[?&]w=(\d+)/) || [])[1] || '390', 10);
+  var h = parseInt((q.match(/[?&]h=(\d+)/) || [])[1] || '1500', 10);
+  var pass = q.replace(/([?&])w=\d+/, '$1').replace(/([?&])h=\d+/, '$1');
+  var row = document.getElementById('row');
+  var wrap = document.createElement('div');
+  var cap = document.createElement('div');
+  cap.className = 'cap'; cap.textContent = w + 'px';
+  var box = document.createElement('div');
+  box.className = 'frame';
+  var f = document.createElement('iframe');
+  f.width = w; f.height = h;
+  f.src = 'myhome-sit-pose-demo.html' + (pass || '');
+  box.appendChild(f); wrap.appendChild(box); wrap.appendChild(cap);
+  row.appendChild(wrap);
+})();
+</script>
+</body>
+</html>

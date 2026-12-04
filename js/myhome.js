@@ -36,7 +36,8 @@
     drawerOpen: false,     // 내 보관함(꾸미기 서랍) 열림
     drawerCat: 'all',      // 서랍 칩: all | room | avatar | furniture | wings | acc
     drawerPage: 0,
-    drag: null             // 스테이지 드래그 중인 아이템 상태
+    drag: null,            // 스테이지 드래그 중인 아이템 상태
+    pose: readPose()       // 'sit' | 'stand' — 앉은 포즈가 있는 아바타에서만 쓰입니다
   };
 
   var CATEGORY_LABEL = {
@@ -62,6 +63,26 @@
     { key: 'acc', label: '잡화', cats: ['acc_head', 'acc_hand'] }
   ];
   var SCALE_CLASS = { '아주 작게': 'xs', '작게': 's', '보통': 'm', '크게': 'l' };
+
+  /* 앉은 포즈가 있는 아바타·코스튬 (12/3 시즌 한정 3종). 짝 이미지는 서 있는 그림과 같은 이름 뒤에
+     `_sit` 을 붙인 파일(av_32_snow_bunny.png → av_32_snow_bunny_sit.png)이라, 상품의 asset_path 에서
+     그대로 만들어 씁니다 — 폴더가 바뀌어도 같이 따라갑니다. 같은 900px 캔버스에 발밑 기준선을
+     맞춰 두어 포즈만 바꿔도 방 안 위치·크기가 그대로예요.
+     여기 없는 나머지 아바타는 앉기 버튼이 아예 뜨지 않고 서 있는 그림을 그대로 씁니다. */
+  var SITTING_AVATARS = { av_32: 1, costume_xmas_f: 1, costume_xmas_m: 1 };
+  function sitSrcOf(itemId) {
+    var it = itemId ? M.catalog[itemId] : null;
+    if (!SITTING_AVATARS[itemId] || !it || !it.asset_path) { return null; }
+    return './' + it.asset_path.replace(/\.png$/i, '_sit.png');
+  }
+  /* 포즈는 이 기기에만 저장합니다(서버 스키마 변경 없음). 새로고침해도 유지돼요. */
+  var POSE_KEY = 'ym.mhpose';
+  function readPose() {
+    try { return window.localStorage.getItem(POSE_KEY) === 'sit' ? 'sit' : 'stand'; } catch (e) { return 'stand'; }
+  }
+  function writePose(v) {
+    try { window.localStorage.setItem(POSE_KEY, v); } catch (e) { /* 사생활 보호 모드 */ }
+  }
 
   /* 첫 입장 튜토리얼 (myhome-07): 낡은 방 위의 쓰레기 5개를 모두 눌러 치우면 완료를 한 번 저장하고 꾸미기가 열려요.
      쓰레기는 화면에서만 그리는 장식이에요(서버에는 완료 여부 1칸만 저장). 위치는 방 크기 대비 %. */
@@ -263,15 +284,21 @@
     });
     // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
     var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
-    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + '">';
+    /* 앉은 포즈: 입고 있는 전신 그림(코스튬이 있으면 코스튬, 없으면 아바타)에만 적용하고,
+       남의 방(방문)에서는 방 주인 포즈를 모르니 항상 서 있는 그림으로 그립니다. */
+    var figSlot = worn.costume ? 'costume' : (worn.avatar ? 'avatar' : null);
+    var sitSrc = (!visiting() && figSlot && M.pose === 'sit') ? sitSrcOf(worn[figSlot]) : null;
+    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + (sitSrc ? ' is-sitting' : '') + '">';
     /* acc_back(날개)은 아바타보다 먼저 넣어 뒤에 깔리게 합니다 (12/2 날개 착용 슬롯) */
     ['acc_back', 'avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
-      var src = worn[slot] ? assetOf(worn[slot]) : null;
+      /* 앉은 그림은 전신을 대신하므로, 그 그림이 앉은 쪽이면 반대쪽 몸 그림(아바타↔코스튬)은 그리지 않습니다 */
+      if (sitSrc && figSlot !== slot && (slot === 'avatar' || slot === 'costume')) { return; }
+      var src = (sitSrc && slot === figSlot) ? sitSrc : (worn[slot] ? assetOf(worn[slot]) : null);
       if (!src) { return; }
       /* 착용한 머리 장식·잡화·날개도 아이템에 저장된 크기(아주 작게~크게)를 그대로 반영합니다 (12/2 혜민 님 요청).
          기준 위치·폭은 CSS(.mh-stage__worn--acc_*)가 잡고, 배율만 --sc-* 클래스가 곱합니다 */
       var wornSc = (slot === 'acc_head' || slot === 'acc_hand' || slot === 'acc_back') ? (' mh-stage__worn--sc-' + (SCALE_CLASS[wornScale[slot]] || 'm')) : '';
-      html += '<img class="mh-stage__worn mh-stage__worn--' + slot + wornSc + '" src="' + esc(src) + '" alt="">';
+      html += '<img class="mh-stage__worn mh-stage__worn--' + slot + wornSc + (sitSrc && slot === figSlot ? ' is-sit' : '') + '" src="' + esc(src) + '" alt="">';
     });
     html += '</div>';
     html += '</div>';
@@ -340,6 +367,9 @@
     var worn = {};
     var wornScale = {};
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
+    /* 앉기/서기 버튼을 띄울지: 지금 입고 있는 전신 그림(코스튬 우선)에 앉은 포즈가 있는지만 봅니다 */
+    var wornFig = worn.costume || worn.avatar || null;
+    var canSit = !!sitSrcOf(wornFig);
 
     var html = '';
     if (visiting()) {
@@ -360,6 +390,11 @@
       /* C안 그룹 정리 (12/2): 현황 줄(작은 표시) → 내 방 관리 → 놀러가기 → 내 보관함. 기능은 그대로, 위치만 정리 */
       '<div class="mh-room__meta mh-room__meta--status">' +
       '<button type="button" class="mh-status-like" id="mh-like" aria-pressed="false">🤍 좋아요</button>' +
+      ((M.room.isOwner && !tut && !visiting() && canSit)
+        ? '<button type="button" class="mh-status-pose' + (M.pose === 'sit' ? ' is-sit' : '') + '" id="mh-pose" aria-pressed="' +
+          (M.pose === 'sit' ? 'true' : 'false') + '" aria-label="' + (M.pose === 'sit' ? '일어나기' : '앉기') + '">' +
+          (M.pose === 'sit' ? '🧍 서기' : '🪑 앉기') + '</button>'
+        : '') +
       '<span class="mh-status-item" id="mh-visits">👣 방문 ' + fmtNum0(M.room.visits) + '</span>' +
       (M.room.isOwner && !tut && !visiting() ? '<span class="mh-status-item" id="mh-pubstate">' + ((data.room && data.room.is_public === false) ? '🔒 비공개' : '🌐 공개 중') + '</span>' : '') +
       '</div>';
@@ -408,6 +443,8 @@
     var vlistBtn = $('#mh-visit-list');
     if (vlistBtn) { vlistBtn.addEventListener('click', openVisitList); }
     $('#mh-like').addEventListener('click', onLike);
+    var poseBtn = $('#mh-pose');
+    if (poseBtn) { poseBtn.addEventListener('click', onPoseToggle); }
     $('#mh-comment-form').addEventListener('submit', onComment);
     $$('[data-dcat]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.drawerCat = b.getAttribute('data-dcat'); M.drawerPage = 0; M.drawerOpen = true; renderRoom(); });
@@ -834,6 +871,15 @@
       if (lk) { lk.textContent = on ? '❤️ 좋아요' : '🤍 좋아요'; lk.setAttribute('aria-pressed', on ? 'true' : 'false'); lk.classList.toggle('is-on', on); }
       M.toast(on ? '좋아요를 눌렀어요 ❤️' : '좋아요를 취소했어요');
     }).catch(actionErr);
+  }
+
+  /* 앉기 ↔ 서기 — 이 기기에만 저장하고 방 화면·홈 카드를 다시 그립니다 (서버 저장 없음) */
+  function onPoseToggle() {
+    M.pose = M.pose === 'sit' ? 'stand' : 'sit';
+    writePose(M.pose);
+    cardCache = null;   // 홈 탭 카드도 다음에 그릴 때 새 포즈로
+    M.toast(M.pose === 'sit' ? '방바닥에 앉았어요 🪑' : '다시 일어섰어요 🧍');
+    renderRoom();
   }
 
   function onComment(ev) {
