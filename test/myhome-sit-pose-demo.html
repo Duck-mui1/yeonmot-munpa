@@ -43,9 +43,10 @@
     { item_id: 'av_32', placed: false },
     { item_id: 'costume_xmas_f', placed: false },
     { item_id: 'costume_xmas_m', placed: false },
-    { item_id: 'furn_07_cozy_sofa', placed: true, x: 780, y: 760, z: 10, scale: '보통' },
-    { item_id: 'furn_12_cozy_rug', placed: true, x: 480, y: 900, z: 5, scale: '큼' },
-    { item_id: 'furn_tree_mini', placed: true, x: 170, y: 640, z: 8, scale: '보통' }
+    /* 아바타가 가려지지 않게 오른쪽 소파만 놓습니다 (5px 크기·바닥 위치 확인용) */
+    { item_id: 'furn_07_cozy_sofa', placed: true, x: 790, y: 770, z: 10, scale: '보통' },
+    { item_id: 'furn_12_cozy_rug', placed: false },
+    { item_id: 'furn_tree_mini', placed: false }
   ];
   function equip(id, slot) { owned.forEach(function (r) { if (r.equipped_slot === slot) { r.equipped_slot = null; } if (r.item_id === id) { r.equipped_slot = slot; } }); }
   if (who === 'av32') { equip('av_32', 'avatar'); }
@@ -54,6 +55,7 @@
   else { equip('av_01_cute_1', 'avatar'); }
   var room = { bg_item_id: 'bg_xmas_2026', is_public: true, tutorial_done: true };
   if (/[?&]sit=1/.test(location.search)) { try { localStorage.setItem('ym.mhpose', 'sit'); } catch (e) { /* noop */ } }
+  if (/[?&]sit=0/.test(location.search)) { try { localStorage.setItem('ym.mhpose', 'stand'); } catch (e) { /* noop */ } }
   if (who === 'plain') { try { localStorage.removeItem('ym.mhpose'); } catch (e) { /* noop */ } }
   function row(id) { return owned.filter(function (r) { return r.item_id === id; })[0]; }
   function ok(v) { return Promise.resolve(v || { ok: true }); }
