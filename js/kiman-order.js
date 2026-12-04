@@ -18,6 +18,7 @@
   var FILL_STYLES = ['trickery', 'cataclysm'];   /* 나머지 칸 후보: 기만 · 파멸 일반 도술 */
   var NEED_TRICK = 3;          /* 기만 신식이 열리려면 기만 도술 3개 */
   var MAX_STEP = 10;
+  var EXCLUDE_STYLES = ['sacrifice', 'will'];   /* 헌신·강인(회복·버프·방패) 도술은 후보에서 빼고 필수 칸에 직접 넣게 함 */
 
   function C() { return global.YM_DOSUL; }
 
@@ -168,114 +169,284 @@
     return found ? { miss: bestMiss, hit: bestHit, order: bestOrder, behaviors: found } : null;
   }
 
-  function fillPool(mustIds) {
+  /* 단일/범위 — 도술의 최대 타격 대상 수가 1이면 단일, 2 이상이면 범위(돌파와 상관없이 같은 쪽) */
+  function classOf(id) {
+    var n = 1;
+    try { n = Math.round(Number(C().huntTargets(id, 0)) || 1); } catch (e) { n = 1; }
+    return n <= 1 ? 's' : 'r';
+  }
+
+  /* 나머지 칸 후보 풀 — 헌신·강인 도술은 늘 제외(쓰려면 필수 칸에 직접 넣기). 'all' 모든 도술(궁극기 제외) · 'single' 모든 기만 + 모든 단일 · 'range' 모든 기만 + 모든 범위.
+     필수로 고른 도술은 단일/범위와 상관없이 그대로 쓰고, 풀에서는 빠집니다. */
+  function poolFor(mode, mustIds) {
     return C().allSkills().filter(function (s) {
-      return s.k !== 'ult' && FILL_STYLES.indexOf(s.st) >= 0 && mustIds.indexOf(s.id) < 0;
+      if (s.k === 'ult' || mustIds.indexOf(s.id) >= 0 || EXCLUDE_STYLES.indexOf(s.st) >= 0) { return false; }
+      if (mode === 'single') { return s.st === 'trickery' || classOf(s.id) === 's'; }
+      if (mode === 'range') { return s.st === 'trickery' || classOf(s.id) === 'r'; }
+      return true;
     }).map(function (s) { return s.id; });
   }
 
-  function combos(list, k) {
-    var out = [];
-    (function go(start, cur) {
-      if (cur.length === k) { out.push(cur.slice()); return; }
-      for (var i = start; i < list.length; i++) { cur.push(list[i]); go(i + 1, cur); cur.pop(); }
-    })(0, []);
-    return out;
-  }
-
-  /* 전수 탐색 준비 — 빈 칸을 채우는 모든 덱을 만듭니다(기만 도술 3개 이상인 덱만) */
-  function prepare(mustIds, stepOf, fillStep) {
+  /* 탐색 준비 — 후보 도술을 「돌파 후 쿨 · 시전시간 · 기만 여부 · 단일/범위」가 같은 것끼리 묶습니다.
+     시뮬레이션이 읽는 값은 쿨과 시전시간뿐이라 같은 묶음끼리는 바꿔 써도 결과가 같고,
+     덱은 「묶음별로 몇 개를 쓰는가」의 모든 경우로 셉니다(같은 결과를 도술 이름만 바꿔 되풀이하지 않음). */
+  function prepare(mustIds, stepOf, poolMode) {
     var SK = skillMap();
     var must = mustIds.slice();
     if (!must.length || must.length > 8) { return { ok: false, message: '반드시 넣을 도술을 1~8개 골라 주세요.' }; }
-    var pool = fillPool(must);
+    var pool = poolFor(poolMode || 'all', must);
     var need = 8 - must.length;
     var haveTrick = must.filter(function (id) { return SK[id] && SK[id].st === 'trickery'; }).length;
-    var cds = {};
-    must.forEach(function (id) { cds[id] = cdOf(SK[id], stepOf[id] || 0); });
-    pool.forEach(function (id) { cds[id] = cdOf(SK[id], stepOf[id] != null ? stepOf[id] : (fillStep || 0)); });
+    var needT = Math.max(0, NEED_TRICK - haveTrick);
+    var cds = {}, cts = {};
+    must.concat(pool).forEach(function (id) {
+      cds[id] = cdOf(SK[id], stepOf[id] || 0);
+      cts[id] = SK[id].ct > 0 ? SK[id].ct : 0.1;
+    });
     var tricksN = pool.filter(function (id) { return SK[id].st === 'trickery'; }).length;
-    if (Math.max(0, NEED_TRICK - haveTrick) > need) {
+    if (needT > need) {
       return { ok: false, message: '기만 신식은 기본 1~5칸에 기만 도술 3개가 있어야 열립니다. 고른 도술에 기만이 ' + haveTrick + '개뿐인데 빈 칸이 ' + need + '칸이라 3개를 채울 수 없어요.' };
     }
-    if (Math.max(0, NEED_TRICK - haveTrick) > tricksN) { return { ok: false, message: '채울 수 있는 기만 도술이 부족합니다.' }; }
-    var decks = combos(pool, need).filter(function (f) {
-      var t = haveTrick;
-      for (var i = 0; i < f.length; i++) { if (SK[f[i]].st === 'trickery') { t += 1; } }
-      return t >= NEED_TRICK;
+    if (needT > tricksN) { return { ok: false, message: '채울 수 있는 기만 도술이 부족합니다.' }; }
+    var byKey = {};
+    pool.forEach(function (id) {
+      var k = cds[id].toFixed(4) + '|' + cts[id] + '|' + (SK[id].st === 'trickery' ? 'T' : '-') + '|' + classOf(id);
+      (byKey[k] = byKey[k] || []).push(id);
     });
-    return { ok: true, must: must, pool: pool, need: need, cds: cds, decks: decks };
-  }
-
-  /* 한 덱 계산(같은 쿨·시전시간 구성이면 결과를 재사용) */
-  function solveDeck(prep, fill, maxMiss, cache) {
-    var SK = skillMap();
-    var ids = prep.must.concat(fill);
-    var len = ids.length;
-    var keys = ids.map(function (id, i) {
-      return prep.cds[id].toFixed(4) + '|' + (SK[id].ct > 0 ? SK[id].ct : 0.1) + '|' + (i < prep.must.length ? 'm' : 'f');
+    var keys = Object.keys(byKey).sort();
+    var types = keys.map(function (k) {
+      var ids = byKey[k].slice().sort(function (x, y) { return x - y; });
+      return { key: k, ids: ids, trick: SK[ids[0]].st === 'trickery', cls: classOf(ids[0]) };
     });
-    var canon = ids.map(function (x, i) { return i; }).sort(function (a, b) {
-      return keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : a - b;
-    });
-    var sig = canon.map(function (i) { return keys[i]; }).join(';');
-    var hit = cache[sig];
-    if (hit === undefined) {
-      var cds = ids.map(function (id) { return prep.cds[id]; });
-      var cts = ids.map(function (id) { return SK[id].ct > 0 ? SK[id].ct : 0.1; });
-      var mm = 0;
-      for (var i = 0; i < prep.must.length; i++) { mm |= 1 << i; }
-      var r = deckExact(ids, cds, cts, mm, maxMiss, DURATION);
-      if (r) {
-        var rank = {};
-        canon.forEach(function (idx, pos) { rank[idx] = pos; });
-        hit = { miss: r.miss, hits: r.hit, behaviors: r.behaviors, orderRank: r.order.map(function (idx) { return rank[idx]; }) };
-      } else { hit = null; }
-      cache[sig] = hit;
-    }
-    if (!hit) { return null; }
-    return { miss: hit.miss, hits: hit.hits, total: hit.hits + hit.miss, behaviors: hit.behaviors, fill: fill.slice(), order: hit.orderRank.map(function (pos) { return ids[canon[pos]]; }) };
-  }
-
-  /* 전수 탐색 실행 — 모든 덱 × 모든 사용 순서. 빗나감 0회(매번 걸림)부터 보고, 없으면 1회, 2회… 순으로 넓힙니다.
-     화면이 멈추지 않게 조금씩 나눠 돌리고, hooks.progress / hooks.cancelled 로 진행 표시·중단을 받습니다. */
-  function exactSearch(mustIds, stepOf, fillStep, hooks, done) {
-    var prep = prepare(mustIds, stepOf, fillStep);
-    if (!prep.ok) { done(prep); return; }
-    hooks = hooks || {};
-    var started = Date.now();
-    var maxK = hooks.maxMiss != null ? hooks.maxMiss : 3;
-    var softMs = hooks.softMs || 90000;
-    var K = 0, idx = 0, cache = {}, found = [];
-    var checked = [];            /* 끝까지 확인한 빗나감 한도 */
-    var stopped = '';
-    function finish() {
-      var list = found;
-      done({
-        ok: true, prep: prep, cds: prep.cds, deckCount: prep.decks.length,
-        list: list, miss: list.length ? list[0].miss : null,
-        checkedK: checked.slice(), stopped: stopped, ms: Date.now() - started
-      });
-    }
-    function tick() {
-      var t0 = Date.now();
-      while (idx < prep.decks.length && Date.now() - t0 < 25) {
-        var r = solveDeck(prep, prep.decks[idx], K, cache);
-        if (r) { found.push(r); }
-        idx += 1;
+    var typeOf = {};
+    types.forEach(function (t, i) { t.ids.forEach(function (id) { typeOf[id] = i; }); });
+    /* 구성 수·덱 수 — 묶음별 개수 DP (기만 3개 조건 반영) */
+    var T = types.length;
+    var comp = [];  /* comp[n][t] = {c: 구성 수, d: 도술 조합 수} */
+    var r, c0, t0;
+    var cur = [];
+    for (r = 0; r <= need; r++) { cur.push([]); for (t0 = 0; t0 <= needT; t0++) { cur[r].push({ c: 0, d: 0 }); } }
+    cur[0][0] = { c: 1, d: 1 };
+    function binom(n, k) { var v = 1; for (var q = 0; q < k; q++) { v = v * (n - q) / (q + 1); } return v; }
+    for (var ti = 0; ti < T; ti++) {
+      var nx = [];
+      for (r = 0; r <= need; r++) { nx.push([]); for (t0 = 0; t0 <= needT; t0++) { nx[r].push({ c: 0, d: 0 }); } }
+      var cap = types[ti].ids.length;
+      for (r = 0; r <= need; r++) {
+        for (t0 = 0; t0 <= needT; t0++) {
+          var cv = cur[r][t0];
+          if (!cv.c) { continue; }
+          for (c0 = 0; c0 <= cap && r + c0 <= need; c0++) {
+            var nt = Math.min(needT, t0 + (types[ti].trick ? c0 : 0));
+            nx[r + c0][nt].c += cv.c;
+            nx[r + c0][nt].d += cv.d * binom(cap, c0);
+          }
+        }
       }
-      if (hooks.progress) { hooks.progress({ K: K, done: idx, total: prep.decks.length, ms: Date.now() - started }); }
-      if (hooks.cancelled && hooks.cancelled()) { stopped = 'cancel'; found = []; finish(); return; }
-      if (idx < prep.decks.length && K >= 1 && Date.now() - started > softMs) { stopped = 'time'; found = []; finish(); return; }
-      if (idx < prep.decks.length) { setTimeout(tick, 0); return; }
+      cur = nx;
+    }
+    return {
+      ok: true, must: must, pool: pool, need: need, needT: needT, cds: cds, cts: cts,
+      types: types, typeOf: typeOf, mode: poolMode || 'all',
+      totalComps: cur[need][needT].c, totalDecks: cur[need][needT].d
+    };
+  }
+
+  /* 한 덱 계산 — 다른 값에 기대지 않는 순수 함수(웹 워커에도 그대로 넣습니다).
+     ids = 필수 + 채운 도술, cdMap/ctMap = 도술 id 별 돌파 후 쿨·시전시간. */
+  function solveCore(ids, mustLen, cdMap, ctMap, maxMiss) {
+    var cds = ids.map(function (id) { return cdMap[id]; });
+    var cts = ids.map(function (id) { return ctMap[id]; });
+    var mm = 0;
+    for (var i = 0; i < mustLen; i++) { mm |= 1 << i; }
+    var r = deckExact(ids, cds, cts, mm, maxMiss, DURATION);
+    if (!r) { return null; }
+    return { miss: r.miss, hits: r.hit, total: r.hit + r.miss, behaviors: r.behaviors, order: r.order.map(function (idx) { return ids[idx]; }) };
+  }
+
+  /* 구성 한 묶음(chunk) 계산 — 워커에도 그대로 넣는 순수 함수.
+     chunk 의 한 항목 = [[묶음 번호, 개수], …] */
+  function processChunk(task) {
+    var out = [];
+    for (var i = 0; i < task.chunk.length; i++) {
+      var fill = [], comp = task.chunk[i];
+      for (var j = 0; j < comp.length; j++) {
+        var tids = task.typeIds[comp[j][0]];
+        for (var q = 0; q < comp[j][1]; q++) { fill.push(tids[q]); }
+      }
+      var r = solveCore(task.must.concat(fill), task.must.length, task.cds, task.cts, task.K);
+      if (r) { r.fill = fill; r.comp = comp; out.push(r); }
+    }
+    return out;
+  }
+
+  /* 구성 나열 — 빈 칸 수만큼, 기만 도술이 필요한 수 이상이 되게 묶음별 개수를 정해 하나씩 내놓습니다(항상 같은 순서) */
+  function makeEnumerator(prep) {
+    var T = prep.types.length, need = prep.need, needT = prep.needT, i;
+    var capSuf = new Array(T + 1), trSuf = new Array(T + 1);
+    capSuf[T] = 0; trSuf[T] = 0;
+    for (i = T - 1; i >= 0; i--) {
+      capSuf[i] = capSuf[i + 1] + prep.types[i].ids.length;
+      trSuf[i] = trSuf[i + 1] + (prep.types[i].trick ? prep.types[i].ids.length : 0);
+    }
+    function* gen(ti, left, tleft, cur) {
+      if (left === 0) { if (tleft <= 0) { yield cur.slice(); } return; }
+      if (ti >= T || capSuf[ti] < left || trSuf[ti] < tleft) { return; }
+      var ty = prep.types[ti];
+      for (var c = Math.min(left, ty.ids.length); c >= 0; c--) {
+        if (c > 0) { cur.push([ti, c]); }
+        yield* gen(ti + 1, left - c, Math.max(0, tleft - (ty.trick ? c : 0)), cur);
+        if (c > 0) { cur.pop(); }
+      }
+    }
+    var it = gen(0, need, needT, []);
+    var done = false;
+    return {
+      next: function () { if (done) { return null; } var r = it.next(); if (r.done) { done = true; return null; } return r.value; }
+    };
+  }
+
+  /* 웹 워커 — 구성 묶음을 여러 코어에서 동시에 계산하고, 끝나는 대로 결과를 돌려줍니다 */
+  var WORKER_URL = null;
+  function workerUrl() {
+    if (WORKER_URL) { return WORKER_URL; }
+    var src = 'var DURATION = ' + DURATION + ';\n' + deckExact.toString() + '\n' + solveCore.toString() + '\n' + processChunk.toString() + '\n' +
+      'onmessage = function (e) { postMessage({ id: e.data.id, out: processChunk(e.data) }); };';
+    WORKER_URL = global.URL.createObjectURL(new global.Blob([src], { type: 'text/javascript' }));
+    return WORKER_URL;
+  }
+
+  /* 전수 탐색 — 후보 풀에서 빈 칸을 채우는 모든 구성 × 각 구성의 모든 사용 순서.
+     빗나감 0회(매번 걸림)부터 보고, 없으면 1회, 2회… 순으로 넓힙니다(최대 3회).
+     한 번에 hooks.budgetMs(기본 90초)만 돌리고, 끝나지 않으면 확인한 범위를 알려 주며 멈춥니다. 돌려받은 controller.resume() 으로 이어서 합니다.
+     hooks.progress · hooks.partial(찾은 목록) · hooks.cancelled() · hooks.workers(false 면 워커 안 씀) · hooks.nWorkers */
+  var CHUNK = 120;
+  function exactSearch(mustIds, stepOf, poolMode, hooks, done) {
+    var prep = prepare(mustIds, stepOf, poolMode);
+    if (!prep.ok) { done(prep); return null; }
+    hooks = hooks || {};
+    var maxK = hooks.maxMiss != null ? hooks.maxMiss : 3;
+    var K = 0, found = [], checked = [], en = makeEnumerator(prep), processed = 0;
+    var requeue = [], inflight = {}, seq = 0, usedMs = 0;
+    var workers = [], segStart = 0, budget = 90000, ended = false, running = false;
+    var useWorkers = !!(global.Worker && global.Blob && global.URL && global.URL.createObjectURL && hooks.workers !== false && prep.totalComps >= 300);
+    var nW = hooks.nWorkers || Math.max(1, Math.min(6, (global.navigator && global.navigator.hardwareConcurrency) || 2));
+    var typeIds = prep.types.map(function (t) { return t.ids; });
+    function killAll() { workers.forEach(function (w) { try { w.terminate(); } catch (e) { /* 이미 끝남 */ } }); workers = []; }
+    function nextChunk() {
+      if (requeue.length) { return requeue.shift(); }
+      var arr = [], c;
+      while (arr.length < CHUNK && (c = en.next()) !== null) { arr.push(c); }
+      return arr.length ? arr : null;
+    }
+    function result(extra) {
+      var r = {
+        ok: true, prep: prep, cds: prep.cds, list: found, miss: found.length ? found[0].miss : null,
+        checkedK: checked.slice(), K: K, processed: processed, totalComps: prep.totalComps, totalDecks: prep.totalDecks,
+        ms: usedMs, workers: useWorkers ? nW : 0, complete: false, canResume: false, stopped: ''
+      };
+      for (var k in extra) { r[k] = extra[k]; }
+      return r;
+    }
+    function bestOnly() {
+      var m = Infinity;
+      found.forEach(function (x) { if (x.miss < m) { m = x.miss; } });
+      found = found.filter(function (x) { return x.miss === m; });
+    }
+    function stopRun(extra) {
+      if (ended && !running) { return; }
+      running = false;
+      killAll();
+      usedMs += Date.now() - segStart;
+      Object.keys(inflight).forEach(function (id) { requeue.push(inflight[id]); });
+      inflight = {};
+      if (extra.complete) { ended = true; }
+      bestOnly();
+      done(result(extra));
+    }
+    function stageDone() {
       checked.push(K);
-      if (found.length) { finish(); return; }
-      if (K >= maxK) { finish(); return; }
-      if (Date.now() - started > softMs) { stopped = 'time'; finish(); return; }
-      K += 1; idx = 0; cache = {};
+      if (found.length || K >= maxK) { stopRun({ complete: true }); return; }
+      K += 1; found = []; en = makeEnumerator(prep); processed = 0; requeue = []; inflight = {};
+      pump();
+    }
+    function onChunk(id, chunk, out) {
+      if (!inflight[id]) { return; }
+      delete inflight[id];
+      processed += chunk.length;
+      if (out.length) { found = found.concat(out); }
+    }
+    function check() {
+      if (hooks.progress) { hooks.progress({ K: K, done: processed, total: prep.totalComps, ms: usedMs + Date.now() - segStart }); }
+      if (hooks.partial && found.length) { hooks.partial(found, K); }
+      if (hooks.cancelled && hooks.cancelled()) { stopRun({ canResume: false, stopped: 'cancel' }); return true; }
+      if (Date.now() - segStart > budget) { stopRun({ canResume: true, stopped: 'time' }); return true; }
+      return false;
+    }
+    function taskOf(id, chunk) {
+      return { id: id, K: K, must: prep.must, cds: prep.cds, cts: prep.cts, typeIds: typeIds, chunk: chunk };
+    }
+    function pumpThreads() {
+      var open = nW, i;
+      function feed(w) {
+        var chunk = nextChunk();
+        if (!chunk) { open -= 1; if (open === 0 && !Object.keys(inflight).length) { stageDone(); } return; }
+        var id = ++seq;
+        inflight[id] = chunk;
+        w.postMessage(taskOf(id, chunk));
+      }
+      var stageK = K;
+      for (i = 0; i < nW; i++) {
+        var w;
+        try { w = new global.Worker(workerUrl()); } catch (e) { w = null; }
+        if (!w) { useWorkers = false; killAll(); inflight = {}; en = makeEnumerator(prep); processed = 0; requeue = []; found = []; pumpLocal(); return; }
+        workers.push(w);
+        (function (wk) {
+          wk.onmessage = function (ev) {
+            if (ended || !running || stageK !== K) { return; }
+            var m = ev.data, chunk = inflight[m.id];
+            if (chunk) { onChunk(m.id, chunk, m.out); }
+            if (check()) { return; }
+            feed(wk);
+            if (open === 0 && !Object.keys(inflight).length && running && stageK === K) { /* 마지막 응답 뒤 */ stageDone(); }
+          };
+          wk.onerror = function () {
+            if (ended || !running || stageK !== K) { return; }
+            killAll(); useWorkers = false;
+            Object.keys(inflight).forEach(function (id) { requeue.push(inflight[id]); });
+            inflight = {};
+            pumpLocal();
+          };
+        })(w);
+      }
+      workers.slice().forEach(function (w) { feed(w); });
+    }
+    function pumpLocal() {
+      var stageK = K;
+      function tick() {
+        if (ended || !running || stageK !== K) { return; }
+        var t0 = Date.now();
+        while (Date.now() - t0 < 25) {
+          var chunk = nextChunk();
+          if (!chunk) { if (!Object.keys(inflight).length) { stageDone(); } return; }
+          var id = ++seq;
+          inflight[id] = chunk;
+          var sub = chunk;
+          onChunk(id, sub, processChunk(taskOf(id, sub)));
+        }
+        if (check()) { return; }
+        setTimeout(tick, 0);
+      }
       setTimeout(tick, 0);
     }
-    setTimeout(tick, 0);
+    function pump() { if (useWorkers) { pumpThreads(); } else { pumpLocal(); } }
+    function start(ms) {
+      if (ended || running) { return; }
+      running = true; budget = ms || hooks.budgetMs || 90000; segStart = Date.now();
+      pump();
+    }
+    start();
+    return { resume: function (ms) { start(ms); } };
   }
 
   /* 후보 정리 — 필터·정렬 후, 서로 구성이 다른 것(채운 도술이 겹치지 않는 것)부터 고릅니다 */
@@ -285,22 +456,15 @@
     try { n = Math.max(1, Math.round(Number(C().huntTargets(id, step)) || 1)); } catch (e) { n = 1; }
     return n;
   }
-  /* pref: 'none' | 'single' | 'range' (도술 성향), metric: 'ratio' | 'hits' (정렬 기준) */
-  function pickCandidates(res, pref, metric, fillStep, count) {
+  /* metric: 'ratio'(비율 우선) | 'hits'(걸린 횟수 우선). 단일/범위는 묶음에 이미 들어 있어 따로 정렬하지 않고 표시만 합니다. */
+  function pickCandidates(res, metric, count) {
+    var types = res.prep.types;
     var rows = res.list.map(function (r) {
-      var tg = r.fill.map(function (id) { return targetsOf(id, (fillStep && typeof fillStep === 'object') ? fillStep[id] : fillStep); });
-      var single = tg.filter(function (x) { return x === 1; }).length;
-      var sum = 0; tg.forEach(function (x) { sum += x; });
-      return { r: r, single: single, range: tg.length - single, sum: sum, ratio: r.total ? r.hits / r.total : 0 };
+      var single = 0, range = 0;
+      r.comp.forEach(function (cc) { if (types[cc[0]].cls === 's') { single += cc[1]; } else { range += cc[1]; } });
+      return { r: r, single: single, range: range, ratio: r.total ? r.hits / r.total : 0 };
     });
     rows.sort(function (x, y) {
-      if (pref === 'single') {
-        if (y.single !== x.single) { return y.single - x.single; }
-        if (x.sum !== y.sum) { return x.sum - y.sum; }
-      } else if (pref === 'range') {
-        if (y.range !== x.range) { return y.range - x.range; }
-        if (y.sum !== x.sum) { return y.sum - x.sum; }
-      }
       if (metric === 'hits') {
         if (y.r.hits !== x.r.hits) { return y.r.hits - x.r.hits; }
         if (Math.abs(y.ratio - x.ratio) > EPS) { return y.ratio - x.ratio; }
@@ -310,17 +474,17 @@
       }
       return y.r.behaviors - x.r.behaviors;
     });
-    /* 앞에서부터 고르되, 이미 고른 덱과 채운 도술이 1개 이하로만 다른 덱은 건너뜁니다(구성이 다른 것 위주) */
+    /* 앞에서부터 고르되, 이미 고른 덱과 구성이 1칸 이하로만 다른 덱은 건너뜁니다(구성이 다른 것 위주) */
     function overlap(a, b) {
       var n = 0;
-      for (var i = 0; i < a.length; i++) { if (b.indexOf(a[i]) >= 0) { n += 1; } }
+      a.forEach(function (x) { b.forEach(function (y) { if (x[0] === y[0]) { n += Math.min(x[1], y[1]); } }); });
       return n;
     }
-    var picked = [], skipped = [];
+    var picked = [], skipped = [], need = res.prep.need;
     for (var i = 0; i < rows.length && picked.length < count; i++) {
-      var f = rows[i].r.fill, similar = false;
+      var similar = false;
       for (var j = 0; j < picked.length; j++) {
-        if (f.length >= 2 && overlap(f, picked[j].r.fill) >= f.length - 1) { similar = true; break; }
+        if (need >= 2 && overlap(rows[i].r.comp, picked[j].r.comp) >= need - 1) { similar = true; break; }
       }
       if (similar) { skipped.push(rows[i]); } else { picked.push(rows[i]); }
       if (i > 6000) { break; }
@@ -340,9 +504,10 @@
   /* ---------------------------------------------------------
      화면
      --------------------------------------------------------- */
+  var SHOW_N = 5;
   var NOTE = '앱 규칙 기준 계산이며 인게임 실측과 다를 수 있어요. 버프·회복 도술이 3회 세기에 포함되는지는 아직 확인하지 못했습니다(이 계산은 포함으로 봅니다).';
 
-  var S = { must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, pref: 'none', metric: 'ratio', show: 8, prog: null, cancel: false, runId: 0 };
+  var S = { partial: null, must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, poolMode: 'all', metric: 'ratio', show: SHOW_N, prog: null, cancel: false, runId: 0, ctl: null };
   var root = null;
 
   function esc(s) {
@@ -410,21 +575,43 @@
     }).join('') + '</div>';
   }
 
-  function orderHtml(order, must) {
+  /* 한 칸에 들어갈 수 있는 도술(같은 묶음) 전체. 필수 도술은 그것 하나뿐 */
+  function altsOf(id, prep) {
+    var ti = prep && prep.typeOf ? prep.typeOf[id] : undefined;
+    return ti == null ? [id] : prep.types[ti].ids;
+  }
+  /* 카드용 한 줄: 도술 이름, 같은 묶음이 더 있으면 「+N」 */
+  function orderHtml(order, must, prep) {
     return '<span class="km-ord">' + order.map(function (id, i) {
       var isM = must.indexOf(id) >= 0;
-      return '<span class="km-ord__i' + (isM ? ' is-must' : '') + '"><i>' + (i + 1) + '</i>' + esc(nameOf(id)) + '</span>';
+      var alt = isM ? 1 : altsOf(id, prep).length;
+      return '<span class="km-ord__i' + (isM ? ' is-must' : '') + '"><i>' + (i + 1) + '</i>' + esc(nameOf(id)) + (alt > 1 ? '<u>+' + (alt - 1) + '</u>' : '') + '</span>';
     }).join('<b class="km-gt">›</b>') + '</span>';
   }
+  /* 고른 덱: 사용 순서대로 한 줄에 한 칸, 같은 묶음의 도술은 아이콘과 이름을 전부 표시 */
+  function slotsHtml(order, must, prep) {
+    var uses = {};
+    order.forEach(function (id) { var ti = prep.typeOf[id]; if (ti != null) { uses[ti] = (uses[ti] || 0) + 1; } });
+    return '<div class="km-slots">' + order.map(function (id, i) {
+      var isM = must.indexOf(id) >= 0;
+      var alts = isM ? [id] : altsOf(id, prep);
+      var ti = prep.typeOf[id];
+      var tag = isM ? '필수' : (alts.length > 1 ? '이 중 ' + (uses[ti] > 1 ? uses[ti] + '개' : '하나') : '');
+      return '<div class="km-slot' + (isM ? ' is-must' : '') + '"><i>' + (i + 1) + '</i>' +
+        '<span class="km-slot__ic">' + alts.map(function (a) { return ico(a, 24); }).join('') + '</span>' +
+        '<span class="km-slot__n">' + alts.map(function (a) { return esc(nameOf(a)); }).join(' · ') + '</span>' +
+        (tag ? '<em>' + tag + '</em>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
 
-  function resultCard(row, idx, must) {
+  function resultCard(row, idx, must, prep) {
     var r = row.r;
     var pct = r.total ? Math.round(r.hits / r.total * 1000) / 10 : 0;
     return '<button type="button" class="km-res' + (idx === S.sel ? ' is-sel' : '') + '" data-km-pick="' + idx + '">' +
       '<span class="km-res__top"><b>' + (r.miss === 0 ? '매번 걸림' : '빗나감 ' + r.miss + '회') + '</b>' +
       '<em>3회째 ' + r.total + '번 중 ' + r.hits + '번 (' + pct + '%) · ' + DURATION + '초</em></span>' +
       '<span class="km-res__sub">채운 도술 단일 ' + row.single + ' · 범위 ' + row.range + '</span>' +
-      orderHtml(r.order, must) + '</button>';
+      orderHtml(r.order, must, prep) + '</button>';
   }
 
   function tableHtml(r) {
@@ -443,6 +630,10 @@
       '<p class="km-sub">궁극기는 제외한 시전 번호입니다. 3 · 6 · 9번째마다 그 도술의 이번 쿨이 절반입니다. 앞 ' + t.rows.length + '번만 표시했어요(계산 ' + DURATION + '초 · 시전 ' + t.total + '번).</p>';
   }
 
+  var POOL_NAME = { all: '모든 도술(궁극기·헌신·강인 제외)', single: '기만 도술 전부 + 단일 도술 전부', range: '기만 도술 전부 + 범위 도술 전부' };
+  function fmt(n) { return Number(n).toLocaleString('ko-KR'); }
+  function secs(ms) { return Math.round(ms / 100) / 10; }
+
   function renderResult() {
     var box = root && root.querySelector('[data-km-out]');
     if (!box) { return; }
@@ -450,49 +641,66 @@
     if (S.busy) {
       var pg = S.prog;
       var pc = pg && pg.total ? Math.floor(pg.done / pg.total * 100) : 0;
-      box.innerHTML = '<p class="km-empty">모든 조합을 확인하는 중… ' + (pg ? ('빗나감 ' + pg.K + '회 이하 기준 ' + pc + '% · ' + Math.round(pg.ms / 1000) + '초') : '') + '</p>' +
-        '<button type="button" class="ds-btn" data-km-cancel>중단</button>';
+      var part = '';
+      if (S.partial && S.partial.length && S.prep) {
+        var rowsP = pickCandidates({ list: S.partial, prep: S.prep }, S.metric, 3);
+        part = '<p class="km-sub">지금까지 빗나감 ' + (S.prog ? S.prog.K : 0) + '회 이하로 ' + S.partial.length + '개 구성을 찾았어요(확인이 끝나기 전의 일부이고 더 늘 수 있어요).</p><div class="km-list">' +
+          rowsP.map(function (x) { return resultCard(x, -1, S.must, S.prep); }).join('') + '</div>';
+      }
+      box.innerHTML = '<p class="km-empty">확인하는 중… ' + (pg ? ('빗나감 ' + pg.K + '회 이하 기준 구성 ' + fmt(pg.done) + ' / ' + fmt(pg.total) + ' (' + pc + '%) · ' + Math.round(pg.ms / 1000) + '초') : '') + '</p>' +
+        '<button type="button" class="ds-btn" data-km-cancel>중단</button>' + part;
       return;
     }
     if (!r) { box.innerHTML = ''; return; }
     if (!r.ok) { box.innerHTML = '<p class="km-empty">' + esc(r.message) + '</p>'; return; }
-    var scope = '기만·파멸 일반 도술에서 빈 칸 ' + r.prep.need + '개를 채우는 덱 ' + r.deckCount + '개(기만 도술 3개 이상)와 각 덱의 모든 사용 순서(' + DURATION + '초 기준)';
+    var scope = '후보 ' + POOL_NAME[S.poolMode] + '(' + r.prep.pool.length + '개)에서 빈 칸 ' + r.prep.need + '칸을 채우는 구성 ' + fmt(r.totalComps) + '개(도술로 세면 ' + fmt(r.totalDecks) + '덱, 같은 묶음끼리 바꾼 것은 한 구성으로 묶음)';
+    var lastK = r.checkedK.length ? r.checkedK[r.checkedK.length - 1] : -1;
+    var pct = r.totalComps ? Math.floor(r.processed / r.totalComps * 100) : 0;
+    var resume = r.canResume ? '<button type="button" class="ds-btn ds-btn--accent" data-km-resume>이어서 확인 (+90초)</button>' : '';
+    var partial = '';
+    if (!r.complete) {
+      partial = '<p class="km-warn km-sum"><b>전수 확인이 끝나지 않았어요.</b> ' + (r.stopped === 'cancel' ? '중단했습니다. ' : secs(r.ms) + '초 동안 확인했습니다. ') +
+        (lastK >= 0 ? '빗나감 ' + lastK + '회 이하는 끝까지 확인했고, ' : '') + '빗나감 ' + r.K + '회 이하 기준으로 구성 ' + fmt(r.processed) + ' / ' + fmt(r.totalComps) + '개(' + pct + '%)까지 봤습니다. 나머지는 아직 보지 못해, 아래 결과보다 나은 덱이 남은 구성에 있을 수 있어요.</p>';
+    }
     if (!r.list.length) {
-      var lastK = r.checkedK.length ? r.checkedK[r.checkedK.length - 1] : -1;
-      var msg = lastK >= 0
-        ? '<p class="km-sum"><b>3회째가 고른 도술을 벗어나는 횟수가 ' + lastK + '회 이하인 순서는 없어요.</b> ' + esc(scope) + ' 를 빠짐없이 확인한 결과입니다.</p>'
-        : '<p class="km-empty">중단해서 끝까지 확인한 범위가 없어요.</p>';
-      if (r.stopped === 'cancel') { msg += '<p class="km-note">중단해서 더 넓힌 확인은 하지 않았어요(전수 아님).</p>'; }
-      if (r.stopped === 'time') { msg += '<p class="km-note">시간이 길어져 빗나감 ' + (lastK + 1) + '회 이하 확인은 하지 않았어요(그 범위는 전수 아님).</p>'; }
-      if (lastK >= 3) { msg += '<p class="km-note">빗나감 3회 이하까지만 확인합니다. 도술을 더 넣거나 바꿔 보세요.</p>'; }
-      box.innerHTML = msg;
+      var msg = r.complete
+        ? '<p class="km-sum"><b>3회째가 고른 도술을 벗어나는 횟수가 ' + lastK + '회 이하인 순서는 없어요.</b> ' + esc(scope) + ' 와 각 구성의 모든 사용 순서를 빠짐없이 확인한 결과입니다.' + (lastK >= 3 ? ' (빗나감 3회 이하까지만 확인합니다.)' : '') + '</p>'
+        : '<p class="km-empty">아직 찾은 덱이 없어요.</p>';
+      box.innerHTML = partial + msg + resume;
       return;
     }
-    var rows = pickCandidates(r, S.pref, S.metric, S.steps, S.show);
+    var rows = pickCandidates(r, S.metric, S.show);
     if (S.sel >= rows.length) { S.sel = 0; }
-    var head = '<p class="km-sum"><b>' + (r.miss === 0 ? '3회째가 매번 고른 도술에 걸리는 덱이 ' : '빗나감 ' + r.miss + '회가 가장 적은 덱이 ') + r.list.length + '개 있어요.</b> ' +
-      esc(scope) + ' 를 빠짐없이 확인했습니다' + (r.stopped ? ' (중단됨: 이 범위는 확인 끝, 더 넓힌 범위는 아님)' : '') + '.' +
-      (r.miss > 0 ? ' 빗나감 ' + r.miss + '회 이하만 모았습니다.' : ' 빗나감 0회인 것만 모았고, 걸린 횟수는 덱마다 달라요.') + '</p>' +
-      '<p class="km-sub">아래는 정렬 기준대로 앞에서부터 보여 드립니다(채운 도술이 1개 이하로만 다른 덱은 뒤로 미룸). 계산 ' + Math.round(r.ms / 100) / 10 + '초.</p>';
-    var cards = rows.map(function (x, i) { return resultCard(x, i, S.must); }).join('');
-    var more = r.list.length > rows.length ? '<button type="button" class="ds-btn" data-km-more>더 보기 (' + rows.length + ' / ' + r.list.length + ')</button>' : '';
+    var head = '<p class="km-sum"><b>' + (r.miss === 0 ? '3회째가 매번 고른 도술에 걸리는 구성이 ' : '빗나감 ' + r.miss + '회가 가장 적은 구성이 ') + fmt(r.list.length) + '개 있어요.</b> ' +
+      (r.complete ? esc(scope) + ' 와 각 구성의 모든 사용 순서를 빠짐없이 확인했습니다(전수).' + (r.miss > 0 ? ' 빗나감 ' + r.miss + '회 이하만 모았습니다.' : ' 빗나감 0회인 것만 모았고, 걸린 횟수는 덱마다 달라요.') : '확인한 범위 안에서만 모은 결과입니다.') + '</p>' +
+      '<p class="km-sub">정렬 기준대로 앞에서부터 ' + rows.length + '개를 보여 드립니다(구성이 1칸 이하로만 다른 것은 뒤로 미룸). 이름 옆 「+N」은 쿨·시전시간·기만 여부·단일/범위가 같아 바꿔 써도 결과가 같은 도술 수예요. 계산 ' + secs(r.ms) + '초' + (r.workers ? ' · 동시 ' + r.workers + '개' : '') + '.</p>';
+    var cards = rows.map(function (x, i) { return resultCard(x, i, S.must, r.prep); }).join('');
+    var more = r.list.length > rows.length ? '<button type="button" class="ds-btn" data-km-more>더 보기 (' + rows.length + ' / ' + fmt(r.list.length) + ')</button>' : '';
     var cur = rows[S.sel] ? rows[S.sel].r : null;
-    box.innerHTML = head + '<div class="km-list">' + cards + '</div>' + more +
-      (cur ? '<div class="km-subhead"><b>고른 덱의 시전표</b><span>' + orderHtml(cur.order, S.must) + '</span></div>' + tableHtml(cur) : '');
+    box.innerHTML = partial + resume + head + '<div class="km-list">' + cards + '</div>' + more +
+      (cur ? '<div class="km-subhead"><b>고른 덱의 사용 순서</b><span>같은 묶음은 이 중 아무거나</span></div>' + slotsHtml(cur.order, S.must, r.prep) + tableHtml(cur) : '');
   }
 
   function renderPool() {
     var SK = skillMap();
-    var list = fillPool(S.must).map(function (id) { return SK[id]; }).filter(Boolean);
-    var order = { trickery: 0, cataclysm: 1 };
-    list.sort(function (a, b) { return (order[a.st] - order[b.st]) || (a.cd - b.cd); });
-    return list.map(function (s) {
+    var list = poolFor(S.poolMode, S.must).map(function (id) { return SK[id]; }).filter(Boolean);
+    list.sort(function (a, b) { return (a.st < b.st ? -1 : a.st > b.st ? 1 : 0) || (a.cd - b.cd); });
+    var out = '', lastSt = null;
+    list.forEach(function (s) {
+      if (s.st !== lastSt) {
+        lastSt = s.st;
+        var n = list.filter(function (x) { return x.st === s.st; }).length;
+        out += '<div class="km-ph">' + esc(C().styleName(s.st)) + ' <em>' + n + '개</em></div>';
+      }
       var step = S.steps[s.id] || 0;
       var tg = targetsOf(s.id, step);
-      return '<div class="km-prow" style="--ds-style:' + C().styleColor(s.st) + '">' +
-        '<span class="km-prow__n"><b>' + esc(s.n) + '</b><em>' + esc(C().styleName(s.st)) + ' · ' + (tg === 1 ? '단일' : '범위 ' + tg + '명') + ' · 쿨 ' + num(s.cd) + '초 → ' + num(cdOf(s, step), 2) + '초</em></span>' +
+      out += '<div class="km-prow" style="--ds-style:' + C().styleColor(s.st) + '">' +
+        '<span class="km-prow__n"><b>' + esc(s.n) + '</b><em>' + (classOf(s.id) === 's' ? '단일' : '범위 ' + tg + '명') + ' · 쿨 ' + num(s.cd) + '초 → ' + num(cdOf(s, step), 2) + '초</em></span>' +
         stepSelect('data-km-step="' + s.id + '"', step) + '</div>';
-    }).join('');
+    });
+    var sum = root && root.querySelector('[data-km-poolsum]');
+    if (sum) { sum.textContent = '나머지 칸 후보 ' + list.length + '개 · 도술마다 돌파 입력 (눌러서 펼치기)'; }
+    return out;
   }
 
   function renderAll() {
@@ -508,21 +716,34 @@
     S.runId += 1;
     var my = S.runId;
     S.busy = true; S.cancel = false;
-    S.result = null; S.sel = 0; S.show = 8; S.prog = null;
+    S.result = null; S.sel = 0; S.show = SHOW_N; S.prog = null; S.partial = null; S.ctl = null; S.prep = null;
     renderResult();
+    var lastDraw = 0;
     var hooks = {
-      progress: function (p) { if (my === S.runId) { S.prog = p; renderResult(); } },
+      budgetMs: global.YM_KM_BUDGET || 90000,
+      partial: function (list) { if (my === S.runId) { S.partial = list; } },
+      progress: function (p) { if (my === S.runId) { S.prog = p; var nowT = Date.now(); if (nowT - lastDraw > 400) { lastDraw = nowT; renderResult(); } } },
       cancelled: function () { return S.cancel || my !== S.runId; }
     };
     try {
-      exactSearch(S.must, S.steps, 0, hooks, function (res) {
+      S.prep = prepare(S.must, S.steps, S.poolMode);
+      S.ctl = exactSearch(S.must, S.steps, S.poolMode, hooks, function (res) {
         if (my !== S.runId) { return; }
-        S.result = res; S.busy = false; renderResult();
+        S.result = res; S.busy = false; S.sel = 0; renderResult();
       });
     } catch (e) {
       S.result = { ok: false, message: '계산하지 못했어요.' };
       S.busy = false; renderResult();
     }
+  }
+  function resume() {
+    if (!S.ctl || !S.result || !S.result.canResume) { return; }
+    S.busy = true; S.cancel = false;
+    S.prep = S.result.prep;
+    S.partial = S.result.list;
+    S.result = null;
+    renderResult();
+    S.ctl.resume(global.YM_KM_BUDGET || 90000);
   }
 
   function addId(id) {
@@ -537,7 +758,7 @@
   }
 
   function onClick(ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-km-add],[data-km-del],[data-km-pick],[data-km-run],[data-km-demo],[data-km-clear],[data-km-cancel],[data-km-more]') : null;
+    var t = ev.target.closest ? ev.target.closest('[data-km-add],[data-km-del],[data-km-pick],[data-km-run],[data-km-demo],[data-km-clear],[data-km-cancel],[data-km-more],[data-km-resume]') : null;
     if (!t || !root.contains(t)) { return; }
     if (t.hasAttribute('data-km-add')) { addId(t.getAttribute('data-km-add')); return; }
     if (t.hasAttribute('data-km-del')) {
@@ -548,7 +769,7 @@
       return;
     }
     if (t.hasAttribute('data-km-pick')) {
-      S.sel = Number(t.getAttribute('data-km-pick')) || 0;
+      S.sel = Math.max(0, Number(t.getAttribute('data-km-pick')) || 0);
       renderResult();
       return;
     }
@@ -562,7 +783,8 @@
     }
     if (t.hasAttribute('data-km-clear')) { S.must = []; S.result = null; renderAll(); return; }
     if (t.hasAttribute('data-km-cancel')) { S.cancel = true; return; }
-    if (t.hasAttribute('data-km-more')) { S.show += 8; renderResult(); return; }
+    if (t.hasAttribute('data-km-resume')) { resume(); return; }
+    if (t.hasAttribute('data-km-more')) { S.show += SHOW_N; renderResult(); return; }
     if (t.hasAttribute('data-km-run')) { compute(); }
   }
 
@@ -576,11 +798,11 @@
       renderAll();
       return;
     }
-    if (t.hasAttribute('data-km-pref')) { S.pref = t.value; S.sel = 0; S.show = 8; renderResult(); return; }
-    if (t.hasAttribute('data-km-metric')) { S.metric = t.value; S.sel = 0; S.show = 8; renderResult(); return; }
+    if (t.hasAttribute('data-km-poolmode')) { S.poolMode = t.value; S.result = null; S.runId += 1; S.busy = false; renderAll(); return; }
+    if (t.hasAttribute('data-km-metric')) { S.metric = t.value; S.sel = 0; S.show = SHOW_N; renderResult(); return; }
     if (t.hasAttribute('data-km-fill')) {
       S.fillStep = Math.max(0, Math.min(MAX_STEP, Number(t.value) || 0));
-      fillPool(S.must).forEach(function (id) { S.steps[id] = S.fillStep; });
+      poolFor(S.poolMode, S.must).forEach(function (id) { S.steps[id] = S.fillStep; });
       S.result = null;
       renderAll();
     }
@@ -600,23 +822,24 @@
     root.innerHTML = [
       '<p class="km-lead">기만 신식은 <b>궁극기를 뺀 시전 3회마다</b>, 그 3회째로 쓴 도술 자신의 이번 쿨을 <b>50%</b>로 줄입니다.',
       '반드시 넣을 도술을 고르면, 그 3회째가 <b>고른 도술들 중 하나</b>에 걸리는 장착·사용 순서를 찾아요.</p>',
+      '<div class="km-subhead"><b>나머지 칸 후보</b><span>헌신·강인 도술은 후보에서 빠져요. 쓰려면 아래 필수 도술에 직접 넣어 주세요(필수는 제한 없음)</span></div>',
+      '<label class="km-fill"><span>후보 도술</span><select class="km-sel" data-km-poolmode><option value="all">모든 도술 (헌신·강인 제외)</option><option value="single">단일 (기만 + 단일 전부)</option><option value="range">범위 (기만 + 범위 전부)</option></select></label>',
       '<div class="km-subhead"><b>반드시 넣을 도술</b><span>최대 8개 · 돌파만 쿨에 반영</span></div>',
       '<div data-km-picked></div>',
       '<div class="km-find"><input type="search" class="km-q" data-km-q placeholder="도술 이름 검색" autocomplete="off">',
       '<button type="button" class="ds-btn" data-km-demo>요기 폭발 · 하늘의 심판 · 환상술</button>',
       '<button type="button" class="ds-btn" data-km-clear>비우기</button></div>',
       '<div data-km-hits></div>',
-      '<details class="km-pool" open><summary>나머지 칸 후보 도술별 돌파 <em>(기만·파멸 일반 도술, 도술마다 따로)</em></summary>',
+      '<details class="km-pool"><summary><span data-km-poolsum>나머지 칸 후보 도술별 돌파</span></summary>',
       '<label class="km-fill"><span>전체 한 번에 맞추기</span>' + stepSelect('data-km-fill', 0) + '</label>',
       '<div data-km-pool></div></details>',
       '<div class="km-opts">',
       '<label class="km-fill"><span>정렬 기준</span><select class="km-sel" data-km-metric><option value="ratio">비율 우선</option><option value="hits">걸린 횟수 우선</option></select></label>',
-      '<label class="km-fill"><span>채운 도술 성향</span><select class="km-sel" data-km-pref><option value="none">기본</option><option value="single">단일 우선</option><option value="range">범위 우선</option></select></label>',
       '</div>',
       '<button type="button" class="ds-btn ds-btn--accent km-run" data-km-run>순서 찾기</button>',
       '<div data-km-out></div>',
       '<p class="km-note">' + esc(NOTE) + '</p>',
-      '<p class="km-note">계산 기준: 돌파 단계에 따른 쿨 감소만 반영(강화는 피해에만 붙어 쿨에 영향이 없고, 캐릭터 스펙·장비 쿨감은 입력받지 않아요). 궁극기·이동 시간 제외, 시작 시 모든 도술 쿨 0, 쿨이 돈 도술 중 사용 순서가 앞선 것부터 시전, ' + DURATION + '초. 나머지 칸은 기만·파멸 일반 도술에서 채우고 기만 도술은 3개 이상 넣습니다. 이 조건 안의 모든 덱과 모든 사용 순서를 확인하며, 3회째가 고른 도술을 벗어나는 횟수가 적은 순서부터 찾습니다. 단일·범위는 도술의 최대 타격 대상 수(1명이면 단일, 2명 이상이면 범위)로 나눕니다.</p>'
+      '<p class="km-note">계산 기준: 돌파 단계에 따른 쿨 감소만 반영(강화는 피해에만 붙어 쿨에 영향이 없고, 캐릭터 스펙·장비 쿨감은 입력받지 않아요). 궁극기·이동 시간 제외, 시작 시 모든 도술 쿨 0, 쿨이 돈 도술 중 사용 순서가 앞선 것부터 시전, ' + DURATION + '초. 나머지 칸은 위에서 고른 후보 풀(궁극기 제외, 버프·이동 포함, 헌신·강인 도술은 제외하고 필수 칸에 직접 넣어야 함)에서 채우고 기만 도술은 3개 이상 넣습니다. 쿨·시전시간·기만 여부·단일/범위가 같은 도술은 바꿔 써도 결과가 같아 한 묶음으로 보고, 묶음별 개수의 모든 구성과 각 구성의 모든 사용 순서를 확인합니다. 빗나감 0회부터 보고 없으면 1회, 2회, 3회까지 넓히며, 빈 칸이 많아 90초 안에 끝나지 않으면 확인한 범위를 그대로 보여 주고 「이어서 확인」으로 계속할 수 있어요(끝까지 확인하지 않은 범위를 전수라고 표시하지 않습니다). 단일·범위는 도술의 최대 타격 대상 수(1명이면 단일, 2명 이상이면 범위)로 나눕니다.</p>'
     ].join('\n');
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
@@ -626,6 +849,6 @@
 
   global.YM_KIMAN = {
     mount: mount,
-    core: { cdOf: cdOf, run: run, evaluate: evaluate, deckExact: deckExact, prepare: prepare, solveDeck: solveDeck, exactSearch: exactSearch, pickCandidates: pickCandidates, table: table, DURATION: DURATION }
+    core: { cdOf: cdOf, run: run, evaluate: evaluate, deckExact: deckExact, solveCore: solveCore, prepare: prepare, poolFor: poolFor, classOf: classOf, makeEnumerator: makeEnumerator, processChunk: processChunk, exactSearch: exactSearch, pickCandidates: pickCandidates, table: table, DURATION: DURATION }
   };
 })(window);
