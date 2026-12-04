@@ -374,6 +374,10 @@
       return rpc('logout_member', { p_token: t }).catch(function () { return { ok: true }; })
         .then(function (res) { writeSession(null); return res; });
     },
+    /** 관리자가 PIN 을 초기화한 계정의 첫 로그인 — 임시 PIN 을 현재 PIN 으로 넘겨 새 PIN 으로 바꿉니다 */
+    changePin: function (currentPin, newPin) {
+      return withToken(function (t) { return rpc('change_pin', { p_token: t, p_current_pin: currentPin, p_new_pin: newPin }); });
+    },
     profile: function () {
       return withToken(function (t) { return rpc('my_profile', { p_token: t }); });
     },
@@ -770,6 +774,9 @@
         return withToken(function (t) {
           return rpc('admin_ban_member', { p_token: t, p_member_id: memberId, p_reason: reason || null });
         });
+      },
+      resetPin: function (memberId) {
+        return withToken(function (t) { return rpc('admin_reset_member_pin', { p_token: t, p_member_id: memberId }); });
       },
       restore: function (memberId) {
         return withToken(function (t) { return rpc('admin_restore_member', { p_token: t, p_member_id: memberId }); });
