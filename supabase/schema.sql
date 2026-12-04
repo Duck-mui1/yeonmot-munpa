@@ -4604,10 +4604,17 @@ end $fn$;
 revoke all on function private.reset_member_pin(uuid, uuid, text) from public, anon, authenticated;
 create or replace function public.admin_reset_member_pin(p_token text, p_member_id uuid)
  returns jsonb language plpgsql security definer set search_path = '' as $fn$
-declare v_actor private.session_actor := private.require_admin(p_token);
+declare
+  v_actor private.session_actor := private.require_staff(p_token);
+  v_role text;
 begin
+  select m.member_role into v_role from private.members m where m.id = p_member_id;
+  if v_actor.member_role <> 'admin' and v_role is distinct from 'member' then
+    raise exception '운영진은 일반 문파원의 PIN만 초기화할 수 있어요.' using errcode = '42501';
+  end if;
   perform private.reset_member_pin(v_actor.member_id, p_member_id, 'app');
   return jsonb_build_object('ok', true);
 end $fn$;
 revoke all on function public.admin_reset_member_pin(text, uuid) from public;
 grant execute on function public.admin_reset_member_pin(text, uuid) to anon, authenticated;
+
