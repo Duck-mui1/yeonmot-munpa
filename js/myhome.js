@@ -64,14 +64,17 @@
   ];
   var SCALE_CLASS = { '아주 작게': 'xs', '작게': 's', '보통': 'm', '크게': 'l' };
 
-  /* 앉은 포즈가 있는 아바타·코스튬 (12/3 시즌 한정 3종). 값은 서 있는 그림과 같은 900px 캔버스에
-     발밑 기준선을 맞춰 둔 짝 이미지라, 포즈만 바꿔도 방 안 위치·크기가 그대로예요.
+  /* 앉은 포즈가 있는 아바타·코스튬 (12/3 시즌 한정 3종). 짝 이미지는 서 있는 그림과 같은 이름 뒤에
+     `_sit` 을 붙인 파일(av_32_snow_bunny.png → av_32_snow_bunny_sit.png)이라, 상품의 asset_path 에서
+     그대로 만들어 씁니다 — 폴더가 바뀌어도 같이 따라갑니다. 같은 900px 캔버스에 발밑 기준선을
+     맞춰 두어 포즈만 바꿔도 방 안 위치·크기가 그대로예요.
      여기 없는 나머지 아바타는 앉기 버튼이 아예 뜨지 않고 서 있는 그림을 그대로 씁니다. */
-  var SITTING_AVATARS = {
-    av_32: './assets/myhome/avatars/av_32_snow_bunny_sit.png',
-    costume_xmas_f: './assets/myhome/avatars/costume_xmas_f_sit.png',
-    costume_xmas_m: './assets/myhome/avatars/costume_xmas_m_sit.png'
-  };
+  var SITTING_AVATARS = { av_32: 1, costume_xmas_f: 1, costume_xmas_m: 1 };
+  function sitSrcOf(itemId) {
+    var it = itemId ? M.catalog[itemId] : null;
+    if (!SITTING_AVATARS[itemId] || !it || !it.asset_path) { return null; }
+    return './' + it.asset_path.replace(/\.png$/i, '_sit.png');
+  }
   /* 포즈는 이 기기에만 저장합니다(서버 스키마 변경 없음). 새로고침해도 유지돼요. */
   var POSE_KEY = 'ym.mhpose';
   function readPose() {
@@ -284,7 +287,7 @@
     /* 앉은 포즈: 입고 있는 전신 그림(코스튬이 있으면 코스튬, 없으면 아바타)에만 적용하고,
        남의 방(방문)에서는 방 주인 포즈를 모르니 항상 서 있는 그림으로 그립니다. */
     var figSlot = worn.costume ? 'costume' : (worn.avatar ? 'avatar' : null);
-    var sitSrc = (!visiting() && figSlot && M.pose === 'sit') ? (SITTING_AVATARS[worn[figSlot]] || null) : null;
+    var sitSrc = (!visiting() && figSlot && M.pose === 'sit') ? sitSrcOf(worn[figSlot]) : null;
     html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + (sitSrc ? ' is-sitting' : '') + '">';
     /* acc_back(날개)은 아바타보다 먼저 넣어 뒤에 깔리게 합니다 (12/2 날개 착용 슬롯) */
     ['acc_back', 'avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
@@ -366,7 +369,7 @@
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
     /* 앉기/서기 버튼을 띄울지: 지금 입고 있는 전신 그림(코스튬 우선)에 앉은 포즈가 있는지만 봅니다 */
     var wornFig = worn.costume || worn.avatar || null;
-    var canSit = !!(wornFig && SITTING_AVATARS[wornFig]);
+    var canSit = !!sitSrcOf(wornFig);
 
     var html = '';
     if (visiting()) {
