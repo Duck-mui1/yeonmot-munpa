@@ -377,7 +377,14 @@
     if (!S.must.length) {
       return '<p class="km-empty">아직 고른 도술이 없어요. 아래에서 검색해 넣거나 예시 버튼을 눌러 보세요.</p>';
     }
-    return '<div class="km-chips">' + S.must.map(function (id) {
+    var haveT = S.must.filter(function (id) { return SK[id] && SK[id].st === 'trickery'; }).length;
+    var slots = 8 - S.must.length;
+    var needT = Math.max(0, NEED_TRICK - haveT);
+    var hint = needT > slots
+      ? '기만 도술 ' + haveT + '개 · 빈 칸 ' + slots + '칸이라 기만 신식(기만 3개)을 채울 수 없어요. 기만 도술을 더 고르거나 다른 도술을 빼 주세요.'
+      : '기만 도술 ' + haveT + '개 · 빈 칸 ' + slots + '칸' + (needT > 0 ? ' 중 ' + needT + '칸은 기만 도술로 채워서 계산해요.' : '. 기만 3개 조건은 이미 채웠어요.');
+    var hintHtml = '<p class="km-sub' + (needT > slots ? ' km-warn' : '') + '">' + esc(hint) + '</p>';
+    return hintHtml + '<div class="km-chips">' + S.must.map(function (id) {
       var s = SK[id];
       if (!s) { return ''; }
       var step = S.steps[id] || 0;
