@@ -824,7 +824,7 @@
       '<p class="km-lead">기만 신식은 <b>궁극기를 뺀 시전 3회마다</b>, 그 3회째로 쓴 도술 자신의 이번 쿨을 <b>50%</b>로 줄입니다.',
       '반드시 넣을 도술을 고르면, 그 3회째가 <b>고른 도술들 중 하나</b>에 걸리는 장착·사용 순서를 찾아요.</p>',
       '<div class="km-subhead"><b>나머지 칸 후보</b><span>헌신·강인 도술은 후보에서 빠져요. 쓰려면 아래 필수 도술에 직접 넣어 주세요(필수는 제한 없음)</span></div>',
-      '<label class="km-fill"><span>후보 도술</span><select class="km-sel" data-km-poolmode><option value="all">모든 도술 (헌신·강인 제외)</option><option value="single">단일 (기만 + 단일 전부, 헌신·강인 제외)</option><option value="range">범위 (기만 + 범위 전부, 헌신·강인 제외)</option></select></label>',
+      '<label class="km-fill"><span>후보 도술 <em class="km-excl">(헌신·강인 제외)</em></span><select class="km-sel" data-km-poolmode><option value="all">모든 도술</option><option value="single">단일 (기만 + 단일 전부)</option><option value="range">범위 (기만 + 범위 전부)</option></select></label>',
       '<div class="km-subhead"><b>반드시 넣을 도술</b><span>최대 8개 · 돌파만 쿨에 반영</span></div>',
       '<div data-km-picked></div>',
       '<div class="km-find"><input type="search" class="km-q" data-km-q placeholder="도술 이름 검색" autocomplete="off">',
