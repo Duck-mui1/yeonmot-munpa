@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v193';
+      var APP_BUILD_VER = 'v194';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1092,7 +1092,9 @@
       setFormBusy('login-form', true, '연못으로 들어가는 중…');
       S.mode = 'live';
       S.user = { nick: nick, guest: false };
-      DB.login(nick, pin).then(function () {
+      DB.login(nick, pin).then(function (res) {
+        if (res && res.must_change_pin) { return forcePinChange(pin); }
+      }).then(function () {
         showMain(true);
         return DB.profile();
       }).then(function (profile) {
@@ -3185,6 +3187,7 @@
             '<button type="button" class="tool" data-role="' + esc(m.id) + '" data-next="' + (m.role === 'officer' ? 'member' : 'officer') + '">' +
             (m.role === 'officer' ? '문파원으로' : '운영진으로') + '</button>' +
             renameBtn +
+            '<button type="button" class="tool" data-pinreset="' + esc(m.id) + '">PIN 초기화</button>' +
             '<button type="button" class="tool" data-kick="' + esc(m.id) + '">내보내기</button>' +
             '<button type="button" class="tool tool--danger" data-ban="' + esc(m.id) + '">차단</button>' +
             '</div>';
@@ -3272,6 +3275,9 @@
           changeRole(btn.getAttribute('data-role'), btn.getAttribute('data-next'));
         });
       });
+      $$('[data-pinreset]', $('#members-body')).forEach(function (btn) {
+        btn.addEventListener('click', function () { confirmPinReset(btn.getAttribute('data-pinreset')); });
+      });
       $$('[data-kick]', $('#members-body')).forEach(function (btn) {
         btn.addEventListener('click', function () { confirmMemberAction('kick', btn.getAttribute('data-kick')); });
       });
@@ -3340,6 +3346,70 @@
         (list ? '<ul style="padding-left:18px;margin:8px 0">' + list + '</ul>' : '<p class="lightbox__meta">아직 이름을 바꾼 기록이 없어요.</p>') +
         '<div class="lightbox__actions"><button type="button" class="btn btn--ghost" data-close="1">닫기</button></div>');
     }).catch(function (e) { toast(errorMessage(e)); });
+  }
+
+  function confirmPinReset(id) {
+    var m = memberById(id);
+    var name = m ? m.nickname : '문파원';
+    openModal(modalTitle(name + ' 님의 PIN을 초기화할까요?') +
+      '<p class="lightbox__meta">임시 PIN으로 바뀌고, 이 문파원은 다음 로그인 때 새 PIN을 직접 정해야 앱을 쓸 수 있어요. 지금 로그인된 기기는 로그아웃되고, 틀린 횟수와 잠금도 풀립니다. 누가 언제 했는지 기록이 남아요.</p>' +
+      '<p class="form__error" id="pinreset-error" role="alert" hidden></p>' +
+      '<div class="lightbox__actions">' +
+      '<button type="button" class="btn btn--primary" id="pinreset-ok">초기화하기</button>' +
+      '<button type="button" class="btn btn--ghost" data-close="1">그만두기</button></div>');
+    $('#pinreset-ok').addEventListener('click', function () {
+      var btn = $('#pinreset-ok');
+      btn.disabled = true;
+      DB.admin.resetPin(id).then(function () {
+        closeModal();
+        toast(name + ' 님의 PIN을 초기화했어요. 임시 PIN은 운영진이 직접 알려 주세요.');
+      }).catch(function (err) {
+        btn.disabled = false;
+        showError('pinreset-error', errorMessage(err), []);
+      });
+    });
+  }
+
+  /** 관리자가 PIN 을 초기화한 계정: 새 PIN 을 정해야 들어갈 수 있어요(서버도 막아 둠). 끝나면 resolve */
+  function forcePinChange(tempPin) {
+    return new Promise(function (resolve, reject) {
+      openModal(modalTitle('새 PIN을 정해 주세요') +
+        '<p class="lightbox__meta">운영진이 PIN을 초기화했어요. 숫자 4자리 새 PIN을 정해야 들어갈 수 있어요.</p>' +
+        '<label class="field" style="margin-top:12px"><span class="field__label">새 PIN</span>' +
+        '<input class="field__input" id="fp-new" type="password" inputmode="numeric" autocomplete="new-password" maxlength="4" placeholder="숫자 4자리"></label>' +
+        '<label class="field"><span class="field__label">새 PIN 한 번 더</span>' +
+        '<input class="field__input" id="fp-new2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="4" placeholder="숫자 4자리"></label>' +
+        '<p class="form__error" id="fp-error" role="alert" hidden></p>' +
+        '<div class="lightbox__actions">' +
+        '<button type="button" class="btn btn--primary" id="fp-ok">PIN 바꾸고 들어가기</button>' +
+        '<button type="button" class="btn btn--ghost" id="fp-cancel">나중에 할게요</button></div>');
+      var done = false;
+      $('#fp-cancel').addEventListener('click', function () {
+        if (done) { return; }
+        done = true;
+        closeModal();
+        DB.clearSession();
+        reject(new Error('새 PIN을 정해야 들어갈 수 있어요. 다시 로그인해 주세요.'));
+      });
+      $('#fp-ok').addEventListener('click', function () {
+        var a = $('#fp-new').value.trim();
+        var b = $('#fp-new2').value.trim();
+        var problem = validatePin(a);
+        if (!problem && a !== b) { problem = 'PIN이 서로 달라요. 같은 숫자를 두 번 입력해 주세요.'; }
+        if (!problem && a === tempPin) { problem = '새 PIN은 지금 PIN과 다르게 정해 주세요.'; }
+        showError('fp-error', problem, []);
+        if (problem) { return; }
+        $('#fp-ok').disabled = true;
+        DB.changePin(tempPin, a).then(function () {
+          done = true;
+          closeModal();
+          resolve();
+        }).catch(function (err) {
+          $('#fp-ok').disabled = false;
+          showError('fp-error', errorMessage(err), []);
+        });
+      });
+    });
   }
 
   function restoreMember(id) {

@@ -4381,3 +4381,233 @@ where not exists (select 1 from public.chat_messages c);
 -- drop type if exists private.session_actor;
 -- drop schema if exists private cascade;
 -- ===========================================================================
+
+-- ===========================================================================
+-- 26. PIN 관리자 초기화 + 강제 변경 (v194). 임시 PIN 값은 저장소에 두지 않고 DB 설정(private.pin_reset_config)에만 해시로 둡니다
+-- ===========================================================================
+alter table private.members add column if not exists must_change_pin boolean not null default false;
+create table if not exists private.pin_reset_config (
+  id integer primary key check (id = 1),
+  default_hash text not null,
+  updated_at timestamptz not null default now()
+);
+revoke all on private.pin_reset_config from public, anon, authenticated;
+CREATE OR REPLACE FUNCTION private.current_member_core(p_token text)
+ RETURNS private.session_actor
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_session private.member_sessions;
+  v_member  private.members;
+  v_actor   private.session_actor;
+begin
+  if p_token is null or char_length(p_token) < 32 then
+    raise exception '로그인이 필요해요. 다시 로그인해 주세요.' using errcode = '28000';
+  end if;
+
+  select * into v_session
+    from private.member_sessions s
+   where s.token_hash = private.token_hash(p_token);
+
+  if not found then
+    raise exception '로그인이 필요해요. 다시 로그인해 주세요.' using errcode = '28000';
+  end if;
+
+  if v_session.revoked_at is not null or v_session.expires_at <= now() then
+    raise exception '로그인 시간이 지났어요. 다시 로그인해 주세요.' using errcode = '28000';
+  end if;
+
+  select * into v_member
+    from private.members m
+   where m.id = v_session.member_id;
+
+  if not found then
+    raise exception '로그인이 필요해요. 다시 로그인해 주세요.' using errcode = '28000';
+  end if;
+
+  if v_member.status <> 'active' then
+    raise exception '이 닉네임으로는 접속할 수 없어요. 운영진에게 문의해 주세요.' using errcode = '28000';
+  end if;
+
+  if v_session.last_seen_at < now() - interval '90 seconds' then
+    update private.member_sessions set last_seen_at = now() where id = v_session.id;
+    update private.members set last_seen_at = now() where id = v_member.id;
+  end if;
+
+  v_actor.member_id    := v_member.id;
+  v_actor.nickname     := v_member.nickname;
+  v_actor.member_role  := v_member.member_role;
+  v_actor.member_level := v_member.member_level;
+  return v_actor;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION private.current_member(p_token text)
+ RETURNS private.session_actor
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_actor private.session_actor := private.current_member_core(p_token);
+begin
+  if exists (select 1 from private.members m where m.id = v_actor.member_id and m.must_change_pin) then
+    raise exception 'PIN을 새로 정해야 해요. 다시 로그인해 주세요.' using errcode = '28000';
+  end if;
+  return v_actor;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.login_member(p_nickname text, p_pin text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_nick    text := btrim(coalesce(p_nickname, ''));
+  v_member  private.members;
+  v_token   text;
+  v_fails   integer;
+  v_wait    integer;
+begin
+  if p_pin is null or p_pin !~ '^[0-9]{4}$' then
+    return jsonb_build_object(
+      'ok', false, 'code', 'invalid_credentials',
+      'message', '닉네임 또는 PIN이 맞지 않아요.');
+  end if;
+
+  select * into v_member
+    from private.members m
+   where m.nickname_key = lower(v_nick)
+   for update;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false, 'code', 'invalid_credentials',
+      'message', '닉네임 또는 PIN이 맞지 않아요.');
+  end if;
+
+  if v_member.locked_until is not null and v_member.locked_until > now() then
+    return jsonb_build_object(
+      'ok', false, 'code', 'locked',
+      'message', 'PIN을 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.',
+      'retry_after', ceil(extract(epoch from (v_member.locked_until - now())))::integer);
+  end if;
+
+  if not private.pin_matches(p_pin, v_member.pin_hash) then
+    v_fails := v_member.failed_login_count + 1;
+    v_wait  := case when v_fails >= 5 then least(300, 30 * (v_fails - 4)) else 0 end;
+
+    update private.members
+       set failed_login_count = v_fails,
+           locked_until = case
+             when v_wait > 0 then now() + (v_wait * interval '1 second')
+             else null
+           end
+     where id = v_member.id;
+
+    return jsonb_build_object(
+      'ok', false,
+      'code', case when v_wait > 0 then 'locked' else 'invalid_credentials' end,
+      'message', case when v_wait > 0
+                      then 'PIN을 여러 번 틀렸어요. 잠시 후 다시 시도해 주세요.'
+                      else '닉네임 또는 PIN이 맞지 않아요.' end,
+      'retry_after', v_wait);
+  end if;
+
+  -- PIN 이 맞은 뒤에야 상태를 알려 줍니다(닉네임 존재 여부 노출 최소화).
+  if v_member.status <> 'active' then
+    return jsonb_build_object(
+      'ok', false, 'code', 'blocked',
+      'message', '이 닉네임으로는 접속할 수 없어요. 운영진에게 문의해 주세요.');
+  end if;
+
+  update private.members
+     set failed_login_count = 0,
+         locked_until = null,
+         last_seen_at = now()
+   where id = v_member.id;
+
+  v_token := private.issue_session(v_member.id);
+
+  return jsonb_build_object(
+    'ok', true,
+    'token', v_token,
+    'member', jsonb_build_object(
+      'id', v_member.id,
+      'nickname', v_member.nickname,
+      'role', v_member.member_role,
+      'level', v_member.member_level,
+      'avatar', v_member.avatar
+    ),
+    'must_change_pin', v_member.must_change_pin
+  );
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.change_pin(p_token text, p_current_pin text, p_new_pin text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_actor   private.session_actor := private.current_member_core(p_token);
+  v_member  private.members;
+begin
+  select * into v_member from private.members m where m.id = v_actor.member_id;
+
+  if not private.pin_matches(p_current_pin, v_member.pin_hash) then
+    raise exception '지금 PIN이 맞지 않아요.' using errcode = '28P01';
+  end if;
+
+  if p_new_pin is not distinct from p_current_pin then
+    raise exception '새 PIN은 지금 PIN과 다르게 정해 주세요.' using errcode = '22023';
+  end if;
+  update private.members
+     set must_change_pin = false,
+         pin_hash = private.pin_hash(p_new_pin),
+         failed_login_count = 0,
+         locked_until = null
+   where id = v_actor.member_id;
+
+  update private.member_sessions
+     set revoked_at = now(), revoked_reason = 'pin_changed'
+   where member_id = v_actor.member_id
+     and revoked_at is null
+     and token_hash <> private.token_hash(p_token);
+
+  return jsonb_build_object('ok', true);
+end;
+$function$;
+create or replace function private.reset_member_pin(p_actor_id uuid, p_target_id uuid, p_via text default 'app')
+ returns void language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_t private.members;
+  v_h text;
+begin
+  select * into v_t from private.members m where m.id = p_target_id for update;
+  if not found then raise exception '대상 문파원을 찾을 수 없어요.' using errcode = 'P0002'; end if;
+  if v_t.status <> 'active' then raise exception '활동 중인 문파원만 초기화할 수 있어요.' using errcode = '22023'; end if;
+  if v_t.member_role not in ('member','officer') then raise exception '이 계정은 초기화할 수 없어요.' using errcode = '42501'; end if;
+  select c.default_hash into v_h from private.pin_reset_config c where c.id = 1;
+  if v_h is null then raise exception '초기화 설정이 아직 없어요.' using errcode = '55000'; end if;
+  update private.members
+     set pin_hash = v_h, must_change_pin = true, failed_login_count = 0, locked_until = null
+   where id = p_target_id;
+  update private.member_sessions
+     set revoked_at = now(), revoked_reason = 'pin_reset'
+   where member_id = p_target_id and revoked_at is null;
+  perform private.log_admin(p_actor_id, 'pin_reset', 'member', p_target_id::text,
+    jsonb_build_object('via', coalesce(p_via,'app'), 'at', now()));
+end $fn$;
+revoke all on function private.reset_member_pin(uuid, uuid, text) from public, anon, authenticated;
+create or replace function public.admin_reset_member_pin(p_token text, p_member_id uuid)
+ returns jsonb language plpgsql security definer set search_path = '' as $fn$
+declare v_actor private.session_actor := private.require_admin(p_token);
+begin
+  perform private.reset_member_pin(v_actor.member_id, p_member_id, 'app');
+  return jsonb_build_object('ok', true);
+end $fn$;
+revoke all on function public.admin_reset_member_pin(text, uuid) from public;
+grant execute on function public.admin_reset_member_pin(text, uuid) to anon, authenticated;
