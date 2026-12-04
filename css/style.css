@@ -7094,3 +7094,4 @@ body.is-trial #game-menu { display: none !important; }
 .km-slot__ic .km-ico { width: 24px; height: 24px; }
 .km-slot__n { color: #f6fffb; min-width: 0; overflow-wrap: anywhere; }
 .km-slot em { grid-column: 3; font-style: normal; font-size: 9px; color: #f0d9a5; }
+.km-excl { font-style: normal; font-size: 9.5px; color: #f0d9a5; }
