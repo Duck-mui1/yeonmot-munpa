@@ -69,7 +69,7 @@
      그대로 만들어 씁니다 — 폴더가 바뀌어도 같이 따라갑니다. 같은 900px 캔버스에 발밑 기준선을
      맞춰 두어 포즈만 바꿔도 방 안 위치·크기가 그대로예요.
      여기 없는 나머지 아바타는 앉기 버튼이 아예 뜨지 않고 서 있는 그림을 그대로 씁니다. */
-  var SITTING_AVATARS = { av_18: 1, av_19: 1, av_20: 1, av_21: 1, av_22: 1,
+  var SITTING_AVATARS = { av_18: 1, av_19: 1, av_20: 1, av_21: 1, av_22: 1, av_23: 1,
                           av_32: 1, costume_xmas_f: 1, costume_xmas_m: 1 };
   /* 상품 id 가 av_18 처럼 짧은 형태이거나 av_18_sakura 처럼 파일 이름 형태여도 같은 아바타로 봅니다 */
   function sittingKey(itemId) {
