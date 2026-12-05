@@ -578,8 +578,8 @@
     adminWeeklyExcuseList: function (week) {
       return withToken(function (t) { return rpc('admin_weekly_excuse_list', { p_token: t, p_week: week }); });
     },
-    adminWeeklyExcuseSet: function (week, key, nick, on) {
-      return withToken(function (t) { return rpc('admin_weekly_excuse_set', { p_token: t, p_week: week, p_key: key, p_nick: nick, p_on: !!on }); });
+    adminWeeklyExcuseSet: function (week, key, memberId, on) {
+      return withToken(function (t) { return rpc('admin_weekly_excuse_set', { p_token: t, p_week: week, p_key: key, p_member: memberId, p_on: !!on }); });
     },
     adminOverview: function (from, to) {
       return withToken(function (t) { return rpc('admin_attendance_overview', { p_token: t, p_from: from, p_to: to }); });

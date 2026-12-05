@@ -56,3 +56,5 @@
 .adm__kv span{color:#a9c4bb}.adm__kv b{color:#e8f3ee;font-weight:600;text-align:right}
 
 .adm__ex{border:0;cursor:pointer;font-family:inherit}.b-x{background:#c9a24a;color:#1b1608}.adm__wt .adm__ex{min-width:34px;padding:4px 5px}
+
+.adm__exsum{margin:6px 0 4px;font-size:12px;color:#c9a24a;font-weight:700}.adm__rex{border:0;cursor:pointer;font-family:inherit;font-weight:700;font-size:inherit;background:transparent;color:inherit;min-width:34px;padding:2px 6px;border-radius:6px}.adm__rex.is-on{background:#c9a24a;color:#1b1608}.adm__rrow.is-ex span{color:#c9a24a}
