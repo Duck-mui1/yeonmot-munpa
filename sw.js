@@ -36,8 +36,9 @@
      앉은 포즈 PNG 를 넣고 SITTING_AVATARS 에 추가 · 짝 파일은 상품 asset_path 뒤에 `_sit` (av_18_sakura.png → av_18_sakura_sit.png)
      · 상품 id 가 av_18 이든 av_18_sakura 든 같은 아바타로 인식 · 나머지 아바타는 그대로 서 있는 그림
    v210 (2026-12-05) — 앉은 포즈 1종 추가 — 로코코 군복(av_23 · av_23_rococo.png)의 앉은 자세 PNG(av_23_rococo_sit.png)를 넣고 SITTING_AVATARS 에 추가
-     · 책상다리로 앉아 망토가 바닥에 펼쳐진 그림 · 머리 크기·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로 */
-var CACHE_NAME = 'yeonmot-munpa-v210';
+     · 책상다리로 앉아 망토가 바닥에 펼쳐진 그림 · 머리 크기·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로
+   v211 (2026-12-05) — 기능 변화 없음: myhome.js 앉은 포즈 주석에 av_23 을 적고, v210 캐시에 옛 주석이 남은 기기를 위해 캐시 이름만 올림 */
+var CACHE_NAME = 'yeonmot-munpa-v211';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
