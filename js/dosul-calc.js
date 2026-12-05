@@ -16,6 +16,11 @@
 (function (global) {
   'use strict';
 
+  /* 연계 재시전 횟수 반영(v213) — 준형님 영상 확인(쌍검 가르기 1타 + 연계 1타 뒤 하늘의 심판이 3번째 → 쿨 절반).
+     on: 연계 재시전을 기만 3회 카운트에 셉니다(끄면 v212 이전 방식 = 연계기 1건당 1회).
+     cool: 연계 도술 자신의 쿨 — 'listed' 연계 도술에 적힌 값(chain.cool) · 'stage1' 1단계 쿨과 같음 · 'off' 쿨 없음(바로 사용)
+     mid: 3번째가 연계 재시전 입력일 때 절반이 걸리는 곳 — 'self' 그 연계기 도술 자신의 이번 쿨(추정) / 'none' 반감 없음 */
+  global.YM_CHAIN_COUNT = global.YM_CHAIN_COUNT || { on: true, mid: 'self', cool: 'listed' };
   var DATA = global.YM_DOSUL_DATA || { styles: [], skills: [], presets: [] };
 
   var STYLE_BY_KEY = {};
@@ -314,6 +319,42 @@
   function skillById(id) { return SKILL_BY_ID[id] || null; }
   function allSkills() { return DATA.skills.slice(); }
   /* 연계기가 있는 도술 목록 (106개 중 6개) · 그 도술의 연계 정보 */
+  /* 시전 한 건이 차지하는 입력 구간에서 3회째(halfEvery 배수)가 어디에 걸리는지.
+     seq: 지금까지 센 횟수. 반환 { seq: 새 횟수, half: 이번 도술 쿨 반감 여부, hits: 걸린 횟수 } */
+  function countCast(seq, every, uses, hasChain) {
+    var cc = global.YM_CHAIN_COUNT || { on: true, mid: 'self' };
+    var inputs = (hasChain && cc.on) ? 1 + Math.max(1, uses || 1) : 1;
+    var half = false, hits = 0;
+    for (var i = 0; i < inputs; i++) {
+      seq += 1;
+      if (seq % every === 0) {
+        hits += 1;
+        if (i === 0 || cc.mid === 'self') { half = true; }
+      }
+    }
+    return { seq: seq, half: half, hits: hits };
+  }
+  /* 연계기 사용 가능 여부(v213) — 연계 도술 자신의 쿨(chain.cool)이 안 돌았으면 1단계가 끝난 뒤 윈도(chain.window) 안에서
+     기다렸다 쓰고, 윈도를 넘기면 이번에는 연계를 쓰지 못합니다(횟수·시간·피해 없음).
+     YM_CHAIN_COUNT.cool: 'off' 쿨 없음 · 'listed' 연계 도술에 적힌 값 · 'stage1' 1단계 쿨과 같음. 시작: 시전 시작 시각 t */
+  function chOn(cur) { return !!(cur.chain && cur.chainUsedNow !== false); }
+  function chainPlan(cur, t) {
+    cur.chainUsedNow = true; cur.chainWait = 0;
+    if (!cur.chain) { return; }
+    var cc = global.YM_CHAIN_COUNT || { on: true, mid: 'self', cool: 'listed' };
+    var mode = cc.cool || 'listed';
+    if (mode === 'off') { return; }
+    var cs = t + cur.cast;
+    var ready = cur.chainReadyAt || 0;
+    if (ready <= cs + 1e-9) { cur.chainReadyAt = cs + (mode === 'stage1' ? cur.cd : cur.chain.cool); return; }
+    if (ready <= cs + (cur.chain.window || 0) + 1e-9) {
+      cur.chainWait = ready - cs;
+      cur.chainReadyAt = ready + (mode === 'stage1' ? cur.cd : cur.chain.cool);
+      return;
+    }
+    cur.chainUsedNow = false;
+    cur.chainSkips = (cur.chainSkips || 0) + 1;
+  }
   function chainSkills() { return DATA.skills.filter(function (s) { return !!s.chain; }); }
   function chainOf(id) {
     var sk = SKILL_BY_ID[id];
@@ -1085,7 +1126,7 @@
         if (d.decayPerSec) { gDecay(g, now); }
         /* 연타 — 3초 동안 적중이 없으면 격노가 전부 사라집니다 */
         if (d.idleResetSec && now - g.lastT > d.idleResetSec + EPS) { g.v = 0; }
-        var hits = (cur.hits || 0) + (cur.chain ? cur.chain.hits * cur.chain.uses : 0);
+        var hits = (cur.hits || 0) + (chOn(cur) ? cur.chain.hits * cur.chain.uses : 0);
         var gain = (d.perCast || 0) + (d.perHit || 0) * hits + (d.perKill || 0) * 1;
         if (gain) { g.v = Math.min(d.max, g.v + gain); }
         g.lastT = now;
@@ -1192,7 +1233,8 @@
          걸치면 「끝난 시각」에 재발동해야 하므로 미리 기억해 둡니다 */
       var ovFullAtStart = ovOn && castsSinceReset >= ovEvery && t < buffUntil - EPS;
       /* 연계기가 켜져 있으면 1단계 + 연계 시전 시간을 한 번에 점유합니다 */
-      var castLen = cur.cast + (cur.chain ? cur.chainCast : 0) + gap;
+      chainPlan(cur, t);
+      var castLen = cur.cast + (chOn(cur) ? cur.chainWait + cur.chainCast : 0) + gap;
       if (t + castLen > duration) { castLen = duration - t; }
       if (castLen <= EPS) { break; }
 
@@ -1275,13 +1317,13 @@
       }
       var castMul = buffMul * gMul * condMul * vMul * snipeMul * aimMul;
       if (dbMul > 1) {
-        var dbExtra = (cur.coeff + (cur.chain ? cur.chain.coeff : 0)) * castMul * (dbMul - 1);
+        var dbExtra = (cur.coeff + (chOn(cur) ? cur.chain.coeff : 0)) * castMul * (dbMul - 1);
         if (cur.dbKey === 'status') { statusStat.extra += dbExtra; }
         else { dbInfo[cur.dbKey].extra += dbExtra; }
       }
       castMul *= dbMul;
       cur.damage += cur.coeff * castMul;
-      if (cur.chain) {
+      if (chOn(cur)) {
         cur.damage += cur.chain.coeff * castMul;
         cur.chainUses += cur.chain.uses;
         cur.chainDamage += cur.chain.coeff * castMul;
@@ -1295,7 +1337,7 @@
         style: cur.style, color: styleColor(cur.style),
         isUlt: cur.kind === 'ult', slot: slotName
       });
-      if (cur.chain && castLen - mainLen > EPS) {
+      if (chOn(cur) && castLen - mainLen > EPS) {
         var chLen = castLen - mainLen;
         cur.chainOcc += chLen;
         segments.push({
@@ -1307,10 +1349,11 @@
       }
 
       /* 쿨타임은 「시전을 시작한 순간」부터 흐릅니다.
-         연계를 써도 쿨타임은 1단계 기준 그대로입니다(쿨감·돌파 반영).
-         1단계를 써야 2단계가 나가는 구조라 2단계 쿨(5~6초)은
-         다음 발동의 대기시간이 아닙니다 — 은신 25초 · 묵직한 주먹 9초 ·
-         쌍검 가르기 10초 · 월식 12초를 그대로 기다립니다. */
+         1단계 도술의 쿨타임은 연계를 써도 1단계 기준 그대로입니다(쿨감·돌파 반영) —
+         은신 25초 · 묵직한 주먹 9초 · 쌍검 가르기 10초 · 월식 12초.
+         v213부터 연계 도술은 **자기 쿨타임**(chain.cool, 쌍검 가르기 5초 · 월식 6초 등)을 따로 갖습니다.
+         연계를 쓴 순간부터 돌고(chainPlan), 1단계를 다시 쓸 때 아직 안 돌았으면 연계 가능 시간(chain.window)
+         안에서만 기다렸다 쓰고, 넘기면 그 회차는 연계 없이 1단계만 씁니다. 연계 재시전도 기만 3회 횟수에 셉니다. */
       var cd = cur.cd;
 
       /* 파멸 신식(요기범람) — 궁극기를 제외한 도술을 쓸 때마다 영력이 15씩 차고,
@@ -1367,12 +1410,9 @@
           계산했는데 그것이 틀렸습니다.) */
       var halfThis = false;
       if (fx.halfCdEvery > 0 && cur.kind !== 'ult') {
-        nonUltSeq += 1;
-        if (nonUltSeq % fx.halfCdEvery === 0) {
-          halfThis = true;
-          halfTrig += 1;
-          halfSaved += cd * 0.5;
-        }
+        var cn = countCast(nonUltSeq, fx.halfCdEvery, chOn(cur) ? cur.chain.uses : 0, chOn(cur));
+        nonUltSeq = cn.seq;
+        if (cn.half) { halfThis = true; halfTrig += 1; halfSaved += cd * 0.5; }
       }
 
       cur.readyAt = t + Math.max(0.1, cd * (halfThis ? 0.5 : 1));
@@ -2012,7 +2052,7 @@
         if (d.decayPerSec) { gDecay(g, tStart); }
         /* 연타 — 3초 동안 적중이 없으면 격노가 사라집니다 */
         if (d.idleResetSec && tStart - g.lastT > d.idleResetSec + EPS) { g.v = 0; }
-        var hits = (cur.hits || 0) + (cur.chain ? cur.chain.hits * cur.chain.uses : 0);
+        var hits = (cur.hits || 0) + (chOn(cur) ? cur.chain.hits * cur.chain.uses : 0);
         /* 처치로 차는 영력(척살 등)은 자사에서 그 시전이 실제로 잡은 마릿수로 셉니다
            (레이드 계산기는 단일 보스라 1마리로 보지만, 자사는 한 번에 여러 마리를 잡습니다) */
         var gain = (d.perCast || 0) + (d.perHit || 0) * hits + (d.perKill || 0) * Math.max(1, killedNow || 0);
@@ -2445,7 +2485,8 @@
         var cur = list[pick];
         /* 시전을 시작할 때 이미 영력 200이 차 있었는지 — 30초 끝자락을 걸치면 끝난 시각에 발동 */
         var ovFullAtStart = ovOn && castsSinceReset >= ovEvery && t < ovUntil - EPS;
-        var castLen = cur.cast + (cur.chain ? cur.chainCast : 0) + cfg.gap;
+        chainPlan(cur, t);
+        var castLen = cur.cast + (chOn(cur) ? cur.chainWait + cur.chainCast : 0) + cfg.gap;
         if (t + castLen > duration) { castLen = duration - t; }
         if (castLen <= EPS) { break; }
         var start = t;
@@ -2455,7 +2496,7 @@
         var alive = aliveList();
         var cap = Math.min(cur.tgt || 1, alive.length);
         var hits = cap > 0 ? alive.slice(0, cap) : [];
-        var baseDmg = ((cur.coeff || 0) + (cur.chain ? cur.chain.coeff : 0)) * (avgMul[cur.id] || 1) / cfg.huntAuto * critFactor * normalMult;
+        var baseDmg = ((cur.coeff || 0) + (chOn(cur) ? cur.chain.coeff : 0)) * (avgMul[cur.id] || 1) / cfg.huntAuto * critFactor * normalMult;
         var fallMul = huntFalloffMul(cur.id, hits.length);
         var focMul = cur.focusD ? (1 + (cur.focusD / 100) * huntFocusShape(cur.id, hits.length)) : 1;
         var perHit = baseDmg * fallMul * focMul;
@@ -2497,12 +2538,9 @@
            궁극기는 눈물을 쌓지도, 쿨이 줄지도 않습니다. */
         var halfThis = false;
         if (fx.halfCdEvery > 0 && cur.kind !== 'ult') {
-          nonUltSeq += 1;
-          if (nonUltSeq % fx.halfCdEvery === 0) {
-            halfThis = true;
-            cdFx.halfTrig += 1;
-            cdFx.halfSaved += cur.cd * 0.5;
-          }
+          var cn2 = countCast(nonUltSeq, fx.halfCdEvery, chOn(cur) ? cur.chain.uses : 0, chOn(cur));
+          nonUltSeq = cn2.seq;
+          if (cn2.half) { halfThis = true; cdFx.halfTrig += 1; cdFx.halfSaved += cur.cd * 0.5; }
         }
         cur.readyAt = start + Math.max(0.1, cur.cd * (halfThis ? 0.5 : 1));
         /* 평면 쿨감 신식 — 시전할 때마다 다른 도술의 남은 쿨을 그만큼 줄입니다 */

@@ -1,7 +1,8 @@
 /* =========================================================
    🎭 기만 순서 찾기 — 기만 신식 3회째 시전이 고른 도술에 걸리는 순서
    · 기만 신식(앱 규칙 v59): 궁극기를 뺀 시전 3회마다, 그 3회째로 쓴 도술 자신의
-     이번 쿨타임이 50%가 됩니다. 이 계산기는 그 3회째가 「반드시 넣을 도술」 중
+     이번 쿨타임이 50%가 됩니다. 연계 도술의 연계 재시전도 시전 횟수에 세고(v213),
+     연계 시전 시간과 연계 도술 자신의 쿨(적힌 값)을 반영합니다. 이 계산기는 그 3회째가 「반드시 넣을 도술」 중
      하나에 걸리는 장착·사용 순서를 찾고, 고른 덱의 시전표를 보여 줍니다.
    · 도술 데이터(쿨·시전시간·돌파 쿨감)는 YM_DOSUL 의 것을 그대로 씁니다.
      쿨은 돌파만 줄이고(강화는 피해 계수에만 붙어 쿨에 영향이 없습니다),
@@ -21,6 +22,17 @@
   var EXCLUDE_STYLES = ['sacrifice', 'will'];   /* 헌신·강인(회복·버프·방패) 도술은 후보에서 빼고 필수 칸에 직접 넣게 함 */
 
   function C() { return global.YM_DOSUL; }
+
+  /* 연계기 정보 — u 재시전 횟수 · cast 연계 시전 시간 합 · w 연계를 이을 수 있는 시간(초) · cool 연계 도술 자신의 쿨(초)
+     cool 설정: 'off' 쿨 없음 · 'listed' 연계 도술에 적힌 값(chain.cool) · 'stage1' 1단계 쿨과 같음(참고) */
+  function chainX(sk, cd1, ccfg) {
+    if (!sk.chain || !ccfg.on) { return null; }
+    var u = Math.max(1, Math.round(Number(sk.chain.uses) || 1));
+    var pc = (sk.chain.cast != null && sk.chain.cast > 0) ? sk.chain.cast : (sk.ct > 0 ? sk.ct : 0.1);
+    var mode = ccfg.cool || 'listed';
+    var cool = mode === 'off' ? 0 : (mode === 'stage1' ? cd1 : (Number(sk.chain.cool) || 0));
+    return { u: u, cast: pc * u, w: Number(sk.chain.window) || 0, cool: cool };
+  }
 
   /* 돌파 단계를 반영한 쿨(초) — 앱 계산기와 같은 식(최대 기본의 90%까지 감소) */
   function cdOf(sk, step) {
@@ -46,7 +58,9 @@
     var ready = new Array(len);
     var cdA = new Array(len);
     var ctA = new Array(len);
+    var chReady = new Array(len);
     for (var q = 0; q < len; q++) {
+      chReady[q] = 0;
       var s0 = SK[order[q]];
       ready[q] = 0;
       cdA[q] = cds[order[q]] != null ? cds[order[q]] : s0.cd;
@@ -70,14 +84,32 @@
         t = next;
         continue;
       }
-      n += 1;
-      var isHalf = (n % HALF_EVERY === 0);
+      /* 연계기 — 연계 재시전도 시전 횟수에 세고, 연계 도술 자신의 쿨이 안 돌았으면 윈도 안에서 기다렸다 씁니다.
+         윈도를 넘기면 연계는 못 씁니다(횟수·시간 없음). 설정은 YM_CHAIN_COUNT */
+      var sk = SK[order[pick]];
+      var cc = global.YM_CHAIN_COUNT || { on: true, mid: 'self', cool: 'listed' };
+      var cx = chainX(sk, cdA[pick], cc);
+      var tUse = ctA[pick], extra = 0, chainSkipped = false;
+      if (cx) {
+        var cs = t + ctA[pick];
+        if (chReady[pick] <= cs + cx.w + EPS) {
+          var cst = Math.max(cs, chReady[pick]);
+          tUse = (cst - t) + cx.cast;
+          extra = cx.u;
+          chReady[pick] = cst + cx.cool;
+        } else { chainSkipped = true; }
+      }
+      var isHalf = false;
+      for (var ci = 0; ci <= extra; ci++) {
+        n += 1;
+        if (n % HALF_EVERY === 0 && (ci === 0 || cc.mid === 'self')) { isHalf = true; }
+      }
       var cd = cdA[pick];
       var used = cd * (isHalf ? 0.5 : 1);
       ready[pick] = t + (used > 0.1 ? used : 0.1);
-      if (casts) { casts.push({ t: t, id: order[pick], n: n, half: isHalf, cd: cd, used: used }); }
+      if (casts) { casts.push({ t: t, id: order[pick], n: n, half: isHalf, cd: cd, used: used, chain: extra > 0, chainSkipped: chainSkipped }); }
       if (isHalf) { half.push(order[pick]); }
-      t += ctA[pick];
+      t += tUse;
     }
     return { half: half };
   }
@@ -97,7 +129,7 @@
      같은 순간에 쿨이 돈 도술이 여럿이면 그중 무엇이 먼저인지(=우선순위)를 그때 갈라서 보고,
      이미 정한 우선순위와 어긋나는 가지는 만들지 않습니다. 3회째가 필수 도술을 벗어난 횟수가
      maxMiss 를 넘으면 그 가지는 더 볼 필요가 없어 버립니다(정확성은 그대로). */
-  function deckExact(ids, cds, cts, mustMask, maxMiss, dur, first) {
+  function deckExact(ids, cds, cts, mustMask, maxMiss, dur, first, chxArr, midSelf) {
     var len = ids.length, ALL = (1 << len) - 1;
     var found = 0, bestOrder = null, bestMiss = maxMiss + 1, bestHit = -1;
     var EPS = 1e-9;
@@ -138,12 +170,29 @@
       leaf(beats, miss, hit);
     }
     function cast(p, ready, t, n, miss, hit) {
-      n += 1;
-      var half = (n % 3 === 0);
+      /* 연계기 — 연계 재시전도 시전 횟수에 세고, 연계 도술 자신의 쿨(ready[len+p])이 안 돌았으면
+         윈도 안에서 기다렸다 쓰고, 윈도를 넘기면 연계는 못 씁니다(v213 · 연계 쿨 반영은 가설) */
+      var cx = chxArr ? chxArr[p] : null;
+      var tUse = cts[p], extra = 0;
+      if (cx) {
+        var cs = t + cts[p];
+        var cr = ready[len + p];
+        if (cr <= cs + cx.w + EPS) {
+          var cst = Math.max(cs, cr);
+          tUse = (cst - t) + cx.cast;
+          extra = cx.u;
+          ready[len + p] = cst + cx.cool;
+        }
+      }
+      var half = false;
+      for (var ci = 0; ci <= extra; ci++) {
+        n += 1;
+        if (n % 3 === 0 && (ci === 0 || midSelf)) { half = true; }
+      }
       if (half) { if ((mustMask >> p) & 1) { hit += 1; } else { miss += 1; if (miss > maxMiss) { return null; } } }
       var used = cds[p] * (half ? 0.5 : 1);
       ready[p] = t + (used > 0.1 ? used : 0.1);
-      return { t: t + cts[p], n: n, miss: miss, hit: hit };
+      return { t: t + tUse, n: n, miss: miss, hit: hit };
     }
     function castAndGo(p, ready, t, n, beats, miss, hit) {
       var r = cast(p, ready, t, n, miss, hit);
@@ -165,6 +214,7 @@
     }
     var rd = []; var bt = [];
     for (var i = 0; i < len; i++) { rd.push(0); bt.push(0); }
+    for (var i2 = 0; i2 < len; i2++) { rd.push(0); }
     rec(rd, 0, 0, bt, 0, 0);
     return found ? { miss: bestMiss, hit: bestHit, order: bestOrder, behaviors: found } : null;
   }
@@ -198,10 +248,12 @@
     var need = 8 - must.length;
     var haveTrick = must.filter(function (id) { return SK[id] && SK[id].st === 'trickery'; }).length;
     var needT = Math.max(0, NEED_TRICK - haveTrick);
-    var cds = {}, cts = {};
+    var cds = {}, cts = {}, chx = {};
+    var ccfg = global.YM_CHAIN_COUNT || { on: true, mid: 'self', cool: 'listed' };
     must.concat(pool).forEach(function (id) {
       cds[id] = cdOf(SK[id], stepOf[id] || 0);
       cts[id] = SK[id].ct > 0 ? SK[id].ct : 0.1;
+      chx[id] = chainX(SK[id], cds[id], ccfg);
     });
     var tricksN = pool.filter(function (id) { return SK[id].st === 'trickery'; }).length;
     if (needT > need) {
@@ -210,7 +262,7 @@
     if (needT > tricksN) { return { ok: false, message: '채울 수 있는 기만 도술이 부족합니다.' }; }
     var byKey = {};
     pool.forEach(function (id) {
-      var k = cds[id].toFixed(4) + '|' + cts[id] + '|' + (SK[id].st === 'trickery' ? 'T' : '-') + '|' + classOf(id);
+      var k = cds[id].toFixed(4) + '|' + cts[id] + '|c' + (chx[id] ? [chx[id].u, chx[id].cast, chx[id].w, chx[id].cool].join(',') : 0) + '|' + (SK[id].st === 'trickery' ? 'T' : '-') + '|' + classOf(id);
       (byKey[k] = byKey[k] || []).push(id);
     });
     var keys = Object.keys(byKey).sort();
@@ -246,7 +298,7 @@
       cur = nx;
     }
     return {
-      ok: true, must: must, pool: pool, need: need, needT: needT, cds: cds, cts: cts,
+      ok: true, must: must, pool: pool, need: need, needT: needT, cds: cds, cts: cts, chx: chx, midSelf: ccfg.mid !== 'none',
       types: types, typeOf: typeOf, mode: poolMode || 'all',
       totalComps: cur[need][needT].c, totalDecks: cur[need][needT].d
     };
@@ -254,12 +306,13 @@
 
   /* 한 덱 계산 — 다른 값에 기대지 않는 순수 함수(웹 워커에도 그대로 넣습니다).
      ids = 필수 + 채운 도술, cdMap/ctMap = 도술 id 별 돌파 후 쿨·시전시간. */
-  function solveCore(ids, mustLen, cdMap, ctMap, maxMiss) {
+  function solveCore(ids, mustLen, cdMap, ctMap, maxMiss, chxMap, midSelf) {
     var cds = ids.map(function (id) { return cdMap[id]; });
     var cts = ids.map(function (id) { return ctMap[id]; });
+    var chx = chxMap ? ids.map(function (id) { return chxMap[id] || null; }) : null;
     var mm = 0;
     for (var i = 0; i < mustLen; i++) { mm |= 1 << i; }
-    var r = deckExact(ids, cds, cts, mm, maxMiss, DURATION);
+    var r = deckExact(ids, cds, cts, mm, maxMiss, DURATION, undefined, chx, midSelf);
     if (!r) { return null; }
     return { miss: r.miss, hits: r.hit, total: r.hit + r.miss, behaviors: r.behaviors, order: r.order.map(function (idx) { return ids[idx]; }) };
   }
@@ -274,7 +327,7 @@
         var tids = task.typeIds[comp[j][0]];
         for (var q = 0; q < comp[j][1]; q++) { fill.push(tids[q]); }
       }
-      var r = solveCore(task.must.concat(fill), task.must.length, task.cds, task.cts, task.K);
+      var r = solveCore(task.must.concat(fill), task.must.length, task.cds, task.cts, task.K, task.chx, task.midSelf);
       if (r) { r.fill = fill; r.comp = comp; out.push(r); }
     }
     return out;
@@ -384,7 +437,7 @@
       return false;
     }
     function taskOf(id, chunk) {
-      return { id: id, K: K, must: prep.must, cds: prep.cds, cts: prep.cts, typeIds: typeIds, chunk: chunk };
+      return { id: id, K: K, must: prep.must, cds: prep.cds, cts: prep.cts, chx: prep.chx, midSelf: prep.midSelf, typeIds: typeIds, chunk: chunk };
     }
     function pumpThreads() {
       var open = nW, i;
@@ -849,7 +902,7 @@
     if (!el || !C()) { return; }
     root = el;
     root.innerHTML = [
-      '<p class="km-lead">기만 신식은 <b>궁극기를 뺀 시전 3회마다</b>, 그 3회째로 쓴 도술 자신의 이번 쿨을 <b>50%</b>로 줄입니다.',
+      '<p class="km-lead">기만 신식은 <b>궁극기를 뺀 시전 3회마다</b>, 그 3회째로 쓴 도술 자신의 이번 쿨을 <b>50%</b>로 줄입니다. 연계 재시전도 횟수에 포함해요.',
       '반드시 넣을 도술을 고르면, 그 3회째가 <b>고른 도술들 중 하나</b>에 걸리는 장착·사용 순서를 찾아요.</p>',
       '<div class="km-subhead"><b>나머지 칸 후보</b><span>헌신·강인 도술은 후보에서 빠져요. 쓰려면 아래 필수 도술에 직접 넣어 주세요(필수는 제한 없음)</span></div>',
       '<div class="km-pm" data-km-pmbox><div class="km-pm__t">후보 도술 <em class="km-excl">(헌신·강인 제외)</em></div><div class="km-pm__b">' + pmHtml() + '</div></div>',
