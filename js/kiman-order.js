@@ -228,9 +228,12 @@
 
   /* 나머지 칸 후보 풀 — 헌신·강인 도술은 늘 제외(쓰려면 필수 칸에 직접 넣기). 'all' 모든 도술(궁극기 제외) · 'single' 모든 기만 + 모든 단일 · 'range' 모든 기만 + 모든 범위.
      필수로 고른 도술은 단일/범위와 상관없이 그대로 쓰고, 풀에서는 빠집니다. */
-  function poolFor(mode, mustIds) {
+  /* off: 체크를 푼 계열 키 목록(v214). 비어 있으면 모든 계열이 후보. 푼 계열의 도술은 후보에서 빠집니다. */
+  function poolFor(mode, mustIds, off) {
+    var stOff = (off && off.length) ? off : null;
     return C().allSkills().filter(function (s) {
       if (s.k === 'ult' || mustIds.indexOf(s.id) >= 0 || EXCLUDE_STYLES.indexOf(s.st) >= 0) { return false; }
+      if (stOff && stOff.indexOf(s.st) >= 0) { return false; }
       if (mode === 'single') { return s.st === 'trickery' || classOf(s.id) === 's'; }
       if (mode === 'range') { return s.st === 'trickery' || classOf(s.id) === 'r'; }
       return true;
@@ -240,11 +243,11 @@
   /* 탐색 준비 — 후보 도술을 「돌파 후 쿨 · 시전시간 · 기만 여부 · 단일/범위」가 같은 것끼리 묶습니다.
      시뮬레이션이 읽는 값은 쿨과 시전시간뿐이라 같은 묶음끼리는 바꿔 써도 결과가 같고,
      덱은 「묶음별로 몇 개를 쓰는가」의 모든 경우로 셉니다(같은 결과를 도술 이름만 바꿔 되풀이하지 않음). */
-  function prepare(mustIds, stepOf, poolMode) {
+  function prepare(mustIds, stepOf, poolMode, off) {
     var SK = skillMap();
     var must = mustIds.slice();
     if (!must.length || must.length > 8) { return { ok: false, message: '반드시 넣을 도술을 1~8개 골라 주세요.' }; }
-    var pool = poolFor(poolMode || 'all', must);
+    var pool = poolFor(poolMode || 'all', must, off);
     var need = 8 - must.length;
     var haveTrick = must.filter(function (id) { return SK[id] && SK[id].st === 'trickery'; }).length;
     var needT = Math.max(0, NEED_TRICK - haveTrick);
@@ -375,7 +378,7 @@
      hooks.progress · hooks.partial(찾은 목록) · hooks.cancelled() · hooks.workers(false 면 워커 안 씀) · hooks.nWorkers */
   var CHUNK = 120;
   function exactSearch(mustIds, stepOf, poolMode, hooks, done) {
-    var prep = prepare(mustIds, stepOf, poolMode);
+    var prep = prepare(mustIds, stepOf, poolMode, hooks && hooks.styles);
     if (!prep.ok) { done(prep); return null; }
     hooks = hooks || {};
     var maxK = hooks.maxMiss != null ? hooks.maxMiss : 3;
@@ -561,7 +564,7 @@
   var SEG_MS = 30000;   /* 한 번에 30초씩 계산하고 중간 결과를 보여 줌 */
   var NOTE = '앱 규칙 기준 계산이며 인게임 실측과 다를 수 있어요. 버프·회복 도술이 3회 세기에 포함되는지는 아직 확인하지 못했습니다(이 계산은 포함으로 봅니다).';
 
-  var S = { partial: null, must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, poolMode: 'all', openId: 0, metric: 'ratio', show: SHOW_N, prog: null, cancel: false, runId: 0, ctl: null };
+  var S = { styleOff: [], partial: null, must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, poolMode: 'all', openId: 0, metric: 'ratio', show: SHOW_N, prog: null, cancel: false, runId: 0, ctl: null };
   var root = null;
 
   function esc(s) {
@@ -707,7 +710,8 @@
     }
     if (!r) { box.innerHTML = ''; return; }
     if (!r.ok) { box.innerHTML = '<p class="km-empty">' + esc(r.message) + '</p>'; return; }
-    var scope = '후보 ' + POOL_NAME[S.poolMode] + '(' + r.prep.pool.length + '개)에서 빈 칸 ' + r.prep.need + '칸을 채우는 구성 ' + fmt(r.totalComps) + '개(도술로 세면 ' + fmt(r.totalDecks) + '덱, 같은 묶음끼리 바꾼 것은 한 구성으로 묶음)';
+    var offTxt = S.styleOff.length ? ' · 뺀 계열 ' + S.styleOff.map(function (k) { return C().styleName(k); }).join('·') : '';
+    var scope = '후보 ' + POOL_NAME[S.poolMode] + offTxt + '(' + r.prep.pool.length + '개)에서 빈 칸 ' + r.prep.need + '칸을 채우는 구성 ' + fmt(r.totalComps) + '개(도술로 세면 ' + fmt(r.totalDecks) + '덱, 같은 묶음끼리 바꾼 것은 한 구성으로 묶음)';
     var lastK = r.checkedK.length ? r.checkedK[r.checkedK.length - 1] : -1;
     var pct = r.totalComps ? Math.floor(r.processed / r.totalComps * 100) : 0;
     var resume = r.canResume ? '<button type="button" class="ds-btn ds-btn--accent" data-km-resume>이어서 확인 (+30초)</button>' : '';
@@ -737,7 +741,7 @@
 
   function renderPool() {
     var SK = skillMap();
-    var list = poolFor(S.poolMode, S.must).map(function (id) { return SK[id]; }).filter(Boolean);
+    var list = poolFor(S.poolMode, S.must, S.styleOff).map(function (id) { return SK[id]; }).filter(Boolean);
     list.sort(function (a, b) { return (a.st < b.st ? -1 : a.st > b.st ? 1 : 0) || (a.cd - b.cd); });
     var out = '', lastSt = null;
     var groups = [];
@@ -777,10 +781,21 @@
     var m = [['all', '모든 도술'], ['single', '단일'], ['range', '범위']];
     return m.map(function (x) { return '<button type="button" class="km-pmbtn' + (S.poolMode === x[0] ? ' is-on' : '') + '" data-km-pm="' + x[0] + '">' + x[1] + '</button>'; }).join('');
   }
+  /* 계열 칩(v214) — 기본은 전부 체크. 체크를 풀면 그 계열 도술이 후보에서 빠집니다(복수 토글). 헌신·강인은 늘 제외라 칩이 없습니다. */
+  var STYLE_CHIPS = ['assassinate', 'combo', 'smash', 'execution', 'snipe', 'hex', 'cataclysm', 'dash', 'control', 'trickery'];
+  function styleChipsHtml() {
+    var chips = STYLE_CHIPS.map(function (k) {
+      var on = S.styleOff.indexOf(k) < 0;
+      return '<button type="button" class="km-pmbtn km-stbtn' + (on ? ' is-on' : '') + '" data-km-st="' + k + '" style="--ds-style:' + C().styleColor(k) + '">' + esc(C().styleName(k)) + '</button>';
+    }).join('');
+    return '<div class="km-pm__t">계열 선택 <em class="km-excl">(체크를 풀면 그 계열은 후보에서 빠져요 · 기만을 풀면 기만 신식 3개를 못 채울 수 있어요)</em></div><div class="km-pm__b km-pm__b--st">' + chips + '</div>';
+  }
   function renderAll() {
     if (!root) { return; }
-    var pmb = root.querySelector('.km-pm__b');
+    var pmb = root.querySelector('[data-km-pmbox] .km-pm__b');
     if (pmb) { pmb.innerHTML = pmHtml(); }
+    var stb = root.querySelector('[data-km-stbox]');
+    if (stb) { stb.innerHTML = styleChipsHtml(); }
     var pb = root.querySelector('[data-km-pool]');
     if (pb) { pb.innerHTML = renderPool(); }
     root.querySelector('[data-km-picked]').innerHTML = renderPicked();
@@ -797,12 +812,13 @@
     var lastDraw = 0;
     var hooks = {
       budgetMs: global.YM_KM_BUDGET || SEG_MS,
+      styles: S.styleOff.slice(),
       partial: function (list) { if (my === S.runId) { S.partial = list; } },
       progress: function (p) { if (my === S.runId) { S.prog = p; var nowT = Date.now(); if (nowT - lastDraw > 400) { lastDraw = nowT; renderResult(); } } },
       cancelled: function () { return S.cancel || my !== S.runId; }
     };
     try {
-      S.prep = prepare(S.must, S.steps, S.poolMode);
+      S.prep = prepare(S.must, S.steps, S.poolMode, S.styleOff);
       S.ctl = exactSearch(S.must, S.steps, S.poolMode, hooks, function (res) {
         if (my !== S.runId) { return; }
         S.result = res; S.busy = false; S.sel = 0; renderResult();
@@ -834,7 +850,7 @@
   }
 
   function onClick(ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-km-add],[data-km-del],[data-km-pick],[data-km-run],[data-km-demo],[data-km-clear],[data-km-cancel],[data-km-more],[data-km-resume],[data-km-pm],[data-km-open],[data-km-setstep]') : null;
+    var t = ev.target.closest ? ev.target.closest('[data-km-add],[data-km-del],[data-km-pick],[data-km-run],[data-km-demo],[data-km-clear],[data-km-cancel],[data-km-more],[data-km-resume],[data-km-pm],[data-km-st],[data-km-open],[data-km-setstep]') : null;
     if (!t || !root.contains(t)) { return; }
     if (t.hasAttribute('data-km-add')) { addId(t.getAttribute('data-km-add')); return; }
     if (t.hasAttribute('data-km-del')) {
@@ -857,8 +873,13 @@
       renderAll();
       return;
     }
-    var bt = t.closest ? t.closest('[data-km-pm],[data-km-open],[data-km-setstep]') : null;
+    var bt = t.closest ? t.closest('[data-km-pm],[data-km-st],[data-km-open],[data-km-setstep]') : null;
     if (bt) {
+      if (bt.hasAttribute('data-km-st')) {
+        var sk0 = bt.getAttribute('data-km-st'), ix = S.styleOff.indexOf(sk0);
+        if (ix >= 0) { S.styleOff.splice(ix, 1); } else { S.styleOff.push(sk0); }
+        S.openId = 0; S.result = null; S.runId += 1; S.busy = false; renderAll(); return;
+      }
       if (bt.hasAttribute('data-km-pm')) { S.poolMode = bt.getAttribute('data-km-pm'); S.openId = 0; S.result = null; S.runId += 1; S.busy = false; renderAll(); return; }
       if (bt.hasAttribute('data-km-open')) { var oid = Number(bt.getAttribute('data-km-open')) || 0; S.openId = (oid && S.openId === oid) ? 0 : oid; var pb0 = root.querySelector('[data-km-pool]'); if (pb0) { pb0.innerHTML = renderPool(); } return; }
       if (bt.hasAttribute('data-km-setstep')) { var pr = bt.getAttribute('data-km-setstep').split(':'); S.steps[Number(pr[0])] = Math.max(0, Math.min(MAX_STEP, Number(pr[1]) || 0)); S.result = null; renderAll(); return; }
@@ -884,7 +905,7 @@
     if (t.hasAttribute('data-km-metric')) { S.metric = t.value; S.sel = 0; S.show = SHOW_N; renderResult(); return; }
     if (t.hasAttribute('data-km-fill')) {
       S.fillStep = Math.max(0, Math.min(MAX_STEP, Number(t.value) || 0));
-      poolFor(S.poolMode, S.must).forEach(function (id) { S.steps[id] = S.fillStep; });
+      poolFor(S.poolMode, S.must, S.styleOff).forEach(function (id) { S.steps[id] = S.fillStep; });
       S.result = null;
       renderAll();
     }
@@ -912,6 +933,7 @@
       '<button type="button" class="ds-btn" data-km-demo>요기 폭발 · 하늘의 심판 · 환상술</button>',
       '<button type="button" class="ds-btn" data-km-clear>비우기</button></div>',
       '<div data-km-hits></div>',
+      '<div class="km-pm" data-km-stbox>' + styleChipsHtml() + '</div>',
       '<details class="km-pool"><summary><span data-km-poolsum>나머지 칸 후보 도술별 돌파</span></summary>',
       '<label class="km-fill"><span>전체 한 번에 맞추기</span>' + stepSelect('data-km-fill', 0) + '</label>',
       '<div data-km-pool></div></details>',
