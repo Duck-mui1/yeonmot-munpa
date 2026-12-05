@@ -7126,3 +7126,6 @@ body.is-trial #game-menu { display: none !important; }
 .km-stepbtn--0 { min-width: 0; padding: 6px 12px; }
 .km-panel__s { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
 .km-panel__s .km-stepbtn { min-width: 0; width: 100%; }
+.km-ultbtn { grid-column: 1 / -1; }
+.km-ord__i.is-ult { border-style: dashed; opacity: .85; }
+.km-tbl tr.is-ult td { opacity: .7; font-style: italic; }

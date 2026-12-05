@@ -674,12 +674,19 @@
       var vAtkBase = (VALOUR.atk != null ? VALOUR.atk : 0.15);
       var vAtkTop = (VALOUR.atk50 != null ? VALOUR.atk50 : 0.20);
       var vInfo = transInfo(VALOUR.id, transCfg[VALOUR.id], tr6Cfg);
-      /* 공격력 버프: 6돌파(돌파 6 이상)이면 강화와 상관없이 +20% 고정(사용자 지정 계산 기준,
-         게임 실측은 49강 +20%만 확인). 6돌파 미만은 기존대로 0강 +15% → 50강 +20% 직선 보간 */
-      var vAtkRaw = vInfo.t6on ? vAtkTop : vAtkBase + (vAtkTop - vAtkBase) * (vMaxLv > 0 ? vLv / vMaxLv : 0);
+      /* 공격력 버프: 6돌파는 아래 vT6(강화별 가설 곡선), 6돌파 미만은 0강 +15% → 50강 +20% 직선 보간 */
+      var vT6 = null;
+      /* 6돌파 값(강화별) — 준형 님 화면 11점(0·1·2·3·9·10·39·40·41·49·50강 = 15.0·15.0·15.1·15.2·15.8·15.8·18.7·18.8·19.0·19.8·20.0)에
+         모두 맞는 규칙(추정): 2강부터 강화마다 +0.1%p, 단 10강은 +0(그대로), 41강과 50강은 +0.2%p.
+         확인한 점 사이(11~38강, 42~48강)는 +0.1씩이라고 가정한 값이라 미확인 */
+      if (vInfo.t6on) {
+        vT6 = vLv <= 1 ? 0.15 : 0.15 + 0.001 * (vLv - 1) - (vLv >= 10 ? 0.001 : 0) + (vLv >= 41 ? 0.001 : 0) + (vLv >= 50 ? 0.001 : 0);
+      }
+      var vAtkRaw = vInfo.t6on ? (vT6 != null ? vT6 : vAtkTop) : vAtkBase + (vAtkTop - vAtkBase) * (vMaxLv > 0 ? vLv / vMaxLv : 0);
       var vHeart = (fx.heartBuff || 0) > 0;
       var vAtk = vAtkRaw * (1 + (fx.heartBuff || 0));
       var vAura = (vInfo.aura || 0) / 100;
+      if (vT6 != null && vAura > 0) { vAura = vT6; }   /* 6돌파 주는 피해도 같은 값(+39강 화면에서 공격력과 같음) — 다른 강화는 추정 */
       valour = {
         id: VALOUR.id,
         sec: VALOUR.sec > 0 ? VALOUR.sec : 10,
