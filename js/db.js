@@ -574,6 +574,13 @@
     adminWeeklyGet: function (week) {
       return withToken(function (t) { return rpc('admin_weekly_report_get', { p_token: t, p_week: week || null }); });
     },
+    // 주간보고 사전 불참 체크(운영진 전용, 컨텐츠별·주별). 서버: mig-weekly-excuse.sql
+    adminWeeklyExcuseList: function (week) {
+      return withToken(function (t) { return rpc('admin_weekly_excuse_list', { p_token: t, p_week: week }); });
+    },
+    adminWeeklyExcuseSet: function (week, key, nick, on) {
+      return withToken(function (t) { return rpc('admin_weekly_excuse_set', { p_token: t, p_week: week, p_key: key, p_nick: nick, p_on: !!on }); });
+    },
     adminOverview: function (from, to) {
       return withToken(function (t) { return rpc('admin_attendance_overview', { p_token: t, p_from: from, p_to: to }); });
     },

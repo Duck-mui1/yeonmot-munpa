@@ -508,7 +508,7 @@
   var SEG_MS = 30000;   /* 한 번에 30초씩 계산하고 중간 결과를 보여 줌 */
   var NOTE = '앱 규칙 기준 계산이며 인게임 실측과 다를 수 있어요. 버프·회복 도술이 3회 세기에 포함되는지는 아직 확인하지 못했습니다(이 계산은 포함으로 봅니다).';
 
-  var S = { partial: null, must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, poolMode: 'all', metric: 'ratio', show: SHOW_N, prog: null, cancel: false, runId: 0, ctl: null };
+  var S = { partial: null, must: [], steps: {}, fillStep: 0, query: '', result: null, sel: 0, busy: false, poolMode: 'all', openId: 0, metric: 'ratio', show: SHOW_N, prog: null, cancel: false, runId: 0, ctl: null };
   var root = null;
 
   function esc(s) {
@@ -687,25 +687,47 @@
     var list = poolFor(S.poolMode, S.must).map(function (id) { return SK[id]; }).filter(Boolean);
     list.sort(function (a, b) { return (a.st < b.st ? -1 : a.st > b.st ? 1 : 0) || (a.cd - b.cd); });
     var out = '', lastSt = null;
+    var groups = [];
     list.forEach(function (s) {
-      if (s.st !== lastSt) {
-        lastSt = s.st;
-        var n = list.filter(function (x) { return x.st === s.st; }).length;
-        out += '<div class="km-ph">' + esc(C().styleName(s.st)) + ' <em>' + n + '개</em></div>';
-      }
-      var step = S.steps[s.id] || 0;
-      var tg = targetsOf(s.id, step);
-      out += '<div class="km-prow" style="--ds-style:' + C().styleColor(s.st) + '">' +
-        '<span class="km-prow__n"><b>' + esc(s.n) + '</b><em>' + (classOf(s.id) === 's' ? '단일' : '범위 ' + tg + '명') + ' · 쿨 ' + num(s.cd) + '초 → ' + num(cdOf(s, step), 2) + '초</em></span>' +
-        stepSelect('data-km-step="' + s.id + '"', step) + '</div>';
+      var g = groups[groups.length - 1];
+      if (!g || g.st !== s.st) { g = { st: s.st, items: [] }; groups.push(g); }
+      g.items.push(s);
+    });
+    groups.forEach(function (g) {
+      out += '<div class="km-ph">' + esc(C().styleName(g.st)) + ' <em>' + g.items.length + '개</em></div><div class="km-grid" style="--ds-style:' + C().styleColor(g.st) + '">';
+      g.items.forEach(function (s, i) {
+        var step = S.steps[s.id] || 0;
+        var tg = targetsOf(s.id, step);
+        var on = S.openId === s.id;
+        out += '<button type="button" class="km-cell' + (on ? ' is-on' : '') + (step ? ' is-up' : '') + '" data-km-open="' + s.id + '">' +
+          ico(s.id, 36) + '<b>' + esc(s.n) + '</b><span>' + (classOf(s.id) === 's' ? '단일' : '범위 ' + tg + '명') + '</span><em>쿨 ' + num(cdOf(s, step), 2) + '초' + (step ? ' · ' + step + '돌파' : '') + '</em></button>';
+        var rowEnd = (i % 3 === 2) || i === g.items.length - 1;
+        if (rowEnd) {
+          var from = i - (i % 3);
+          for (var k = from; k <= i; k++) {
+            if (g.items[k].id === S.openId) {
+              var o = g.items[k], os = S.steps[o.id] || 0, btn = '';
+              for (var n = 1; n <= MAX_STEP; n++) { btn += '<button type="button" class="km-stepbtn' + (n === os ? ' is-on' : '') + '" data-km-setstep="' + o.id + ':' + n + '">' + n + '</button>'; }
+              out += '<div class="km-panel"><div class="km-panel__h"><b>' + esc(o.n) + '</b><span>' + (classOf(o.id) === 's' ? '단일' : '범위 ' + targetsOf(o.id, os) + '명') + ' · 쿨 ' + num(o.cd) + '초 → ' + num(cdOf(o, os), 2) + '초</span><button type="button" class="km-x2" data-km-open="0" aria-label="닫기">닫기</button></div><div class="km-panel__r"><i>돌파 단계</i><button type="button" class="km-stepbtn km-stepbtn--0' + (os === 0 ? ' is-on' : '') + '" data-km-setstep="' + o.id + ':0">0 (없음)</button></div><div class="km-panel__s">' + btn + '</div></div>';
+            }
+          }
+        }
+      });
+      out += '</div>';
     });
     var sum = root && root.querySelector('[data-km-poolsum]');
-    if (sum) { sum.textContent = '나머지 칸 후보 ' + list.length + '개 · 도술마다 돌파 입력 (눌러서 펼치기)'; }
+    if (sum) { sum.textContent = '나머지 칸 후보 ' + list.length + '개 · 도술을 눌러 돌파 입력 (눌러서 펼치기)'; }
     return out;
   }
 
+  function pmHtml() {
+    var m = [['all', '모든 도술'], ['single', '단일'], ['range', '범위']];
+    return m.map(function (x) { return '<button type="button" class="km-pmbtn' + (S.poolMode === x[0] ? ' is-on' : '') + '" data-km-pm="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+  }
   function renderAll() {
     if (!root) { return; }
+    var pmb = root.querySelector('.km-pm__b');
+    if (pmb) { pmb.innerHTML = pmHtml(); }
     var pb = root.querySelector('[data-km-pool]');
     if (pb) { pb.innerHTML = renderPool(); }
     root.querySelector('[data-km-picked]').innerHTML = renderPicked();
@@ -759,7 +781,7 @@
   }
 
   function onClick(ev) {
-    var t = ev.target.closest ? ev.target.closest('[data-km-add],[data-km-del],[data-km-pick],[data-km-run],[data-km-demo],[data-km-clear],[data-km-cancel],[data-km-more],[data-km-resume]') : null;
+    var t = ev.target.closest ? ev.target.closest('[data-km-add],[data-km-del],[data-km-pick],[data-km-run],[data-km-demo],[data-km-clear],[data-km-cancel],[data-km-more],[data-km-resume],[data-km-pm],[data-km-open],[data-km-setstep]') : null;
     if (!t || !root.contains(t)) { return; }
     if (t.hasAttribute('data-km-add')) { addId(t.getAttribute('data-km-add')); return; }
     if (t.hasAttribute('data-km-del')) {
@@ -781,6 +803,12 @@
       S.result = null;
       renderAll();
       return;
+    }
+    var bt = t.closest ? t.closest('[data-km-pm],[data-km-open],[data-km-setstep]') : null;
+    if (bt) {
+      if (bt.hasAttribute('data-km-pm')) { S.poolMode = bt.getAttribute('data-km-pm'); S.openId = 0; S.result = null; S.runId += 1; S.busy = false; renderAll(); return; }
+      if (bt.hasAttribute('data-km-open')) { var oid = Number(bt.getAttribute('data-km-open')) || 0; S.openId = (oid && S.openId === oid) ? 0 : oid; var pb0 = root.querySelector('[data-km-pool]'); if (pb0) { pb0.innerHTML = renderPool(); } return; }
+      if (bt.hasAttribute('data-km-setstep')) { var pr = bt.getAttribute('data-km-setstep').split(':'); S.steps[Number(pr[0])] = Math.max(0, Math.min(MAX_STEP, Number(pr[1]) || 0)); S.result = null; renderAll(); return; }
     }
     if (t.hasAttribute('data-km-clear')) { S.must = []; S.result = null; renderAll(); return; }
     if (t.hasAttribute('data-km-cancel')) { S.cancel = true; return; }
@@ -824,7 +852,7 @@
       '<p class="km-lead">기만 신식은 <b>궁극기를 뺀 시전 3회마다</b>, 그 3회째로 쓴 도술 자신의 이번 쿨을 <b>50%</b>로 줄입니다.',
       '반드시 넣을 도술을 고르면, 그 3회째가 <b>고른 도술들 중 하나</b>에 걸리는 장착·사용 순서를 찾아요.</p>',
       '<div class="km-subhead"><b>나머지 칸 후보</b><span>헌신·강인 도술은 후보에서 빠져요. 쓰려면 아래 필수 도술에 직접 넣어 주세요(필수는 제한 없음)</span></div>',
-      '<label class="km-fill"><span>후보 도술 <em class="km-excl">(헌신·강인 제외)</em></span><select class="km-sel" data-km-poolmode><option value="all">모든 도술</option><option value="single">단일 (기만 + 단일 전부)</option><option value="range">범위 (기만 + 범위 전부)</option></select></label>',
+      '<div class="km-pm" data-km-pmbox><div class="km-pm__t">후보 도술 <em class="km-excl">(헌신·강인 제외)</em></div><div class="km-pm__b">' + pmHtml() + '</div></div>',
       '<div class="km-subhead"><b>반드시 넣을 도술</b><span>최대 8개 · 돌파만 쿨에 반영</span></div>',
       '<div data-km-picked></div>',
       '<div class="km-find"><input type="search" class="km-q" data-km-q placeholder="도술 이름 검색" autocomplete="off">',

@@ -46,7 +46,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { wr: { list: [], sel: '', rep: null, loaded: false, busy: false, msg: '', open: null }, attOpen: null, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -72,21 +72,33 @@
         var tot = (c.direct || 0) + (c.split || 0) + (c.miss || 0) || 1, pct = function (n) { return (n * 100 / tot).toFixed(1); };
         h += '<div class="adm__rc"><div class="adm__rc-top"><b>' + esc(WTITLE[c.key] || c.title) + '</b><span><em>' + (c.direct || 0) + '</em>명 직접 · ' + Math.round((c.direct || 0) * 100 / tot) + '%</span></div>' +
           '<div class="adm__bar"><i class="b-d" style="width:' + pct(c.direct || 0) + '%"></i><i class="b-b" style="width:' + pct(c.split || 0) + '%"></i><i class="b-m" style="width:' + pct(c.miss || 0) + '%"></i></div>' +
-          '<small>직접 ' + (c.direct || 0) + ' · ' + (NOSPLIT[c.key] ? '0점' : '분신') + ' ' + (c.split || 0) + ' · 미참여 ' + (c.miss || 0) + '</small></div>';
+          '<small>직접 ' + (c.direct || 0) + ' · ' + (NOSPLIT[c.key] ? '0점' : '분신') + ' ' + (c.split || 0) + ' · 미참여 ' + (c.miss || 0) + (api.excuseList ? ' · 사전 불참 ' + exCount(c.key) + '명' : '') + '</small></div>';
       });
       if (r.note) { h += '<p class="adm__note">' + esc(r.note) + '</p>'; }
       h += '<h4 class="adm__week">문파원 명단</h4><div class="adm__tbl"><table class="adm__wt"><thead><tr><th>이름</th>' + (r.runs || []).map(function (c) { return '<th>' + esc(WTITLE[c.key] || c.title) + '</th>'; }).join('') + '</tr></thead><tbody>';
       var grp = { active: '현역 문파원', ext: '앱 미연결 이름', 'new': '신규 가입(이번 주 제외)' }, last = '';
       (r.rows || []).forEach(function (m) {
         if (m.group !== last) { last = m.group; var n = (r.rows || []).filter(function (x) { return x.group === last; }).length; h += '<tr class="adm__wg"><td colspan="' + (1 + (r.runs || []).length) + '">' + esc(grp[last] || last) + ' · ' + n + '명</td></tr>'; }
-        h += '<tr><th scope="row">' + esc(m.nick) + (m.tag ? ' <small>(' + esc(m.tag) + ')</small>' : '') + '</th>' + (m.st || []).map(function (x, i) { var b = WSTAT[x] || ['b-n', x]; var lbl = (x === 'zero' && r.runs && r.runs[i] && NOSPLIT[r.runs[i].key]) ? '0점' : b[1]; return '<td><span class="adm__bd ' + b[0] + '">' + esc(lbl) + '</span></td>'; }).join('') + '</tr>';
+        h += '<tr><th scope="row">' + esc(m.nick) + (m.tag ? ' <small>(' + esc(m.tag) + ')</small>' : '') + '</th>' + (m.st || []).map(function (x, i) { var b = WSTAT[x] || ['b-n', x]; var lbl = (x === 'zero' && r.runs && r.runs[i] && NOSPLIT[r.runs[i].key]) ? '0점' : b[1]; var ck = r.runs && r.runs[i] && r.runs[i].key; var canEx = api.excuseList && ck && (x === 'miss' || (x === 'zero' && NOSPLIT[ck])); if (canEx) { var on = !!st.wr.ex[ck + '|' + m.nick]; return '<td><button type="button" class="adm__bd adm__ex ' + (on ? 'b-x is-on' : b[0]) + '" data-ex-key="' + esc(ck) + '" data-ex-nick="' + esc(m.nick) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '사전 불참' : esc(lbl)) + '</button></td>'; } return '<td><span class="adm__bd ' + b[0] + '">' + esc(lbl) + '</span></td>'; }).join('') + '</tr>';
       });
-      h += '</tbody></table></div><p class="adm__note">직접 · 분신 · 미참여 · 신규. 신기 쟁탈전·미혹의 정원은 분신이 없어 0점으로 표시해요. 회색 -는 그 회차 기록 없음, (탈퇴)는 탈퇴한 사람, (앱미가입)은 게임엔 있고 앱 미가입이에요.</p></section>';
+      h += '</tbody></table></div>' + (api.excuseList ? '<p class="adm__note">미참여(또는 0점) 칸을 누르면 미리 말씀해 주신 「사전 불참」으로 표시돼요. 다시 누르면 풀려요. 운영진에게만 보이고, 컨텐츠마다 그 주에만 적용돼요. 미참여 숫자는 그대로예요.</p>' : '') + '<p class="adm__note">직접 · 분신 · 미참여 · 신규. 신기 쟁탈전·미혹의 정원은 분신이 없어 0점으로 표시해요. 회색 -는 그 회차 기록 없음, (탈퇴)는 탈퇴한 사람, (앱미가입)은 게임엔 있고 앱 미가입이에요.</p></section>';
       return h;
+    }
+    function exCount(key) { var n = 0, k; for (k in st.wr.ex) { if (st.wr.ex[k] && k.indexOf(key + '|') === 0) { n++; } } return n; }
+    function loadExcuses(week) {
+      st.wr.ex = {};
+      if (!api.excuseList || !week) { return; }
+      api.excuseList(week).then(function (list) { var m = {}; (list || []).forEach(function (e) { m[e.key + '|' + e.nick] = true; }); if (st.wr.sel === week || !st.wr.sel) { st.wr.ex = m; draw(); } }, function () { /* 표시만 빠질 뿐 보고는 그대로 */ });
+    }
+    function toggleExcuse(key, nick) {
+      if (!api.excuseSet || opts.readOnly || !st.wr.rep) { return; }
+      var k = key + '|' + nick, on = !st.wr.ex[k], week = st.wr.rep.week_start;
+      st.wr.ex[k] = on; draw();
+      api.excuseSet(week, key, nick, on).then(function () { /* 저장됨 */ }, function () { st.wr.ex[k] = !on; st.wr.msg = '사전 불참 표시를 저장하지 못했어요.'; draw(); });
     }
     function loadWeekly(week) {
       var w = st.wr; w.busy = true; w.msg = '';
-      return api.weeklyGet(week || null).then(function (rep) { w.rep = rep || null; if (rep) { w.sel = rep.week_start; } w.busy = false; draw(); },
+      return api.weeklyGet(week || null).then(function (rep) { w.rep = rep || null; if (rep) { w.sel = rep.week_start; loadExcuses(rep.week_start); } w.busy = false; draw(); },
         function () { w.busy = false; w.msg = '주간보고를 불러오지 못했어요.'; draw(); });
     }
     function initWeekly() {
@@ -105,7 +117,7 @@
         (weeks[w][r.member_id] = weeks[w][r.member_id] || {})[r.key] = true;
       });
       /* 영상 기록(content_runs) 연결: 주 귀속은 앱 기존 화면(app.js PC_WEEK_CONFIRMED)과 같이 사용자 확인된 것만 */
-      var CONF = { 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25',
+      var CONF = { 'singi|2026-11-28': '2026-12-02', 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25',
         'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18',
         'yosin|2026-11-25': '2026-11-25', 'gyegye|2026-11-25': '2026-11-25' };  /* 요신·결계지: 사용자 15:38 확인(시작일 기준 11.18(수) 주). 12/3 16:48 영상 11.25~12.02도 시작일 기준 11.25(수) 주로 확정 */
       var vids = {}, unconf = {};
@@ -239,6 +251,7 @@
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
+      root.querySelectorAll('[data-ex-key]').forEach(function (b) { b.onclick = function () { toggleExcuse(b.getAttribute('data-ex-key'), b.getAttribute('data-ex-nick')); }; });
       if (q('#adm-wr-sel')) { q('#adm-wr-sel').onchange = function () { st.wr.sel = this.value; st.wr.rep = null; loadWeekly(this.value); }; }
       if (q('#adm-wr-toggle')) { q('#adm-wr-toggle').onclick = function () { st.wr.open = !st.wr.open; try { localStorage.setItem('adm-wr-open', st.wr.open ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
       if (q('#adm-att-toggle')) { q('#adm-att-toggle').onclick = function () { st.attOpen = !st.attOpen; try { localStorage.setItem('adm-att-open', st.attOpen ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
