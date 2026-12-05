@@ -54,3 +54,5 @@
 .adm__ev-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
 .adm__kv{display:flex;justify-content:space-between;gap:6px;font-size:12px;border-top:1px solid rgba(127,209,189,.1);padding-top:4px}
 .adm__kv span{color:#a9c4bb}.adm__kv b{color:#e8f3ee;font-weight:600;text-align:right}
+
+.adm__ex{border:0;cursor:pointer;font-family:inherit}.b-x{background:#c9a24a;color:#1b1608}.adm__wt .adm__ex{min-width:34px;padding:4px 5px}
