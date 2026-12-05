@@ -1075,6 +1075,7 @@
     call.then(function (r) {
       var msg = '샀어요! 🎉 (' + fmtP(r && r.price || 0) + ')';
       if (r && r.skipped) { msg += ' — 이미 가진 구성품 ' + r.skipped + '개는 건너뛰었어요'; }
+      if (r && r.auto_placed > 0) { msg += ' — 방도 크리스마스 방으로 꾸며졌어요 🎄'; }
       M.toast(msg);
       return refreshAll();
     }).catch(showErr);
