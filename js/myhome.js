@@ -390,6 +390,15 @@
          '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 ' + left + '개</b></p>') +
         '</div>';
     }
+    if (M.shopCard && !tut && !visiting()) {
+      var sc = function (src, nm) { return '<figure class="mh-shopcard__it"><img src="./assets/myhome/' + src + '" alt=""><figcaption>' + nm + '</figcaption></figure>'; };
+      html += '<div class="mh-shopcard" id="mh-shopcard" role="region">' +
+        '<p class="mh-shopcard__msg">상점에서 아바타·소품·배경을 사서 방을 꾸밀 수 있어요</p>' +
+        '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.png', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
+        '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.png', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>' +
+        '<div class="mh-shopcard__btns"><button type="button" class="mh-btn" id="mh-sc-shop">상점 구경하기</button>' +
+        '<button type="button" class="mh-btn mh-btn--ghost" id="mh-sc-room">내 방 꾸미기</button></div></div>';
+    }
     html += stageHtml(data, tut);
 
     html += '<span class="mh-room__ver" id="mh-room-ver" aria-hidden="true"></span>' +
@@ -465,6 +474,9 @@
     $$('[data-trash]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { onTrash(b.getAttribute('data-trash')); });
     });
+    var scShop = $('#mh-sc-shop'), scRoom = $('#mh-sc-room');
+    if (scShop) { scShop.addEventListener('click', function () { M.shopCard = false; M.group = 'shop'; M.sub = 'shop'; renderShell(); switchSub('shop'); }); }
+    if (scRoom) { scRoom.addEventListener('click', function () { M.shopCard = false; renderRoom(); }); }
     var retry = $('#mh-tut-retry');
     if (retry) { retry.addEventListener('click', function () { M.tutorial.error = ''; finishTutorial(); }); }
     if (M.drawerOpen && M.room.isOwner && !tut) {
@@ -502,6 +514,7 @@
       if (M.room && M.room.data && M.room.data.room) { M.room.data.room.tutorial_done = true; }
       M.tutorial = null;
       M.drawerOpen = true;   // 완료하면 꾸미기(보관함)가 바로 열려요
+      M.shopCard = true;     // v227: 아바타샵 안내 카드 (화면에만 표시, 서버·DB 변경 없음)
       M.toast('방이 깨끗해졌어요! 이제 꾸며 보세요.');
       renderRoom();
     }).catch(function (e) {

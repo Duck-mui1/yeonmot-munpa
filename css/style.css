@@ -6634,6 +6634,13 @@ body.is-locked-hof { overflow: hidden; }
 .mh-tutorial { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.08); text-align: center; }
 .mh-tutorial__msg { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
 .mh-tutorial__msg:last-child { margin-bottom: 0; }
+.mh-shopcard { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.08); text-align: center; }
+.mh-shopcard__msg { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.mh-shopcard__row { display: flex; gap: 6px; margin-bottom: 6px; }
+.mh-shopcard__it { flex: 1; margin: 0; min-width: 0; }
+.mh-shopcard__it img { width: 100%; aspect-ratio: 1/1; object-fit: contain; border-radius: 8px; background: rgba(0,0,0,.2); }
+.mh-shopcard__it figcaption { font-size: 11px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-shopcard__btns { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
 .mh-trash { position: absolute; z-index: 700; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 0;
   border: 0; border-radius: 50%; background: rgba(0,0,0,.35); font-size: 28px; line-height: 44px; text-align: center; cursor: pointer; }
 .mh-trash:active { transform: translate(-50%, -50%) scale(.9); }
