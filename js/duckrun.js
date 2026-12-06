@@ -60,6 +60,9 @@
   var WOLF_LUNGE_Z = 500;           // 이 거리 안으로 올 때까지 늑대는 숨어 있다가 화면 가장자리에서 쑥 튀어나옴
   var WOLF_FAR_X = 1.60;            // 숨어 있는 동안의 판정 자리 (화면 밖 — 닿지 않음)
   var WOLF_REST_X = 0.88;           // 다 들어온 뒤 판정 자리 — 늑대 몸통 중심, 안쪽 경계는 ±0.29라 중앙 오리도 살짝 피하거나 점프해야 함
+  var PAIR_AFTER_DIST = 2200;       // 이 거리부터 장애물 2개 연속 허용 (약 3화면 — 처음엔 하나씩만)
+  var PAIR_RATE = 0.35;             // 적응 구간 이후 장애물이 2개 연속으로 나올 확률
+  var PAIR_STEP_Z = 420;            // 연속 두 개 사이 간격 — 시작 속도에선 1.2초, 최고 속도에선 한 번의 점프로 같이 넘을 수 있는 거리
   var ITEM_H = 110;             // 아이템이 떠 있는 높이 (세계 단위)
 
   var ASSET_DIR = 'assets/duckrun/';
@@ -266,13 +269,28 @@
     } else {
       var r = Math.random();
       var okind = r < WALL_RATE ? 'wall' : (r < WALL_RATE + WOLF_RATE ? 'wolf' : pick(['log', 'stone']));
+      var firstX = 0;
       if (okind === 'wall') {
         S.obstacles.push({ kind: okind, x: 0, z: Z_FAR });
       } else if (okind === 'wolf') {
         var side = pick([-1, 1]);
         S.obstacles.push({ kind: okind, x: side * WOLF_FAR_X, z: Z_FAR, side: side });   // 화면 밖에 숨어 있다가 가까워지면 가장자리에서 불쑥
       } else {
-        S.obstacles.push({ kind: okind, x: rand(-0.62, 0.62), z: Z_FAR });
+        firstX = rand(-0.62, 0.62);
+        S.obstacles.push({ kind: okind, x: firstX, z: Z_FAR });
+      }
+      /* 적응 구간이 지나면 일정 확률로 하나 더 — 두 개 연속. 늑대는 언제나 단독 */
+      if (okind !== 'wolf' && S.dist >= PAIR_AFTER_DIST && Math.random() < PAIR_RATE) {
+        var p2kind = pick(['log', 'stone']);
+        var p2x = rand(-0.62, 0.62);
+        if (okind !== 'wall') {
+          /* 앞 것과 다른 차선에 놓아 옆으로 피할 틈을 남김 */
+          p2x = firstX >= 0 ? firstX - rand(0.55, 1.0) : firstX + rand(0.55, 1.0);
+          if (p2x > 0.62) { p2x = 0.62; }
+          if (p2x < -0.62) { p2x = -0.62; }
+        }
+        S.obstacles.push({ kind: p2kind, x: p2x, z: Z_FAR + PAIR_STEP_Z });
+        S.spawnLog.push({ kind: 'pair+' + p2kind, dist: Math.round(S.dist) });
       }
       S.lastSpawnKind = 'obs';
       S.spawnLog.push({ kind: okind, dist: Math.round(S.dist) });
