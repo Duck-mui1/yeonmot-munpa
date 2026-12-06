@@ -286,9 +286,9 @@
         gs.req = api.newId(); gs.confirm = true; gs.msg = ''; draw(); }; }
       if (api.eventGrant) {
         var es = st.ev;
-        q('#adm-evt').oninput = function () { es.title = this.value; };
-        q('#adm-evm').onchange = function () { es.member = this.value; };
-        q('#adm-evk').onchange = function () { es.kind = this.value; };
+        if (q('#adm-evt')) { q('#adm-evt').oninput = function () { es.title = this.value; }; }
+        if (q('#adm-evm')) { q('#adm-evm').onchange = function () { es.member = this.value; }; }
+        if (q('#adm-evk')) { q('#adm-evk').onchange = function () { es.kind = this.value; }; }
         if (q('#adm-evnext')) { q('#adm-evnext').onclick = function () {
           es.title = q('#adm-evt').value; es.member = q('#adm-evm').value; es.kind = q('#adm-evk').value;
           if (!es.title.trim()) { es.msg = '이벤트 이름을 적어 주세요.'; return draw(); }
