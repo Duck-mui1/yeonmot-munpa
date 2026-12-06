@@ -395,6 +395,8 @@
   var MERGE_GAP = 0.014;
   /* v247: 합쳐진 경단은 번쩍이는 동안(0.15초) 다시 합쳐지지 않습니다 — 연쇄가 한 프레임에 이어지지 않고 한 단계씩 보이게 (준형 님 12/6 영상 기준: 번쩍임 0.13~0.2초, 연쇄 간격 0.33~0.47초) */
   var MERGE_COOL = 0.15;
+  /* v249: 1단계 경단은 몸집이 작아 회전이 빨라 보인다는 피드백 — 1단계만 굴림(각도 회전) 20% 완만하게. 물리·속도는 그대로 */
+  var SPIN_SLOW = [0.8];
   function mergeGap(a, b) { return Math.min(2, Math.max(0.9, (a.r + b.r) * MERGE_GAP)); }
 
   /** 경단의 24방향 반지름 — 각도(굴러간 만큼)에 맞춰 돌려 씁니다 */
@@ -452,7 +454,7 @@
       b.supported = false;
       b.vy = Math.min(H * VY_CAP, b.vy + H * (stand ? GRAV_REST : GRAV) * dt);
       if (stand && b.vx) {
-        b.angle = (b.angle + b.vx * dt / (b.r * shapeOf(b)[6])) % (Math.PI * 2);
+        b.angle = (b.angle + b.vx * dt * (SPIN_SLOW[b.tier - 1] || 1) / (b.r * shapeOf(b)[6])) % (Math.PI * 2);
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
