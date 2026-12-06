@@ -29,7 +29,7 @@
     var total = pts ? pts.reduce(function (a, b) { return a + b; }, 0) : 500 * g.at.length;
     node.innerHTML = g.tbd
       ? '<p class="gt-title">구간 보상 준비 중 <em>(구간 점수·보상 금액은 확정 전이에요)</em></p><ul class="gt-list">' + h + '</ul>'
-      : '<p class="gt-title">구간 보상 ' + (pts ? pts.join('·') : '구간마다 500') + 'P <em>(✓ 받은 구간 · 최대 ' + comma(total) + 'P · 게임별 주 1회)</em></p><ul class="gt-list">' + h + '</ul>';
+      : '<p class="gt-title">구간 보상 ' + (pts ? pts.join('·') : '구간마다 500') + 'P <em>(✓ 이번 주 받은 구간 · 최대 ' + comma(total) + 'P · 게임별 주 1회)</em></p><ul class="gt-list">' + h + '</ul>';
     node.setAttribute('data-built', '1');
   }
 
@@ -53,7 +53,9 @@
     var node = g && document.getElementById(g.id);
     if (!node || !node.getAttribute('data-built')) { return; }
     var info = R && R[key];
-    var got = info ? Number(info.best_week_total) || 0 : 0;
+    /* v260 (12/7 준형 님 승인): ✓ = 이번 주 실제로 받은 누계(this_week_paid) 기준.
+       이전(v148)은 역대 최고 주간 수령(best_week_total) 기준이라 지난주에 받은 구간이 이번 주에도 ✓ 로 보여 헷갈렸음. */
+    var got = info ? Number(info.this_week_paid) || 0 : 0;
     var pend = info ? Number(info.this_week_pending) || 0 : 0;
     var cells = node.querySelectorAll('.gt-cell');
     for (var i = 0; i < cells.length; i++) {
