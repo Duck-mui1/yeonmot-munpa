@@ -2,7 +2,7 @@
  *
  *  · 남극대모험 방식의 전진 달리기 게임입니다. 오리가 화면 안으로 저절로 달려가고(뒤에서 보는 시점),
  *    좌우로 끌어서(또는 방향키로) 피하고, 톡 두드리면(또는 스페이스) 점프합니다.
- *  · 통나무·웅덩이를 피하고 별·연꽃을 먹으며 멀리 달리는 것이 목표입니다. 한 번 부딪히면 그 판은 끝.
+ *  · 통나무·돌·허들·늑대를 피하고 별·연꽃을 먹으며 멀리 달리는 것이 목표입니다. 한 번 부딪히면 그 판은 끝.
  *  · 점수 — 720만큼 달릴 때마다 10점, 별·연꽃 하나에 30점. 상한은 99,999점입니다.
  *    (초당 평균 20~100점 정도라 서버의 초당 200점 상한 안에 듭니다.)
  *  · 장애물과 아이템 사이 간격은 넉넉하게 둡니다(혜민 님 12/7 요청): 어떤 스폰이든 다음 스폰까지
@@ -51,10 +51,15 @@
 
   var OBSTACLES = {
     log:    { halfW: 0.30, h: 150, sprite: 'log' },    // 통나무 — 점프로 넘거나 옆으로 피하기
-    puddle: { halfW: 0.36, h: 90,  sprite: 'puddle' }, // 웅덩이 — 점프로 넘거나 옆으로 피하기
-    wall:   { halfW: 0.95, h: 110, sprite: 'log' }     // 길을 가로막는 낮은 통나무 벽 — 오직 점프로만 (혜민 님 제안)
+    stone:  { halfW: 0.36, h: 90,  sprite: 'stone' },  // 돌 — 점프로 넘거나 옆으로 피하기 (웅덩이 자리의 새 그림)
+    wall:   { halfW: 0.95, h: 110, sprite: 'hurdle' }, // 길을 가로막는 긴 허들 — 오직 점프로만 (혜민 님 제안)
+    wolf:   { halfW: 0.28, h: 100, sprite: 'wolf' }    // 양옆에서 불쑥 튀어나오는 늑대 — 반대쪽으로 피하거나 점프
   };
-  var WALL_RATE = 0.18;             // 장애물 중 벽이 나올 비율
+  var WALL_RATE = 0.18;             // 장애물 중 허들이 나올 비율
+  var WOLF_RATE = 0.15;             // 장애물 중 늑대가 나올 비율
+  var WOLF_EDGE_X = 1.05;           // 늑대가 숨어 있다가 튀어나오는 길 바깥 자리
+  var WOLF_REST_X = 0.60;           // 늑대가 들어와 자리 잡는 옆 차선
+  var WOLF_LUNGE_Z = 500;           // 이 거리 안으로 오면 안쪽으로 들어오기 시작
   var ITEM_H = 110;             // 아이템이 떠 있는 높이 (세계 단위)
 
   var ASSET_DIR = 'assets/duckrun/';
@@ -62,7 +67,8 @@
     bg: 'bg_pond_sky.png',
     run1: 'duck_run_1.png', run2: 'duck_run_2.png',
     jump: 'duck_jump.png', trip: 'duck_trip.png',
-    log: 'obs_log.png', puddle: 'obs_puddle.png',
+    log: 'obs_log.png', stone: 'obs_stone.png',
+    wolf: 'obs_wolf.png', hurdle: 'obs_hurdle.png',
     star: 'item_star.png', lotus: 'item_lotus.png'
   };
 
@@ -258,9 +264,16 @@
       S.lastSpawnKind = 'item';
       S.spawnLog.push({ kind: kind, dist: Math.round(S.dist) });
     } else {
-      var isWall = Math.random() < WALL_RATE;
-      var okind = isWall ? 'wall' : 'log';   // 웅덩이는 돌 그림으로 바뀔 때까지 빼 둡니다 (혜민 님 요청)
-      S.obstacles.push({ kind: okind, x: isWall ? 0 : rand(-0.62, 0.62), z: Z_FAR });
+      var r = Math.random();
+      var okind = r < WALL_RATE ? 'wall' : (r < WALL_RATE + WOLF_RATE ? 'wolf' : pick(['log', 'stone']));
+      if (okind === 'wall') {
+        S.obstacles.push({ kind: okind, x: 0, z: Z_FAR });
+      } else if (okind === 'wolf') {
+        var side = pick([-1, 1]);
+        S.obstacles.push({ kind: okind, x: side * WOLF_EDGE_X, z: Z_FAR, side: side });   // 길 바깥에서 시작해 불쑥 들어옴
+      } else {
+        S.obstacles.push({ kind: okind, x: rand(-0.62, 0.62), z: Z_FAR });
+      }
       S.lastSpawnKind = 'obs';
       S.spawnLog.push({ kind: okind, dist: Math.round(S.dist) });
     }
@@ -311,6 +324,10 @@
     for (i = S.obstacles.length - 1; i >= 0; i--) {
       e = S.obstacles[i];
       e.z -= move;
+      if (e.kind === 'wolf') {
+        var prog = Math.min(1, Math.max(0, (WOLF_LUNGE_Z - e.z) / WOLF_LUNGE_Z));
+        e.x = (e.side || 1) * (WOLF_EDGE_X - (WOLF_EDGE_X - WOLF_REST_X) * prog);
+      }
       if (e.z < -140) { S.obstacles.splice(i, 1); continue; }
       if (!S.over && Math.abs(e.z) < HIT_Z) {
         var spec = OBSTACLES[e.kind];
@@ -396,9 +413,18 @@
     var hpx = spriteReady(spriteKey)
       ? wpx * (sprites[spriteKey].naturalHeight / sprites[spriteKey].naturalWidth)
       : wpx * (spriteKey === 'log' ? 0.45 : 0.22);
-    if (key === 'wall') { hpx = Math.min(hpx, 44 * S.scale * s * 2); }   // 벽은 납작한 장벽으로 — 너무 크게 보이지 않게
+    if (key === 'wall') { hpx = Math.min(hpx, 44 * S.scale * s * 2); }   // 허들은 납작한 장벽으로 — 너무 크게 보이지 않게
     if (spriteReady(spriteKey)) {
-      ctx.drawImage(sprites[spriteKey], x - wpx / 2, y - hpx, wpx, hpx);
+      if (key === 'wolf' && e.side === 1) {
+        /* 오른쪽 늑대는 좌우 반전 — 그림의 잘린 쪽(x=0)이 길 바깥을 향하게 */
+        ctx.save();
+        ctx.translate(x, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sprites[spriteKey], -wpx / 2, y - hpx, wpx, hpx);
+        ctx.restore();
+      } else {
+        ctx.drawImage(sprites[spriteKey], x - wpx / 2, y - hpx, wpx, hpx);
+      }
     } else if (spriteKey === 'log') {
       ctx.fillStyle = '#8a5a34';
       ctx.fillRect(x - wpx / 2, y - hpx, wpx, hpx);
