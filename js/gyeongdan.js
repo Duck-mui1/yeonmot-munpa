@@ -284,6 +284,7 @@
       av: 0,
       supported: false,
       sleeping: false,
+      cool: 0,
       quiet: 0,
       overTime: 0,
       glow: 0
@@ -392,6 +393,8 @@
      계산 오차(0.1px 수준) 때문에 맞닿아 서 있는데도 안 합쳐지는 일을 막습니다 —
      눈에 보이지 않을 만큼(2px 이하)만 봐 줍니다. */
   var MERGE_GAP = 0.014;
+  /* v247: 합쳐진 경단은 번쩍이는 동안(0.15초) 다시 합쳐지지 않습니다 — 연쇄가 한 프레임에 이어지지 않고 한 단계씩 보이게 (준형 님 12/6 영상 기준: 번쩍임 0.13~0.2초, 연쇄 간격 0.33~0.47초) */
+  var MERGE_COOL = 0.15;
   function mergeGap(a, b) { return Math.min(2, Math.max(0.9, (a.r + b.r) * MERGE_GAP)); }
 
   /** 경단의 24방향 반지름 — 각도(굴러간 만큼)에 맞춰 돌려 씁니다 */
@@ -443,6 +446,7 @@
     var bodies = S.bodies;
     for (var i = 0; i < bodies.length; i++) {
       var b = bodies[i];
+      if (b.cool > 0) { b.cool = Math.max(0, b.cool - dt); }   /* 합치기 숨 고르기는 잠든 동안에도 흐릅니다 — 잠든 동안 식지 않던 문제 방지 */
       if (b.held || b.pinned || b.sleeping) { continue; }
       var stand = !!b.supported;
       b.supported = false;
@@ -487,7 +491,10 @@
       return null;
     }
 
-    var body = makeBody(tier + 1, cx, cy, (a.vx + b.vx) / 2, (a.vy + b.vy) * 0.2);
+    /* v247: 합쳐진 경단은 합쳐지기 직전 움직임을 그대로 이어 받습니다(두 경단 속도의 평균) —
+       세로를 0.2로 꺾던 v235 이전 방식 대신 관성을 살려, 옆으로 미끄러지며 닿는 다음 경단과 연쇄로 합쳐지게 합니다 (준형 님 12/6 영상) */
+    var body = makeBody(tier + 1, cx, cy, (a.vx + b.vx) / 2, (a.vy + b.vy) * 0.5);
+    body.cool = MERGE_COOL;
     body.glow = 0.66;   /* v238: 빛남도 3배 (v235 1.5배에서 2배 더) */
     /* 새 경단은 두 경단보다 커서 둘레의 경단과 겹칠 수 있으니, 둘레의 잠든 경단을 깨워
        자리를 비키게 합니다(그러지 않으면 겹친 체로 굳어 버립니다). */
@@ -536,10 +543,16 @@
         var hit = contact(a, b, same ? mergeGap(a, b) : 0);
         if (!hit) { continue; }
 
-        if (same) {
+        if (same && !(a.cool > 0 || b.cool > 0)) {
           var made = mergeInto(a, b);
           if (made) { born.push(made); }
           break;
+        }
+        if (same) {
+          /* 숨 고르는 동안에는 '닿음 여유' 없이 진짜 겹침만 밀어 냅니다 — 여유분까지 밀어 내면
+             식은 뒤에 닿은 것으로 보이지 않아(간격이 여유와 같아짐) 영영 합쳐지지 못합니다 */
+          hit = contact(a, b, 0);
+          if (!hit) { continue; }
         }
 
         if (a.sleeping && b.sleeping) { continue; }
