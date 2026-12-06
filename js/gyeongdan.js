@@ -38,7 +38,9 @@
 
   /* 11단계 — 반지름은 「루팡문파」 경단만들기와 같은 비율(너비 360 기준)입니다.
      색은 「경단 도감」의 영수 색감을 따릅니다. */
-  var R_BASE = [19.2, 23.6, 25.9, 31, 38.3, 46.4, 49.2, 60.9, 66.1, 77.6, 74.2];
+  /* v232 — 게임 화면(스크린샷 2장·영상 2개)에서 잰 「경단 지름 ÷ 통 앞면 너비」에 맞춰 모든 단계를 약 0.93배. */
+  var R_SCALE = 0.93;
+  var R_BASE = [19.2, 23.6, 25.9, 31, 38.3, 46.4, 49.2, 60.9, 66.1, 77.6, 74.2].map(function (r) { return r * R_SCALE; });
   var TIERS = [
     null,
     { no: 1,  name: '박쥐단',      r: R_BASE[0],  color: '#b08d76', dark: '#8e6b56', light: '#d6bda8', kind: 'bat' },
@@ -516,7 +518,7 @@
     var bodies = S.bodies;
     var born = [];
     var i, j;
-    var wake = Math.max(32, W * 0.1);
+    var wake = 1e9;   /* 떨어진 경단이 부딪혀도 이미 쌓여 잠든 경단은 깨우지 않습니다 — 게임처럼 떨어진 쪽만 움직입니다(합쳐질 때·겹칠 때는 따로 깨움) */
     for (i = 0; i < bodies.length; i++) {
       var a = bodies[i];
       if (a.dead) { continue; }
