@@ -518,7 +518,8 @@
     var bodies = S.bodies;
     var born = [];
     var i, j;
-    var wake = 1e9;   /* 떨어진 경단이 부딪혀도 이미 쌓여 잠든 경단은 깨우지 않습니다 — 게임처럼 떨어진 쪽만 움직입니다(합쳐질 때·겹칠 때는 따로 깨움) */
+    /* 잠든 경단은 가볍게 스칠 때는 그대로 두고, 제대로 부딪힐 때만 깨웁니다 — 깨어난 쌓인 경단은 충격을 무게대로 나눠 가지며 살짝 움직이다 다시 잠듭니다 */
+    var wake = Math.max(300, W * 0.9);
     for (i = 0; i < bodies.length; i++) {
       var a = bodies[i];
       if (a.dead) { continue; }
@@ -558,7 +559,9 @@
         var vn = (b.vx - a.vx) * hit.nx + (b.vy - a.vy) * hit.ny;
         if (vn >= 0) { continue; }
 
-        var jn = -PAIR_E * vn;
+        /* 잠든 경단이 상대일 때는 반발을 뺍니다(1.0) — 잠든 쪽은 충격을 나눠 가질 수 없어서,
+           되돌리는 힘을 그대로 주면 떨어진 경단이 공처럼 튕겨 오릅니다 */
+        var jn = -((a.sleeping || b.sleeping) ? 1.0 : PAIR_E) * vn;
         a.vx -= jn * hit.nx * sa; a.vy -= jn * hit.ny * sa;
         b.vx += jn * hit.nx * sb; b.vy += jn * hit.ny * sb;
 
