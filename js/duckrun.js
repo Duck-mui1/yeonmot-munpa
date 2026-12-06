@@ -34,9 +34,9 @@
   var DUCK_YR = 0.88;           // 오리 발높이 (화면 높이 비율)
   var GRAV = 2600;              // 중력 (세계 단위/s²)
   var JUMP_V = 1150;            // 점프 초속 — 약 0.88초 체공
-  var SPEED0 = 380;             // 시작 속도 (세계 단위/s)
+  var SPEED0 = 340;             // 시작 속도 (세계 단위/s) — 처음엔 느리게
   var SPEED_MAX = 860;          // 최고 속도
-  var SPEED_ACC = 10;           // 초당 가속
+  var SPEED_ACC = 8;            // 초당 가속 — 갈수록 빠르게 (최고 속도까지 약 65초)
   var STEER_V = 2.6;            // 좌우 이동 속도 (세계 x/s, x는 -1~1)
   var DUCK_X_MAX = 0.80;        // 오리가 갈 수 있는 좌우 한계
   var RUN_FRAME_MS = 130;       // 달리기 그림 바뀜 간격
@@ -361,20 +361,6 @@
       ctx.fillRect(0, 0, w, h);
     }
 
-    /* 달리는 느낌 — 길 위 땅자국이 오리 쪽으로 흘러옵니다 */
-    ctx.fillStyle = 'rgba(122, 96, 62, .20)';
-    var spacing = 260;
-    var off = S.dist % spacing;
-    for (var z = spacing - off; z < Z_FAR; z += spacing) {
-      var s = scaleAt(z);
-      var y = screenYAt(z);
-      [-0.45, 0, 0.45].forEach(function (lx) {
-        var x = screenXAt(lx, z);
-        ctx.beginPath();
-        ctx.ellipse(x, y, 16 * s, 5 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
   }
 
   function drawEntity(e, isItem) {
@@ -677,30 +663,26 @@
     return x;
   }
 
-  var pointer = { id: null, x0: 0, t0: 0, moved: false };
+  var pointer = { id: null };
 
   function onPointerDown(e) {
     if (!S || el.root.hidden) { return; }
+    if (e.target !== el.canvas) { return; }   // 결과 카드 버튼 등은 그대로 눌리게
     e.preventDefault();
     pointer.id = e.pointerId;
-    pointer.x0 = e.clientX;
-    pointer.t0 = Date.now();
-    pointer.moved = false;
     S.pointerId = e.pointerId;
     S.pointerWorldX = worldXFromScreen(e.clientX);
     try { el.stage.setPointerCapture(e.pointerId); } catch (err) { /* 구형 브라우저 */ }
+    jump();   // 누르는 순간 바로 점프 — 끌어서 피하는 동작과 겹쳐도 아이템 획득에는 영향 없음
   }
   function onPointerMove(e) {
     if (!S || pointer.id !== e.pointerId) { return; }
-    if (Math.abs(e.clientX - pointer.x0) > 14) { pointer.moved = true; }
     S.pointerWorldX = worldXFromScreen(e.clientX);
   }
   function onPointerUp(e) {
     if (!S || pointer.id !== e.pointerId) { return; }
-    var quickTap = !pointer.moved && (Date.now() - pointer.t0) < 300;
     pointer.id = null;
     S.pointerId = null;
-    if (quickTap) { jump(); }
   }
 
   var keysDown = {};
