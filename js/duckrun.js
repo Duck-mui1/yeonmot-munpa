@@ -53,13 +53,13 @@
     log:    { halfW: 0.30, h: 150, sprite: 'log' },    // 통나무 — 점프로 넘거나 옆으로 피하기
     stone:  { halfW: 0.36, h: 90,  sprite: 'stone' },  // 돌 — 점프로 넘거나 옆으로 피하기 (웅덩이 자리의 새 그림)
     wall:   { halfW: 0.95, h: 110, sprite: 'hurdle' }, // 길을 가로막는 긴 허들 — 오직 점프로만 (혜민 님 제안)
-    wolf:   { halfW: 0.28, h: 100, sprite: 'wolf' }    // 양옆에서 불쑥 튀어나오는 늑대 — 반대쪽으로 피하거나 점프
+    wolf:   { halfW: 0.28, h: 100, sprite: 'wolf' }    // 화면 가장자리에서 불쑥 튀어나오는 늑대 — 가장자리에 붙지 않거나 점프로 피하기
   };
   var WALL_RATE = 0.18;             // 장애물 중 허들이 나올 비율
   var WOLF_RATE = 0.15;             // 장애물 중 늑대가 나올 비율
-  var WOLF_EDGE_X = 1.05;           // 늑대가 숨어 있다가 튀어나오는 길 바깥 자리
-  var WOLF_REST_X = 0.60;           // 늑대가 들어와 자리 잡는 옆 차선
-  var WOLF_LUNGE_Z = 500;           // 이 거리 안으로 오면 안쪽으로 들어오기 시작
+  var WOLF_LUNGE_Z = 500;           // 이 거리 안으로 올 때까지 늑대는 숨어 있다가 화면 가장자리에서 쑥 튀어나옴
+  var WOLF_FAR_X = 1.60;            // 숨어 있는 동안의 판정 자리 (화면 밖 — 닿지 않음)
+  var WOLF_REST_X = 1.19;           // 다 들어온 뒤 판정 자리 — 그림이 캔버스 가장자리에 붙은 위치와 같은 곳
   var ITEM_H = 110;             // 아이템이 떠 있는 높이 (세계 단위)
 
   var ASSET_DIR = 'assets/duckrun/';
@@ -270,7 +270,7 @@
         S.obstacles.push({ kind: okind, x: 0, z: Z_FAR });
       } else if (okind === 'wolf') {
         var side = pick([-1, 1]);
-        S.obstacles.push({ kind: okind, x: side * WOLF_EDGE_X, z: Z_FAR, side: side });   // 길 바깥에서 시작해 불쑥 들어옴
+        S.obstacles.push({ kind: okind, x: side * WOLF_FAR_X, z: Z_FAR, side: side });   // 화면 밖에 숨어 있다가 가까워지면 가장자리에서 불쑥
       } else {
         S.obstacles.push({ kind: okind, x: rand(-0.62, 0.62), z: Z_FAR });
       }
@@ -326,7 +326,7 @@
       e.z -= move;
       if (e.kind === 'wolf') {
         var prog = Math.min(1, Math.max(0, (WOLF_LUNGE_Z - e.z) / WOLF_LUNGE_Z));
-        e.x = (e.side || 1) * (WOLF_EDGE_X - (WOLF_EDGE_X - WOLF_REST_X) * prog);
+        e.x = (e.side || 1) * (WOLF_FAR_X - (WOLF_FAR_X - WOLF_REST_X) * prog);
       }
       if (e.z < -140) { S.obstacles.splice(i, 1); continue; }
       if (!S.over && Math.abs(e.z) < HIT_Z) {
@@ -413,18 +413,29 @@
     var hpx = spriteReady(spriteKey)
       ? wpx * (sprites[spriteKey].naturalHeight / sprites[spriteKey].naturalWidth)
       : wpx * (spriteKey === 'log' ? 0.45 : 0.22);
-    if (key === 'wall') { hpx = Math.min(hpx, 44 * S.scale * s * 2); }   // 허들은 납작한 장벽으로 — 너무 크게 보이지 않게
     if (spriteReady(spriteKey)) {
-      if (key === 'wolf' && e.side === 1) {
-        /* 오른쪽 늑대는 좌우 반전 — 그림의 잘린 쪽(x=0)이 길 바깥을 향하게 */
-        ctx.save();
-        ctx.translate(x, 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(sprites[spriteKey], -wpx / 2, y - hpx, wpx, hpx);
-        ctx.restore();
-      } else {
-        ctx.drawImage(sprites[spriteKey], x - wpx / 2, y - hpx, wpx, hpx);
+      if (key === 'wolf') {
+        /* 늑대 — 멀리선 그리지 않고, 가까워지면 캔버스 가장자리에 잘린 면을 붙인 채 쑥 튀어나옴 */
+        if (z > WOLF_LUNGE_Z) { return; }
+        var prog = Math.min(1, Math.max(0, (WOLF_LUNGE_Z - z) / WOLF_LUNGE_Z));
+        var slide = wpx * (1 - prog);
+        if ((e.side || 1) === 1) {
+          /* 오른쪽: 잘린 면이 캔버스 오른쪽 끝에 붙게 좌우 반전 */
+          ctx.save();
+          ctx.translate(S.w + slide, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(sprites[spriteKey], 0, y - hpx, wpx, hpx);
+          ctx.restore();
+        } else {
+          ctx.drawImage(sprites[spriteKey], -slide, y - hpx, wpx, hpx);
+        }
+        return;
       }
+      ctx.drawImage(sprites[spriteKey], x - wpx / 2, y - hpx, wpx, hpx);
+    } else if (key === 'wolf') {
+      if (z > WOLF_LUNGE_Z) { return; }
+      ctx.fillStyle = '#7a7a8c';
+      ctx.fillRect(0, y - hpx, wpx * 0.6, hpx);
     } else if (spriteKey === 'log') {
       ctx.fillStyle = '#8a5a34';
       ctx.fillRect(x - wpx / 2, y - hpx, wpx, hpx);
