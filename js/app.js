@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v251';
+      var APP_BUILD_VER = 'v252';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5272,9 +5272,6 @@
    *  점수 저장·랭킹은 다른 미니게임과 같은 방식으로 Supabase로, 하루 세 판은 서버가 막습니다.
    *  서버 함수(submit_duck_score)가 아직 없으면(PGRST202) 이 기기 최고 점수로만 돌고 랭킹 칸에 안내가 뜹니다. */
   function openDuckrun() {
-    /* v245: 혜민 님 재작업 요청(전진 시점 등) 반영 중 — 다듬는 동안 진입을 막고 '점검 중'으로 표시합니다 (준형 님 12/7 00:34 지시) */
-    toast('오리 대모험은 점검 중이에요. 더 재미있게 다듬어서 돌아올게요!');
-    return;
     var G = window.YM_DUCKRUN;
     if (!G) {
       toast('오리 대모험을 불러오지 못했어요. 새로고침해 주세요.');
