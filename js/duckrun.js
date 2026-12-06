@@ -50,9 +50,11 @@
   var ITEM_STEP_Z = 130;             // 묶음 안 아이템 간격
 
   var OBSTACLES = {
-    log:    { halfW: 0.30, h: 150 },  // 통나무 — 점프로 넘거나 옆으로 피하기
-    puddle: { halfW: 0.36, h: 90  }   // 웅덩이 — 점프로 넘거나 옆으로 피하기
+    log:    { halfW: 0.30, h: 150, sprite: 'log' },    // 통나무 — 점프로 넘거나 옆으로 피하기
+    puddle: { halfW: 0.36, h: 90,  sprite: 'puddle' }, // 웅덩이 — 점프로 넘거나 옆으로 피하기
+    wall:   { halfW: 0.95, h: 150, sprite: 'log' }     // 길을 가로막는 통나무 벽 — 오직 점프로만 (혜민 님 제안)
   };
+  var WALL_RATE = 0.18;             // 장애물 중 벽이 나올 비율
   var ITEM_H = 110;             // 아이템이 떠 있는 높이 (세계 단위)
 
   var ASSET_DIR = 'assets/duckrun/';
@@ -256,8 +258,9 @@
       S.lastSpawnKind = 'item';
       S.spawnLog.push({ kind: kind, dist: Math.round(S.dist) });
     } else {
-      var okind = pick(['log', 'puddle']);
-      S.obstacles.push({ kind: okind, x: rand(-0.62, 0.62), z: Z_FAR });
+      var isWall = Math.random() < WALL_RATE;
+      var okind = isWall ? 'wall' : pick(['log', 'puddle']);
+      S.obstacles.push({ kind: okind, x: isWall ? 0 : rand(-0.62, 0.62), z: Z_FAR });
       S.lastSpawnKind = 'obs';
       S.spawnLog.push({ kind: okind, dist: Math.round(S.dist) });
     }
@@ -387,13 +390,16 @@
     }
 
     /* 장애물 — 땅에 붙어 있고 가까이 올수록 커짐 (폭은 판정과 같은 세계 반폭에서) */
-    var wpx = 2 * OBSTACLES[key].halfW * S.w * 0.34 * s;
-    var hpx = spriteReady(key)
-      ? wpx * (sprites[key].naturalHeight / sprites[key].naturalWidth)
-      : wpx * (key === 'log' ? 0.45 : 0.22);
-    if (spriteReady(key)) {
-      ctx.drawImage(sprites[key], x - wpx / 2, y - hpx, wpx, hpx);
-    } else if (key === 'log') {
+    var spec = OBSTACLES[key];
+    var spriteKey = spec.sprite || key;
+    var wpx = 2 * spec.halfW * S.w * 0.34 * s;
+    var hpx = spriteReady(spriteKey)
+      ? wpx * (sprites[spriteKey].naturalHeight / sprites[spriteKey].naturalWidth)
+      : wpx * (spriteKey === 'log' ? 0.45 : 0.22);
+    if (key === 'wall') { hpx = Math.min(hpx, 90 * S.scale * s * 2); }   // 벽은 늘어난 폭에 비해 너무 높아지지 않게
+    if (spriteReady(spriteKey)) {
+      ctx.drawImage(sprites[spriteKey], x - wpx / 2, y - hpx, wpx, hpx);
+    } else if (spriteKey === 'log') {
       ctx.fillStyle = '#8a5a34';
       ctx.fillRect(x - wpx / 2, y - hpx, wpx, hpx);
       ctx.fillStyle = '#6f4526';
