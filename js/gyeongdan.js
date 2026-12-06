@@ -286,7 +286,10 @@
       sleeping: false,
       quiet: 0,
       overTime: 0,
-      glow: 0
+      glow: 0,
+      dip: 0,
+      dipX: 0,
+      dipY: 1
     };
   }
 
@@ -480,7 +483,7 @@
     if (tier >= LAST_TIER) {
       S.score += CLOUD_BONUS;
       addPop(cx, cy, '+' + fmtNum(CLOUD_BONUS), '#ffe9a8');
-      burst(cx, cy, 34, ['#fff7d6', '#ffe28a', '#cfeaff', '#ffffff'], 272, 1.5);
+      burst(cx, cy, 34, ['#fff7d6', '#ffe28a', '#cfeaff', '#ffffff'], 272, 3);
       S.shake = Math.min(1, S.shake + 0.55);
       S.maxTier = LAST_TIER;
       bumpBest();
@@ -488,7 +491,10 @@
     }
 
     var body = makeBody(tier + 1, cx, cy, (a.vx + b.vx) / 2, (a.vy + b.vy) * 0.2);
-    body.glow = 0.33;   /* v235: 빛남도 1.5배 */
+    body.glow = 0.66;   /* v238: 빛남도 3배 (v235 1.5배에서 2배 더) */
+    body.dip = 0.66;    /* v238: 합쳐진 경단이 크기의 20%(지름 기준 0.4r)만큼 관성 방향으로 갔다가 제자리로 — 보이기만 하는 연출, 물리 위치는 그대로 */
+    var mvx = a.vx + b.vx, mvy = a.vy + b.vy, mlen = Math.hypot(mvx, mvy);
+    if (mlen > 0.05) { body.dipX = mvx / mlen; body.dipY = mvy / mlen; }   /* 합쳐지기 직전 움직이던 방향 (거의 없으면 아래) */
     /* 새 경단은 두 경단보다 커서 둘레의 경단과 겹칠 수 있으니, 둘레의 잠든 경단을 깨워
        자리를 비키게 합니다(그러지 않으면 겹친 체로 굳어 버립니다). */
     wakeAround(cx, cy, body.r);
@@ -496,8 +502,8 @@
     S.score += gain;
     if (tier + 1 > S.maxTier) { S.maxTier = tier + 1; }
     addPop(cx, cy, '+' + fmtNum(gain), TIERS[tier + 1].light);
-    /* v235: 합쳐지는 모션을 1.5배 느리게 — 입자는 오래·조금 느리게 흩어집니다 */
-    burst(cx, cy, tier > 8 ? 20 : 12, [TIERS[tier + 1].color, TIERS[tier + 1].light, '#ffffff'], (90 + tier * 18) * 0.85, 1.5);
+    /* v238: 합쳐지는 모션을 3배 느리게 (v235 1.5배에서 2배 더) — 입자는 2배 오래·절반 속도로 흩어져 총 이동 거리는 같습니다 */
+    burst(cx, cy, tier > 8 ? 20 : 12, [TIERS[tier + 1].color, TIERS[tier + 1].light, '#ffffff'], (90 + tier * 18) * 0.425, 3);
     S.shake = Math.min(1, S.shake + (tier > 6 ? 0.32 : 0.12));
     S.lastMerge = Date.now();
     bumpBest();
@@ -773,6 +779,7 @@
       /* 각속도(테스트 · 저장용) — 구르는 속도에서 뽑습니다 */
       b.av = b.supported ? b.vx / b.r : 0;
       if (b.glow > 0) { b.glow = Math.max(0, b.glow - dt); }
+      if (b.dip > 0) { b.dip = Math.max(0, b.dip - dt); }
     }
     stepParticles(dt);
     if (S.dropCool > 0) { S.dropCool = Math.max(0, S.dropCool - dt); }
@@ -783,6 +790,14 @@
   /* ===================================================================
      6. 이펙트
      =================================================================== */
+
+  /* v238: 합쳐진 경단의 관성 오프셋 — 움직이던 방향으로 갔다가 부드럽게 제자리 (시각 전용) */
+  function dipOf(b) {
+    if (!b.dip || b.dip <= 0) { return { x: 0, y: 0 }; }
+    var p = 1 - b.dip / 0.66;
+    var amp = 0.4 * b.r * Math.sin(p * Math.PI);
+    return { x: amp * (b.dipX || 0), y: amp * (b.dipY || 0) };
+  }
 
   function burst(x, y, count, colors, speed, lifeMul) {
     for (var i = 0; i < count; i++) {
@@ -802,7 +817,7 @@
   }
 
   function addPop(x, y, text, color) {
-    S.pops.push({ x: x, y: y, text: text, color: color || '#ffffff', life: 1.65, max: 1.65 });   /* v235: 점수 팝업도 1.5배 오래 */
+    S.pops.push({ x: x, y: y, text: text, color: color || '#ffffff', life: 3.3, max: 3.3 });   /* v238: 점수 팝업도 3배 오래 (원래 1.1초) */
     if (S.pops.length > 12) { S.pops.shift(); }
   }
 
@@ -820,7 +835,7 @@
     for (var k = S.pops.length - 1; k >= 0; k--) {
       var q = S.pops[k];
       q.life -= dt;
-      q.y -= 24 * dt;   /* v235: 팝업이 올라가는 속도도 늦춰 총 이동 거리는 비슷하게 */
+      q.y -= 12 * dt;   /* v238: 팝업 상승 속도도 3배 느려 총 이동 거리는 그대로 */
       if (q.life <= 0) { S.pops.splice(k, 1); }
     }
   }
@@ -1922,20 +1937,21 @@
           ctx.fill();
           ctx.restore();
         }
+        var dp = dipOf(b);   /* v238: 합쳐짐 관성 출렁임(시각 전용) */
         /* 막 합쳐진 경단은 잠깐 금빛으로 번집니다 */
         if (b.glow > 0) {
-          var gl = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.55);
+          var gl = ctx.createRadialGradient(b.x + dp.x, b.y + dp.y, 0, b.x + dp.x, b.y + dp.y, b.r * 1.55);
           gl.addColorStop(0, '#fff1b7');
           gl.addColorStop(0.55, '#ffbd68');
           gl.addColorStop(1, 'rgba(255, 176, 76, 0)');
           ctx.save();
-          ctx.globalAlpha = Math.min(1, b.glow / 0.33);
+          ctx.globalAlpha = Math.min(1, b.glow / 0.66);   /* v238: 빛남 3배에 맞춤 */
           ctx.fillStyle = gl;
           ctx.fillRect(b.x - b.r * 1.55, b.y - b.r * 1.55, b.r * 3.1, b.r * 3.1);
           ctx.restore();
         }
         ctx.save();
-        ctx.translate(b.x, b.y);
+        ctx.translate(b.x + dp.x, b.y + dp.y);
         ctx.rotate(b.angle || 0);
         drawGyeongdan(ctx, b.tier, 0, 0, b.r, 1);
         ctx.restore();
