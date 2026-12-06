@@ -46,7 +46,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -160,7 +160,10 @@
         if (!cur) { cur = (KEYS.filter(function (k) { return present[k.key]; })[0] || KEYS[0]).key; }
         var cnt = {}; KEYS.forEach(function (k) { cnt[k.key] = 0; });
         d.members.forEach(function (m) { KEYS.forEach(function (k) { if (weeks[w][m.id] && weeks[w][m.id][k.key] || (rec[w] && rec[w][m.id] && rec[w][m.id][k.key])) { cnt[k.key]++; } }); });
-        h += '<h4 class="adm__week">' + esc(weekLabel(w)) + '</h4><div class="adm__tabs">' + KEYS.map(function (k) {
+        var wOpen = st.wkOpen[w] === undefined ? (w === ws[0]) : st.wkOpen[w];
+        h += '<h4 class="adm__week"><button type="button" class="adm__wk-tgl" data-wk="' + esc(w) + '" aria-expanded="' + (wOpen ? 'true' : 'false') + '">' + esc(weekLabel(w)) + '<span class="adm__wr-ico">' + (wOpen ? '▾' : '▸') + '</span></button></h4>';
+        if (!wOpen) { return; }
+        h += '<div class="adm__tabs">' + KEYS.map(function (k) {
           return '<button type="button" class="adm__tab' + (k.key === cur ? ' is-on' : '') + '" data-w="' + esc(w) + '" data-k="' + k.key + '">' + esc(k.title) + '<small>' + (present[k.key] ? cnt[k.key] + '명' : '기록 없음') + '</small></button>';
         }).join('') + '</div>';
         if (!present[cur]) { h += '<p class="adm__note">이 주에는 ' + esc(title[cur]) + ' 기록이 아직 없어요.</p>'; return; }
@@ -269,6 +272,7 @@
       if (q('#adm-wr-sel')) { q('#adm-wr-sel').onchange = function () { st.wr.sel = this.value; st.wr.rep = null; loadWeekly(this.value); }; }
       if (q('#adm-wr-toggle')) { q('#adm-wr-toggle').onclick = function () { st.wr.open = !st.wr.open; try { localStorage.setItem('adm-wr-open', st.wr.open ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
       if (q('#adm-att-toggle')) { q('#adm-att-toggle').onclick = function () { st.attOpen = !st.attOpen; try { localStorage.setItem('adm-att-open', st.attOpen ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
+      Array.prototype.forEach.call(root.querySelectorAll('.adm__wk-tgl'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; if (qq('#adm-gm')) { st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; } var w = b.getAttribute('data-wk'); st.wkOpen[w] = b.getAttribute('aria-expanded') !== 'true'; draw(); }; });
       Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
       if (q('#adm-gm')) { q('#adm-gm').onchange = function () { gv(); }; }
