@@ -504,8 +504,9 @@
     },
 
     /* --- 문파원 --- */
+    /* v241: 명단은 로그인 뒤로 — 서버가 뷰의 anon 읽기를 닫았으므로, 회원 토큰 확인 RPC로만 읽습니다 (혜민 님 12/6 결정) */
     listMembers: function () {
-      return select('public_members', 'select=id,nickname,member_role,member_level,joined_at,last_seen_at&order=joined_at.asc');
+      return withToken(function (t) { return rpc('list_members_public', { p_token: t }); });
     },
 
     /* --- 공지 · 문파컨텐츠 (공개 읽기) --- */
