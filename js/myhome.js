@@ -1497,6 +1497,7 @@
     else if (k === 'room') { M.sub = 'room'; M.drawerOpen = true; }
     else { M.sub = k; }
     switchSub(M.sub);
+    if (k === 'room' && M.tutorial && !M.tutorial.saving) { M.toast('튜토리얼을 마치면 열려요'); }   // v225: 튜토리얼 중에는 보관함이 닫혀 있어서 안내만 (혜민 12/6 승인)
   }
 
   /* 포인트 지급 기준 안내 — 설명만 보여 주는 바텀 시트(지급 규칙은 바꾸지 않음). 내용: 뮤즈 최종 문구(-P7j9M45l…) + 푸터(-P7jAzBJ7…) */
