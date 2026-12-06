@@ -7,7 +7,7 @@
  *    (초당 평균 20~100점 정도라 서버의 초당 200점 상한 안에 듭니다.)
  *  · 장애물과 아이템 사이 간격은 넉넉하게 둡니다(혜민 님 12/7 요청): 어떤 스폰이든 다음 스폰까지
  *    최소 520만큼 떨어지고, 아이템 묶음 뒤에는 더 넓게(640~) 둬서 먹으려다 부딪히는 일이 없게 합니다.
- *  · 하루 세 판 — 네 번째 판은 서버가 「오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!」로 막습니다.
+ *  · 판수 제한 없음 (12/7 준형 님 — 오리피하기와 같은 방식). 지급 상한은 서버 지급 규칙이 별도로 관리합니다.
  *    서버가 아직 준비되지 않았으면(PGRST202) 이 기기 최고 점수로 그대로 돌고 랭킹 칸에만 안내가 나옵니다.
  *  · 그림은 assets/duckrun/ 의 토르 에셋 9종을 씁니다(뒷모습 오리 · 원근 연못길 배경).
  *    그림이 아직 없거나 못 읽으면 간단한 색 도형으로 대신 그려서 놀이는 항상 됩니다.
@@ -26,7 +26,6 @@
   var ITEM_SCORE = 30;          // 별·연꽃 하나
   var SCREEN_SCORE = 10;        // 한 폭(720) 달리기
   var DIST_PER_SCREEN = 720;    // 한 폭에 해당하는 세계 거리
-  var DAY_PLAYS = 3;            // 하루 세 판 (서버가 막고, 화면은 안내만)
 
   var DESIGN_H = 540;           // 물리 기준 높이 (디자인 px)
   var Z_FAR = 1600;             // 스폰 지점까지의 세계 거리 (지평선 근처)
@@ -522,8 +521,8 @@
 
   function paintPlays() {
     if (!el.plays) { return; }
-    if (S.playsToday === null || S.playsToday === undefined) { el.plays.textContent = '-/' + DAY_PLAYS; return; }
-    el.plays.textContent = Math.min(DAY_PLAYS, S.playsToday) + '/' + DAY_PLAYS;
+    if (S.playsToday === null || S.playsToday === undefined) { el.plays.textContent = '-'; return; }
+    el.plays.textContent = String(S.playsToday);
   }
 
   function fmt(n) { return String(Math.floor(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -604,7 +603,6 @@
         S.serverOff = true;
       } else if (msg.indexOf('세 판') !== -1 || msg.indexOf('내일 다시') !== -1) {
         S.exhausted = true;
-        S.playsToday = DAY_PLAYS;
       }
       if (!el.over.hidden) {
         var box2 = $('#dk-over-result', el.over);
