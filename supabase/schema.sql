@@ -169,7 +169,7 @@ create table if not exists private.members (
   id                 uuid primary key default gen_random_uuid(),
   nickname           text not null
                        constraint members_nickname_format
-                       check (nickname ~ '^[가-힣a-zA-Z0-9_]{2,10}$'),
+                       check (nickname ~ '^([가-힣a-zA-Z]|[가-힣a-zA-Z0-9_]{2,10})$'),
   -- 대소문자 무시 중복 방지용 보조 컬럼 (예: CheonYeon / cheonyeon 은 같은 닉네임)
   nickname_key       text generated always as (lower(nickname)) stored,
   pin_hash           text not null,
@@ -995,8 +995,8 @@ declare
   v_role      text;
   v_admin_cnt integer;
 begin
-  if v_nick !~ '^[가-힣a-zA-Z0-9_]{2,10}$' then
-    raise exception '닉네임은 한글·영문·숫자 2~10자로 정해 주세요.' using errcode = '22023';
+  if v_nick !~ '^([가-힣a-zA-Z]|[가-힣a-zA-Z0-9_]{2,10})$' then
+    raise exception '닉네임은 한글·영문·숫자 1~10자(숫자·_는 2자부터)로 정해 주세요.' using errcode = '22023';
   end if;
 
   if p_pin is null or p_pin !~ '^[0-9]{4}$' then
@@ -4189,8 +4189,8 @@ begin
     raise exception '설치 코드가 맞지 않아요.' using errcode = '28000';
   end if;
 
-  if v_nick !~ '^[가-힣a-zA-Z0-9_]{2,10}$' then
-    raise exception '닉네임은 한글·영문·숫자 2~10자로 정해 주세요.' using errcode = '22023';
+  if v_nick !~ '^([가-힣a-zA-Z]|[가-힣a-zA-Z0-9_]{2,10})$' then
+    raise exception '닉네임은 한글·영문·숫자 1~10자(숫자·_는 2자부터)로 정해 주세요.' using errcode = '22023';
   end if;
 
   if exists (select 1 from private.members m where m.nickname_key = lower(v_nick)) then
