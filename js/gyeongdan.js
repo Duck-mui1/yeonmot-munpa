@@ -286,10 +286,7 @@
       sleeping: false,
       quiet: 0,
       overTime: 0,
-      glow: 0,
-      dip: 0,
-      dipX: 0,
-      dipY: 1
+      glow: 0
     };
   }
 
@@ -492,9 +489,6 @@
 
     var body = makeBody(tier + 1, cx, cy, (a.vx + b.vx) / 2, (a.vy + b.vy) * 0.2);
     body.glow = 0.66;   /* v238: 빛남도 3배 (v235 1.5배에서 2배 더) */
-    body.dip = 0.66;    /* v238: 합쳐진 경단이 크기의 20%(지름 기준 0.4r)만큼 관성 방향으로 갔다가 제자리로 — 보이기만 하는 연출, 물리 위치는 그대로 */
-    var mvx = a.vx + b.vx, mvy = a.vy + b.vy, mlen = Math.hypot(mvx, mvy);
-    if (mlen > 0.05) { body.dipX = mvx / mlen; body.dipY = mvy / mlen; }   /* 합쳐지기 직전 움직이던 방향 (거의 없으면 아래) */
     /* 새 경단은 두 경단보다 커서 둘레의 경단과 겹칠 수 있으니, 둘레의 잠든 경단을 깨워
        자리를 비키게 합니다(그러지 않으면 겹친 체로 굳어 버립니다). */
     wakeAround(cx, cy, body.r);
@@ -779,7 +773,6 @@
       /* 각속도(테스트 · 저장용) — 구르는 속도에서 뽑습니다 */
       b.av = b.supported ? b.vx / b.r : 0;
       if (b.glow > 0) { b.glow = Math.max(0, b.glow - dt); }
-      if (b.dip > 0) { b.dip = Math.max(0, b.dip - dt); }
     }
     stepParticles(dt);
     if (S.dropCool > 0) { S.dropCool = Math.max(0, S.dropCool - dt); }
@@ -790,14 +783,6 @@
   /* ===================================================================
      6. 이펙트
      =================================================================== */
-
-  /* v238: 합쳐진 경단의 관성 오프셋 — 움직이던 방향으로 갔다가 부드럽게 제자리 (시각 전용) */
-  function dipOf(b) {
-    if (!b.dip || b.dip <= 0) { return { x: 0, y: 0 }; }
-    var p = 1 - b.dip / 0.66;
-    var amp = 0.4 * b.r * Math.sin(p * Math.PI);
-    return { x: amp * (b.dipX || 0), y: amp * (b.dipY || 0) };
-  }
 
   function burst(x, y, count, colors, speed, lifeMul) {
     for (var i = 0; i < count; i++) {
@@ -1937,10 +1922,9 @@
           ctx.fill();
           ctx.restore();
         }
-        var dp = dipOf(b);   /* v238: 합쳐짐 관성 출렁임(시각 전용) */
         /* 막 합쳐진 경단은 잠깐 금빛으로 번집니다 */
         if (b.glow > 0) {
-          var gl = ctx.createRadialGradient(b.x + dp.x, b.y + dp.y, 0, b.x + dp.x, b.y + dp.y, b.r * 1.55);
+          var gl = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 1.55);
           gl.addColorStop(0, '#fff1b7');
           gl.addColorStop(0.55, '#ffbd68');
           gl.addColorStop(1, 'rgba(255, 176, 76, 0)');
@@ -1951,7 +1935,7 @@
           ctx.restore();
         }
         ctx.save();
-        ctx.translate(b.x + dp.x, b.y + dp.y);
+        ctx.translate(b.x, b.y);
         ctx.rotate(b.angle || 0);
         drawGyeongdan(ctx, b.tier, 0, 0, b.r, 1);
         ctx.restore();
