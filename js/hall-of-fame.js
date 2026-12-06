@@ -13,7 +13,8 @@
     gyeongdan: { name: '경단만들기', mark: '🍡' },
     sinsupang: { name: '신수팡', mark: '🐾' },
     sinsumoa: { name: '신수모아', mark: '🫧' },
-    survival: { name: '연못 생존기', mark: '🦆' }
+    survival: { name: '연못 생존기', mark: '🦆' },
+    duckrun: { name: '오리 대모험', mark: '🐤' }
   };
   var MEDAL = { 1: ['gold', '금'], 2: ['silver', '은'], 3: ['bronze', '동'] };
   var MEDAL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M7 2h4l1 5-3 1zM17 2h-4l-1 5 3 1z" fill="currentColor" opacity=".6"/><circle cx="12" cy="15" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11.8l1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z" fill="currentColor"/></svg>';

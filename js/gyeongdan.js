@@ -802,7 +802,7 @@
   }
 
   function addPop(x, y, text, color) {
-    S.pops.push({ x: x, y: y, text: text, color: color || '#ffffff', life: 3.3, max: 3.3 });   /* v238: 점수 팝업도 3배 오래 (원래 1.1초) */
+    S.pops.push({ x: x, y: y, text: text, color: color || '#ffffff', life: 1.1, max: 1.1 });   /* v242: 팝업은 원래 속도로 — 느리게 할 것은 합쳐지는 모습이지 점수가 아님 (준형 님 12/6 23:48 정정) */
     if (S.pops.length > 12) { S.pops.shift(); }
   }
 
@@ -820,7 +820,7 @@
     for (var k = S.pops.length - 1; k >= 0; k--) {
       var q = S.pops[k];
       q.life -= dt;
-      q.y -= 12 * dt;   /* v238: 팝업 상승 속도도 3배 느려 총 이동 거리는 그대로 */
+      q.y -= 34 * dt;   /* v240: 팝업 상승 속도도 원래대로 (v238의 3배 느림 되돌림) */
       if (q.life <= 0) { S.pops.splice(k, 1); }
     }
   }

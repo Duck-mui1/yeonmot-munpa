@@ -692,6 +692,27 @@
       });
     },
 
+    /* --- 🐤 오리 대모험 ---
+     *  점수는 그 판 점수 정수(상한 99,999). p_duration_ms 는 그 판을 논 시간(밀리초)이고,
+     *  서버가 초당 점수 상한(초당 200)과 하루 세 판 제한을 검사합니다.
+     *  네 번째 판은 서버가 「오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!」로 거절합니다.
+     *  마이그레이션 전(PGRST202)에는 게임은 이 기기 최고 점수로 그대로 돌고, 랭킹 칸에만 안내가 나옵니다.
+     */
+    submitDuckScore: function (score, durationMs) {
+      return withToken(function (t) {
+        return rpc('submit_duck_score', {
+          p_token: t,
+          p_score: Math.max(0, Math.floor(Number(score) || 0)),
+          p_duration_ms: Math.max(1, Math.floor(Number(durationMs) || 1))
+        });
+      });
+    },
+    listDuckRanking: function (limit) {
+      return withToken(function (t) {
+        return rpc('list_duck_ranking', { p_token: t, p_limit: limit || 20 });
+      });
+    },
+
     /* --- ⚔️ 도술 계산기 · 문파 공유 조합 ---
      *  마이그레이션(supabase/migration-dosul.sql) 전에는 PGRST202 가 올라옵니다.
      *  화면은 그때 이 기기(localStorage)에만 저장하고 '아직 준비되지 않았어요' 라고 알려 줍니다.
