@@ -361,21 +361,23 @@
 
   /* --- 경단의 손맛을 정하는 값들 ---------------------------------------
      「루팡문파」 경단만들기가 실제로 쓰는 값 그대로입니다.
-     · GRAV · GRAV_REST : 중력 = 15 × 판높이(px/s²). 무언가에 닿아 있는 동안에는
-                           3.5 × 판높이로 약해져 겹친 경단이 서로를 밀어내지 않습니다.
-     · VY_CAP           : 떨어지는 속도 상한 5.4 × 판높이.
-     · AIR_X · AIR_Y    : 공기저항 — 1/60초마다 0.985(가로) · 0.998(세로).
-     · WALL_E · FLOOR_E : 벽 0.25 · 바닥 0.17 — 튕기지 않고 툭.
+     · GRAV · GRAV_REST : 중력 = 11.6 × 판높이(px/s²). 무언가에 닿아 있는 동안에는
+                           2.7 × 판높이로 약해져 겹친 경단이 서로를 밀어내지 않습니다.
+     · VY_CAP           : 떨어지는 속도 상한 4.75 × 판높이.
+     · AIR_X · AIR_Y    : 공기저항 — 1/60초마다 0.98(가로) · 0.998(세로).
+     · WALL_E · FLOOR_E : 벽 0.15 · 바닥 0.10 — 튕기지 않고 툭.
      · PAIR_E           : 경단끼리 법선 속도를 1.04배로 되돌립니다(반발 0.04).
      · FRIC_V · FRIC_H  : 경단끼리 마찰 0.19(수직 접촉) · 0.43(비스듬한 접촉).
      · SLEEP_*          : 0.24초 잠잠하면 잠들어 연산을 쉬고, 부딪히면 깨어납니다. */
-  var GRAV = 15;
-  var GRAV_REST = 3.5;
-  var VY_CAP = 5.4;
-  var AIR_X = 0.985;
+  /* v235: 떨어지고 굴러가는 움직임을 약 12% 느리게(중력·상한·가로저항),
+     튕김도 더 약하게(벽·바닥 반발) — 쌓인 경단의 접촉·깨움 물리는 그대로 둡니다 */
+  var GRAV = 11.6;
+  var GRAV_REST = 2.7;
+  var VY_CAP = 4.75;
+  var AIR_X = 0.98;
   var AIR_Y = 0.998;
-  var WALL_E = 0.25;
-  var FLOOR_E = 0.17;
+  var WALL_E = 0.15;
+  var FLOOR_E = 0.1;
   var PAIR_E = 1.04;
   var FRIC_V = 0.19;
   var FRIC_H = 0.43;
@@ -478,7 +480,7 @@
     if (tier >= LAST_TIER) {
       S.score += CLOUD_BONUS;
       addPop(cx, cy, '+' + fmtNum(CLOUD_BONUS), '#ffe9a8');
-      burst(cx, cy, 34, ['#fff7d6', '#ffe28a', '#cfeaff', '#ffffff'], 320);
+      burst(cx, cy, 34, ['#fff7d6', '#ffe28a', '#cfeaff', '#ffffff'], 272, 1.5);
       S.shake = Math.min(1, S.shake + 0.55);
       S.maxTier = LAST_TIER;
       bumpBest();
@@ -486,7 +488,7 @@
     }
 
     var body = makeBody(tier + 1, cx, cy, (a.vx + b.vx) / 2, (a.vy + b.vy) * 0.2);
-    body.glow = 0.22;
+    body.glow = 0.33;   /* v235: 빛남도 1.5배 */
     /* 새 경단은 두 경단보다 커서 둘레의 경단과 겹칠 수 있으니, 둘레의 잠든 경단을 깨워
        자리를 비키게 합니다(그러지 않으면 겹친 체로 굳어 버립니다). */
     wakeAround(cx, cy, body.r);
@@ -494,7 +496,8 @@
     S.score += gain;
     if (tier + 1 > S.maxTier) { S.maxTier = tier + 1; }
     addPop(cx, cy, '+' + fmtNum(gain), TIERS[tier + 1].light);
-    burst(cx, cy, tier > 8 ? 20 : 12, [TIERS[tier + 1].color, TIERS[tier + 1].light, '#ffffff'], 90 + tier * 18);
+    /* v235: 합쳐지는 모션을 1.5배 느리게 — 입자는 오래·조금 느리게 흩어집니다 */
+    burst(cx, cy, tier > 8 ? 20 : 12, [TIERS[tier + 1].color, TIERS[tier + 1].light, '#ffffff'], (90 + tier * 18) * 0.85, 1.5);
     S.shake = Math.min(1, S.shake + (tier > 6 ? 0.32 : 0.12));
     S.lastMerge = Date.now();
     bumpBest();
@@ -781,7 +784,7 @@
      6. 이펙트
      =================================================================== */
 
-  function burst(x, y, count, colors, speed) {
+  function burst(x, y, count, colors, speed, lifeMul) {
     for (var i = 0; i < count; i++) {
       var ang = Math.random() * Math.PI * 2;
       var sp = speed * (0.35 + Math.random() * 0.8);
@@ -789,8 +792,8 @@
         x: x, y: y,
         vx: Math.cos(ang) * sp,
         vy: Math.sin(ang) * sp - speed * 0.22,
-        life: 0.55 + Math.random() * 0.5,
-        max: 1.05,
+        life: (0.55 + Math.random() * 0.5) * (lifeMul || 1),
+        max: 1.05 * (lifeMul || 1),
         size: 1.6 + Math.random() * 2.6,
         color: colors[Math.floor(Math.random() * colors.length)]
       });
@@ -799,7 +802,7 @@
   }
 
   function addPop(x, y, text, color) {
-    S.pops.push({ x: x, y: y, text: text, color: color || '#ffffff', life: 1.1, max: 1.1 });
+    S.pops.push({ x: x, y: y, text: text, color: color || '#ffffff', life: 1.65, max: 1.65 });   /* v235: 점수 팝업도 1.5배 오래 */
     if (S.pops.length > 12) { S.pops.shift(); }
   }
 
@@ -817,7 +820,7 @@
     for (var k = S.pops.length - 1; k >= 0; k--) {
       var q = S.pops[k];
       q.life -= dt;
-      q.y -= 34 * dt;
+      q.y -= 24 * dt;   /* v235: 팝업이 올라가는 속도도 늦춰 총 이동 거리는 비슷하게 */
       if (q.life <= 0) { S.pops.splice(k, 1); }
     }
   }
@@ -1926,7 +1929,7 @@
           gl.addColorStop(0.55, '#ffbd68');
           gl.addColorStop(1, 'rgba(255, 176, 76, 0)');
           ctx.save();
-          ctx.globalAlpha = Math.min(1, b.glow / 0.22);
+          ctx.globalAlpha = Math.min(1, b.glow / 0.33);
           ctx.fillStyle = gl;
           ctx.fillRect(b.x - b.r * 1.55, b.y - b.r * 1.55, b.r * 3.1, b.r * 3.1);
           ctx.restore();
