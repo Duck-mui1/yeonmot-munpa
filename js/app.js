@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v218';
+      var APP_BUILD_VER = 'v219';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1239,8 +1239,8 @@
 
   function validateNick(nick) {
     if (!nick) { return '닉네임을 입력해 주세요.'; }
-    if (!/^[가-힣a-zA-Z0-9_]{2,10}$/.test(nick)) {
-      return '닉네임은 한글·영문·숫자 2~10자로 정해주세요.';
+    if (!/^([가-힣a-zA-Z]|[가-힣a-zA-Z0-9_]{2,10})$/.test(nick)) {
+      return '닉네임은 한글·영문·숫자 1~10자로 정해주세요. (숫자·_는 2자부터)';
     }
     return '';
   }
@@ -1625,6 +1625,7 @@
     'singi|2026-11-28': pcWeekLabel('2026-12-02'),
     'singi|2026-11-21': pcWeekLabel('2026-11-25'),
     'mihok|2026-11-22': pcWeekLabel('2026-11-25'),
+    'mihok|2026-11-29': pcWeekLabel('2026-12-02'),
     'yosin|2026-11-18': pcWeekLabel('2026-11-18'),
     'gyegye|2026-11-18': pcWeekLabel('2026-11-18'),
     'yosin|2026-11-25': pcWeekLabel('2026-11-25'),
@@ -1633,7 +1634,7 @@
   function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
   /* 컨텐츠 탭 — 월 탭 + 주차 탭 (사용자 16:25 요청). 주차는 시작일(수) 기준: 12.2(수)~ = 12월 1주차.
      주 귀속은 위 확정 표를 우선하고, 확정 안 된 기록은 영상 시작일이 속한 수~화 주로 둡니다. */
-  var PC_WEEK_START = { 'singi|2026-11-28': '2026-12-02', 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25', 'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18' };
+  var PC_WEEK_START = { 'singi|2026-11-28': '2026-12-02', 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25', 'mihok|2026-11-29': '2026-12-02', 'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18' };
   function pcIsoWed(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
     if (!m) { return ''; }
@@ -3317,8 +3318,8 @@
     var m = memberById(id);
     if (!m) { return; }
     openModal(modalTitle(m.nickname + ' 님 이름 변경') +
-      '<p class="lightbox__meta">바꾸면 이 문파원은 다음 로그인부터 새 닉네임으로 들어와야 해요. 명예의 전당과 결석 표시의 이름도 함께 바뀌고, 컨텐츠 기록은 바뀌지 않아요.</p>' +
-      '<label class="field" style="margin-top:12px"><span class="field__label">새 닉네임 (한글·영문·숫자 2~10자)</span>' +
+      '<p class="lightbox__meta">바꾸면 이 문파원은 다음 로그인부터 새 닉네임으로 들어와야 해요. 명예의 전당·결석 표시·컨텐츠 기록의 이름도 함께 바뀌어요. (컨텐츠 기록은 옛 닉네임과 글자가 같은 기록이 모두 바뀌어요)</p>' +
+      '<label class="field" style="margin-top:12px"><span class="field__label">새 닉네임 (한글·영문 1~10자, 숫자·_는 2자부터)</span>' +
       '<input class="field__input" type="text" id="rename-input" maxlength="10" autocomplete="off" value="' + esc(m.nickname) + '"></label>' +
       '<p class="form__error" id="rename-error" role="alert" hidden></p>' +
       '<div class="lightbox__actions">' +
