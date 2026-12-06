@@ -1,13 +1,16 @@
 /* 연못 — 🐤 오리 대모험 (도깨비의 세계)
  *
- *  · 남극대모험 방식의 달리기 게임입니다. 오리가 저절로 달리고, 화면을 두드리면(또는 스페이스) 점프합니다.
+ *  · 남극대모험 방식의 전진 달리기 게임입니다. 오리가 화면 안으로 저절로 달려가고(뒤에서 보는 시점),
+ *    좌우로 끌어서(또는 방향키로) 피하고, 톡 두드리면(또는 스페이스) 점프합니다.
  *  · 통나무·웅덩이를 피하고 별·연꽃을 먹으며 멀리 달리는 것이 목표입니다. 한 번 부딪히면 그 판은 끝.
- *  · 점수 — 화면 한 폭을 달릴 때마다 10점, 별·연꽃 하나에 30점. 상한은 99,999점입니다.
+ *  · 점수 — 720만큼 달릴 때마다 10점, 별·연꽃 하나에 30점. 상한은 99,999점입니다.
  *    (초당 평균 20~100점 정도라 서버의 초당 200점 상한 안에 듭니다.)
+ *  · 장애물과 아이템 사이 간격은 넉넉하게 둡니다(혜민 님 12/7 요청): 어떤 스폰이든 다음 스폰까지
+ *    최소 520만큼 떨어지고, 아이템 묶음 뒤에는 더 넓게(640~) 둬서 먹으려다 부딪히는 일이 없게 합니다.
  *  · 하루 세 판 — 네 번째 판은 서버가 「오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!」로 막습니다.
  *    서버가 아직 준비되지 않았으면(PGRST202) 이 기기 최고 점수로 그대로 돌고 랭킹 칸에만 안내가 나옵니다.
- *  · 그림은 assets/duckrun/ 의 토르 에셋 9종을 씁니다. 그림이 아직 없거나 못 읽으면
- *    간단한 색 도형으로 대신 그려서 놀이는 항상 됩니다.
+ *  · 그림은 assets/duckrun/ 의 토르 에셋 9종을 씁니다(뒷모습 오리 · 원근 연못길 배경).
+ *    그림이 아직 없거나 못 읽으면 간단한 색 도형으로 대신 그려서 놀이는 항상 됩니다.
  *  · 화면 코드는 YM_DUCKRUN.open({ ... }) 만 부르고, 점수 저장 · 랭킹 조회는
  *    넘겨받은 함수(opts.submitScore(score, durationMs) / opts.listRanking)로 합니다.
  */
@@ -21,18 +24,36 @@
   var BEST_KEY = 'ym.duckrun.best';
   var SCORE_CAP = 99999;
   var ITEM_SCORE = 30;          // 별·연꽃 하나
-  var SCREEN_SCORE = 10;        // 화면 한 폭 달리기
+  var SCREEN_SCORE = 10;        // 한 폭(720) 달리기
+  var DIST_PER_SCREEN = 720;    // 한 폭에 해당하는 세계 거리
   var DAY_PLAYS = 3;            // 하루 세 판 (서버가 막고, 화면은 안내만)
 
   var DESIGN_H = 540;           // 물리 기준 높이 (디자인 px)
-  var GRAV = 2500;              // 중력 (design px/s²)
-  var JUMP_V = 940;             // 점프 초속
-  var SPEED0 = 330;             // 시작 속도
-  var SPEED_MAX = 740;          // 최고 속도
-  var SPEED_ACC = 9;            // 초당 가속
-  var DUCK_XR = 0.16;           // 오리 가로 자리 (화면 폭 비율)
-  var GROUND_R = 0.80;          // 땅(수면) 높이 (화면 높이 비율)
+  var Z_FAR = 1600;             // 스폰 지점까지의 세계 거리 (지평선 근처)
+  var HORIZON_R = 0.52;         // 지평선 높이 (화면 높이 비율, 배경 그림의 길 소실점에 맞춤)
+  var DUCK_YR = 0.88;           // 오리 발높이 (화면 높이 비율)
+  var GRAV = 2600;              // 중력 (세계 단위/s²)
+  var JUMP_V = 1150;            // 점프 초속 — 약 0.88초 체공
+  var SPEED0 = 380;             // 시작 속도 (세계 단위/s)
+  var SPEED_MAX = 860;          // 최고 속도
+  var SPEED_ACC = 10;           // 초당 가속
+  var STEER_V = 2.6;            // 좌우 이동 속도 (세계 x/s, x는 -1~1)
+  var DUCK_X_MAX = 0.80;        // 오리가 갈 수 있는 좌우 한계
   var RUN_FRAME_MS = 130;       // 달리기 그림 바뀜 간격
+  var DUCK_HALF_W = 0.20;       // 오리 몸통 반폭 (세계 x)
+  var HIT_Z = 46;               // 부딪힘/줍기 판정 z 범위
+
+  /* 스폰 간격 (혜민 님 12/7 요청: 장애물끼리 · 장애물-아이템 사이를 넓게) */
+  var GAP_AFTER_OBS = [560, 980];    // 장애물 뒤 다음 스폰까지 세계 거리
+  var GAP_AFTER_ITEM = [660, 940];   // 아이템 묶음 뒤 다음 스폰까지
+  var ITEM_CLUSTER = [3, 4];         // 한 묶음 아이템 수
+  var ITEM_STEP_Z = 130;             // 묶음 안 아이템 간격
+
+  var OBSTACLES = {
+    log:    { halfW: 0.30, h: 150 },  // 통나무 — 점프로 넘거나 옆으로 피하기
+    puddle: { halfW: 0.36, h: 90  }   // 웅덩이 — 점프로 넘거나 옆으로 피하기
+  };
+  var ITEM_H = 110;             // 아이템이 떠 있는 높이 (세계 단위)
 
   var ASSET_DIR = 'assets/duckrun/';
   var SPRITE_FILES = {
@@ -101,25 +122,53 @@
   var S = null;
   var ranking = { status: 'idle', rows: [], message: '' };
 
+  /* 세계 좌표 — x: -1(왼쪽 끝)~1(오른쪽 끝), z: 오리 앞으로의 거리(0이 오리),
+     y: 땅 위 높이. 화면에는 원근으로 옮겨 그립니다. */
   function freshState() {
     return {
       running: false, over: false,
       raf: 0, lastTs: 0,
-      w: 0, h: 0, scale: 1, dw: 960,        // 캔버스 css 크기와 디자인 단위
+      w: 0, h: 0, scale: 1,                    // 캔버스 css 크기와 디자인 배율
       dist: 0, score: 0, itemCount: 0,
       speed: SPEED0, elapsed: 0,
-      duckY: 0, vy: 0, air: false, tripAt: 0,
-      obstacles: [], items: [],
-      nextObs: 1400, nextItem: 900,
+      duckX: 0, duckY: 0, vy: 0, air: false,
+      steerDir: 0,                             // 키보드 -1/0/1
+      pointerId: null, pointerWorldX: 0,       // 손가락으로 가리키는 세계 x
+      obstacles: [], items: [],                // {kind,x,z} / {kind,x,z,got}
+      nextSpawnAt: 900,                        // 다음 스폰까지 남은 누적 거리 기준
+      noSpawn: false,                          // 검증용 — 참이면 예정 스폰을 멈춥니다
+      lastSpawnKind: null,
+      spawnLog: [],                            // 검증용 스폰 기록 {kind, dist}
       startedAt: 0, submitted: false, submitState: { pending: false },
       serverOff: false, playsToday: null, exhausted: false,
       res: null
     };
   }
 
-  function groundY() { return Math.round(S.h * GROUND_R); }
-  function duckX() { return Math.round(S.w * DUCK_XR); }
-  function duckSize() { return Math.round(64 * S.scale); }   // 오리 그림 한 변
+  function horizonY() { return Math.round(S.h * HORIZON_R); }
+  function duckGroundY() { return Math.round(S.h * DUCK_YR); }
+
+  /* 세계 z → 화면 원근. p가 1이면 오리 자리, 0이면 지평선. */
+  function persp(z) {
+    var p = 1 - z / Z_FAR;
+    if (p < 0) { p = 0; }
+    if (p > 1) { p = 1; }
+    return p * p;
+  }
+  function screenYAt(z) {
+    return horizonY() + (duckGroundY() - horizonY()) * persp(z);
+  }
+  function scaleAt(z) {
+    return 0.06 + 0.94 * persp(z);
+  }
+  function screenXAt(x, z) {
+    var half = S.w * 0.34 * (0.10 + 0.90 * persp(z));
+    return S.w / 2 + x * half;
+  }
+  /* 높이(세계) → 화면 px 들림. 멀리 있을수록 같은 높이도 작게 보이게 합니다. */
+  function liftPx(y, s) {
+    return y * (S.h * 0.30) / 220 * (s === undefined ? 1 : s);
+  }
 
   /* ===================================================================
      5. 그림 읽기 (없으면 색 도형으로 대신)
@@ -141,46 +190,143 @@
   }
 
   /* ===================================================================
-     6. 판 진행
+     6. 놀이 한 판
      =================================================================== */
 
+  function resize() {
+    var rect = el.stage.getBoundingClientRect();
+    var w = Math.max(280, Math.floor(rect.width));
+    var h = Math.max(280, Math.floor(rect.height));
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    el.canvas.width = Math.floor(w * dpr);
+    el.canvas.height = Math.floor(h * dpr);
+    el.canvas.style.width = w + 'px';
+    el.canvas.style.height = h + 'px';
+    S.w = w;
+    S.h = h;
+    S.scale = h / DESIGN_H;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
   function startRun() {
-    cancelAnimationFrame(S.raf);
-    var keepPlays = S.playsToday, keepOff = S.serverOff;
-    var exhausted = S.exhausted;
-    S = freshState();
-    S.playsToday = keepPlays; S.serverOff = keepOff; S.exhausted = exhausted;
-    resize();
     if (S.exhausted) { showExhausted(); return; }
+    var keepPlays = S.playsToday;
+    var keepServerOff = S.serverOff;
+    S = freshState();
+    S.playsToday = keepPlays;
+    S.serverOff = keepServerOff;
+    resize();
+    hide(el.over);
+    if (el.restartBtn) { el.restartBtn.disabled = false; }
     S.running = true;
     S.startedAt = Date.now();
     S.lastTs = 0;
-    hide(el.over); hide(el.sheet);
-    if (el.restartBtn) { el.restartBtn.disabled = false; }
-    hint('두드리면 점프! 통나무와 웅덩이를 피해 멀리 달려 보세요.');
+    hint('좌우로 끌어 피하고 · 톡 두드려 점프!');
+    cancelAnimationFrame(S.raf);
     S.raf = requestAnimationFrame(tick);
   }
 
-  function resize() {
-    if (!el.stage || !el.canvas) { return; }
-    var w = el.stage.clientWidth || 360;
-    var h = el.stage.clientHeight || Math.round(w * 3 / 4);
-    var dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
-    el.canvas.width = Math.round(w * dpr);
-    el.canvas.height = Math.round(h * dpr);
-    S.w = w; S.h = h;
-    S.scale = h / DESIGN_H;
-    S.dw = w / S.scale;
-    if (!S.air) { S.duckY = 0; }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!S.running) { draw(); }
+  function jump() {
+    if (!S || !S.running || S.over || S.air) { return; }
+    S.air = true;
+    S.vy = JUMP_V;
   }
 
-  function jump() {
-    if (!S || !S.running || S.over) { return; }
-    if (S.air) { return; }
-    S.air = true;
-    S.vy = -JUMP_V;
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  /* 다음 스폰 — 장애물 55% · 아이템 묶음 45%, 간격은 위 규칙대로 넉넉히 */
+  function planNextSpawn() {
+    var gap = S.lastSpawnKind === 'item'
+      ? rand(GAP_AFTER_ITEM[0], GAP_AFTER_ITEM[1])
+      : rand(GAP_AFTER_OBS[0], GAP_AFTER_OBS[1]);
+    S.nextSpawnAt = S.dist + gap * Math.max(1, S.speed / SPEED0);
+  }
+
+  function spawn() {
+    var isItem = Math.random() < 0.45;
+    if (isItem) {
+      var ix = rand(-0.55, 0.55);
+      var kind = pick(['star', 'lotus']);
+      var n = Math.round(rand(ITEM_CLUSTER[0], ITEM_CLUSTER[1]));
+      for (var i = 0; i < n; i++) {
+        S.items.push({ kind: kind, x: ix, z: Z_FAR + i * ITEM_STEP_Z, got: false, seed: Math.random() * 6.28 });
+      }
+      S.lastSpawnKind = 'item';
+      S.spawnLog.push({ kind: kind, dist: Math.round(S.dist) });
+    } else {
+      var okind = pick(['log', 'puddle']);
+      S.obstacles.push({ kind: okind, x: rand(-0.62, 0.62), z: Z_FAR });
+      S.lastSpawnKind = 'obs';
+      S.spawnLog.push({ kind: okind, dist: Math.round(S.dist) });
+    }
+    if (S.spawnLog.length > 400) { S.spawnLog.shift(); }
+    planNextSpawn();
+  }
+
+  function trip() {
+    S.over = true;
+    S.running = false;
+    showOver();
+  }
+
+  function step(dt) {
+    S.elapsed += dt;
+    S.speed = Math.min(SPEED_MAX, S.speed + SPEED_ACC * dt);
+    S.dist += S.speed * dt;
+    S.score = Math.min(SCORE_CAP, Math.floor(S.dist / DIST_PER_SCREEN) * SCREEN_SCORE + S.itemCount * ITEM_SCORE);
+
+    /* 좌우 이동 — 키보드 방향 또는 손가락이 가리키는 자리로 */
+    if (S.steerDir !== 0) {
+      S.duckX += S.steerDir * STEER_V * dt;
+    } else if (S.pointerId !== null) {
+      var dx = S.pointerWorldX - S.duckX;
+      var maxMove = STEER_V * dt;
+      S.duckX += Math.abs(dx) < maxMove ? dx : (dx > 0 ? maxMove : -maxMove);
+    }
+    if (S.duckX > DUCK_X_MAX) { S.duckX = DUCK_X_MAX; }
+    if (S.duckX < -DUCK_X_MAX) { S.duckX = -DUCK_X_MAX; }
+
+    /* 점프 — 위로 솟았다가 땅에 착지 */
+    if (S.air) {
+      S.duckY += S.vy * dt;
+      S.vy -= GRAV * dt;
+      if (S.duckY <= 0) {
+        S.duckY = 0;
+        S.vy = 0;
+        S.air = false;
+      }
+    }
+
+    /* 스폰 */
+    if (!S.noSpawn && S.dist >= S.nextSpawnAt) { spawn(); }
+
+    /* 전진 — z를 오리 쪽으로 당김 */
+    var move = S.speed * dt;
+    var i, e;
+    for (i = S.obstacles.length - 1; i >= 0; i--) {
+      e = S.obstacles[i];
+      e.z -= move;
+      if (e.z < -140) { S.obstacles.splice(i, 1); continue; }
+      if (!S.over && Math.abs(e.z) < HIT_Z) {
+        var spec = OBSTACLES[e.kind];
+        if (Math.abs(e.x - S.duckX) < spec.halfW + DUCK_HALF_W && S.duckY < spec.h) {
+          trip();
+          return;
+        }
+      }
+    }
+    for (i = S.items.length - 1; i >= 0; i--) {
+      e = S.items[i];
+      e.z -= move;
+      if (e.z < -140) { S.items.splice(i, 1); continue; }
+      if (!e.got && Math.abs(e.z) < HIT_Z && Math.abs(e.x - S.duckX) < 0.30 + DUCK_HALF_W) {
+        e.got = true;
+        S.itemCount++;
+        S.items.splice(i, 1);
+      }
+    }
   }
 
   function tick(ts) {
@@ -193,174 +339,135 @@
     if (S.running) { S.raf = requestAnimationFrame(tick); }
   }
 
-  function step(dt) {
-    if (S.over) {
-      // 넘어진 뒤 잠깐 보여 주고 결과창
-      if (Date.now() - S.tripAt > 750) { S.running = false; showOver(); }
-      return;
-    }
-    S.elapsed += dt;
-    S.speed = Math.min(SPEED_MAX, SPEED0 + SPEED_ACC * S.elapsed);
-    var move = S.speed * dt;
-    S.dist += move;
-
-    // 점프 물리
-    if (S.air) {
-      S.vy += GRAV * dt;
-      S.duckY += S.vy * dt;
-      if (S.duckY >= 0) { S.duckY = 0; S.air = false; S.vy = 0; }
-    }
-
-    // 장애물 · 아이템 생성
-    S.nextObs -= move;
-    if (S.nextObs <= 0) { spawnObstacle(); S.nextObs = S.dw * (0.55 + Math.random() * 0.5) * (S.speed / SPEED0 < 1 ? 1 : SPEED0 / S.speed * 1.4); }
-    S.nextItem -= move;
-    if (S.nextItem <= 0) { spawnItem(); S.nextItem = S.dw * (0.5 + Math.random() * 0.7); }
-
-    // 이동
-    var i;
-    for (i = 0; i < S.obstacles.length; i++) { S.obstacles[i].x -= move; }
-    for (i = 0; i < S.items.length; i++) { S.items[i].x -= move; }
-    S.obstacles = S.obstacles.filter(function (o) { return o.x + o.w > -40; });
-    S.items = S.items.filter(function (t) { return !t.got && t.x + t.w > -40; });
-
-    // 점수 — 화면 한 폭 10점 + 아이템
-    var runScore = Math.floor(S.dist / S.dw) * SCREEN_SCORE;
-    S.score = Math.min(SCORE_CAP, runScore + S.itemCount * ITEM_SCORE);
-
-    // 아이템 줍기
-    var dx = duckX() / S.scale, dw = duckSize() / S.scale, dy = -S.duckY / S.scale;
-    var duckBox = { x: dx + dw * 0.15, y: groundY() / S.scale - dw + dy + dw * 0.15, w: dw * 0.7, h: dw * 0.7 };
-    S.items.forEach(function (t) {
-      if (!t.got && hit(duckBox, t)) { t.got = true; S.itemCount += 1; }
-    });
-
-    // 장애물 충돌
-    for (i = 0; i < S.obstacles.length; i++) {
-      var o = S.obstacles[i];
-      var ob = { x: o.x + o.w * 0.12, y: o.y + o.h * 0.18, w: o.w * 0.76, h: o.h * 0.8 };
-      if (hit(duckBox, ob)) { trip(); break; }
-    }
-
-    if (window.YM_TIERS) { window.YM_TIERS.update('duckrun', S.score); }
-  }
-
-  function hit(a, b) {
-    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  }
-
-  function spawnObstacle() {
-    var kind = Math.random() < 0.5 ? 'log' : 'puddle';
-    var w = kind === 'log' ? 74 : 120;
-    var h = kind === 'log' ? 52 : 26;
-    S.obstacles.push({ kind: kind, x: S.dw + 30, y: groundY() / S.scale - h + (kind === 'puddle' ? 8 : 0), w: w, h: h });
-  }
-
-  function spawnItem() {
-    var kind = Math.random() < 0.6 ? 'star' : 'lotus';
-    var size = 44;
-    var base = groundY() / S.scale;
-    var high = Math.random() < 0.45;
-    var y = high ? base - 150 - Math.random() * 60 : base - 60;
-    var n = high ? 1 : (Math.random() < 0.5 ? 3 : 1);
-    for (var i = 0; i < n; i++) {
-      S.items.push({ kind: kind, x: S.dw + 30 + i * (size + 14), y: y, w: size, h: size, got: false });
-    }
-  }
-
-  function trip() {
-    S.over = true;
-    S.tripAt = Date.now();
-  }
-
   /* ===================================================================
-     7. 그리기
+     7. 그리기 (뒤에서 보는 원근)
      =================================================================== */
 
-  function draw() {
-    if (!ctx) { return; }
-    var w = S.w, h = S.h, sc = S.scale;
-    ctx.clearRect(0, 0, w, h);
-
-    // 배경 — 연못 하늘 그림(없으면 하늘→연못 그라데이션)
+  function drawBg() {
+    var w = S.w, h = S.h;
     if (spriteReady('bg')) {
-      var bg = sprites.bg;
-      var r = Math.max(w / bg.naturalWidth, h / bg.naturalHeight);
-      var bw = bg.naturalWidth * r, bh = bg.naturalHeight * r;
-      var off = (S.dist * 0.25 * sc) % bw;   // 아주 살짝 흐르는 배경
-      ctx.drawImage(bg, -off, h - bh, bw, bh);
-      if (off > 0) { ctx.drawImage(bg, bw - off, h - bh, bw, bh); }
+      var img = sprites.bg;
+      /* cover — 세로를 꽉 채우고 가로는 가운데만 */
+      var sc = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      var dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+      ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
     } else {
-      var g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#bfe6f2'); g.addColorStop(0.7, '#dff3e8'); g.addColorStop(1, '#9ed6c8');
-      ctx.fillStyle = g;
+      var grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#bfe3f0');
+      grad.addColorStop(HORIZON_R, '#d9ecd8');
+      grad.addColorStop(HORIZON_R + 0.01, '#e8d9b0');
+      grad.addColorStop(1, '#d9c49a');
+      ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 수면(땅)
-    var gy = groundY();
-    ctx.fillStyle = 'rgba(46, 122, 110, .85)';
-    ctx.fillRect(0, gy, w, h - gy);
-    ctx.fillStyle = 'rgba(255,255,255,.25)';
-    ctx.fillRect(0, gy, w, 2);
-
-    ctx.save();
-    ctx.scale(sc, sc);
-    var dw = S.dw;
-
-    // 아이템
-    S.items.forEach(function (t) {
-      if (t.got) { return; }
-      if (spriteReady(t.kind)) {
-        ctx.drawImage(sprites[t.kind], t.x, t.y, t.w, t.h);
-      } else {
-        ctx.fillStyle = t.kind === 'star' ? '#ffd95e' : '#f6a8d8';
+    /* 달리는 느낌 — 길 위 땅자국이 오리 쪽으로 흘러옵니다 */
+    ctx.fillStyle = 'rgba(122, 96, 62, .20)';
+    var spacing = 260;
+    var off = S.dist % spacing;
+    for (var z = spacing - off; z < Z_FAR; z += spacing) {
+      var s = scaleAt(z);
+      var y = screenYAt(z);
+      [-0.45, 0, 0.45].forEach(function (lx) {
+        var x = screenXAt(lx, z);
         ctx.beginPath();
-        ctx.arc(t.x + t.w / 2, t.y + t.h / 2, t.w / 2, 0, Math.PI * 2);
+        ctx.ellipse(x, y, 16 * s, 5 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  }
+
+  function drawEntity(e, isItem) {
+    var z = e.z;
+    if (z < -60 || z > Z_FAR + ITEM_STEP_Z * 4) { return; }
+    var s = scaleAt(z);
+    var x = screenXAt(e.x, z);
+    var y = screenYAt(z);
+    var key = e.kind;
+
+    if (isItem) {
+      var bob = Math.sin(S.elapsed * 3 + (e.seed || 0)) * 12;
+      y -= liftPx(ITEM_H + bob, s);
+      var iw = S.h * 0.12 * s;
+      if (spriteReady(key)) {
+        ctx.drawImage(sprites[key], x - iw / 2, y - iw / 2, iw, iw);
+      } else {
+        ctx.fillStyle = key === 'star' ? '#ffd95e' : '#f6a8d8';
+        ctx.beginPath();
+        ctx.arc(x, y, iw / 2, 0, Math.PI * 2);
         ctx.fill();
       }
-    });
+      return;
+    }
 
-    // 장애물
-    S.obstacles.forEach(function (o) {
-      if (spriteReady(o.kind)) {
-        ctx.drawImage(sprites[o.kind], o.x, o.y, o.w, o.h);
-      } else if (o.kind === 'log') {
-        ctx.fillStyle = '#8a5a34';
-        ctx.fillRect(o.x, o.y, o.w, o.h);
-        ctx.fillStyle = '#6f4526';
-        ctx.fillRect(o.x, o.y, o.w, 6);
-      } else {
-        ctx.fillStyle = 'rgba(70, 140, 190, .8)';
-        ctx.beginPath();
-        ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
+    /* 장애물 — 땅에 붙어 있고 가까이 올수록 커짐 (폭은 판정과 같은 세계 반폭에서) */
+    var wpx = 2 * OBSTACLES[key].halfW * S.w * 0.34 * s;
+    var hpx = spriteReady(key)
+      ? wpx * (sprites[key].naturalHeight / sprites[key].naturalWidth)
+      : wpx * (key === 'log' ? 0.45 : 0.22);
+    if (spriteReady(key)) {
+      ctx.drawImage(sprites[key], x - wpx / 2, y - hpx, wpx, hpx);
+    } else if (key === 'log') {
+      ctx.fillStyle = '#8a5a34';
+      ctx.fillRect(x - wpx / 2, y - hpx, wpx, hpx);
+      ctx.fillStyle = '#6f4526';
+      ctx.fillRect(x - wpx / 2, y - hpx, wpx, Math.max(2, hpx * 0.18));
+    } else {
+      ctx.fillStyle = 'rgba(70, 140, 190, .8)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - hpx / 2, wpx / 2, hpx / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
-    // 오리
-    var size = duckSize() / sc;
-    var dx = duckX() / sc;
-    var dy = (groundY() / sc) - size - (S.duckY / sc);
+  function drawDuck() {
+    var size = S.h * 0.30;
+    var x = screenXAt(S.duckX, 0);
+    var gy = duckGroundY();
+    var lift = liftPx(S.duckY);
+
+    /* 그림자 — 뛰면 멀어지며 옅어짐 */
+    var shScale = Math.max(0.45, 1 - S.duckY / 320);
+    ctx.fillStyle = 'rgba(60, 50, 30, ' + (0.22 * shScale).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(x, gy - 2, size * 0.30 * shScale, size * 0.08 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    var bob = (!S.air && !S.over && S.running) ? Math.sin(S.elapsed * 14) * 3 : 0;
     var key = 'run1';
     if (S.over) { key = 'trip'; }
     else if (S.air) { key = 'jump'; }
     else { key = (Math.floor(S.elapsed * 1000 / RUN_FRAME_MS) % 2 === 0) ? 'run1' : 'run2'; }
+
+    var dy = gy - lift + bob;
     if (spriteReady(key)) {
-      ctx.drawImage(sprites[key], dx, dy, size, size);
+      ctx.drawImage(sprites[key], x - size / 2, dy - size, size, size);
     } else {
       ctx.fillStyle = '#ffcf4d';
       ctx.beginPath();
-      ctx.ellipse(dx + size / 2, dy + size / 2, size / 2, size * 0.38, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, dy - size / 2, size / 2, size * 0.38, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#f59e0b';
       ctx.beginPath();
-      ctx.arc(dx + size * 0.78, dy + size * 0.28, size * 0.16, 0, Math.PI * 2);
+      ctx.arc(x + size * 0.28, dy - size * 0.72, size * 0.16, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
+  }
 
-    // 점수 HUD
+  function draw() {
+    if (!ctx || !S) { return; }
+    drawBg();
+
+    /* 먼 것부터 그려서 가까운 것이 앞에 오게 */
+    var all = [];
+    S.items.forEach(function (t) { if (!t.got) { all.push({ e: t, item: true }); } });
+    S.obstacles.forEach(function (o) { all.push({ e: o, item: false }); });
+    all.sort(function (a, b) { return b.e.z - a.e.z; });
+    all.forEach(function (r) { drawEntity(r.e, r.item); });
+
+    drawDuck();
+
+    /* 점수 HUD */
     if (el.score) { el.score.textContent = fmt(S.score); }
     if (el.best) { el.best.textContent = fmt(Math.max(localBest(), S.score)); }
     paintPlays();
@@ -553,12 +660,70 @@
   }
 
   /* ===================================================================
-     10. 열기 · 닫기 · 이벤트
+     10. 열기 · 닫기 · 입력
      =================================================================== */
 
   function show(node) { if (node) { node.hidden = false; } }
   function hide(node) { if (node) { node.hidden = true; } }
   function hint(text) { if (el.hint) { el.hint.textContent = text || ''; } }
+
+  /* 화면 x → 오리 자리에서의 세계 x */
+  function worldXFromScreen(px) {
+    var rect = el.canvas.getBoundingClientRect();
+    var half = S.w * 0.34;
+    var x = (px - rect.left - S.w / 2) / half;
+    if (x > DUCK_X_MAX) { x = DUCK_X_MAX; }
+    if (x < -DUCK_X_MAX) { x = -DUCK_X_MAX; }
+    return x;
+  }
+
+  var pointer = { id: null, x0: 0, t0: 0, moved: false };
+
+  function onPointerDown(e) {
+    if (!S || el.root.hidden) { return; }
+    e.preventDefault();
+    pointer.id = e.pointerId;
+    pointer.x0 = e.clientX;
+    pointer.t0 = Date.now();
+    pointer.moved = false;
+    S.pointerId = e.pointerId;
+    S.pointerWorldX = worldXFromScreen(e.clientX);
+    try { el.stage.setPointerCapture(e.pointerId); } catch (err) { /* 구형 브라우저 */ }
+  }
+  function onPointerMove(e) {
+    if (!S || pointer.id !== e.pointerId) { return; }
+    if (Math.abs(e.clientX - pointer.x0) > 14) { pointer.moved = true; }
+    S.pointerWorldX = worldXFromScreen(e.clientX);
+  }
+  function onPointerUp(e) {
+    if (!S || pointer.id !== e.pointerId) { return; }
+    var quickTap = !pointer.moved && (Date.now() - pointer.t0) < 300;
+    pointer.id = null;
+    S.pointerId = null;
+    if (quickTap) { jump(); }
+  }
+
+  var keysDown = {};
+  function onKeyDown(e) {
+    if (el.root.hidden) { return; }
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      jump();
+      return;
+    }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      keysDown[e.code] = true;
+      S.steerDir = (keysDown.ArrowLeft ? -1 : 0) + (keysDown.ArrowRight ? 1 : 0);
+    }
+  }
+  function onKeyUp(e) {
+    if (!S) { return; }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      keysDown[e.code] = false;
+      S.steerDir = (keysDown.ArrowLeft ? -1 : 0) + (keysDown.ArrowRight ? 1 : 0);
+    }
+  }
 
   var bound = false;
   function bind() {
@@ -567,17 +732,12 @@
     el.close.addEventListener('click', close);
     el.rankBtn.addEventListener('click', function () { openSheet('rank'); });
     el.restartBtn.addEventListener('click', startRun);
-    el.stage.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      jump();
-    });
-    document.addEventListener('keydown', function (e) {
-      if (el.root.hidden) { return; }
-      if (e.code === 'Space' || e.code === 'ArrowUp') {
-        e.preventDefault();
-        jump();
-      }
-    });
+    el.stage.addEventListener('pointerdown', onPointerDown);
+    el.stage.addEventListener('pointermove', onPointerMove);
+    el.stage.addEventListener('pointerup', onPointerUp);
+    el.stage.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', function () {
       if (!el.root.hidden && S) { resize(); }
     });
@@ -603,4 +763,29 @@
   }
 
   window.YM_DUCKRUN = { open: open, close: close };
+
+  /* 검증용 — 로컬 시험에서만 씁니다 (화면에는 나오지 않음) */
+  window.YM_DUCKRUN._debug = {
+    state: function () {
+      return S ? {
+        running: S.running, over: S.over, dist: Math.round(S.dist), score: S.score,
+        speed: Math.round(S.speed), duckX: S.duckX, duckY: Math.round(S.duckY), air: S.air,
+        obstacles: S.obstacles.map(function (o) { return { kind: o.kind, x: o.x, z: Math.round(o.z) }; }),
+        items: S.items.map(function (t) { return { kind: t.kind, x: t.x, z: Math.round(t.z) }; }),
+        spawnLog: S.spawnLog.slice()
+      } : null;
+    },
+    jump: jump,
+    setNoSpawn: function (v) { if (S) { S.noSpawn = !!v; } },
+    steer: function (dir) { if (S) { S.steerDir = dir; } },
+    setDuckX: function (x) { if (S) { S.duckX = x; } },
+    spawnNow: function (kind) {
+      if (!S) { return; }
+      if (kind === 'star' || kind === 'lotus') {
+        S.items.push({ kind: kind, x: 0, z: Z_FAR, got: false, seed: 0 });
+      } else {
+        S.obstacles.push({ kind: kind || 'log', x: 0, z: Z_FAR });
+      }
+    }
+  };
 })();
