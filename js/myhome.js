@@ -392,11 +392,9 @@
         '</div>';
     }
     if (M.shopCard && !tut && !visiting()) {
-      var sc = function (src, nm) { return '<figure class="mh-shopcard__it"><img src="./assets/myhome/' + src + '" alt=""><figcaption>' + nm + '</figcaption></figure>'; };
       html += '<div class="mh-shopcard" id="mh-shopcard" role="region">' +
         '<p class="mh-shopcard__msg">상점에서 아바타·소품·배경을 사서 방을 꾸밀 수 있어요</p>' +
-        '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.png', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
-        '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.png', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>' +
+        shopCardRows() +
         '<div class="mh-shopcard__btns"><button type="button" class="mh-btn" id="mh-sc-shop">상점 구경하기</button>' +
         '<button type="button" class="mh-btn mh-btn--ghost" id="mh-sc-room">내 방 꾸미기</button></div></div>';
     }
@@ -1599,7 +1597,28 @@
     }).catch(showErr);
   }
 
-  window.YM_MYHOME = { mount: mount, visitRandom: visitRandom, renderCard: renderCard, go: function (sub) {
+  /* 상점 카드 미리보기 그림 — 회원용 카드와 체험용 카드가 같이 씁니다 (정적, DB 조회 없음) */
+  function shopCardRows() {
+    var sc = function (src, nm) { return '<figure class="mh-shopcard__it"><img src="./assets/myhome/' + src + '" alt=""><figcaption>' + nm + '</figcaption></figure>'; };
+    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.png', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
+      '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.png', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
+  }
+
+  /* 체험(미로그인) 마이홈의 읽기 전용 상점 카드 — 정적 정보만, 버튼은 가입 안내 토스트 (혜민 승인 A안) */
+  function renderGuestShopCard(body, onToast) {
+    body.innerHTML = '<div class="mh-shopcard" id="mh-shopcard" role="region">' +
+      '<p class="mh-shopcard__msg">상점에서 아바타·소품·배경을 사서 방을 꾸밀 수 있어요</p>' +
+      shopCardRows() +
+      '<div class="mh-shopcard__btns"><button type="button" class="mh-btn" id="mh-sc-guest">상점 구경하기</button></div></div>';
+    var btn = body.querySelector('#mh-sc-guest');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        if (typeof onToast === 'function') { onToast('문파원 가입 후에 만나요'); }
+      });
+    }
+  }
+
+  window.YM_MYHOME = { mount: mount, visitRandom: visitRandom, renderCard: renderCard, renderGuestShopCard: renderGuestShopCard, go: function (sub) {
     /* 상단 🏠 마이홈 → 내 가방 묶음, 🛍️ 포인트 샵 → 상점 묶음 */
     if (sub === 'shop') { M.group = 'shop'; M.sub = 'shop'; }
     else { M.group = 'home'; M.sub = 'room'; M.drawerOpen = true; }
