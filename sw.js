@@ -41,8 +41,10 @@
    v215 (2026-12-05) — 앉은 포즈 1종 추가 — 세이지 로리타(av_24 · av_24_sage_lolita.png)의 앉은 자세 PNG(av_24_sage_lolita_sit.png)를 넣고 SITTING_AVATARS 에 추가
      · 바닥에 다리를 한쪽으로 접고 앉아 치마가 바닥에 펼쳐진 그림 · 머리 크기·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로
    v216 (2026-12-05) — 앉은 포즈 1종 추가 — 핑크 페어리(av_25 · av_25_pink_fairy.png)의 앉은 자세 PNG(av_25_pink_fairy_sit.png)를 넣고 SITTING_AVATARS 에 추가
-     · 바닥에 두 다리를 한쪽으로 포개고 두 손을 무릎에 모은 그림, 날개·화관·레이스 디테일 유지 · 머리 크기(눈 사이 거리 0.4% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로 */
-var CACHE_NAME = 'yeonmot-munpa-v220';
+     · 바닥에 두 다리를 한쪽으로 포개고 두 손을 무릎에 모은 그림, 날개·화관·레이스 디테일 유지 · 머리 크기(눈 사이 거리 0.4% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로
+   v221 (2026-12-06) — 앉은 포즈 1종 추가 — 실버 나이트(av_26 · av_26_silver_knight.png)의 앉은 자세 PNG(av_26_silver_knight_sit.png)를 넣고 SITTING_AVATARS 에 추가
+     · 바닥에 다리를 접어 앉고 검을 옆에 내려놓은 그림, 은발·백금 갑옷·망토 디테일 유지 · 머리 크기(눈 사이 거리 0.4% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로 */
+var CACHE_NAME = 'yeonmot-munpa-v221';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
