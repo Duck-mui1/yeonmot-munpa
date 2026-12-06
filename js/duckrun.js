@@ -41,7 +41,7 @@
   var DUCK_X_MAX = 0.80;        // 오리가 갈 수 있는 좌우 한계
   var RUN_FRAME_MS = 130;       // 달리기 그림 바뀜 간격
   var DUCK_HALF_W = 0.20;       // 오리 몸통 반폭 (세계 x)
-  var HIT_Z = 46;               // 부딪힘/줍기 판정 z 범위
+  var HIT_Z = 30;               // 부딪힘/줍기 판정 z 범위 — 화면에 겹쳐 보일 때만
 
   /* 스폰 간격 (혜민 님 12/7 요청: 장애물끼리 · 장애물-아이템 사이를 넓게) */
   var GAP_AFTER_OBS = [560, 980];    // 장애물 뒤 다음 스폰까지 세계 거리
@@ -52,7 +52,7 @@
   var OBSTACLES = {
     log:    { halfW: 0.30, h: 150, sprite: 'log' },    // 통나무 — 점프로 넘거나 옆으로 피하기
     puddle: { halfW: 0.36, h: 90,  sprite: 'puddle' }, // 웅덩이 — 점프로 넘거나 옆으로 피하기
-    wall:   { halfW: 0.95, h: 150, sprite: 'log' }     // 길을 가로막는 통나무 벽 — 오직 점프로만 (혜민 님 제안)
+    wall:   { halfW: 0.95, h: 110, sprite: 'log' }     // 길을 가로막는 낮은 통나무 벽 — 오직 점프로만 (혜민 님 제안)
   };
   var WALL_RATE = 0.18;             // 장애물 중 벽이 나올 비율
   var ITEM_H = 110;             // 아이템이 떠 있는 높이 (세계 단위)
@@ -259,7 +259,7 @@
       S.spawnLog.push({ kind: kind, dist: Math.round(S.dist) });
     } else {
       var isWall = Math.random() < WALL_RATE;
-      var okind = isWall ? 'wall' : pick(['log', 'puddle']);
+      var okind = isWall ? 'wall' : 'log';   // 웅덩이는 돌 그림으로 바뀔 때까지 빼 둡니다 (혜민 님 요청)
       S.obstacles.push({ kind: okind, x: isWall ? 0 : rand(-0.62, 0.62), z: Z_FAR });
       S.lastSpawnKind = 'obs';
       S.spawnLog.push({ kind: okind, dist: Math.round(S.dist) });
@@ -396,7 +396,7 @@
     var hpx = spriteReady(spriteKey)
       ? wpx * (sprites[spriteKey].naturalHeight / sprites[spriteKey].naturalWidth)
       : wpx * (spriteKey === 'log' ? 0.45 : 0.22);
-    if (key === 'wall') { hpx = Math.min(hpx, 90 * S.scale * s * 2); }   // 벽은 늘어난 폭에 비해 너무 높아지지 않게
+    if (key === 'wall') { hpx = Math.min(hpx, 44 * S.scale * s * 2); }   // 벽은 납작한 장벽으로 — 너무 크게 보이지 않게
     if (spriteReady(spriteKey)) {
       ctx.drawImage(sprites[spriteKey], x - wpx / 2, y - hpx, wpx, hpx);
     } else if (spriteKey === 'log') {
