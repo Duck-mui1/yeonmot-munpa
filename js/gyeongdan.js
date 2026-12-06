@@ -522,7 +522,7 @@
     var born = [];
     var i, j;
     /* 잠든 경단은 가볍게 스칠 때는 그대로 두고, 제대로 부딪힐 때만 깨웁니다 — 깨어난 쌓인 경단은 충격을 무게대로 나눠 가지며 살짝 움직이다 다시 잠듭니다 */
-    var wake = Math.max(300, W * 0.9);
+    var wake = Math.max(264, W * 0.79);   /* v235: 낙하 속도가 12% 느려진 만큼 기준도 낮춰, 쌓인 경단이 움직이는 정도는 v234와 같게 유지 */
     for (i = 0; i < bodies.length; i++) {
       var a = bodies[i];
       if (a.dead) { continue; }
