@@ -10,7 +10,10 @@
     gyeongdan: { id: 'gd-tiers', at: [30000, 50000, 100000, 150000, 300000], fmt: manwon },
     sinsupang: { id: 'sp-tiers', at: [5000, 7000, 8000, 10000, 15000], fmt: comma },
     sinsumoa: { id: 'sm-tiers', at: [20000, 40000, 70000, 100000, 150000], fmt: manwon },
-    survival: { id: 'sv-tiers', at: [1000, 2000, 3000, 4000, 5000], fmt: seconds }
+    survival: { id: 'sv-tiers', at: [1000, 2000, 3000, 4000, 5000], fmt: seconds },
+    /* 오리 대모험 — 구간 점수·보상은 자리표시자(게임 완성 뒤 준형 님·혜민 님 확정). pts 는 칸마다 받는 보상.
+       tbd: 금액 확정 전이라 칸에는 '준비 중' 만 보여 줍니다(12/6 혜민 님 결정, 뮤즈 전달). */
+    duckrun: { id: 'dk-tiers', at: [1000, 3000, 6000], pts: [100, 300, 500], tbd: true, fmt: comma }
   };
   function comma(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function manwon(n) { return (n % 10000 === 0) ? (n / 10000) + '만' : comma(n); }
@@ -18,11 +21,15 @@
 
   function build(g, node) {
     var h = '';
+    var pts = g.pts || null;   /* 칸마다 받는 보상. 없으면 기존 4종처럼 칸마다 500P */
     g.at.forEach(function (v, i) {
       h += '<li class="gt-cell" data-i="' + i + '"><span class="gt-at">' + g.fmt(v) + (i === g.at.length - 1 ? '+' : '') + '</span>' +
-        '<span class="gt-pt">' + '500P</span></li>';
+        '<span class="gt-pt">' + (g.tbd ? '준비 중' : (pts ? pts[i] : 500) + 'P') + '</span></li>';
     });
-    node.innerHTML = '<p class="gt-title">구간마다 500P <em>(✓ 받은 구간 · 최대 2,500P · 게임별 주 1회)</em></p><ul class="gt-list">' + h + '</ul>';
+    var total = pts ? pts.reduce(function (a, b) { return a + b; }, 0) : 500 * g.at.length;
+    node.innerHTML = g.tbd
+      ? '<p class="gt-title">구간 보상 준비 중 <em>(구간 점수·보상 금액은 확정 전이에요)</em></p><ul class="gt-list">' + h + '</ul>'
+      : '<p class="gt-title">구간 보상 ' + (pts ? pts.join('·') : '구간마다 500') + 'P <em>(✓ 받은 구간 · 최대 ' + comma(total) + 'P · 게임별 주 1회)</em></p><ul class="gt-list">' + h + '</ul>';
     node.setAttribute('data-built', '1');
   }
 
@@ -50,7 +57,7 @@
     var pend = info ? Number(info.this_week_pending) || 0 : 0;
     var cells = node.querySelectorAll('.gt-cell');
     for (var i = 0; i < cells.length; i++) {
-      var amt = 500 * (i + 1);
+      var amt = g.pts ? g.pts.slice(0, i + 1).reduce(function (a, b) { return a + b; }, 0) : 500 * (i + 1);
       var done = got >= amt;
       var pending = !done && pend >= amt;
       if (cells[i].classList.contains('is-done') !== done) { cells[i].classList.toggle('is-done', done); }

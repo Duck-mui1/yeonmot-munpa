@@ -7138,3 +7138,9 @@ body.is-trial #game-menu { display: none !important; }
 .km-ultbtn { grid-column: 1 / -1; }
 .km-ord__i.is-ult { border-style: dashed; opacity: .85; }
 .km-tbl tr.is-ult td { opacity: .7; font-style: italic; }
+
+/* =========================================================
+   🐤 오리 대모험 — 생존기와 같은 틀을 쓰고 놀이판만 가로(4:3)로 넓힘
+   ========================================================= */
+.duckrun__stage { aspect-ratio: 4 / 3; }
+.duckrun .survival__hud .gd-stat__value { font-size: 18px; }
