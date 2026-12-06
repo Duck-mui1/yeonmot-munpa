@@ -377,9 +377,9 @@
   var VY_CAP = 4.75;
   var AIR_X = 0.98;
   var AIR_Y = 0.998;
-  var WALL_E = 0.15;
-  var FLOOR_E = 0.1;
-  var PAIR_E = 1.04;
+  var WALL_E = 0.08;   /* v250: 튕김 추가 완화 */
+  var FLOOR_E = 0.05;   /* v250: 튕김 추가 완화 */
+  var PAIR_E = 1.01;   /* v250: 튕김 추가 완화 */
   var FRIC_V = 0.19;
   var FRIC_H = 0.43;
   var SLEEP_TIME = 0.24;
@@ -531,7 +531,7 @@
     var born = [];
     var i, j;
     /* 잠든 경단은 가볍게 스칠 때는 그대로 두고, 제대로 부딪힐 때만 깨웁니다 — 깨어난 쌓인 경단은 충격을 무게대로 나눠 가지며 살짝 움직이다 다시 잠듭니다 */
-    var wake = Math.max(264, W * 0.79);   /* v235: 낙하 속도가 12% 느려진 만큼 기준도 낮춰, 쌓인 경단이 움직이는 정도는 v234와 같게 유지 */
+    var wake = Math.max(210, W * 0.63);   /* v250: 쌓인 경단이 조금 더 밀리게 깨움 기준 20% 낮춤 (준형 님 12/7 01:32 요청) */
     for (i = 0; i < bodies.length; i++) {
       var a = bodies[i];
       if (a.dead) { continue; }
