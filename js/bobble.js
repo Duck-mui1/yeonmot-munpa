@@ -10,7 +10,7 @@
  *    상한은 99,999점입니다.
  *  · 하루 세 판 — 네 번째 판은 서버가 「오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!」로 막습니다.
  *    서버가 아직 준비되지 않았으면(PGRST202) 이 기기 최고 점수로 그대로 돌고 랭킹 칸에만 안내가 나옵니다.
- *  · 그림 — 구슬은 신수팡과 같은 경단 얼굴 그림(assets/gyeongdan/tier-1~6.png),
+ *  · 그림 — 구슬은 신수팡과 같은 경단 얼굴 그림(assets/gyeongdan/tier-11·9·7·6·3·2.png (백운단·황요호단·곰단·돼지단·쥐단·사마귀단)),
  *    발사대 오리와 배경은 오리 대모험 그림(assets/duckrun/)을 씁니다.
  *    그림을 못 읽으면 간단한 색 도형으로 대신 그려서 놀이는 항상 됩니다.
  *  · 화면 코드는 YM_BOBBLE.open({ ... }) 만 부르고, 점수 저장 · 랭킹 조회는
@@ -47,9 +47,9 @@
   var MIN_ANGLE = 0.18;         // 조준 최소각(라디안, 수평 기준)
   var FIELD_W = COLS * 2 * R + R;  // 구슬 판 가로 폭(벽과 벽 사이)
 
-  var BUBBLE_FILES = ['assets/gyeongdan/tier-1.png', 'assets/gyeongdan/tier-2.png',
-                      'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-4.png',
-                      'assets/gyeongdan/tier-5.png', 'assets/gyeongdan/tier-6.png'];
+  var BUBBLE_FILES = ['assets/gyeongdan/tier-11.png', 'assets/gyeongdan/tier-9.png',
+                      'assets/gyeongdan/tier-7.png', 'assets/gyeongdan/tier-6.png',
+                      'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-2.png'];
   var DUCK_FILE = 'assets/bobble/duck_ready_clear.png';     // 12/7 준형 확정 — 준비 자세
   var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
   var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
