@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v268';
+      var APP_BUILD_VER = 'v269';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5137,7 +5137,7 @@
      서버가 4개 게임 점수를 초기화하면(매주 월요일 0시 포함) 이 기기에 남은 옛 '내 최고'도 한 번 지웁니다.
      번호를 못 받아오면(네트워크·구버전 서버) 기존처럼 그냥 엽니다. 체험 모드는 영향 없음. */
   var EPOCH_KEY = 'ym.score_epoch';
-  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best', 'ym.duckrun.best'];
+  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best', 'ym.duckrun.best', 'ym.bobble.best'];
   function openGameAfterEpoch(G, options) {
     var opened = false;
     function go() { if (!opened) { opened = true; window.YM_GAME_KEY_PREFIX = isLive() ? '' : 'yt.'; G.open(options); } }   /* 체험(서버 점수 없음)은 실제 문파원 '내 최고'·진행 저장과 다른 칸을 쓴다 */
@@ -5271,6 +5271,21 @@
   /** 🎮 미니게임 메뉴의 🐤 오리 대모험 → 남극대모험 방식의 달리기 게임을 엽니다.
    *  점수 저장·랭킹은 다른 미니게임과 같은 방식으로 Supabase로. 판수 제한은 없습니다(12/7 준형 님).
    *  서버 함수(submit_duck_score)가 아직 없으면(PGRST202) 이 기기 최고 점수로만 돌고 랭킹 칸에 안내가 뜹니다. */
+  /** 🎮 미니게임 페이지의 연못보글 → 오리의 구슬 쏘기.
+   *  12/7 준형 님: 점수는 개당 1점, 랭킹은 아직 도입하지 않음 — 점수·최고·판수는 이 기기에만 둡니다. */
+  function openBobble() {
+    var G = window.YM_BOBBLE;
+    if (!G) {
+      toast('연못보글을 불러오지 못했어요. 새로고침해 주세요.');
+      return;
+    }
+    openGameAfterEpoch(G, {
+      live: isLive(),
+      nickname: myNick(),
+      onToast: toast
+    });
+  }
+
   function openDuckrun() {
     var G = window.YM_DUCKRUN;
     if (!G) {
@@ -5318,6 +5333,7 @@
     if (which === 'sinsumoa') { openSinsumoa(); return; }
     if (which === 'survival') { openSurvival(); return; }
     if (which === 'duckrun') { openDuckrun(); return; }
+    if (which === 'bobble') { openBobble(); return; }
   }
 
   function bindGameMenu() {
