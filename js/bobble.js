@@ -104,6 +104,7 @@
     el.restartBtn = $('#bb-restart-btn');
     el.hint = $('#bb-hint');
     el.sheet = $('#bb-sheet');
+    el.rankBtn = $('#bb-rank-btn');
     if (el.canvas) { ctx = el.canvas.getContext('2d'); }
   }
 
@@ -125,7 +126,7 @@
     if (!S || !S.running || S.over || !S.rows) { return; }
     storeSet(SAVE_KEY, {
       d: todayKey(), grid: S.grid, rows: S.rows, par: S.par,
-      score: S.score, chain: S.chain, maxChain: S.maxChain || 0, pendingRow: !!S.pendingRow, shots: S.shots, cur: S.cur, next: S.next
+      playMs: Math.round(S.playMs || 0), score: S.score, chain: S.chain, maxChain: S.maxChain || 0, pendingRow: !!S.pendingRow, shots: S.shots, cur: S.cur, next: S.next
     });
   }
   function clearSave() { try { window.localStorage.removeItem((window.YM_GAME_KEY_PREFIX || '') + SAVE_KEY); } catch (e) { /* 무시 */ } }
@@ -209,7 +210,7 @@
       chain: 0,                          // 연속 터뜨림 수
       maxChain: 0,                       // 이번 판 최대 콤보
       pendingRow: false,                 // 이번 발이 도착하면 천장이 한 줄 내려옴
-      score: 0, startedAt: 0,
+      score: 0, startedAt: 0, playMs: 0,
       submitted: false, submitState: { pending: false }, res: null,
       serverOff: false, playsToday: null, exhausted: false,
       over: false, overWhy: '',
@@ -370,10 +371,10 @@
       showExhausted();
       return;
     }
-    var w = S ? S.w : 0, h = S ? S.h : 0, k = S ? S.k : 1, ox = S ? S.ox : 0, dw = S ? S.dw : 0;
+    var w = S ? S.w : 0, h = S ? S.h : 0, k = S ? S.k : 1, ox = S ? S.ox : 0, dw = S ? S.dw : 0, dh = S ? S.dh : 540;
     S = freshState();
     S.playsToday = keepPlays; S.serverOff = keepOff;
-    S.w = w; S.h = h; S.k = k; S.ox = ox; S.dw = dw;
+    S.w = w; S.h = h; S.k = k; S.ox = ox; S.dw = dw; S.dh = dh;   /* 다시하기 때 디자인 세로(dh)가 540으로 되돌아가 그림이 판 아래 85%에서 끊기던 문제(12/7 폰) */
     hide(el.over); hide(el.sheet);
     if (el.restartBtn) { el.restartBtn.disabled = false; }
     var sv = resume ? readSave() : null;
@@ -381,6 +382,7 @@
       /* 저장된 판 이어하기 — 판·점수·콤보·남은 발수 그대로 */
       S.grid = sv.grid; S.rows = sv.rows; S.par = sv.par || 0;
       S.score = Math.max(0, sv.score || 0); S.chain = Math.max(0, sv.chain || 0); S.maxChain = Math.max(0, sv.maxChain || 0); S.pendingRow = !!sv.pendingRow;
+      S.playMs = Math.max(0, Number(sv.playMs) || 0);
       S.shots = Math.max(0, sv.shots || 0); S.cur = sv.cur; S.next = sv.next;
       hint('하던 판을 이어서 놀아요');
     } else {
@@ -767,6 +769,7 @@
     if (!S.lastTs) { S.lastTs = ts; }
     var dt = Math.min(0.05, (ts - S.lastTs) / 1000);
     S.lastTs = ts;
+    S.playMs += dt * 1000;   /* 실제로 논 시간 — 이어하기·닫았다 열기로 끊겨도 합산 (서버 시간 대비 점수 검사용) */
     stepFlying(dt);
     if (S.pose > 0) { S.pose = Math.max(0, S.pose - dt); }
     for (var i = S.flash.length - 1; i >= 0; i--) {
@@ -811,8 +814,18 @@
     });
   }
 
+  function fmtScore(n) { return fmt(n); }
+
   function currentResultHtml() {
+    var res = S.res;
     if (S.exhausted) { return '오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!'; }
+    if (S.serverOff) { return '문파 기록판을 준비 중이에요 · 이 기기에만 남겼어요'; }
+    if (S.tooHigh) { return '이번 판 기록은 문파 랭킹에 올라가지 않았어요'; }
+    if (S.submitState.pending) { return '문파 랭킹에 올리는 중이에요…'; }
+    if (res && res.rank) {
+      return (res.is_new_best ? '🎉 <b>새 최고 기록</b> · ' : '') +
+        '문파 랭킹 <b>' + res.rank + '위</b><br>이번 주 최고 <b>' + fmtScore(res.best_score) + '</b>점';
+    }
     return '';
   }
 
@@ -827,14 +840,18 @@
         '<p class="gd-over__meta">이 기기 최고 <b>' + fmt(localBest()) + '</b>점</p>' +
         '<p class="gd-over__result" id="bb-over-result">' + currentResultHtml() + '</p>' +
         '<div class="gd-over__row">' +
+          '<button type="button" class="btn btn--ghost btn--small" id="bb-over-rank">🏆 문파 랭킹</button>' +
           '<button type="button" class="btn btn--primary btn--small" id="bb-over-retry">한 판 더</button>' +
         '</div>' +
       '</div>';
     show(el.over);
     var retry = $('#bb-over-retry', el.over);
     if (retry) { retry.addEventListener('click', startRun); }
+    var rk = $('#bb-over-rank', el.over);
+    if (rk) { rk.addEventListener('click', function () { openSheet('rank'); }); }
 
-    /* 랭킹 미도입(12/7 준형 님) — 서버 제출 없이 이 기기에서 판수만 셉니다 */
+    /* 문파 랭킹(12/7 준형 님) — 점수가 있으면 서버에 올립니다 */
+    if (opts.live && typeof opts.submitScore === 'function' && S.score > 0) { submitScore(); }
     S.submitted = true;
     S.playsToday = bumpLocalPlays();
     if (S.playsToday >= DAY_PLAYS) {
@@ -845,6 +862,102 @@
       if (box0) { box0.innerHTML = currentResultHtml(); }
     }
     paintPlays();
+  }
+
+  function submitScore() {
+    var mine = S;
+    mine.submitState.pending = true;
+    var duration = Math.max(1, Math.round(mine.playMs || (Date.now() - mine.startedAt)));
+    opts.submitScore(mine.score, duration).then(function (res) {
+      mine.submitState.pending = false;
+      mine.res = res || null;
+      if (res && typeof res.best_score === 'number') { setLocalBest(Math.max(localBest(), 0)); }
+      if (ranking.status === 'ready') { loadRanking(); }
+      refreshOverResult(mine);
+    }).catch(function (err) {
+      mine.submitState.pending = false;
+      var msg = String((err && err.message) || '');
+      var code = String((err && err.code) || '');
+      if (code === 'PGRST202' || msg.indexOf('Could not find the function') !== -1) { mine.serverOff = true; }
+      else { mine.tooHigh = true; }
+      refreshOverResult(mine);
+    });
+  }
+  function refreshOverResult(mine) {
+    if (S !== mine || !el.over || el.over.hidden) { return; }
+    var box = $('#bb-over-result', el.over);
+    if (box) { box.innerHTML = currentResultHtml(); }
+  }
+
+  /* ===================================================================
+     문파 랭킹 시트
+     =================================================================== */
+  var ranking = { status: 'idle', rows: [], message: '' };
+
+  function loadRanking() {
+    if (!opts.live || typeof opts.listRanking !== 'function') { ranking = { status: 'guest', rows: [], message: '' }; return; }
+    ranking.status = 'loading';
+    opts.listRanking().then(function (rows) {
+      ranking = { status: 'ready', rows: Array.isArray(rows) ? rows : [], message: '' };
+      if (el.sheet && !el.sheet.hidden) { openSheet('rank'); }
+    }).catch(function (err) {
+      var msg = String((err && err.message) || '');
+      var code = String((err && err.code) || '');
+      if (code === 'PGRST202' || msg.indexOf('Could not find the function') !== -1) {
+        ranking = { status: 'pending', rows: [], message: '문파 기록판을 준비 중이에요. 조금 뒤 다시 열어 주세요.' };
+      } else {
+        ranking = { status: 'error', rows: [], message: '문파 기록을 불러오지 못했어요.' };
+      }
+      if (el.sheet && !el.sheet.hidden) { openSheet('rank'); }
+    });
+  }
+
+  function rankAvatarMarkup(name, avatar) {
+    if (typeof opts.avatarHtml === 'function') {
+      var html = opts.avatarHtml(name, avatar);
+      if (html) { return html; }
+    }
+    return '<span class="gd-rank__avatar gd-rank__avatar--initial">' + escapeHtml(String(name || '?').slice(0, 1)) + '</span>';
+  }
+
+  function rankingMarkup() {
+    var html = '<div class="gd-sheet__head"><h3>🏆 연못보글 문파 랭킹</h3>' +
+      '<button type="button" class="gd-sheet__close" data-sheet-close="1" aria-label="닫기">×</button></div>';
+    if (ranking.status === 'guest') {
+      return html + '<div class="gd-rank__empty">체험 모드예요.<br>이 기기의 최고 기록 <b>' + fmt(localBest()) + '</b>점만 남아 있어요.</div>';
+    }
+    if (ranking.status === 'loading' || ranking.status === 'idle') {
+      return html + '<div class="gd-rank__empty">문파 기록을 불러오는 중이에요…</div>';
+    }
+    if (ranking.status === 'pending' || ranking.status === 'error') {
+      return html + '<div class="gd-rank__empty">' + escapeHtml(ranking.message) + '</div>';
+    }
+    if (!ranking.rows.length) {
+      return html + '<div class="gd-rank__empty">아직 올라온 기록이 없어요 · 첫 기록을 남겨 보세요!</div>';
+    }
+    html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span><span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span></p>';
+    html += '<ol class="gd-rank">';
+    var me = opts.nickname ? String(opts.nickname).toLowerCase() : '';
+    ranking.rows.forEach(function (row, i) {
+      var mine = me && String(row.nickname || '').toLowerCase() === me;
+      html += '<li class="gd-rank__row' + (mine ? ' is-mine' : '') + '">' +
+        '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
+        rankAvatarMarkup(row.nickname, row.avatar) +
+        '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
+        '<span class="gd-rank__score">' + fmt(row.best_score) + '점</span>' +
+        '</li>';
+    });
+    return html + '</ol>';
+  }
+
+  function openSheet(kind) {
+    if (kind !== 'rank' || !el.sheet) { return; }
+    el.sheet.hidden = false;
+    el.sheet.setAttribute('data-kind', kind);
+    el.sheet.innerHTML = rankingMarkup();
+    var closer = $('[data-sheet-close]', el.sheet);
+    if (closer) { closer.addEventListener('click', function () { hide(el.sheet); el.sheet.innerHTML = ''; }); }
+    if (ranking.status === 'idle') { loadRanking(); }
   }
 
   function showExhausted() {
@@ -890,6 +1003,7 @@
       shoot();
     });
     if (el.close) { el.close.addEventListener('click', close); }
+    if (el.rankBtn) { el.rankBtn.addEventListener('click', function () { if (ranking.status === 'ready' || ranking.status === 'guest') { loadRanking(); } openSheet('rank'); }); }
     if (el.restartBtn) { el.restartBtn.addEventListener('click', function () { clearSave(); startRun(false); }); }
     window.addEventListener('pagehide', function () { saveGame(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { saveGame(); } });
@@ -912,6 +1026,7 @@
     document.body.classList.add('is-game-open');
     if (!S) { S = freshState(); }
     resize();
+    if (ranking.status === 'idle') { loadRanking(); }
     startRun(true);
   }
 

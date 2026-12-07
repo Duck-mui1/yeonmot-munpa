@@ -706,6 +706,22 @@
         });
       });
     },
+    /* --- 🫧 연못보글 (12/7 준형 님: 문파 랭킹·명예의 전당, 판수 제한 없음) ---
+     *  점수는 그 판 점수(상한 99,999), p_duration_ms 는 그 판을 실제로 논 시간(밀리초). 서버가 초당 2000점 상한을 검사합니다. */
+    submitBobbleScore: function (score, durationMs) {
+      return withToken(function (t) {
+        return rpc('submit_bobble_score', {
+          p_token: t,
+          p_score: Math.max(0, Math.floor(Number(score) || 0)),
+          p_duration_ms: Math.max(1, Math.floor(Number(durationMs) || 1))
+        });
+      });
+    },
+    listBobbleRanking: function (limit) {
+      return withToken(function (t) {
+        return rpc('list_bobble_ranking', { p_token: t, p_limit: limit || 20 });
+      });
+    },
     listDuckRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_duck_ranking', { p_token: t, p_limit: limit || 20 });
