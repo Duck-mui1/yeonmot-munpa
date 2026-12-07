@@ -496,6 +496,49 @@ svg { max-width: 100%; }
   border-color: rgba(240, 217, 165, .72);
 }
 
+/* ---- 🎮 미니게임 전용 페이지 (v266) ---- */
+.gm-page { padding: 14px 14px 30px; }
+.gm-page__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gm-page__title { margin: 0; font-size: 17px; font-weight: 900; color: #fbf3e2; letter-spacing: .01em; }
+.gm-page__close {
+  flex: none; font-size: 11px; font-weight: 700; color: rgba(240, 217, 165, .85);
+  border: 1px solid rgba(240, 217, 165, .4); border-radius: 999px; padding: 4px 12px;
+  background: rgba(255, 236, 196, .06);
+}
+.gm-page__close:active { transform: scale(.96); }
+.gm-page__note { margin: 6px 2px 14px; font-size: 10.5px; color: rgba(230, 199, 146, .72); word-break: keep-all; }
+.gm-card {
+  display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
+  padding: 10px 12px; margin-bottom: 10px; border-radius: 16px;
+  border: 1px solid rgba(240, 217, 165, .14);
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(46, 62, 104, .5), transparent 68%),
+    linear-gradient(180deg, rgba(24, 33, 66, .85) 0%, rgba(17, 26, 45, .85) 100%);
+}
+.gm-card__main {
+  display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0;
+  padding: 4px; border-radius: 12px; text-align: left; background: none; border: none;
+}
+button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgba(240, 217, 165, .1); }
+button.gm-card__main:active { transform: scale(.985); }
+.gm-card__mark {
+  width: 52px; height: 52px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 14px; background: rgba(255, 236, 196, .07); border: 1px solid rgba(240, 217, 165, .12);
+}
+.gm-card__mark img { width: 40px; height: 40px; object-fit: contain; }
+.gm-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gm-card__body b { font-size: 14.5px; font-weight: 800; color: #f7eeda; letter-spacing: .01em; }
+.gm-card__body em { font-style: normal; font-size: 10.5px; line-height: 1.35; color: rgba(226, 205, 170, .62); word-break: keep-all; }
+.gm-card__chip {
+  flex: none; font-size: 10px; font-weight: 700; color: #f0d9a5;
+  border: 1px solid rgba(240, 217, 165, .45); border-radius: 999px; padding: 5px 9px;
+  background: rgba(255, 236, 196, .05); white-space: nowrap;
+}
+button.gm-card__chip:hover, button.gm-card__chip:focus-visible { background: rgba(240, 217, 165, .16); }
+button.gm-card__chip:active { transform: scale(.95); }
+.gm-card--soon { opacity: .55; }
+.gm-card__chip--soon { border-style: dashed; color: rgba(240, 217, 165, .7); }
+
 /* ---- 미니게임 고르기 메뉴 ---- */
 .game-menu {
   position: absolute;

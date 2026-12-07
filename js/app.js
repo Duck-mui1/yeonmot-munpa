@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v265';
+      var APP_BUILD_VER = 'v266';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5294,23 +5294,8 @@
   }
 
   /* ============================================================
-     🎮 미니게임 고르기 메뉴 (경단만들기 · 신수팡 · 신수모아 · 연못 생존기 · 오리 대모험)
+     🎮 미니게임 전용 페이지 (v266: 드롭다운 → 전용 화면. 경단만들기 · 신수팡 · 신수모아 · 연못 생존기 · 오리 대모험, 연못보글 준비 중)
      ============================================================ */
-  var gameMenuOpen = false;
-
-  function setGameMenu(open) {
-    var menu = $('#game-menu');
-    var btn = $('#game-btn');
-    if (!menu || !btn) { return; }
-    /* v186: 체험 모드에서는 어떤 경로로 불려도 목록을 펼치지 않고 로그인 안내만 */
-    if (open && isTrialBrowse()) { trialMiniGameNotice(); open = false; }
-    gameMenuOpen = !!open;
-    menu.hidden = !gameMenuOpen;
-    btn.setAttribute('aria-expanded', gameMenuOpen ? 'true' : 'false');
-  }
-
-  function closeGameMenu() { setGameMenu(false); }
-
   /** 🏅 각 미니게임 화면 머리의 '명예의 전당' 버튼 → 그 게임의 주차별 TOP5 */
   function openHallOfFame(game) {
     var H = window.YM_HOF;
@@ -5327,7 +5312,6 @@
   }
 
   function openGamePick(which) {
-    closeGameMenu();
     if (isTrialBrowse()) { trialMiniGameNotice(); return; }   /* v186: 체험 모드 — 게임 화면 자체를 열지 않음 */
     if (which === 'gyeongdan') { openGyeongdan(); return; }
     if (which === 'sinsupang') { openSinsupang(); return; }
@@ -5338,7 +5322,6 @@
 
   function bindGameMenu() {
     var btn = $('#game-btn');
-    var menu = $('#game-menu');
     /* 🛍️ 포인트 샵 · 🏠 마이홈 — v70: 상단 버튼을 마이홈 화면에 연결 */
     function goMyhome(sub) {
       if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go(sub); }
@@ -5351,22 +5334,17 @@
     if (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (isTrialBrowse()) { setGameMenu(false); trialMiniGameNotice(); return; }   /* v186: 체험 모드 — 목록 대신 로그인 안내 */
-        setGameMenu(!gameMenuOpen);
+        if (isTrialBrowse()) { trialMiniGameNotice(); return; }   /* v186: 체험 모드 — 화면 대신 로그인 안내 */
+        switchTab('games');
       });
     }
-    if (menu) {
-      menu.addEventListener('click', function (e) {
-        var item = e.target && e.target.closest ? e.target.closest('[data-game]') : null;
-        if (!item) { return; }
-        openGamePick(item.getAttribute('data-game'));
-      });
-    }
+    var gamesClose = $('#games-close');
+    if (gamesClose) { gamesClose.addEventListener('click', function () { switchTab('home'); }); }
+    /* v266: 전용 페이지의 카드·칩은 document 위임으로 처리 */
     document.addEventListener('click', function (e) {
-      if (!gameMenuOpen) { return; }
-      var t = e.target;
-      if (t && t.closest && (t.closest('#game-menu') || t.closest('#game-btn'))) { return; }
-      closeGameMenu();
+      var item = e.target && e.target.closest ? e.target.closest('.gm-card__main[data-game]') : null;
+      if (!item) { return; }
+      openGamePick(item.getAttribute('data-game'));
     });
   }
 
@@ -5379,7 +5357,6 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (V.open) { closeViewer(); return; }
-        if (gameMenuOpen) { closeGameMenu(); return; }
         closeModal();
       }
     });
