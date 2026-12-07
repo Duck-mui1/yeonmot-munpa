@@ -411,7 +411,7 @@
      빗나감 0회(매번 걸림)부터 보고, 없으면 1회, 2회… 순으로 넓힙니다(최대 3회).
      한 번에 hooks.budgetMs(기본 30초)만 돌리고, 끝나지 않으면 확인한 범위를 알려 주며 멈춥니다. 돌려받은 controller.resume() 으로 이어서 합니다.
      hooks.progress · hooks.partial(찾은 목록) · hooks.cancelled() · hooks.workers(false 면 워커 안 씀) · hooks.nWorkers */
-  var CHUNK = 120;
+  var CHUNK = 6;   /* v295: 120 → 6. 빗나감 1회 이상 단계는 구성 하나가 0.1초 넘게 걸려, 120개 묶음이면 폰에서 한 묶음이 1분을 넘겨 중단·30초 제한이 안 먹었음 */
   function exactSearch(mustIds, stepOf, poolMode, hooks, done) {
     var prep = prepare(mustIds, stepOf, poolMode, hooks && hooks.styles, hooks && hooks.ult, hooks && hooks.extra);
     if (!prep.ok) { done(prep); return null; }
@@ -419,7 +419,7 @@
     var maxK = hooks.maxMiss != null ? hooks.maxMiss : Math.max(3, Math.round(3 * DURATION / 180));
     var K = 0, found = [], checked = [], en = makeEnumerator(prep), processed = 0;
     var requeue = [], inflight = {}, seq = 0, usedMs = 0;
-    var workers = [], segStart = 0, budget = 90000, ended = false, running = false;
+    var workers = [], segStart = 0, budget = 90000, ended = false, running = false, watch = null;
     var useWorkers = !!(global.Worker && global.Blob && global.URL && global.URL.createObjectURL && hooks.workers !== false && prep.totalComps >= 300);
     var nW = hooks.nWorkers || Math.max(1, Math.min(6, (global.navigator && global.navigator.hardwareConcurrency) || 2));
     var typeIds = prep.types.map(function (t) { return t.ids; });
@@ -447,6 +447,7 @@
     function stopRun(extra) {
       if (ended && !running) { return; }
       running = false;
+      if (watch) { clearInterval(watch); watch = null; }
       killAll();
       usedMs += Date.now() - segStart;
       Object.keys(inflight).forEach(function (id) { requeue.push(inflight[id]); });
@@ -534,6 +535,9 @@
     function start(ms) {
       if (ended || running) { return; }
       running = true; budget = ms || hooks.budgetMs || 30000; segStart = Date.now();
+      /* v295: 워커가 한 묶음을 오래 붙잡고 있어도 0.5초마다 경과 시간·중단·30초 제한을 확인합니다 */
+      if (watch) { clearInterval(watch); }
+      watch = setInterval(function () { if (!running || ended) { clearInterval(watch); watch = null; return; } check(); }, 500);
       pump();
     }
     start();
