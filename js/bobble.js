@@ -649,16 +649,22 @@
     /* 다음 경단 건네는 오리 — 오른쪽에, 그림 속 경단 자리에 다음 구슬 */
     var assist = sprites.duckAssist;
     if (assist && assist.naturalWidth) {
-      var aw = 112, ah = aw * (assist.naturalHeight / assist.naturalWidth);
-      ctx.drawImage(assist, sx2 + 42, sy2 - ah + 20, aw, ah);
-      drawBubble(S.next, sx2 + 42 + aw * 0.102, sy2 - ah + 20 + ah * 0.467, R * 0.7);
+      /* 건네는 자세 그림 한 장에는 왼쪽에 큰 오리(던지는 오리와 겹침)가 함께 있어서,
+         오른쪽의 작은 오리 두 마리 부분만 잘라서 그립니다(파일은 그대로, 그리기 때만 자름). */
+      var W = assist.naturalWidth, H = assist.naturalHeight;
+      var csx = W * (294 / 512), csy = H * (25 / 341), csw = W - csx, csh = H * (225 / 341);
+      var aw = 104, ah = aw * (csh / csw);
+      var ax = sx2 + 60, ay = sy2 + 20 - ah;
+      ctx.drawImage(assist, csx, csy, csw, csh, ax, ay, aw, ah);
+      /* 앞 오리가 든 경단 자리(자른 그림 가로 0.128 · 세로 0.467)에 다음 구슬 */
+      drawBubble(S.next, ax + aw * 0.128, ay + ah * 0.467, R * 0.6);
     } else {
       drawBubble(S.next, sx2 + 54, sy2 - 16, R * 0.85);
     }
     if (S.flying) { drawBubble(S.flying.color, S.flying.x, S.flying.y, R); }
     var duck = sprites.duck;
     if (S.pose > 0 && sprites.duckJump && sprites.duckJump.naturalWidth) { duck = sprites.duckJump; }
-    var dw2 = 104, dh2 = 104;
+    var dw2 = 112, dh2 = 112;
     if (duck && duck.naturalWidth) {
       dh2 = dw2 * (duck.naturalHeight / duck.naturalWidth);
       ctx.drawImage(duck, sx2 - dw2 / 2, sy2 - dh2 + 20, dw2, dh2);
@@ -670,12 +676,12 @@
     }
     /* 현재 구슬 — 준비 자세 그림의 경단 자리(왼쪽 손)에 맞춤. 던지는 순간(0.2초)에는 손이 비어 있다 */
     if (!S.flying && !S.over && S.pose <= 0) {
-      drawBubble(S.cur, sx2 - dw2 / 2 + dw2 * 0.270, sy2 - dh2 + 20 + dh2 * 0.431, R);
+      drawBubble(S.cur, sx2 - dw2 / 2 + dw2 * 0.230, sy2 - dh2 + 20 + dh2 * 0.440, R * 0.8);
     }
     ctx.fillStyle = 'rgba(40,80,96,.75)';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('다음', sx2 + 42 + 56, sy2 + 36);
+    ctx.fillText('다음', sx2 + 60 + 52, sy2 + 36);
 
     /* 천장이 내려오기 바로 한 발 전에만 알려 줍니다(12/7 준형 님) */
     if (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW) === 1) {
@@ -684,6 +690,18 @@
       ctx.fillStyle = 'rgba(40,80,96,.75)';
       ctx.fillText('내려오기까지 1발', S.ox + S.dw - 8, S.dh - 10);
     }
+  }
+
+  /* 천장이 내려오기 한 발 전 — 판을 살짝 흔들어 알립니다(3초마다 0.45초, 좌우 3px 이내). 조작에는 영향 없음 */
+  function shakeWarn(ts) {
+    if (!el.canvas) { return; }
+    var warn = !S.over && !S.exhausted && (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW) === 1);
+    var dx = 0;
+    if (warn) {
+      var ph = (ts / 1000) % 3;
+      if (ph < 0.45) { dx = 3 * (1 - ph / 0.45) * Math.sin(ph * 70); }
+    }
+    el.canvas.style.transform = dx ? 'translateX(' + dx.toFixed(2) + 'px)' : '';
   }
 
   function tick(ts) {
@@ -701,6 +719,7 @@
       S.popups[p2].t -= dt;
       if (S.popups[p2].t <= 0) { S.popups.splice(p2, 1); }
     }
+    shakeWarn(ts);
     draw();
     if (S.running) { S.raf = requestAnimationFrame(tick); }
   }
@@ -838,6 +857,7 @@
     saveGame();
     if (S) { S.running = false; cancelAnimationFrame(S.raf); }
     el.root.hidden = true;
+    if (el.canvas) { el.canvas.style.transform = ''; }
     document.body.classList.remove('is-game-open');
   }
 
