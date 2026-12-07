@@ -1534,6 +1534,73 @@
     window.YM_GAME_ACTIVE = false;
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
   }
+
+  /* v296 (12/7 뮤즈·혜민 님 제보): 앱 전환 화면에서 판이 그대로 보이고 시간이 멈춰 다음 수를 천천히 볼 수 있었음.
+     ① 화면을 벗어난 시간도 실제 시계로 재서 남은 시간에서 뺍니다. ② 벗어나는 즉시 일시정지 화면으로 판을 덮고,
+     돌아오면 3초 세고 이어 갑니다(세는 3초는 시간에 안 셉니다). 랭킹창 등으로 이미 멈춘 판은 돌아와도 멈춘 채로 둡니다. */
+  var away = { at: 0, wasPaused: false, mine: false, mine0: false, cover: null, cd: 0 };
+  function awayEnsureCover() {
+    if (away.cover || !el.root) { return away.cover; }
+    var d = document.createElement('div');
+    d.setAttribute('data-away', '1');
+    d.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;z-index:99;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#141a33;color:#fff;text-align:center;font-weight:700;';
+    d.innerHTML = '<div style="font-size:22px">일시정지</div><div data-away-sub style="font-size:15px;opacity:.85">돌아오면 3초 뒤에 이어져요</div><div data-away-n style="font-size:56px;line-height:1"></div>';
+    el.root.appendChild(d);
+    away.cover = d;
+    return d;
+  }
+  function awayShow(sub, n) {
+    var c = awayEnsureCover();
+    if (!c) { return; }
+    c.style.display = 'flex';
+    c.querySelector('[data-away-sub]').textContent = sub;
+    c.querySelector('[data-away-n]').textContent = n || '';
+  }
+  function awayHide() {
+    if (away.cd) { window.clearInterval(away.cd); away.cd = 0; }
+    if (away.cover) { away.cover.style.display = 'none'; }
+  }
+  function awayReset() {
+    awayHide();
+    away.at = 0; away.mine = false; away.mine0 = false; away.wasPaused = false;
+  }
+  function goAway() {
+    if (!opened || !S || S.over || away.at) { return; }
+    away.at = Date.now();
+    away.mine0 = away.mine;
+    away.wasPaused = S.paused && !away.mine;
+    if (away.cd) { window.clearInterval(away.cd); away.cd = 0; }
+    S.paused = true;
+    away.mine = true;
+    awayShow('일시정지', '');
+  }
+  function comeBack() {
+    if (!away.at) { return; }
+    var gone = Date.now() - away.at;
+    away.at = 0;
+    if (!S || S.over) { awayReset(); return; }
+    if (away.wasPaused) { away.mine = false; awayHide(); return; }
+    if (!away.mine0) { S.timeLeft -= gone; }
+    if (S.timeLeft <= 0) {
+      S.timeLeft = 0;
+      awayHide(); away.mine = false;
+      tickTimer();
+      endGame();
+      return;
+    }
+    var n = 3;
+    awayShow('돌아왔어요 · 곧 이어져요', String(n));
+    away.cd = window.setInterval(function () {
+      n -= 1;
+      if (n <= 0) {
+        awayHide();
+        away.mine = false;
+        if (S && !S.over) { S.paused = false; lastT = 0; }
+      } else {
+        awayShow('돌아왔어요 · 곧 이어져요', String(n));
+      }
+    }, 1000);
+  }
   function pause() {
     if (!S) { return; }
     S.paused = true;
@@ -1575,6 +1642,7 @@
      =================================================================== */
 
   function startGame(first) {
+    awayReset();
     S = newState();
     S.board = buildBoard();
     S.swapKeys = null;
@@ -1952,12 +2020,12 @@
       /* 다른 앱을 보는 동안에는 시간을 멈추고, 돌아오면 이어서 갑니다 */
       document.addEventListener('visibilitychange', function () {
         if (!opened) { return; }
-        if (document.hidden) {
-          pause();
-        } else if (S && !S.over && (!el.sheet || el.sheet.hidden)) {
-          resume();
-        }
+        if (document.hidden) { goAway(); } else { comeBack(); }
       });
+      window.addEventListener('pagehide', function () { if (opened) { goAway(); } });
+      window.addEventListener('blur', function () { if (opened) { goAway(); } });
+      window.addEventListener('pageshow', function () { if (opened && !document.hidden) { comeBack(); } });
+      window.addEventListener('focus', function () { if (opened && !document.hidden) { comeBack(); } });
       opened = true;
     }
     ranking = { status: 'idle', rows: [], message: '' };
@@ -1975,6 +2043,7 @@
 
   function closeGame() {
     if (!opened) { return; }
+    awayReset();
     window.clearTimeout(restartArmTimer);
     stopLoop();
     closeSheet();
