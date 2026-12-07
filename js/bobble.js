@@ -78,6 +78,8 @@
   var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
   var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
   var POP_HOLD_S = 0.45;        // 구슬이 도착해 붙은 뒤 터지기까지 보여 주는 시간(초) — 12/7 준형 님: 조금 길게
+  var FALL_S = 1.0;             // 매달릴 곳을 잃은 구슬이 아래로 떨어지는 시간(초) — 12/7 준형 님: 조금 길게
+  var FALL_G = 520;             // 떨어지는 가속(design px/s²)
   var SHOOT_POSE_S = 0.2;       // 발사 자세 유지 시간(초)
   var BG_FILE = 'assets/bobble/bg_soft.webp';   // 12/7 준형 확정 — 안개 낀 듯 흐린 연못 풍경
   var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8', '#cf8a5f', '#e8952f'];
@@ -217,6 +219,7 @@
       over: false, overWhy: '',
       pose: 0,                           // 발사 자세 남은 시간(초)
       flash: [],                         // 터짐·낙하 표시 { x, y, t, kind }
+      falls: [],                         // 떨어지는 구슬 { x, y, vy, color, t }
       popups: []                         // 획득 점수·콤보 표시 { x, y, t, text }
     };
   }
@@ -488,6 +491,7 @@
       for (var j = 0; j < floating.length; j++) {
         var fr = floating[j][0], fc = floating[j][1];
         S.flash.push({ x: cellX(fr, fc), y: cellY(fr), t: 0.5, kind: 'drop' });
+        S.falls.push({ x: cellX(fr, fc), y: cellY(fr), vy: -40 - Math.random() * 30, color: S.grid[fr][fc], t: FALL_S });
         S.grid[fr][fc] = null;
       }
       if (dropped > 0) { addScore(dropped * DROP_SCORE * mult); }
@@ -663,6 +667,14 @@
       }
     }
 
+    /* 떨어지는 구슬 — 매달릴 곳을 잃고 아래로 떨어지며 사라짐 */
+    for (var fj = 0; fj < S.falls.length; fj++) {
+      var fq = S.falls[fj];
+      ctx.globalAlpha = Math.max(0, Math.min(1, fq.t / 0.3));
+      drawBubble(fq.color, fq.x, fq.y, R);
+    }
+    ctx.globalAlpha = 1;
+
     /* 터질 무리 깜박임 — 붙은 뒤 터지기 전 */
     if (S.hold) {
       var ph = 1 - S.hold.t / S.hold.total;
@@ -804,6 +816,13 @@
     for (var i = S.flash.length - 1; i >= 0; i--) {
       S.flash[i].t -= dt;
       if (S.flash[i].t <= 0) { S.flash.splice(i, 1); }
+    }
+    for (var fi = S.falls.length - 1; fi >= 0; fi--) {
+      var fb = S.falls[fi];
+      fb.vy += FALL_G * dt;
+      fb.y += fb.vy * dt;
+      fb.t -= dt;
+      if (fb.t <= 0) { S.falls.splice(fi, 1); }
     }
     for (var p2 = S.popups.length - 1; p2 >= 0; p2--) {
       S.popups[p2].t -= dt;
