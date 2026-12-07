@@ -77,6 +77,7 @@
   var DUCK_FILE = 'assets/bobble/duck_ready_clear.png';     // 12/7 준형 확정 — 준비 자세
   var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
   var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
+  var POP_HOLD_S = 0.45;        // 구슬이 도착해 붙은 뒤 터지기까지 보여 주는 시간(초) — 12/7 준형 님: 조금 길게
   var SHOOT_POSE_S = 0.2;       // 발사 자세 유지 시간(초)
   var BG_FILE = 'assets/bobble/bg_soft.webp';   // 12/7 준형 확정 — 안개 낀 듯 흐린 연못 풍경
   var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8', '#cf8a5f', '#e8952f'];
@@ -123,7 +124,7 @@
   }
   /* 진행 중인 판 저장·복원 — 경단만들기와 같은 기기 저장 방식. 오늘 날짜의 저장만 복원합니다 */
   function saveGame() {
-    if (!S || !S.running || S.over || !S.rows) { return; }
+    if (!S || !S.running || S.over || !S.rows || S.hold) { return; }
     storeSet(SAVE_KEY, {
       d: todayKey(), grid: S.grid, rows: S.rows, par: S.par,
       playMs: Math.round(S.playMs || 0), score: S.score, chain: S.chain, maxChain: S.maxChain || 0, pendingRow: !!S.pendingRow, shots: S.shots, cur: S.cur, next: S.next
@@ -210,7 +211,7 @@
       chain: 0,                          // 연속 터뜨림 수
       maxChain: 0,                       // 이번 판 최대 콤보
       pendingRow: false,                 // 이번 발이 도착하면 천장이 한 줄 내려옴
-      score: 0, startedAt: 0, playMs: 0,
+      score: 0, startedAt: 0, playMs: 0, hold: null,
       submitted: false, submitState: { pending: false }, res: null,
       serverOff: false, playsToday: null, exhausted: false,
       over: false, overWhy: '',
@@ -400,7 +401,7 @@
   }
 
   function shoot() {
-    if (!S.running || S.flying || S.over || !S.aim) { return; }
+    if (!S.running || S.flying || S.hold || S.over || !S.aim) { return; }
     var sx = shooterX(), sy = shooterY();
     var dx = S.aim.x - sx, dy = S.aim.y - sy;
     var ang = Math.atan2(dy, dx);
@@ -455,6 +456,16 @@
 
     /* 같은 얼굴 세 개 이상 → 터뜨림 */
     var cluster = findCluster(r, c, true);
+    if (cluster.length >= 3) {
+      /* 붙은 구슬과 함께 터질 무리가 깜박이며 잠깐 보인 뒤 터집니다(12/7 준형 님) */
+      S.hold = { r: r, c: c, cells: cluster, t: POP_HOLD_S, total: POP_HOLD_S };
+      return;
+    }
+    settle(r, c, cluster);
+  }
+
+  /** 붙은 뒤 처리 — 터뜨림·낙하·점수·천장 내리기·데드라인 */
+  function settle(r, c, cluster) {
     var popped = 0, dropped = 0;
     if (cluster.length >= 3) {
       S.chain += 1;
@@ -652,6 +663,20 @@
       }
     }
 
+    /* 터질 무리 깜박임 — 붙은 뒤 터지기 전 */
+    if (S.hold) {
+      var ph = 1 - S.hold.t / S.hold.total;
+      ctx.strokeStyle = '#ffd54a';
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.45 + 0.45 * Math.abs(Math.sin(ph * Math.PI * 3));
+      for (var hi = 0; hi < S.hold.cells.length; hi++) {
+        ctx.beginPath();
+        ctx.arc(cellX(S.hold.cells[hi][0], S.hold.cells[hi][1]), cellY(S.hold.cells[hi][0]), R + 1, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     /* 터짐·낙하 표시 */
     for (var i = S.flash.length - 1; i >= 0; i--) {
       var f = S.flash[i];
@@ -771,6 +796,10 @@
     S.lastTs = ts;
     S.playMs += dt * 1000;   /* 실제로 논 시간 — 이어하기·닫았다 열기로 끊겨도 합산 (서버 시간 대비 점수 검사용) */
     stepFlying(dt);
+    if (S.hold) {
+      S.hold.t -= dt;
+      if (S.hold.t <= 0) { var hd = S.hold; S.hold = null; settle(hd.r, hd.c, hd.cells); }
+    }
     if (S.pose > 0) { S.pose = Math.max(0, S.pose - dt); }
     for (var i = S.flash.length - 1; i >= 0; i--) {
       S.flash[i].t -= dt;
