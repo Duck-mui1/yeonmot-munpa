@@ -32,7 +32,25 @@
   var DROP_SCORE = 1;
   var COMBO_MAX = 3;            // 콤보 배수 상한: 연속 1번째 x1 · 2번째 x2 · 3번째 이후 x3
   var CLEAR_BONUS = 500;        // 전부 터뜨림
-  var SHOTS_PER_ROW = 8;        // 천장 내리기 간격 (자리표시자)
+  var SHOTS_PER_ROW = 8;        // 천장 내리기 기본 간격 (발)
+  /* 12/7 준형 님 결정 — 줄이 많이 내려올수록 더 자주 내려옵니다: 60줄부터 4발마다 · 80줄부터 3발마다 · 100줄부터 2발마다 */
+  var ROW_SPEED_STEPS = [{ rows: 60, every: 4 }, { rows: 80, every: 3 }, { rows: 100, every: 2 }];
+  function rowEvery(rowsDown) {
+    var iv = SHOTS_PER_ROW;
+    for (var i = 0; i < ROW_SPEED_STEPS.length; i++) {
+      if (rowsDown >= ROW_SPEED_STEPS[i].rows) { iv = ROW_SPEED_STEPS[i].every; }
+    }
+    return iv;
+  }
+  /** 쏜 발 수로부터 (내려온 줄 수, 이번 줄 간격, 이번 줄에서 쏜 발 수)를 셉니다 — 저장·이어하기와 같은 기준 */
+  function rowStats(shots) {
+    var rows = 0, left = Math.max(0, shots || 0);
+    for (;;) {
+      var iv = rowEvery(rows);
+      if (left < iv) { return { rows: rows, every: iv, into: left }; }
+      left -= iv; rows++;
+    }
+  }
   var DAY_PLAYS = 3;            // 하루 세 판 (서버가 막고, 화면은 안내만)
 
   var DESIGN_H = 540;           // 디자인 기준 높이
@@ -158,8 +176,13 @@
   var S = null;
 
   /** 지금 판에서 나올 수 있는 구슬 종류 수 — 내려온 줄 수(쏜 발 수 ÷ 줄 간격)로 정합니다 */
+  /** 내려오기 바로 한 발 전인가 — 간격이 4발 이상일 때만 알립니다(2~3발이면 계속 울려서) */
+  function lastShotWarn() {
+    var st = rowStats(S ? S.shots : 0);
+    return st.every >= 4 && st.every - st.into === 1;
+  }
   function colorCount() {
-    var rowsDown = S ? Math.floor((S.shots || 0) / SHOTS_PER_ROW) : 0;
+    var rowsDown = S ? rowStats(S.shots).rows : 0;
     var n = COLORS;
     for (var i = 0; i < COLOR_STEPS.length; i++) {
       if (rowsDown >= COLOR_STEPS[i].rows) { n = COLOR_STEPS[i].colors; }
@@ -384,7 +407,7 @@
     S.next = randColor();
     S.pose = SHOOT_POSE_S;
     S.shots += 1;
-    if (S.shots % SHOTS_PER_ROW === 0 && growRow()) { S.flying = null; gameOver('가득 참'); }
+    if (rowStats(S.shots).into === 0 && growRow()) { S.flying = null; gameOver('가득 참'); }
   }
 
   function stepFlying(dt) {
@@ -699,7 +722,7 @@
     ctx.fillText('다음', sx2 + 60 + 52, sy2 + 36);
 
     /* 천장이 내려오기 바로 한 발 전에만 알려 줍니다(12/7 준형 님) */
-    if (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW) === 1) {
+    if (lastShotWarn()) {
       ctx.textAlign = 'right';
       ctx.font = '12px sans-serif';
       ctx.fillStyle = 'rgba(40,80,96,.75)';
@@ -710,7 +733,7 @@
   /* 천장이 내려오기 한 발 전 — 판을 살짝 흔들어 알립니다(3초마다 0.45초, 좌우 3px 이내). 조작에는 영향 없음 */
   function shakeWarn(ts) {
     if (!el.canvas) { return; }
-    var warn = !S.over && !S.exhausted && (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW) === 1);
+    var warn = !S.over && !S.exhausted && lastShotWarn();
     var dx = 0;
     if (warn) {
       var ph = (ts / 1000) % 3;
