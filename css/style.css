@@ -2818,6 +2818,7 @@ body.is-locked { overflow: hidden; }
   text-shadow: 0 1px 0 rgba(0, 0, 0, .3);
 }
 .gd-stat--best .gd-stat__value { color: #f0d9a5; }
+.gd-stat--persec .gd-stat__value { color: #8fe3c4; }
 
 /* ---- 놀이판 ---- */
 .gyeongdan__stage {
