@@ -139,7 +139,7 @@
       running: false, over: false,
       raf: 0, lastTs: 0,
       w: 0, h: 0, scale: 1,                    // 캔버스 css 크기와 디자인 배율
-      dist: 0, score: 0, itemCount: 0,
+      dist: 0, score: 0, itemCount: 0, itemScore: 0, combo: 0,
       speed: SPEED0, elapsed: 0,
       duckX: 0, duckY: 0, vy: 0, air: false,
       steerDir: 0,                             // 키보드 -1/0/1
@@ -150,7 +150,7 @@
       lastSpawnKind: null,
       spawnLog: [],                            // 검증용 스폰 기록 {kind, dist}
       startedAt: 0, submitted: false, submitState: { pending: false },
-      serverOff: false, playsToday: null, exhausted: false,
+      serverOff: false, playsToday: null, exhausted: false, tooShort: false,
       res: null
     };
   }
@@ -308,7 +308,7 @@
     S.elapsed += dt;
     S.speed = Math.min(SPEED_MAX, S.speed + SPEED_ACC * dt);
     S.dist += S.speed * dt;
-    S.score = Math.min(SCORE_CAP, Math.floor(S.dist / DIST_PER_SCREEN) * SCREEN_SCORE + S.itemCount * ITEM_SCORE);
+    S.score = Math.min(SCORE_CAP, Math.floor(S.dist / DIST_PER_SCREEN) * SCREEN_SCORE + S.itemScore);
 
     /* 좌우 이동 — 키보드 방향 또는 손가락이 가리키는 자리로 */
     if (S.steerDir !== 0) {
@@ -357,10 +357,12 @@
     for (i = S.items.length - 1; i >= 0; i--) {
       e = S.items[i];
       e.z -= move;
-      if (e.z < -140) { S.items.splice(i, 1); continue; }
+      if (e.z < -140) { if (!e.got) { S.combo = 0; } S.items.splice(i, 1); continue; }
       if (!e.got && Math.abs(e.z) < HIT_Z && Math.abs(e.x - S.duckX) < 0.30 + DUCK_HALF_W) {
         e.got = true;
         S.itemCount++;
+        S.combo++;
+        S.itemScore += ITEM_SCORE * (S.combo > 20 ? 3 : (S.combo > 10 ? 2 : 1));
         S.items.splice(i, 1);
       }
     }
@@ -513,6 +515,17 @@
 
     drawDuck();
 
+    /* 콤보 배지 */
+    if (S.running && S.combo >= 2) {
+      var comboMult = S.combo > 20 ? 3 : (S.combo > 10 ? 2 : 1);
+      ctx.save();
+      ctx.font = '700 15px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = comboMult > 1 ? '#d97706' : '#0f766e';
+      ctx.fillText('콤보 ' + S.combo + (comboMult > 1 ? ' · ' + comboMult + '배!' : ''), S.w - 8, 26);
+      ctx.restore();
+    }
+
     /* 점수 HUD */
     if (el.score) { el.score.textContent = fmt(S.score); }
     if (el.best) { el.best.textContent = fmt(Math.max(localBest(), S.score)); }
@@ -526,6 +539,13 @@
   }
 
   function fmt(n) { return String(Math.floor(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  function fmtPerSec(v) {
+    if (v === null || v === undefined || v === '') { return '-'; }
+    var n = Number(v);
+    if (!isFinite(n)) { return '-'; }
+    return String(Math.round(n * 10) / 10);
+  }
 
   /* ===================================================================
      8. 판 끝 · 점수 올리기
@@ -541,10 +561,11 @@
     var res = S.res;
     if (S.exhausted) { return '오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!'; }
     if (S.serverOff) { return '문파 기록판을 준비 중이에요 · 이 기기에만 남겼어요'; }
+    if (S.tooShort) { return '10초 미만으로 끝난 판은 기록되지 않아요 · 조금 더 버텨 보세요!'; }
     if (S.submitState.pending) { return '문파 랭킹에 올리는 중이에요…'; }
     if (res && res.rank) {
       var line = (res.is_new_best ? '🎉 <b>새 최고 기록</b> · ' : '') +
-        '문파 랭킹 <b>' + res.rank + '위</b> · 최고 ' + fmt(res.best_score) + '점';
+        '문파 랭킹 <b>' + res.rank + '위</b><br>이번 판 초당 <b>' + fmtPerSec(res.per_sec) + '</b>점 · 최고 초당 ' + fmtPerSec(res.best_per_sec) + '점';
       if (res.reward) { line += '<br>보상 ' + fmt(res.reward) + 'P는 10분 뒤에 들어와요'; }
       return line;
     }
@@ -603,6 +624,8 @@
         S.serverOff = true;
       } else if (msg.indexOf('세 판') !== -1 || msg.indexOf('내일 다시') !== -1) {
         S.exhausted = true;
+      } else if (msg.indexOf('10초 미만') !== -1) {
+        S.tooShort = true;
       }
       if (!el.over.hidden) {
         var box2 = $('#dk-over-result', el.over);
@@ -678,7 +701,7 @@
     if (!ranking.rows.length) {
       return html + '<div class="gd-rank__empty">아직 올라온 기록이 없어요 · 첫 기록을 남겨 보세요!</div>';
     }
-    html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span><span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span></p>';
+    html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span><span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span><span class="gd-sheet__line">⏱ <b>초당 점수</b> 순위 · 10초 이상 버틴 판만 기록돼요</span></p>';
     html += '<ol class="gd-rank">';
     var me = opts.nickname ? String(opts.nickname).toLowerCase() : '';
     ranking.rows.forEach(function (row, i) {
@@ -687,7 +710,7 @@
         '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
         rankAvatarMarkup(row.nickname, row.avatar) +
         '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
-        '<span class="gd-rank__score">' + fmt(row.best_score) + '점</span>' +
+        '<span class="gd-rank__score">초당 ' + (row.per_sec != null ? escapeHtml(String(row.per_sec)) : fmt(row.best_score)) + '점</span>' +
         '</li>';
     });
     html += '</ol>';
