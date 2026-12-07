@@ -582,7 +582,7 @@
     if (S.submitState.pending) { return '문파 랭킹에 올리는 중이에요…'; }
     if (res && res.rank) {
       var line = (res.is_new_best ? '🎉 <b>새 최고 기록</b> · ' : '') +
-        '문파 랭킹 <b>' + res.rank + '위</b><br>이번 판 초당 <b>' + fmtPerSec(res.per_sec) + '</b>점 · 최고 초당 ' + fmtPerSec(res.best_per_sec) + '점';
+        '문파 랭킹 <b>' + res.rank + '위</b><br>이번 판 초당점수 <b>' + fmtPerSec(res.per_sec) + '</b>점 · 최고 초당점수 ' + fmtPerSec(res.best_per_sec) + '점';
       if (res.reward) { line += '<br>보상 ' + fmt(res.reward) + 'P는 10분 뒤에 들어와요'; }
       return line;
     }
@@ -720,7 +720,7 @@
     if (!ranking.rows.length) {
       return html + '<div class="gd-rank__empty">아직 올라온 기록이 없어요 · 첫 기록을 남겨 보세요!</div>';
     }
-    html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span><span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span><span class="gd-sheet__line">⏱ <b>초당 점수</b> 순위 · 10초 이상 버틴 판만 기록돼요</span></p>';
+    html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span><span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span><span class="gd-sheet__line">⏱ <b>초당점수</b> 순위 · 10초 이상 버틴 판만 기록돼요</span></p>';
     html += '<ol class="gd-rank">';
     var me = opts.nickname ? String(opts.nickname).toLowerCase() : '';
     ranking.rows.forEach(function (row, i) {
@@ -729,7 +729,7 @@
         '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
         rankAvatarMarkup(row.nickname, row.avatar) +
         '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
-        '<span class="gd-rank__score">초당 ' + (row.per_sec != null ? escapeHtml(String(row.per_sec)) : fmt(row.best_score)) + '점</span>' +
+        '<span class="gd-rank__score">초당점수 ' + (row.per_sec != null ? escapeHtml(String(row.per_sec)) : fmt(row.best_score)) + '</span>' +
         '</li>';
     });
     html += '</ol>';
