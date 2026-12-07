@@ -120,7 +120,17 @@
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate());
   }
+  /* 12/7 준형 님 요청 — 이 기기의 오늘 판수를 한 번만 0으로 되돌립니다(서버 값은 건드리지 않음) */
+  var RESET_KEY = 'ym.bobble.plays.reset.20261207';
+  function resetPlaysOnce() {
+    try {
+      if (storeGet(RESET_KEY, '') === '1') { return; }
+      storeSet(PLAYS_KEY, '');
+      storeSet(RESET_KEY, '1');
+    } catch (e) { /* noop */ }
+  }
   function localPlays() {
+    resetPlaysOnce();
     try {
       var raw = storeGet(PLAYS_KEY, '');
       if (!raw) { return 0; }
@@ -667,11 +677,13 @@
     ctx.textAlign = 'center';
     ctx.fillText('다음', sx2 + 42 + 56, sy2 + 36);
 
-    /* 천장 내리기까지 남은 발 수 */
-    ctx.textAlign = 'right';
-    ctx.font = '12px sans-serif';
-    ctx.fillStyle = 'rgba(40,80,96,.75)';
-    ctx.fillText('내려오기까지 ' + (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW)) + '발', S.ox + S.dw - 8, S.dh - 10);
+    /* 천장이 내려오기 바로 한 발 전에만 알려 줍니다(12/7 준형 님) */
+    if (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW) === 1) {
+      ctx.textAlign = 'right';
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = 'rgba(40,80,96,.75)';
+      ctx.fillText('내려오기까지 1발', S.ox + S.dw - 8, S.dh - 10);
+    }
   }
 
   function tick(ts) {
