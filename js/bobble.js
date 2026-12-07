@@ -125,7 +125,7 @@
     if (!S || !S.running || S.over || !S.rows) { return; }
     storeSet(SAVE_KEY, {
       d: todayKey(), grid: S.grid, rows: S.rows, par: S.par,
-      score: S.score, chain: S.chain, maxChain: S.maxChain || 0, shots: S.shots, cur: S.cur, next: S.next
+      score: S.score, chain: S.chain, maxChain: S.maxChain || 0, pendingRow: !!S.pendingRow, shots: S.shots, cur: S.cur, next: S.next
     });
   }
   function clearSave() { try { window.localStorage.removeItem((window.YM_GAME_KEY_PREFIX || '') + SAVE_KEY); } catch (e) { /* 무시 */ } }
@@ -208,6 +208,7 @@
       shots: 0,                          // 쏜 발 수
       chain: 0,                          // 연속 터뜨림 수
       maxChain: 0,                       // 이번 판 최대 콤보
+      pendingRow: false,                 // 이번 발이 도착하면 천장이 한 줄 내려옴
       score: 0, startedAt: 0,
       submitted: false, submitState: { pending: false }, res: null,
       serverOff: false, playsToday: null, exhausted: false,
@@ -379,7 +380,7 @@
     if (sv) {
       /* 저장된 판 이어하기 — 판·점수·콤보·남은 발수 그대로 */
       S.grid = sv.grid; S.rows = sv.rows; S.par = sv.par || 0;
-      S.score = Math.max(0, sv.score || 0); S.chain = Math.max(0, sv.chain || 0); S.maxChain = Math.max(0, sv.maxChain || 0);
+      S.score = Math.max(0, sv.score || 0); S.chain = Math.max(0, sv.chain || 0); S.maxChain = Math.max(0, sv.maxChain || 0); S.pendingRow = !!sv.pendingRow;
       S.shots = Math.max(0, sv.shots || 0); S.cur = sv.cur; S.next = sv.next;
       hint('하던 판을 이어서 놀아요');
     } else {
@@ -412,7 +413,8 @@
     S.next = randColor();
     S.pose = SHOOT_POSE_S;
     S.shots += 1;
-    if (rowStats(S.shots).into === 0 && growRow()) { S.flying = null; gameOver('가득 참'); }
+    /* 천장은 쏜 구슬이 날아가는 동안엔 내려오지 않고, 도착해 붙고 터지는 처리가 끝난 뒤에 내려옵니다(12/7 준형 님) */
+    if (rowStats(S.shots).into === 0) { S.pendingRow = true; }
   }
 
   function stepFlying(dt) {
@@ -487,6 +489,12 @@
       }
     } else {
       S.chain = 0;
+    }
+
+    /* 이번 발이 천장 내리는 차례였다면 지금(도착·터짐 처리 뒤) 내립니다 */
+    if (S.pendingRow) {
+      S.pendingRow = false;
+      if (growRow()) { gameOver('가득 참'); return; }
     }
 
     /* 데드라인 검사 */
