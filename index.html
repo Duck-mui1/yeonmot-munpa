@@ -133,7 +133,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
         </span>
       </button>
       <div class="topbar__games">
-        <button type="button" class="topbar__game" id="game-btn" aria-label="🎮 미니게임 고르기" aria-haspopup="true" aria-expanded="false" aria-controls="game-menu">
+        <button type="button" class="topbar__game" id="game-btn" aria-label="🎮 미니게임">
           <span class="topbar__game-icon" aria-hidden="true">🎮</span><span class="topbar__game-text">미니게임</span>
         </button>
         <!-- 🛍️ 포인트 샵 · 🏠 마이홈 — v70: 마이홈 화면(내 방/상점)으로 연결 -->
@@ -144,29 +144,6 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
           <span class="topbar__game-icon" aria-hidden="true">🏠</span><span class="topbar__game-text">마이홈</span>
         </button>
         <button type="button" class="topbar__game topbar__game--exit" id="trial-exit" aria-label="가입 · 로그인하기"><span class="topbar__game-text">가입·로그인</span></button>
-        <!-- 🎮 미니게임 고르기 — 경단만들기 · 신수팡 · 신수모아 · 연못 생존기 -->
-        <div class="game-menu" id="game-menu" role="menu" aria-labelledby="game-btn" hidden>
-          <p class="game-menu__title">미니게임</p>
-          <button type="button" class="game-menu__item" id="mg-gyeongdan" role="menuitem" data-game="gyeongdan">
-            <span class="game-menu__mark" aria-hidden="true">🍡</span>
-            <span class="game-menu__body"><b>경단만들기</b><em>경단을 쌓아 합치는 11단계</em></span>
-          </button>
-          <button type="button" class="game-menu__item" id="mg-sinsupang" role="menuitem" data-game="sinsupang">
-            <span class="game-menu__mark" aria-hidden="true">🐾</span>
-            <span class="game-menu__body"><b>신수팡</b><em>세 개를 맞추는 60초 퍼즐</em></span>
-          </button>
-          <button type="button" class="game-menu__item" id="mg-sinsumoa" role="menuitem" data-game="sinsumoa">
-            <span class="game-menu__mark" aria-hidden="true">🫧</span>
-            <span class="game-menu__body"><b>신수모아</b><em>네 개 이상 모아 터뜨리는 60초 퍼즐</em></span>
-          </button>
-          <button type="button" class="game-menu__item" id="mg-survival" role="menuitem" data-game="survival">
-            <span class="game-menu__mark" aria-hidden="true">🦆</span>
-            <span class="game-menu__body"><b>연못 생존기</b><em>도깨비불을 피하는 한 번의 목숨</em></span>
-          </button>
-          <button type="button" class="game-menu__item" id="mg-duckrun" role="menuitem" data-game="duckrun">
-            <span class="game-menu__mark" aria-hidden="true">🐤</span>
-            <span class="game-menu__body"><b>오리 대모험</b><em>앞으로 달리는 오리의 대모험</em></span>
-          </button>
         </div>
       </div>
     </header>
@@ -177,6 +154,61 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
       <section class="screen screen--home is-active" id="screen-home" data-screen="home" aria-label="문파 홈">
         <div class="install-banner install-banner--home" id="home-install" hidden></div>
         <div class="screen__inner" id="home-body"></div>
+      </section>
+
+      <!-- 🎮 미니게임 전용 페이지 (v266: 드롭다운 메뉴 → 전용 화면, A안 세로 카드 목록) -->
+      <section class="screen screen--games" id="screen-games" data-screen="games" aria-label="미니게임">
+        <div class="screen__inner">
+          <div class="gm-page">
+            <div class="gm-page__head">
+              <h2 class="gm-page__title">🎮 미니게임</h2>
+              <button type="button" class="gm-page__close" id="games-close">닫기</button>
+            </div>
+            <p class="gm-page__note">매주 월요일 0시에 랭킹이 초기화돼요 · 1~5위 주간 포인트</p>
+            <div class="gm-card">
+              <button type="button" class="gm-card__main" data-game="gyeongdan">
+                <span class="gm-card__mark"><img src="assets/gyeongdan/tier-1.png" alt="" width="40" height="40"></span>
+                <span class="gm-card__body"><b>경단만들기</b><em>경단을 쌓아 합치는 11단계</em></span>
+              </button>
+              <button type="button" class="gm-card__chip" data-hof-game="gyeongdan">🏆 주간 랭킹</button>
+            </div>
+            <div class="gm-card">
+              <button type="button" class="gm-card__main" data-game="sinsupang">
+                <span class="gm-card__mark"><img src="assets/gyeongdan/tier-3.png" alt="" width="40" height="40"></span>
+                <span class="gm-card__body"><b>신수팡</b><em>세 개를 맞추는 60초 퍼즐</em></span>
+              </button>
+              <button type="button" class="gm-card__chip" data-hof-game="sinsupang">🏆 주간 랭킹</button>
+            </div>
+            <div class="gm-card">
+              <button type="button" class="gm-card__main" data-game="sinsumoa">
+                <span class="gm-card__mark"><img src="assets/gyeongdan/tier-5.png" alt="" width="40" height="40"></span>
+                <span class="gm-card__body"><b>신수모아</b><em>네 개 이상 모아 터뜨리는 60초 퍼즐</em></span>
+              </button>
+              <button type="button" class="gm-card__chip" data-hof-game="sinsumoa">🏆 주간 랭킹</button>
+            </div>
+            <div class="gm-card">
+              <button type="button" class="gm-card__main" data-game="survival">
+                <span class="gm-card__mark"><img src="assets/duckrun/duck_trip.png" alt="" width="40" height="40"></span>
+                <span class="gm-card__body"><b>연못 생존기</b><em>도깨비불을 피하는 한 번의 목숨</em></span>
+              </button>
+              <button type="button" class="gm-card__chip" data-hof-game="survival">🏆 주간 랭킹</button>
+            </div>
+            <div class="gm-card">
+              <button type="button" class="gm-card__main" data-game="duckrun">
+                <span class="gm-card__mark"><img src="assets/duckrun/duck_run_1.png" alt="" width="40" height="40"></span>
+                <span class="gm-card__body"><b>오리 대모험</b><em>앞으로 달리는 오리의 대모험 · 초당점수 랭킹</em></span>
+              </button>
+              <button type="button" class="gm-card__chip" data-hof-game="duckrun">🏆 주간 랭킹</button>
+            </div>
+            <div class="gm-card gm-card--soon" aria-disabled="true">
+              <span class="gm-card__main">
+                <span class="gm-card__mark"><img src="assets/duckrun/duck_jump.png" alt="" width="40" height="40"></span>
+                <span class="gm-card__body"><b>연못보글</b><em>오리의 구슬 쏘기 · 같은 얼굴 세 개</em></span>
+              </span>
+              <span class="gm-card__chip gm-card__chip--soon">준비 중</span>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- 문파채팅 -->
