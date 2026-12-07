@@ -204,7 +204,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
                 <span class="gm-card__mark"><span aria-hidden="true" style="display:block;width:40px;height:40px;background:url(assets/bobble/duck_assist_clear.png) -53.9px -4.6px/93.9px auto no-repeat"></span></span>
                 <span class="gm-card__body"><b>연못보글</b><em>오리의 구슬 쏘기 · 같은 얼굴 세 개 이상 붙이면 터져요</em></span>
               </button>
-              <span class="gm-card__chip gm-card__chip--soon">🔧 점검 중</span>
+              <button type="button" class="gm-card__chip" data-hof-game="bobble">🏆 주간 랭킹</button>
             </div>
           </div>
         </div>
@@ -491,6 +491,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   <div class="survival__panel" role="dialog" aria-modal="true" aria-labelledby="bobble-title">
     <header class="survival__head">
       <p class="survival__title" id="bobble-title"><span class="survival__mark" aria-hidden="true">🐤</span>연못보글<em>오리의 구슬 쏘기</em></p>
+      <button type="button" class="hof-open" data-hof-game="bobble" aria-label="명예의 전당 열기"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M7 2h4l1 5-3 1zM17 2h-4l-1 5 3 1z" fill="currentColor" opacity=".6"/><circle cx="12" cy="15" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11.8l1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z" fill="currentColor"/></svg><span class="hof-open__text">명예의 전당</span></button>
       <button type="button" class="survival__close" id="bobble-close" aria-label="연못보글 닫기">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
@@ -508,6 +509,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
     </div>
 
     <div class="survival__actions">
+      <button type="button" class="gd-btn" id="bb-rank-btn">🏆 문파 랭킹</button>
       <button type="button" class="gd-btn gd-btn--accent" id="bb-restart-btn">다시하기</button>
     </div>
 

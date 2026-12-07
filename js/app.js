@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v289';
+      var APP_BUILD_VER = 'v290';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5272,18 +5272,26 @@
    *  점수 저장·랭킹은 다른 미니게임과 같은 방식으로 Supabase로. 판수 제한은 없습니다(12/7 준형 님).
    *  서버 함수(submit_duck_score)가 아직 없으면(PGRST202) 이 기기 최고 점수로만 돌고 랭킹 칸에 안내가 뜹니다. */
   /** 🎮 미니게임 페이지의 연못보글 → 오리의 구슬 쏘기.
-   *  12/7 준형 님: 점수는 개당 1점, 랭킹은 아직 도입하지 않음 — 점수·최고·판수는 이 기기에만 둡니다. */
+   *  12/7 준형 님: 경단 하나당 10점, 문파 랭킹·명예의 전당 도입(v290). 판수 제한 없음. 포인트 보상은 아직 없음. */
   function openBobble() {
     var G = window.YM_BOBBLE;
     if (!G) {
       toast('연못보글을 불러오지 못했어요. 새로고침해 주세요.');
       return;
     }
-    openGameAfterEpoch(G, {
+    var options = {
       live: isLive(),
       nickname: myNick(),
-      onToast: toast
-    });
+      onToast: toast,
+      avatarHtml: function (name, avatar) {
+        return (presetName(avatar) || isImageAvatar(avatar)) ? avatarSpan('gd-rank__avatar', name, avatar) : '';
+      }
+    };
+    if (isLive()) {
+      options.submitScore = function (score, durationMs) { return DB.submitBobbleScore(score, durationMs); };
+      options.listRanking = function () { return DB.listBobbleRanking(20); };
+    }
+    openGameAfterEpoch(G, options);
   }
 
   function openDuckrun() {
