@@ -29,6 +29,7 @@
   /* 12/7 준형 님: 점수는 일단 1점으로만 — 터뜨림·낙하 모두 개당 1점, 배율 없음 */
   var POP_SCORE = 1;
   var DROP_SCORE = 1;
+  var COMBO_MAX = 3;            // 콤보 배수 상한: 연속 1번째 x1 · 2번째 x2 · 3번째 이후 x3
   var CLEAR_BONUS = 500;        // 전부 터뜨림
   var SHOTS_PER_ROW = 8;        // 천장 내리기 간격 (자리표시자)
   var DAY_PLAYS = 3;            // 하루 세 판 (서버가 막고, 화면은 안내만)
@@ -375,7 +376,8 @@
         S.flash.push({ x: cellX(pr, pc), y: cellY(pr), t: 0.35, kind: 'pop' });
         S.grid[pr][pc] = null;
       }
-      addScore(popped * POP_SCORE);
+      var mult = Math.min(S.chain, COMBO_MAX);       // 연속 터뜨림 배수: 1번째 x1 · 2번째 x2 · 3번째 이후 x3
+      addScore(popped * POP_SCORE * mult);
       /* 매달린 구슬 떨어뜨리기 */
       var floating = findFloating();
       dropped = floating.length;
@@ -384,7 +386,8 @@
         S.flash.push({ x: cellX(fr, fc), y: cellY(fr), t: 0.5, kind: 'drop' });
         S.grid[fr][fc] = null;
       }
-      if (dropped > 0) { addScore(dropped * DROP_SCORE); }
+      if (dropped > 0) { addScore(dropped * DROP_SCORE * mult); }
+      if (mult >= 2) { hint('콤보 x' + mult + '! 연속으로 터뜨리는 동안 배수가 유지돼요'); }
       if (boardEmpty()) {
         addScore(CLEAR_BONUS);
         hintOnce('전부 터뜨렸어요! 보너스 ' + CLEAR_BONUS + '점 · 새 판이 나와요');
@@ -531,6 +534,14 @@
     ctx.moveTo(S.ox + FIELD_W - 1.5, TOP_Y + 2);
     ctx.lineTo(S.ox + FIELD_W - 1.5, DESIGN_H - 4);
     ctx.stroke();
+
+    /* 콤보 배수 표시 (x2부터) */
+    if (S.chain >= 2 && !S.over) {
+      ctx.fillStyle = 'rgba(255,213,74,.92)';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('콤보 x' + Math.min(S.chain, COMBO_MAX), S.ox + 10, DESIGN_H - 14);
+    }
 
     /* 격자 구슬 */
     for (var r = 0; r < S.rows; r++) {
