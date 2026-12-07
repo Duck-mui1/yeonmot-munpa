@@ -53,7 +53,7 @@
   var DUCK_FILE = 'assets/duckrun/duck_run_1.png';
   var DUCK_JUMP_FILE = 'assets/duckrun/duck_jump.png';   // 발사 순간에만 섞음
   var SHOOT_POSE_S = 0.2;       // 발사 자세 유지 시간(초)
-  var BG_FILE = 'assets/duckrun/bg_pond_sky.png';
+  var BG_FILE = 'assets/bobble/bg_soft.webp';   // 12/7 준형 확정 — 안개 낀 듯 흐린 연못 풍경
   var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8'];
 
   /* ===================================================================
@@ -528,8 +528,8 @@
     var bg = sprites.bg;
     if (bg && bg.naturalWidth) {
       var bh = S.dw * (bg.naturalHeight / bg.naturalWidth);
-      ctx.globalAlpha = 0.35;
-      ctx.drawImage(bg, 0, 0, S.dw, Math.max(bh, S.dh));
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(bg, 0, Math.min(0, S.dh - bh), S.dw, Math.max(bh, S.dh));   // 세로가 긴 그림은 아래(연못 쪽)를 맞춤
       ctx.globalAlpha = 1;
     } else {
       ctx.fillStyle = '#dff2f5';
