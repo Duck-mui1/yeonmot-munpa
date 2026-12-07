@@ -3739,6 +3739,9 @@ body.is-locked { overflow: hidden; }
   box-shadow: inset 0 0 26px rgba(4, 20, 26, .65), 0 0 0 1px rgba(180, 236, 228, .08);
   touch-action: none;
 }
+
+/* 연못보글만 판을 세로 두 줄 분량 더 길게 (12/7 준형) — 구슬 크기·가로는 그대로 */
+.bobble .survival__stage { aspect-ratio: 540 / 625; }
 .survival__canvas {
   display: block;
   width: 100%;
