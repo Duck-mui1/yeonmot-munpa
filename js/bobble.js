@@ -900,6 +900,7 @@
 
     /* 문파 랭킹(12/7 준형 님) — 점수가 있으면 서버에 올립니다 */
     if (opts.live && typeof opts.submitScore === 'function' && S.score > 0) { submitScore(); }
+    if (window.YM_TIERS) { window.YM_TIERS.update('bobble', S.score); }
     S.submitted = true;
     S.playsToday = bumpLocalPlays();
     if (S.playsToday >= DAY_PLAYS) {
@@ -921,6 +922,7 @@
       mine.res = res || null;
       if (res && typeof res.best_score === 'number') { setLocalBest(Math.max(localBest(), 0)); }
       if (ranking.status === 'ready') { loadRanking(); }
+      if (window.YM_TIERS && window.YM_TIERS.refresh) { window.YM_TIERS.refresh(true); }   /* 지급 대기 구간 표시 갱신 */
       refreshOverResult(mine);
     }).catch(function (err) {
       mine.submitState.pending = false;
@@ -1075,6 +1077,7 @@
     if (!S) { S = freshState(); }
     resize();
     if (ranking.status === 'idle') { loadRanking(); }
+    if (window.YM_TIERS) { window.YM_TIERS.update('bobble', 0); }   /* 구간 보상표(준형 님 12/7 15:18) */
     startRun(true);
   }
 
