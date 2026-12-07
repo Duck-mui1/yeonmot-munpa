@@ -43,6 +43,7 @@
   var TOP_Y = 8;                // 첫 줄 중심의 천장 여백
   var DEADLINE_PAD = 128;       // 데드라인 = 화면 아래에서 이 만큼 위
   var MIN_ANGLE = 0.18;         // 조준 최소각(라디안, 수평 기준)
+  var FIELD_W = COLS * 2 * R + R;  // 구슬 판 가로 폭(벽과 벽 사이)
 
   var BUBBLE_FILES = ['assets/gyeongdan/tier-1.png', 'assets/gyeongdan/tier-2.png',
                       'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-4.png',
@@ -338,7 +339,7 @@
       step -= ds;
       f.x += f.vx * ds;
       f.y += f.vy * ds;
-      var left = S.ox + R, right = S.ox + S.dw - R;
+      var left = S.ox + R, right = S.ox + FIELD_W - R;
       if (f.x < left) { f.x = left; f.vx = -f.vx; }
       if (f.x > right) { f.x = right; f.vx = -f.vx; }
       /* 천장 도달 */
@@ -516,9 +517,20 @@
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(S.ox, deadlineY());
-    ctx.lineTo(S.ox + S.dw, deadlineY());
+    ctx.lineTo(S.ox + FIELD_W, deadlineY());
     ctx.stroke();
     ctx.setLineDash([]);
+
+    /* 벽 표시 — 구슬이 튕기는 양옆 경계에 옅은 세로 줄 */
+    ctx.strokeStyle = 'rgba(126,200,242,.55)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(S.ox + 1.5, TOP_Y + 2);
+    ctx.lineTo(S.ox + 1.5, DESIGN_H - 4);
+    ctx.moveTo(S.ox + FIELD_W - 1.5, TOP_Y + 2);
+    ctx.lineTo(S.ox + FIELD_W - 1.5, DESIGN_H - 4);
+    ctx.stroke();
 
     /* 격자 구슬 */
     for (var r = 0; r < S.rows; r++) {
@@ -552,7 +564,7 @@
       var vx = Math.cos(ang), vy = Math.sin(ang);
       var x = sx, y = sy;
       ctx.fillStyle = 'rgba(40,80,96,.5)';
-      var left = S.ox + R, right = S.ox + S.dw - R;
+      var left = S.ox + R, right = S.ox + FIELD_W - R;
       for (var s = 0; s < 26; s++) {
         x += vx * 14; y += vy * 14;
         if (x < left) { x = left + (left - x); vx = -vx; }
