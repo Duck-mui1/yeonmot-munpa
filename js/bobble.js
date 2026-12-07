@@ -145,7 +145,7 @@
   function freshState() {
     return {
       running: false, raf: 0, lastTs: 0,
-      w: 0, h: 0, k: 1, ox: 0,          // 캔버스 크기 · 디자인 배율 · 좌우 여백
+      w: 0, h: 0, k: 1, ox: 0, dh: 540,  // 캔버스 크기 · 디자인 배율 · 좌우 여백 · 디자인 세로
       par: 0,                            // 줄 짝홀 기준(천장이 내릴 때마다 바뀜)
       grid: [],                          // grid[row][col] = 색 번호(0~) 또는 null
       rows: 0,                           // 격자 줄 수 (천장이 내리면 늘어남)
@@ -172,8 +172,8 @@
   function cellX(row, col) { return S.ox + R + col * 2 * R + ((row + S.par) % 2 === 1 ? R : 0); }
   function cellY(row) { return TOP_Y + R + row * ROW_H; }
   function shooterX() { return S.ox + S.dw / 2; }
-  function shooterY() { return DESIGN_H - 56; }
-  function deadlineY() { return DESIGN_H - DEADLINE_PAD; }
+  function shooterY() { return S.dh - 56; }
+  function deadlineY() { return S.dh - DEADLINE_PAD; }
 
   function emptyGrid(rows) {
     var g = [];
@@ -499,9 +499,10 @@
     el.canvas.style.width = w + 'px';
     el.canvas.style.height = h + 'px';
     S.w = w; S.h = h;
-    S.k = h / DESIGN_H;                       // 세로 기준 배율
-    S.dw = w / S.k;                           // 디자인 가로 폭
-    S.ox = Math.max(0, (S.dw - COLS * 2 * R - R) / 2);
+    S.k = w / DESIGN_H;                       // 가로 기준 배율 — 판을 세로로 늘려도 구슬 크기는 그대로
+    S.dw = DESIGN_H;                          // 디자인 가로 폭 (늘 540)
+    S.dh = h / S.k;                           // 디자인 세로 폭 — 화면 비율만큼 (정사각 540 · 두 줄 확장 625)
+    S.ox = Math.max(0, (S.dw - FIELD_W) / 2);
     ctx.setTransform(dpr * S.k, 0, 0, dpr * S.k, 0, 0);
     draw();
   }
@@ -528,11 +529,11 @@
     if (bg && bg.naturalWidth) {
       var bh = S.dw * (bg.naturalHeight / bg.naturalWidth);
       ctx.globalAlpha = 0.35;
-      ctx.drawImage(bg, 0, 0, S.dw, Math.max(bh, DESIGN_H));
+      ctx.drawImage(bg, 0, 0, S.dw, Math.max(bh, S.dh));
       ctx.globalAlpha = 1;
     } else {
       ctx.fillStyle = '#dff2f5';
-      ctx.fillRect(0, 0, S.dw, DESIGN_H);
+      ctx.fillRect(0, 0, S.dw, S.dh);
     }
 
     /* 데드라인 */
@@ -551,9 +552,9 @@
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(S.ox + 1.5, TOP_Y + 2);
-    ctx.lineTo(S.ox + 1.5, DESIGN_H - 4);
+    ctx.lineTo(S.ox + 1.5, S.dh - 4);
     ctx.moveTo(S.ox + FIELD_W - 1.5, TOP_Y + 2);
-    ctx.lineTo(S.ox + FIELD_W - 1.5, DESIGN_H - 4);
+    ctx.lineTo(S.ox + FIELD_W - 1.5, S.dh - 4);
     ctx.stroke();
 
 
@@ -644,7 +645,7 @@
     ctx.textAlign = 'right';
     ctx.font = '12px sans-serif';
     ctx.fillStyle = 'rgba(40,80,96,.75)';
-    ctx.fillText('내려오기까지 ' + (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW)) + '발', S.ox + S.dw - 8, DESIGN_H - 10);
+    ctx.fillText('내려오기까지 ' + (SHOTS_PER_ROW - (S.shots % SHOTS_PER_ROW)) + '발', S.ox + S.dw - 8, S.dh - 10);
   }
 
   function tick(ts) {
