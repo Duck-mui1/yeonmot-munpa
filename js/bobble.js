@@ -39,7 +39,10 @@
   var R = 24.5;                 // 구슬 반지름 (design px) — 12/7 준형: 한 줄 10개로 최대한 크게 (판 폭 514.5/540)
   var COLS = 10;                // 짝수 줄 구슬 수 (홀수 줄은 9) — 12/7 준형: 한 줄 10개
   var ROWS_START = 5;           // 시작 줄 수
-  var COLORS = 6;               // 구슬 색(얼굴) 수
+  var COLORS = 6;               // 처음 구슬 색(얼굴) 수
+  /* 12/7 준형 님 결정 — 한 판에서 천장이 내려온 줄 수가 늘수록 구슬 종류가 늘어 어려워집니다.
+     처음 6종 · 20줄 뒤부터 10단계 · 40줄 뒤부터 호랑이단(5단계) */
+  var COLOR_STEPS = [{ rows: 20, colors: 7 }, { rows: 40, colors: 8 }];
   var ROW_H = R * 1.732;        // 벌집 격자 줄 높이 (√3·R)
   var SHOT_V = 700;             // 발사 속도 (design px/s)
   var TOP_Y = 8;                // 첫 줄 중심의 천장 여백
@@ -49,13 +52,14 @@
 
   var BUBBLE_FILES = ['assets/gyeongdan/tier-11.png', 'assets/gyeongdan/tier-9.png',
                       'assets/gyeongdan/tier-7.png', 'assets/gyeongdan/tier-6.png',
-                      'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-2.png'];
+                      'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-2.png',
+                      'assets/gyeongdan/tier-10.png', 'assets/gyeongdan/tier-5.png'];
   var DUCK_FILE = 'assets/bobble/duck_ready_clear.png';     // 12/7 준형 확정 — 준비 자세
   var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
   var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
   var SHOOT_POSE_S = 0.2;       // 발사 자세 유지 시간(초)
   var BG_FILE = 'assets/bobble/bg_soft.webp';   // 12/7 준형 확정 — 안개 낀 듯 흐린 연못 풍경
-  var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8'];
+  var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8', '#cf8a5f', '#e8952f'];
 
   /* ===================================================================
      2. DOM
@@ -153,6 +157,17 @@
   var opts = {};
   var S = null;
 
+  /** 지금 판에서 나올 수 있는 구슬 종류 수 — 내려온 줄 수(쏜 발 수 ÷ 줄 간격)로 정합니다 */
+  function colorCount() {
+    var rowsDown = S ? Math.floor((S.shots || 0) / SHOTS_PER_ROW) : 0;
+    var n = COLORS;
+    for (var i = 0; i < COLOR_STEPS.length; i++) {
+      if (rowsDown >= COLOR_STEPS[i].rows) { n = COLOR_STEPS[i].colors; }
+    }
+    return n;
+  }
+  function randColor() { return Math.floor(Math.random() * colorCount()); }
+
   function freshState() {
     return {
       running: false, raf: 0, lastTs: 0,
@@ -221,7 +236,7 @@
     /* 천장이 한 줄 내리기 — 위에 새 줄을 넣고 전체를 아래로. 격자는 필요한 만큼 늘어남 */
     S.par = (S.par + 1) % 2;
     var line = [], w = colsInRow(0);
-    for (var c = 0; c < w; c++) { line.push(Math.floor(Math.random() * COLORS)); }
+    for (var c = 0; c < w; c++) { line.push(randColor()); }
     S.grid.unshift(line);
     ensureRows(ROWS_START + 12);
     S.rows = S.grid.length;
@@ -366,7 +381,7 @@
     if (ang > 0) { return; }                 // 아래로는 못 쏨
     S.flying = { x: sx, y: sy, vx: Math.cos(ang) * SHOT_V, vy: Math.sin(ang) * SHOT_V, color: S.cur };
     S.cur = S.next;
-    S.next = Math.floor(Math.random() * COLORS);
+    S.next = randColor();
     S.pose = SHOOT_POSE_S;
     S.shots += 1;
     if (S.shots % SHOTS_PER_ROW === 0 && growRow()) { S.flying = null; gameOver('가득 참'); }
