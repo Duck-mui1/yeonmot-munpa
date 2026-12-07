@@ -50,8 +50,9 @@
   var BUBBLE_FILES = ['assets/gyeongdan/tier-1.png', 'assets/gyeongdan/tier-2.png',
                       'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-4.png',
                       'assets/gyeongdan/tier-5.png', 'assets/gyeongdan/tier-6.png'];
-  var DUCK_FILE = 'assets/duckrun/duck_run_1.png';
-  var DUCK_JUMP_FILE = 'assets/duckrun/duck_jump.png';   // 발사 순간에만 섞음
+  var DUCK_FILE = 'assets/bobble/duck_ready_clear.png';     // 12/7 준형 확정 — 준비 자세
+  var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
+  var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
   var SHOOT_POSE_S = 0.2;       // 발사 자세 유지 시간(초)
   var BG_FILE = 'assets/bobble/bg_soft.webp';   // 12/7 준형 확정 — 안개 낀 듯 흐린 연못 풍경
   var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8'];
@@ -455,7 +456,7 @@
      7. 그리기
      =================================================================== */
 
-  var sprites = { bubbles: [], duck: null, duckJump: null, bg: null };
+  var sprites = { bubbles: [], duck: null, duckJump: null, duckAssist: null, bg: null };
 
   function loadSprites() {
     BUBBLE_FILES.forEach(function (path, i) {
@@ -478,6 +479,13 @@
       dj.decoding = 'async';
       dj.src = DUCK_JUMP_FILE;
       sprites.duckJump = dj;
+    }
+    if (!sprites.duckAssist) {
+      var da = new Image();
+      da.decoding = 'async';
+      da.onload = function () { draw(); };
+      da.src = DUCK_ASSIST_FILE;
+      sprites.duckAssist = da;
     }
     if (!sprites.bg) {
       var b = new Image();
@@ -524,6 +532,13 @@
 
   function draw() {
     if (!ctx || !S) { return; }
+    /* 캔버스 전체를 지우고 바탕색부터 — 그리는 영역 밖에 지난 그림이 남아 띠처럼 보이는 문제 방지 */
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
+    ctx.fillStyle = '#dcebef';
+    ctx.fillRect(0, 0, el.canvas.width, el.canvas.height);
+    ctx.restore();
     /* 배경 */
     var bg = sprites.bg;
     if (bg && bg.naturalWidth) {
@@ -619,16 +634,23 @@
       }
     }
 
-    /* 현재·다음 구슬 → 그 위에 발사대 오리 (큰 구슬에 오리가 가려지지 않게 마지막에 그림) */
+    /* 발사대 오리(준비·던지는 자세) + 손에 현재 구슬, 옆에서 다음 경단을 건네는 오리 */
     var sx2 = shooterX(), sy2 = shooterY();
-    if (!S.flying && !S.over) { drawBubble(S.cur, sx2, sy2 - 34, R); }   // 오리 머리 위에 들고 있는 모습
+    /* 다음 경단 건네는 오리 — 오른쪽에, 그림 속 경단 자리에 다음 구슬 */
+    var assist = sprites.duckAssist;
+    if (assist && assist.naturalWidth) {
+      var aw = 112, ah = aw * (assist.naturalHeight / assist.naturalWidth);
+      ctx.drawImage(assist, sx2 + 42, sy2 - ah + 20, aw, ah);
+      drawBubble(S.next, sx2 + 42 + aw * 0.102, sy2 - ah + 20 + ah * 0.467, R * 0.7);
+    } else {
+      drawBubble(S.next, sx2 + 54, sy2 - 16, R * 0.85);
+    }
     if (S.flying) { drawBubble(S.flying.color, S.flying.x, S.flying.y, R); }
-    /* 다음 구슬 — 발사 오리 오른쪽에 잘 보이게 */
-    drawBubble(S.next, sx2 + 54, sy2 - 16, R * 0.85);
     var duck = sprites.duck;
     if (S.pose > 0 && sprites.duckJump && sprites.duckJump.naturalWidth) { duck = sprites.duckJump; }
+    var dw2 = 104, dh2 = 104;
     if (duck && duck.naturalWidth) {
-      var dw2 = 56, dh2 = 56 * (duck.naturalHeight / duck.naturalWidth);
+      dh2 = dw2 * (duck.naturalHeight / duck.naturalWidth);
       ctx.drawImage(duck, sx2 - dw2 / 2, sy2 - dh2 + 20, dw2, dh2);
     } else {
       ctx.fillStyle = '#f7d154';
@@ -636,10 +658,14 @@
       ctx.ellipse(sx2, sy2 + 16, 26, 18, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    /* 현재 구슬 — 준비 자세 그림의 경단 자리(왼쪽 손)에 맞춤. 던지는 순간(0.2초)에는 손이 비어 있다 */
+    if (!S.flying && !S.over && S.pose <= 0) {
+      drawBubble(S.cur, sx2 - dw2 / 2 + dw2 * 0.270, sy2 - dh2 + 20 + dh2 * 0.431, R);
+    }
     ctx.fillStyle = 'rgba(40,80,96,.75)';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('다음', sx2 + 54, sy2 + 12);
+    ctx.fillText('다음', sx2 + 42 + 56, sy2 + 36);
 
     /* 천장 내리기까지 남은 발 수 */
     ctx.textAlign = 'right';
@@ -751,6 +777,10 @@
     if (bound || !el.canvas) { return; }
     bound = true;
     window.addEventListener('resize', resize);
+    if (window.ResizeObserver && el.stage) {
+      var ro = new ResizeObserver(function () { if (!el.root.hidden) { resize(); } });
+      ro.observe(el.stage);
+    }
     el.canvas.addEventListener('pointerdown', function (e) {
       if (!S || !S.running || S.over) { return; }
       S.aim = toDesign(e);
