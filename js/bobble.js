@@ -604,14 +604,12 @@
     }
     if (!S.flying && !S.over) { drawBubble(S.cur, sx2, sy2 - 18, R); }
     if (S.flying) { drawBubble(S.flying.color, S.flying.x, S.flying.y, R); }
-    /* 다음 구슬 */
-    ctx.globalAlpha = 0.8;
-    drawBubble(S.next, sx2 + 46, sy2 + 22, R * 0.72);
-    ctx.globalAlpha = 1;
+    /* 다음 구슬 — 발사 오리 오른쪽에 잘 보이게 */
+    drawBubble(S.next, sx2 + 54, sy2 - 16, R * 0.85);
     ctx.fillStyle = 'rgba(40,80,96,.75)';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('다음', sx2 + 46, sy2 + 44);
+    ctx.fillText('다음', sx2 + 54, sy2 + 12);
 
     /* 천장 내리기까지 남은 발 수 */
     ctx.textAlign = 'right';
@@ -750,6 +748,7 @@
     bind();
     loadSprites();
     el.root.hidden = false;
+    window.YM_GAME_ACTIVE = true;   // 게임이 떠 있는 동안 앱 업데이트 안내·자동 전환을 미룹니다
     document.body.classList.add('is-game-open');
     if (!S) { S = freshState(); }
     resize();
@@ -757,6 +756,7 @@
   }
 
   function close() {
+    window.YM_GAME_ACTIVE = false;
     if (S) { S.running = false; cancelAnimationFrame(S.raf); }
     el.root.hidden = true;
     document.body.classList.remove('is-game-open');

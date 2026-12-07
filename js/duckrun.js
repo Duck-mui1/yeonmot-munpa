@@ -833,6 +833,7 @@
     loadSprites();
     el.root.hidden = false;
     document.body.classList.add('is-game-open');
+    window.YM_GAME_ACTIVE = true;   // 게임이 떠 있는 동안 앱 업데이트 안내·자동 전환을 미룹니다
     if (!S) { S = freshState(); }
     resize();
     if (ranking.status === 'idle') { loadRanking(); }
@@ -840,6 +841,7 @@
   }
 
   function close() {
+    window.YM_GAME_ACTIVE = false;
     if (S) { S.running = false; cancelAnimationFrame(S.raf); }
     el.root.hidden = true;
     document.body.classList.remove('is-game-open');

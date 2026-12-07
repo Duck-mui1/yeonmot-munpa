@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v272';
+      var APP_BUILD_VER = 'v273';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -6158,7 +6158,9 @@
     var autoTimer = 0;
     function scheduleAuto() {
       if (!pending || autoTimer) { return; }
-      if (unsafeReason()) { if (msgEl) { msgEl.textContent = MSG_WAIT; } return; }
+      /* 게임이 떠 있는 동안에는 배너 문구도 띄우지 않는다(화면 가림) — 게임이 닫히면 30초 주기가 다시 띄움 */
+      if (window.YM_GAME_ACTIVE) { banner.hidden = true; return; }
+      if (unsafeReason()) { banner.hidden = false; if (msgEl) { msgEl.textContent = MSG_WAIT; } return; }
       if (msgEl) { msgEl.textContent = MSG_SOON; }
       autoTimer = window.setTimeout(function () {
         autoTimer = 0;
@@ -6169,7 +6171,7 @@
     }
     function markPending() {
       pending = true;
-      banner.hidden = false;
+      banner.hidden = !!window.YM_GAME_ACTIVE;   // 게임 중에는 숨긴 채 대기
       scheduleAuto();
     }
     var applying = false;
