@@ -471,24 +471,10 @@
     draw();
   }
 
-  /* 얼굴별 얇은 색 테두리 — 갈색 얼굴끼리 헷갈리지 않게. 얼굴 색과 겹치지 않는 6색 */
-  var RING_COLORS = ['#ffd23f', '#3ea0ff', '#2ee59d', '#ff5d8f', '#ff8a2b', '#b57bff'];
-
-  function drawRing(color, x, y, rr) {
-    ctx.save();
-    ctx.lineWidth = Math.max(2, rr * 0.13);
-    ctx.strokeStyle = RING_COLORS[color % RING_COLORS.length];
-    ctx.beginPath();
-    ctx.arc(x, y, rr - ctx.lineWidth / 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
   function drawBubble(color, x, y, rr) {
     var img = sprites.bubbles[color];
     if (img && img.naturalWidth) {
-      ctx.drawImage(img, x - rr, y - rr, rr * 2, rr * 2);
-      drawRing(color, x, y, rr);
+      ctx.drawImage(img, x - rr, y - rr, rr * 2, rr * 2);   /* 테두리 없이 얼굴 그림만 (신수팡·신수모아와 같은 표현) */
     } else {
       ctx.fillStyle = FALLBACK_COLORS[color % FALLBACK_COLORS.length];
       ctx.beginPath();
