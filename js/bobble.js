@@ -77,9 +77,9 @@
   var DUCK_FILE = 'assets/bobble/duck_ready_clear.png';     // 12/7 준형 확정 — 준비 자세
   var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
   var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
-  var POP_HOLD_S = 0.45;        // 구슬이 도착해 붙은 뒤 터지기까지 보여 주는 시간(초) — 12/7 준형 님: 조금 길게
-  var FALL_S = 1.0;             // 매달릴 곳을 잃은 구슬이 아래로 떨어지는 시간(초) — 12/7 준형 님: 조금 길게
-  var FALL_G = 520;             // 떨어지는 가속(design px/s²)
+  var POP_HOLD_S = 0.3;         // 구슬이 도착해 붙은 뒤 터지기까지 보여 주는 시간(초) — 12/7 준형 님: 조금 길게
+  var FALL_S = 0.7;             // 매달릴 곳을 잃은 구슬이 아래로 떨어지는 시간(초) — 12/7 준형 님: 조금 길게
+  var FALL_G = 800;             // 떨어지는 가속(design px/s²)
   var SHOOT_POSE_S = 0.2;       // 발사 자세 유지 시간(초)
   var BG_FILE = 'assets/bobble/bg_soft.webp';   // 12/7 준형 확정 — 안개 낀 듯 흐린 연못 풍경
   var FALLBACK_COLORS = ['#f2718c', '#f2b950', '#69b578', '#5b9df2', '#a778e8', '#4fc3c8', '#cf8a5f', '#e8952f'];
