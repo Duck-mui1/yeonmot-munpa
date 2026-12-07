@@ -32,9 +32,9 @@
   var DROP_SCORE = 1;
   var COMBO_MAX = 3;            // 콤보 배수 상한: 연속 1번째 x1 · 2번째 x2 · 3번째 이후 x3
   var CLEAR_BONUS = 500;        // 전부 터뜨림
-  var SHOTS_PER_ROW = 8;        // 천장 내리기 기본 간격 (발)
-  /* 12/7 준형 님 결정 — 줄이 많이 내려올수록 더 자주 내려옵니다: 60줄부터 4발마다 · 80줄부터 3발마다 · 100줄부터 2발마다 */
-  var ROW_SPEED_STEPS = [{ rows: 60, every: 4 }, { rows: 80, every: 3 }, { rows: 100, every: 2 }];
+  var SHOTS_PER_ROW = 6;        // 천장 내리기 기본 간격 (발) — 12/7 준형 님 확정
+  /* 12/7 준형 님 결정 — 줄이 많이 내려올수록 더 자주 내려옵니다: 60줄부터 5발마다 · 80줄부터 4발마다 · 100줄부터 3발마다 (줄 = 천장이 내려온 횟수) */
+  var ROW_SPEED_STEPS = [{ rows: 60, every: 5 }, { rows: 80, every: 4 }, { rows: 100, every: 3 }];
   function rowEvery(rowsDown) {
     var iv = SHOTS_PER_ROW;
     for (var i = 0; i < ROW_SPEED_STEPS.length; i++) {
@@ -176,10 +176,10 @@
   var S = null;
 
   /** 지금 판에서 나올 수 있는 구슬 종류 수 — 내려온 줄 수(쏜 발 수 ÷ 줄 간격)로 정합니다 */
-  /** 내려오기 바로 한 발 전인가 — 간격이 4발 이상일 때만 알립니다(2~3발이면 계속 울려서) */
+  /** 내려오기 바로 한 발 전인가 */
   function lastShotWarn() {
     var st = rowStats(S ? S.shots : 0);
-    return st.every >= 4 && st.every - st.into === 1;
+    return st.every - st.into === 1;
   }
   function colorCount() {
     var rowsDown = S ? rowStats(S.shots).rows : 0;
