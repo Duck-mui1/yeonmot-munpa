@@ -22,6 +22,7 @@
      =================================================================== */
 
   var BEST_KEY = 'ym.duckrun.best';
+  var PERSEC_KEY = 'ym.duckrun.bestPerSec';
   var SCORE_CAP = 99999;
   var ITEM_SCORE = 30;          // 별·연꽃 하나
   var SCREEN_SCORE = 10;        // 한 폭(720) 달리기
@@ -91,6 +92,7 @@
     el.score = $('#dk-score');
     el.best = $('#dk-best');
     el.plays = $('#dk-plays');
+    el.persec = $('#dk-persec');
     el.over = $('#dk-over');
     el.close = $('#duckrun-close');
     el.rankBtn = $('#dk-rank-btn');
@@ -119,6 +121,13 @@
   }
   function setLocalBest(value) {
     if (value > localBest()) { storeSet(BEST_KEY, Math.floor(value)); }
+  }
+  function localPerSec() {
+    var v = Number(storeGet(PERSEC_KEY, 0));
+    return isFinite(v) && v > 0 ? v : 0;
+  }
+  function setLocalPerSec(value) {
+    if (value > localPerSec()) { storeSet(PERSEC_KEY, Math.round(value * 10) / 10); }
   }
 
   /* ===================================================================
@@ -150,7 +159,7 @@
       lastSpawnKind: null,
       spawnLog: [],                            // 검증용 스폰 기록 {kind, dist}
       startedAt: 0, submitted: false, submitState: { pending: false },
-      serverOff: false, playsToday: null, exhausted: false, tooShort: false,
+      serverOff: false, playsToday: null, exhausted: false, tooShort: false, bestPerSec: null,
       res: null
     };
   }
@@ -529,6 +538,14 @@
     /* 점수 HUD */
     if (el.score) { el.score.textContent = fmt(S.score); }
     if (el.best) { el.best.textContent = fmt(Math.max(localBest(), S.score)); }
+    if (el.persec) {
+      if (S.running && S.startedAt) {
+        el.persec.textContent = fmtPerSec(S.score * 1000 / Math.max(1, Date.now() - S.startedAt));
+      } else {
+        var bps = (S.bestPerSec != null && S.bestPerSec > 0) ? S.bestPerSec : localPerSec();
+        el.persec.textContent = bps > 0 ? fmtPerSec(bps) : '-';
+      }
+    }
     paintPlays();
   }
 
@@ -602,11 +619,13 @@
     S.submitted = true;
     S.submitState.pending = true;
     var duration = Math.max(1, Date.now() - S.startedAt);
+    if (duration >= 10000) { setLocalPerSec(S.score * 1000 / duration); }
     opts.submitScore(S.score, duration).then(function (res) {
       S.submitState.pending = false;
       S.res = res || null;
       if (res && typeof res.plays_today === 'number') { S.playsToday = res.plays_today; }
       if (res && typeof res.best_score === 'number') { setLocalBest(res.best_score); }
+      if (res && typeof res.best_per_sec === 'number') { S.bestPerSec = res.best_per_sec; }
       if (ranking.status === 'ready') { loadRanking(); }
       if (!el.over.hidden) {
         var box = $('#dk-over-result', el.over);
