@@ -24,6 +24,7 @@
      =================================================================== */
 
   var BEST_KEY = 'ym.bobble.best';
+  var BEST_COMBO_KEY = 'ym.bobble.bestcombo';   /* 이 기기 역대 최대 콤보 */
   var PLAYS_KEY = 'ym.bobble.plays';   /* {d:'YYYY-MM-DD', n:판수} — 서버 도입 전까지 이 기기에서 하루 세 판을 셉니다 */
   var SAVE_KEY = 'ym.bobble.save.v1';  /* 진행 중인 판 — 경단만들기처럼 기기에 저장해 닫아도 이어서 합니다 */
   var SCORE_CAP = 99999;
@@ -32,6 +33,7 @@
   var DROP_SCORE = 1;
   var COMBO_MAX = 3;            // 콤보 배수 상한: 연속 1번째 x1 · 2번째 x2 · 3번째 이후 x3
   var CLEAR_BONUS = 500;        // 전부 터뜨림
+  var STAGE_RATIO = 625 / 540;   // 판 세로/가로 (두 줄 확장)
   var SHOTS_PER_ROW = 6;        // 천장 내리기 기본 간격 (발) — 12/7 준형 님 확정
   /* 12/7 준형 님 결정 — 줄이 많이 내려올수록 더 자주 내려옵니다: 60줄부터 5발마다 · 80줄부터 4발마다 · 100줄부터 3발마다 (줄 = 천장이 내려온 횟수) */
   var ROW_SPEED_STEPS = [{ rows: 60, every: 5 }, { rows: 80, every: 4 }, { rows: 100, every: 3 }];
@@ -96,6 +98,7 @@
     el.score = $('#bb-score');
     el.best = $('#bb-best');
     el.plays = $('#bb-plays');
+    el.combo = $('#bb-combo');
     el.over = $('#bb-over');
     el.close = $('#bobble-close');
     el.restartBtn = $('#bb-restart-btn');
@@ -122,7 +125,7 @@
     if (!S || !S.running || S.over || !S.rows) { return; }
     storeSet(SAVE_KEY, {
       d: todayKey(), grid: S.grid, rows: S.rows, par: S.par,
-      score: S.score, chain: S.chain, shots: S.shots, cur: S.cur, next: S.next
+      score: S.score, chain: S.chain, maxChain: S.maxChain || 0, shots: S.shots, cur: S.cur, next: S.next
     });
   }
   function clearSave() { try { window.localStorage.removeItem((window.YM_GAME_KEY_PREFIX || '') + SAVE_KEY); } catch (e) { /* 무시 */ } }
@@ -136,6 +139,7 @@
     return sv;
   }
 
+  function localBestCombo() { return Math.max(0, Number(storeGet(BEST_COMBO_KEY, 0)) || 0); }
   function localBest() { return Math.max(0, Number(storeGet(BEST_KEY, 0)) || 0); }
   function todayKey() {
     var t = new Date();
@@ -203,6 +207,7 @@
       aim: null,                         // { x, y } 조준점 (design 좌표)
       shots: 0,                          // 쏜 발 수
       chain: 0,                          // 연속 터뜨림 수
+      maxChain: 0,                       // 이번 판 최대 콤보
       score: 0, startedAt: 0,
       submitted: false, submitState: { pending: false }, res: null,
       serverOff: false, playsToday: null, exhausted: false,
@@ -374,7 +379,7 @@
     if (sv) {
       /* 저장된 판 이어하기 — 판·점수·콤보·남은 발수 그대로 */
       S.grid = sv.grid; S.rows = sv.rows; S.par = sv.par || 0;
-      S.score = Math.max(0, sv.score || 0); S.chain = Math.max(0, sv.chain || 0);
+      S.score = Math.max(0, sv.score || 0); S.chain = Math.max(0, sv.chain || 0); S.maxChain = Math.max(0, sv.maxChain || 0);
       S.shots = Math.max(0, sv.shots || 0); S.cur = sv.cur; S.next = sv.next;
       hint('하던 판을 이어서 놀아요');
     } else {
@@ -449,6 +454,11 @@
     var popped = 0, dropped = 0;
     if (cluster.length >= 3) {
       S.chain += 1;
+      if (S.chain > (S.maxChain || 0)) {
+        S.maxChain = S.chain;
+        if (S.chain > localBestCombo()) { storeSet(BEST_COMBO_KEY, S.chain); }
+        paintCombo();
+      }
       popped = cluster.length;
       for (var i = 0; i < cluster.length; i++) {
         var pr = cluster[i][0], pc = cluster[i][1];
@@ -548,7 +558,9 @@
     if (!el.canvas || !el.stage || !S) { return; }
     var rect = el.stage.getBoundingClientRect();
     var w = Math.max(280, Math.floor(rect.width));
-    var h = Math.max(360, Math.floor(rect.height));
+    /* 판 높이는 CSS 비율에 맡기지 않고 가로에서 직접 정해 판과 캔버스에 똑같이 적용 — 12/7 폰에서 판은 길고 그림은 정사각으로 남아 아래에 띠가 생기던 문제 방지 */
+    var h = Math.max(360, Math.round(w * STAGE_RATIO));
+    el.stage.style.height = h + 'px';
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     el.canvas.width = Math.floor(w * dpr);
     el.canvas.height = Math.floor(h * dpr);
@@ -770,6 +782,11 @@
     if (el.score) { el.score.textContent = fmt(S ? S.score : 0); }
     if (el.best) { el.best.textContent = fmt(localBest()); }
     paintPlays();
+    paintCombo();
+  }
+  function paintCombo() {
+    if (!el.combo) { return; }
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo();
   }
   function paintPlays() {
     if (!el.plays) { return; }
