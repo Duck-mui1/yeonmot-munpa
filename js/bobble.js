@@ -29,8 +29,8 @@
   var SAVE_KEY = 'ym.bobble.save.v1';  /* 진행 중인 판 — 경단만들기처럼 기기에 저장해 닫아도 이어서 합니다 */
   var SCORE_CAP = 99999;
   /* 12/7 준형 님: 점수는 일단 1점으로만 — 터뜨림·낙하 모두 개당 1점, 배율 없음 */
-  var POP_SCORE = 1;
-  var DROP_SCORE = 1;
+  var POP_SCORE = 10;
+  var DROP_SCORE = 10;
   var COMBO_MAX = 3;            // 콤보 배수 상한: 연속 1번째 x1 · 2번째 x2 · 3번째 이후 x3
   var CLEAR_BONUS = 500;        // 전부 터뜨림
   var STAGE_RATIO = 625 / 540;   // 판 세로/가로 (두 줄 확장)
