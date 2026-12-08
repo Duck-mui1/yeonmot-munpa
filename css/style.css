@@ -3172,6 +3172,8 @@ body.is-locked { overflow: hidden; }
 .gd-rank__role { font-size: 9.5px; color: rgba(226, 205, 170, .62); }
 .gd-rank__score { flex: none; font-size: 13px; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
 .gd-rank__score { text-align: right; }
+.gd-rank__poop { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; color: #e3b27a; font-variant-numeric: tabular-nums; }
+.gd-rank__poop img { display: block; height: 16px; width: auto; }
 .gd-rank__sub { display: block; margin-top: 1px; font-size: 11px; font-weight: 600; opacity: .72; letter-spacing: 0; }
 .gd-rank__empty {
   margin-top: 16px;
