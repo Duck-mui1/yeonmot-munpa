@@ -590,7 +590,7 @@
       S.chain = 0;
     }
 
-    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(합계-3) · 누적 9 이상 시 일괄 투입 · 도전 판의 상대 투입.
+    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(터진-3 + 낙하1) · 누적 9 이상 시 공격 기록(내 판 투입 없음) · 도전 판의 상대 투입.
        순서: 터짐 처리 → 투입 → 천장 내리기 → 데드라인 */
     if (S.battle) {
       S.battle.log.push(popped);
@@ -601,11 +601,11 @@
       if (saveGain > 0) {
         S.battle.saved += saveGain;
         if (S.battle.saved >= BATTLE_INJECT_AT) {
+          /* 내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 (12/9 준형 님) */
           var ownCount = S.battle.saved;
           S.battle.saved = 0;
           S.battle.ownShots.push({ turn: S.shots, count: ownCount });
-          injectBeads(ownCount);
-          S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개 투입!' });
+          S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개, 공격으로 기록!' });
         }
         paintCombo();
       }
