@@ -739,14 +739,15 @@
         });
       });
     },
-    battleEnd: function (runId, turns, shotsLog, droppedTotal) {
+    battleEnd: function (runId, turns, shotsLog, droppedTotal, dropsLog) {
       return withToken(function (t) {
         return rpc('battle_end', {
           p_token: t,
           p_run_id: Math.floor(Number(runId) || 0),
           p_survive_turns: Math.max(1, Math.floor(Number(turns) || 1)),
           p_shots_log: Array.isArray(shotsLog) ? shotsLog : [],
-          p_dropped_total: droppedTotal == null ? null : Math.max(0, Math.floor(Number(droppedTotal) || 0))
+          p_dropped_total: droppedTotal == null ? null : Math.max(0, Math.floor(Number(droppedTotal) || 0)),
+          p_drops_log: Array.isArray(dropsLog) ? dropsLog : null
         });
       });
     },
