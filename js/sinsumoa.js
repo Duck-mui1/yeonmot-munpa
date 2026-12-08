@@ -1556,7 +1556,7 @@
     if (away.cd) { window.clearInterval(away.cd); away.cd = 0; }
     S.paused = true;
     away.mine = true;
-    awayShow('일시정지', '');
+    awayShow('시간은 계속 가요 · 돌아오면 3초 뒤에 이어져요', '');
   }
   function comeBack() {
     if (!away.at) { return; }
@@ -1568,6 +1568,7 @@
     if (S.timeLeft <= 0) {
       S.timeLeft = 0;
       awayHide(); away.mine = false;
+      S.paused = false;
       tickTimer();
       endGame();
       return;
