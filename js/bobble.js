@@ -1371,6 +1371,7 @@
     if (ranking.status === 'idle') { loadRanking(); }
     if (window.YM_TIERS) { window.YM_TIERS.update('bobble', 0); }   /* 구간 보상표(준형 님 12/7 15:18) */
     startRun(true);
+    if (opts.autoLobby && opts.battleApi) { loadBattle(true); }   /* 배틀 카드로 열면 로비 바로 (12/8 준형 님) */
   }
 
   function close() {
