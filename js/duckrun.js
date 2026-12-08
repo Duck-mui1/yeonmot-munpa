@@ -3,7 +3,7 @@
  *  · 남극대모험 방식의 전진 달리기 게임입니다. 오리가 화면 안으로 저절로 달려가고(뒤에서 보는 시점),
  *    좌우로 끌어서(또는 방향키로) 피하고, 톡 두드리면(또는 스페이스) 점프합니다.
  *  · 통나무·돌·허들·늑대를 피하고 별·연꽃을 먹으며 멀리 달리는 것이 목표입니다. 한 번 부딪히면 그 판은 끝.
- *  · 점수 — 720만큼 달릴 때마다 10점, 별·연꽃 하나에 30점. 상한은 99,999점입니다.
+ *  · 점수 — 720만큼 달릴 때마다 10점, 별·연꽃 하나에 30점(콤보 10개마다 배수 +1, 상한 없음). 상한은 99,999점입니다.
  *    (초당 평균 20~100점 정도라 서버의 초당 200점 상한 안에 듭니다.)
  *  · 장애물과 아이템 사이 간격은 넉넉하게 둡니다(혜민 님 12/7 요청): 어떤 스폰이든 다음 스폰까지
  *    최소 520만큼 떨어지고, 아이템 묶음 뒤에는 더 넓게(640~) 둬서 먹으려다 부딪히는 일이 없게 합니다.
@@ -35,8 +35,8 @@
   var GRAV = 2600;              // 중력 (세계 단위/s²)
   var JUMP_V = 1150;            // 점프 초속 — 약 0.88초 체공
   var SPEED0 = 340;             // 시작 속도 (세계 단위/s) — 처음엔 느리게
-  var SPEED_MAX = 860;          // 최고 속도
-  var SPEED_ACC = 8;            // 초당 가속 — 갈수록 빠르게 (최고 속도까지 약 65초)
+  var SPEED_MAX = 1200;         // 최고 속도 (12/8 준형 님: 860 → 1200)
+  var SPEED_ACC = 8;            // 초당 가속 — 갈수록 빠르게 (최고 속도까지 약 107초)
   var STEER_V = 2.6;            // 좌우 이동 속도 (세계 x/s, x는 -1~1)
   var DUCK_X_MAX = 0.80;        // 오리가 갈 수 있는 좌우 한계
   var RUN_FRAME_MS = 130;       // 달리기 그림 바뀜 간격
@@ -307,6 +307,9 @@
     planNextSpawn();
   }
 
+  /* 콤보 배수 — 10개마다 +1, 상한 없음 (12/8 준형 님). 11개째 ×2, 21개째 ×3, 31개째 ×4 ... */
+  function comboMultOf(c) { return c > 0 ? 1 + Math.floor((c - 1) / 10) : 1; }
+
   function trip() {
     S.over = true;
     S.running = false;
@@ -371,7 +374,7 @@
         e.got = true;
         S.itemCount++;
         S.combo++;
-        S.itemScore += ITEM_SCORE * (S.combo > 20 ? 3 : (S.combo > 10 ? 2 : 1));
+        S.itemScore += ITEM_SCORE * comboMultOf(S.combo);
         S.items.splice(i, 1);
       }
     }
@@ -526,7 +529,7 @@
 
     /* 콤보 배지 */
     if (S.running && S.combo >= 2) {
-      var comboMult = S.combo > 20 ? 3 : (S.combo > 10 ? 2 : 1);
+      var comboMult = comboMultOf(S.combo);
       ctx.save();
       ctx.font = '700 15px sans-serif';
       ctx.textAlign = 'right';
