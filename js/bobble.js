@@ -56,7 +56,7 @@
   }
   var DAY_PLAYS = Infinity;     // 하루 판수 제한 없음 (12/7 준형 님 — 처음 설계의 하루 세 판을 풀었습니다)
 
-  /* 연못배틀보글(12/8 준형 님 확정) — 한 발에 4개 이상 터지면 (터진+떨어진-3)개 저장, 저장 누적이 9개 이상이 되는 발에 전부 한 번에 투입.
+  /* 연못배틀보글(12/8 준형 님 확정) — 한 발에 4개 이상 터지면 (터진-3)개 저장하고 떨어진 구슬은 1개당 1개씩 더 저장, 저장 누적이 9개 이상이 되는 발에 전부 한 번에 투입.
      혼자 등록 판은 일반 연못보글 규칙 그대로(7·8종 확장·가속), 도전 판은 6종 고정·가속 없음 */
   var BATTLE_SAVE_MIN = 4;
   var BATTLE_INJECT_AT = 9;
@@ -590,14 +590,16 @@
       S.chain = 0;
     }
 
-    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(터진+떨어진-3) · 누적 9 이상 시 일괄 투입 · 도전 판의 상대 투입.
+    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(합계-3) · 누적 9 이상 시 일괄 투입 · 도전 판의 상대 투입.
        순서: 터짐 처리 → 투입 → 천장 내리기 → 데드라인 */
     if (S.battle) {
       S.battle.log.push(popped);
       S.battle.dropLog.push(dropped);
       S.battle.dropped = (S.battle.dropped || 0) + dropped;
-      if (popped >= BATTLE_SAVE_MIN) {
-        S.battle.saved += popped + dropped - (BATTLE_SAVE_MIN - 1);   /* 터진+떨어진 합산 (12/8 준형 님: 떨어지는 구슬도 저장으로) */
+      /* 저장 규칙 (12/9 준형 님 최종): 터진 4개 이상이면 (터진-3) 저장 + 떨어진 구슬은 조건 없이 1개당 1 저장 */
+      var saveGain = (popped >= BATTLE_SAVE_MIN ? popped - (BATTLE_SAVE_MIN - 1) : 0) + dropped;
+      if (saveGain > 0) {
+        S.battle.saved += saveGain;
         if (S.battle.saved >= BATTLE_INJECT_AT) {
           var ownCount = S.battle.saved;
           S.battle.saved = 0;
