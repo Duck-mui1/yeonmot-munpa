@@ -24,6 +24,8 @@
   var BEST_KEY = 'ym.duckrun.best';
   var PERSEC_KEY = 'ym.duckrun.bestPerSec';
   var SCORE_CAP = 99999;
+  var POOP_RATE = 0.2;          // 아이템 스폰 중 똥이 나오는 비율 (스폰 때마다 똥은 1개만)
+  var POOP_PER_SEC = 10;        // 똥 1개당 초당점수 감점
   var ITEM_SCORE = 30;          // 별·연꽃 하나
   var SCREEN_SCORE = 10;        // 한 폭(720) 달리기
   var DIST_PER_SCREEN = 720;    // 한 폭에 해당하는 세계 거리
@@ -72,7 +74,8 @@
     jump: 'duck_jump.png', trip: 'duck_trip.png',
     log: 'obs_log.png', stone: 'obs_stone.png',
     wolf: 'obs_wolf.png', hurdle: 'obs_hurdle.png',
-    star: 'item_star.png', lotus: 'item_lotus.png'
+    star: 'item_star.png', lotus: 'item_lotus.png',
+    poop: 'item_poop.png'     /* 감점 아이템 (12/8): 먹으면 초당점수 -10 · 콤보 초기화 */
   };
 
   /* ===================================================================
@@ -148,7 +151,7 @@
       running: false, over: false,
       raf: 0, lastTs: 0,
       w: 0, h: 0, scale: 1,                    // 캔버스 css 크기와 디자인 배율
-      dist: 0, score: 0, itemCount: 0, itemScore: 0, combo: 0,
+      dist: 0, score: 0, itemCount: 0, itemScore: 0, combo: 0, poopCount: 0,
       speed: SPEED0, elapsed: 0,
       duckX: 0, duckY: 0, vy: 0, air: false,
       steerDir: 0,                             // 키보드 -1/0/1
@@ -267,8 +270,9 @@
     var isItem = Math.random() < 0.45;
     if (isItem) {
       var ix = rand(-0.55, 0.55);
-      var kind = pick(['star', 'lotus']);
-      var n = Math.round(rand(ITEM_CLUSTER[0], ITEM_CLUSTER[1]));
+      var isPoop = Math.random() < POOP_RATE;
+      var kind = isPoop ? 'poop' : pick(['star', 'lotus']);
+      var n = isPoop ? 1 : Math.round(rand(ITEM_CLUSTER[0], ITEM_CLUSTER[1]));
       for (var i = 0; i < n; i++) {
         S.items.push({ kind: kind, x: ix, z: Z_FAR + i * ITEM_STEP_Z, got: false, seed: Math.random() * 6.28 });
       }
@@ -369,12 +373,17 @@
     for (i = S.items.length - 1; i >= 0; i--) {
       e = S.items[i];
       e.z -= move;
-      if (e.z < -140) { if (!e.got) { S.combo = 0; } S.items.splice(i, 1); continue; }
+      if (e.z < -140) { if (!e.got && e.kind !== 'poop') { S.combo = 0; } S.items.splice(i, 1); continue; }
       if (!e.got && Math.abs(e.z) < HIT_Z && Math.abs(e.x - S.duckX) < 0.30 + DUCK_HALF_W) {
         e.got = true;
-        S.itemCount++;
-        S.combo++;
-        S.itemScore += ITEM_SCORE * comboMultOf(S.combo);
+        if (e.kind === 'poop') {
+          S.poopCount++;      /* 똥: 점수는 그대로, 초당점수 -10 · 콤보 초기화 */
+          S.combo = 0;
+        } else {
+          S.itemCount++;
+          S.combo++;
+          S.itemScore += ITEM_SCORE * comboMultOf(S.combo);
+        }
         S.items.splice(i, 1);
       }
     }
@@ -427,9 +436,10 @@
       y -= liftPx(ITEM_H + bob, s);
       var iw = S.h * 0.12 * s;
       if (spriteReady(key)) {
-        ctx.drawImage(sprites[key], x - iw / 2, y - iw / 2, iw, iw);
+        var iwx = key === 'poop' ? iw * sprites[key].naturalWidth / sprites[key].naturalHeight : iw;   /* 똥은 444×512 비율대로 */
+        ctx.drawImage(sprites[key], x - iwx / 2, y - iw / 2, iwx, iw);
       } else {
-        ctx.fillStyle = key === 'star' ? '#ffd95e' : '#f6a8d8';
+        ctx.fillStyle = key === 'star' ? '#ffd95e' : (key === 'poop' ? '#8b5a2b' : '#f6a8d8');
         ctx.beginPath();
         ctx.arc(x, y, iw / 2, 0, Math.PI * 2);
         ctx.fill();
@@ -538,12 +548,22 @@
       ctx.restore();
     }
 
+    /* 똥 감점 표시 */
+    if (S.running && S.poopCount > 0) {
+      ctx.save();
+      ctx.font = '700 13px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#b45309';
+      ctx.fillText('똥 ' + S.poopCount + '개 · 초당 -' + (S.poopCount * POOP_PER_SEC), S.w - 8, S.combo >= 2 ? 44 : 26);
+      ctx.restore();
+    }
+
     /* 점수 HUD */
     if (el.score) { el.score.textContent = fmt(S.score); }
     if (el.best) { el.best.textContent = fmt(Math.max(localBest(), S.score)); }
     if (el.persec) {
       if (S.running && S.startedAt) {
-        el.persec.textContent = fmtPerSec(S.score * 1000 / Math.max(1, Date.now() - S.startedAt));
+        el.persec.textContent = fmtPerSec(adjPerSec(S.score * 1000 / Math.max(1, Date.now() - S.startedAt)));
       } else {
         var bps = (S.bestPerSec != null && S.bestPerSec > 0) ? S.bestPerSec : localPerSec();
         el.persec.textContent = bps > 0 ? fmtPerSec(bps) : '-';
@@ -557,6 +577,9 @@
     if (S.playsToday === null || S.playsToday === undefined) { el.plays.textContent = '-'; return; }
     el.plays.textContent = String(S.playsToday);
   }
+
+  /* 똥 감점이 반영된 초당점수 (서버와 같은 식: 초당 - 10 × 똥 개수, 0 미만 없음) */
+  function adjPerSec(v) { return Math.max(0, v - POOP_PER_SEC * (S.poopCount || 0)); }
 
   function fmt(n) { return String(Math.floor(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
@@ -600,7 +623,8 @@
         '<p class="gd-over__kicker">오리가 넘어졌어요</p>' +
         '<h3 class="gd-over__title">오리 대모험 끝!</h3>' +
         '<p class="gd-over__score"><strong>' + fmt(S.score) + '</strong><span>점</span></p>' +
-        '<p class="gd-over__meta">이 기기 최고 <b>' + fmt(localBest()) + '</b>점</p>' +
+        '<p class="gd-over__meta">이 기기 최고 <b>' + fmt(localBest()) + '</b>점' +
+          (S.poopCount > 0 ? ' · 똥 ' + S.poopCount + '개 (초당점수 -' + (S.poopCount * POOP_PER_SEC) + ')' : '') + '</p>' +
         '<p class="gd-over__result" id="dk-over-result">' + currentResultHtml() + '</p>' +
         '<div class="gd-over__row">' +
           '<button type="button" class="btn btn--ghost btn--small" id="dk-over-rank">🏆 문파 랭킹</button>' +
@@ -622,8 +646,8 @@
     S.submitted = true;
     S.submitState.pending = true;
     var duration = Math.max(1, Date.now() - S.startedAt);
-    if (duration >= 10000) { setLocalPerSec(S.score * 1000 / duration); }
-    opts.submitScore(S.score, duration).then(function (res) {
+    if (duration >= 10000) { setLocalPerSec(adjPerSec(S.score * 1000 / duration)); }
+    opts.submitScore(S.score, duration, S.poopCount).then(function (res) {
       S.submitState.pending = false;
       S.res = res || null;
       if (res && typeof res.plays_today === 'number') { S.playsToday = res.plays_today; }
@@ -858,20 +882,21 @@
   window.YM_DUCKRUN._debug = {
     state: function () {
       return S ? {
-        running: S.running, over: S.over, dist: Math.round(S.dist), score: S.score,
+        running: S.running, over: S.over, dist: Math.round(S.dist), score: S.score, poop: S.poopCount, combo: S.combo, itemCount: S.itemCount,
         speed: Math.round(S.speed), duckX: S.duckX, duckY: Math.round(S.duckY), air: S.air,
         obstacles: S.obstacles.map(function (o) { return { kind: o.kind, x: o.x, z: Math.round(o.z) }; }),
         items: S.items.map(function (t) { return { kind: t.kind, x: t.x, z: Math.round(t.z) }; }),
         spawnLog: S.spawnLog.slice()
       } : null;
     },
+    tick: function (n, dt) { for (var i = 0; i < n && S && S.running; i++) { step(dt || 0.016); } },   /* 검사용: 시간을 앞으로 감기 */
     jump: jump,
     setNoSpawn: function (v) { if (S) { S.noSpawn = !!v; } },
     steer: function (dir) { if (S) { S.steerDir = dir; } },
     setDuckX: function (x) { if (S) { S.duckX = x; } },
     spawnNow: function (kind) {
       if (!S) { return; }
-      if (kind === 'star' || kind === 'lotus') {
+      if (kind === 'star' || kind === 'lotus' || kind === 'poop') {
         S.items.push({ kind: kind, x: 0, z: Z_FAR, got: false, seed: 0 });
       } else {
         S.obstacles.push({ kind: kind || 'log', x: 0, z: Z_FAR });

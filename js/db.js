@@ -697,12 +697,13 @@
      *  서버가 초당 점수 상한(초당 200)을 검사합니다. 판수 제한은 없습니다(12/7 준형 님).
      *  마이그레이션 전(PGRST202)에는 게임은 이 기기 최고 점수로 그대로 돌고, 랭킹 칸에만 안내가 나옵니다.
      */
-    submitDuckScore: function (score, durationMs) {
+    submitDuckScore: function (score, durationMs, poop) {
       return withToken(function (t) {
         return rpc('submit_duck_score', {
           p_token: t,
           p_score: Math.max(0, Math.floor(Number(score) || 0)),
-          p_duration_ms: Math.max(1, Math.floor(Number(durationMs) || 1))
+          p_duration_ms: Math.max(1, Math.floor(Number(durationMs) || 1)),
+          p_poop: Math.max(0, Math.min(1000, Math.floor(Number(poop) || 0)))   /* 똥 개수: 서버가 초당점수 -10 × 개수를 반영 (12/8) */
         });
       });
     },
