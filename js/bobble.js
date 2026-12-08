@@ -38,6 +38,7 @@
   /* 12/7 준형 님 결정 — 줄이 많이 내려올수록 더 자주 내려옵니다: 60줄부터 5발마다 · 80줄부터 4발마다 · 100줄부터 3발마다 (줄 = 천장이 내려온 횟수) */
   var ROW_SPEED_STEPS = [{ rows: 60, every: 5 }, { rows: 80, every: 4 }, { rows: 100, every: 3 }];
   function rowEvery(rowsDown) {
+    if (S && S.battle && S.battle.mode === 'challenge') { return SHOTS_PER_ROW; }   // 도전 판은 천장 가속 없음 (12/8 준형 님)
     var iv = SHOTS_PER_ROW;
     for (var i = 0; i < ROW_SPEED_STEPS.length; i++) {
       if (rowsDown >= ROW_SPEED_STEPS[i].rows) { iv = ROW_SPEED_STEPS[i].every; }
@@ -54,6 +55,11 @@
     }
   }
   var DAY_PLAYS = Infinity;     // 하루 판수 제한 없음 (12/7 준형 님 — 처음 설계의 하루 세 판을 풀었습니다)
+
+  /* 연못배틀보글(12/8 준형 님 확정) — 한 발에 4개 이상 터지면 (개수-3)개 저장, 저장 누적이 10개 이상이 되는 발에 전부 한 번에 투입.
+     혼자 등록 판은 일반 연못보글 규칙 그대로(7·8종 확장·가속), 도전 판은 6종 고정·가속 없음 */
+  var BATTLE_SAVE_MIN = 4;
+  var BATTLE_INJECT_AT = 10;
 
   var DESIGN_H = 540;           // 디자인 기준 높이
   var R = 24.5;                 // 구슬 반지름 (design px) — 12/7 준형: 한 줄 10개로 최대한 크게 (판 폭 514.5/540)
@@ -127,10 +133,15 @@
   /* 진행 중인 판 저장·복원 — 경단만들기와 같은 기기 저장 방식. 오늘 날짜의 저장만 복원합니다 */
   function saveGame() {
     if (!S || !S.running || S.over || !S.rows || S.hold) { return; }
-    storeSet(SAVE_KEY, {
+    var payload = {
       d: todayKey(), grid: S.grid, rows: S.rows, par: S.par,
       playMs: Math.round(S.playMs || 0), score: S.score, chain: S.chain, maxChain: S.maxChain || 0, pendingRow: !!S.pendingRow, shots: S.shots, cur: S.cur, next: S.next
-    });
+    };
+    if (S.battle) {   // 배틀 판은 저장 누적·발별 로그·투입 목록·대상 정보도 함께 저장 (12/8 준형 님 — 이어하기 유지)
+      payload.battle = { mode: S.battle.mode, runId: S.battle.runId, targetTurns: S.battle.targetTurns,
+                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, ownShots: S.battle.ownShots };
+    }
+    storeSet(SAVE_KEY, payload);
   }
   function clearSave() { try { window.localStorage.removeItem((window.YM_GAME_KEY_PREFIX || '') + SAVE_KEY); } catch (e) { /* 무시 */ } }
   function readSave() {
@@ -140,6 +151,9 @@
     if (!Array.isArray(sv.grid) || !sv.grid.length) { return null; }
     if (typeof sv.rows !== 'number' || sv.rows < 1 || sv.rows > 60) { return null; }
     if (typeof sv.cur !== 'number' || typeof sv.next !== 'number') { return null; }
+    if (sv.battle !== undefined && sv.battle !== null) {
+      if (typeof sv.battle !== 'object' || (sv.battle.mode !== 'solo' && sv.battle.mode !== 'challenge')) { sv.battle = null; }
+    }
     return sv;
   }
 
@@ -190,6 +204,7 @@
     return st.every - st.into === 1;
   }
   function colorCount() {
+    if (S && S.battle && S.battle.mode === 'challenge') { return COLORS; }   // 도전 판은 6종 고정 (12/8 준형 님)
     var rowsDown = S ? rowStats(S.shots).rows : 0;
     var n = COLORS;
     for (var i = 0; i < COLOR_STEPS.length; i++) {
@@ -217,6 +232,7 @@
       submitted: false, submitState: { pending: false }, res: null,
       serverOff: false, playsToday: null, exhausted: false,
       over: false, overWhy: '',
+      battle: null,                        // 배틀 모드 정보(연못배틀보글). null이면 일반 연못보글
       pose: 0,                           // 발사 자세 남은 시간(초)
       flash: [],                         // 터짐·낙하 표시 { x, y, t, kind }
       falls: [],                         // 떨어지는 구슬 { x, y, vy, color, t }
@@ -276,6 +292,49 @@
     S.rows = S.grid.length;
     hintOnce('구슬 무리가 한 줄 내려왔어요!');
     return deadlineHit();
+  }
+
+  /* 배틀 투입(12/8 준형 님) — 천장 쪽에 개수만큼 채움. 가득 찬 줄은 그 줄 구슬 수(짝수 줄 10 · 홀수 줄 9)만큼,
+     남은 개수는 그다음 줄의 무작위 칸에 붙입니다. 새 줄이 위로 쌓이며 판 전체가 아래로 밀립니다 */
+  function injectBeads(count) {
+    /* 새 줄을 위에 얹으며 판 전체가 아래로 밀림. 맨 위(천장) 줄부터 가득 채우고, 남은 개수는 마지막 줄의
+       무작위 칸에 둡니다. 새 줄의 짝홀은 얹는 줄 수로 정해지므로 들어갈 수 있는 가장 적은 줄 수를 고릅니다.
+       (드물게 개수가 꼭 맞아떨어져 빈 줄이 생기면 한 개를 아래 줄로 옮겨 빈 줄은 넣지 않습니다 — 설계에 없는 모서리 경우, 비서실 선택) */
+    var n = 0, newPar = 0, widths = [], cap = 0;
+    for (;;) {
+      n++;
+      newPar = (S.par + n) % 2;
+      widths = [];
+      cap = 0;
+      for (var i = 0; i < n; i++) {
+        var w = ((i + newPar) % 2 === 0) ? COLS : COLS - 1;
+        widths.push(w);
+        cap += w;
+      }
+      if (cap >= count) { break; }
+    }
+    var fills = [], left = count;
+    for (var j = 0; j < n; j++) { var k = Math.min(widths[j], left); fills.push(k); left -= k; }
+    if (n >= 2 && fills[n - 1] === 0) { fills[n - 1] = 1; fills[n - 2] -= 1; }
+    var newRows = [];
+    for (var r = 0; r < n; r++) {
+      var line = [];
+      for (var c = 0; c < widths[r]; c++) { line.push(null); }
+      if (fills[r] >= widths[r]) {
+        for (var c2 = 0; c2 < widths[r]; c2++) { line[c2] = randColor(); }
+      } else {
+        var picks = [];
+        for (var c3 = 0; c3 < widths[r]; c3++) { picks.push(c3); }
+        for (var m = 0; m < fills[r]; m++) {
+          var idx = Math.floor(Math.random() * picks.length);
+          line[picks.splice(idx, 1)[0]] = randColor();
+        }
+      }
+      newRows.push(line);
+    }
+    S.grid = newRows.concat(S.grid);
+    S.par = (S.par + n) % 2;
+    S.rows = S.grid.length;
   }
 
   function deadlineHit() {
@@ -379,8 +438,18 @@
     S = freshState();
     S.playsToday = keepPlays; S.serverOff = keepOff;
     S.w = w; S.h = h; S.k = k; S.ox = ox; S.dw = dw; S.dh = dh;   /* 다시하기 때 디자인 세로(dh)가 540으로 되돌아가 그림이 판 아래 85%에서 끊기던 문제(12/7 폰) */
+    /* 연못배틀보글 — opts.battle = { mode:'solo'|'challenge', runId, targetTurns, targetInjections:[{turn,count}] } */
+    if (opts.battle && (opts.battle.mode === 'solo' || opts.battle.mode === 'challenge')) {
+      S.battle = {
+        mode: opts.battle.mode,
+        runId: opts.battle.runId || null,
+        targetTurns: (typeof opts.battle.targetTurns === 'number') ? opts.battle.targetTurns : null,
+        targetShots: Array.isArray(opts.battle.targetInjections) ? opts.battle.targetInjections.slice() : [],
+        saved: 0, log: [], ownShots: []
+      };
+    }
     hide(el.over); hide(el.sheet);
-    if (el.restartBtn) { el.restartBtn.disabled = false; }
+    if (el.restartBtn) { el.restartBtn.disabled = false; el.restartBtn.style.display = (S.battle ? 'none' : ''); }   // 배틀은 다시하기 없음 (12/8 준형 님)
     var sv = resume ? readSave() : null;
     if (sv) {
       /* 저장된 판 이어하기 — 판·점수·콤보·남은 발수 그대로 */
@@ -388,6 +457,13 @@
       S.score = Math.max(0, sv.score || 0); S.chain = Math.max(0, sv.chain || 0); S.maxChain = Math.max(0, sv.maxChain || 0); S.pendingRow = !!sv.pendingRow;
       S.playMs = Math.max(0, Number(sv.playMs) || 0);
       S.shots = Math.max(0, sv.shots || 0); S.cur = sv.cur; S.next = sv.next;
+      if (sv.battle && (sv.battle.mode === 'solo' || sv.battle.mode === 'challenge')) {
+        S.battle = sv.battle;
+        if (!Array.isArray(S.battle.log)) { S.battle.log = []; }
+        if (!Array.isArray(S.battle.ownShots)) { S.battle.ownShots = []; }
+        if (!Array.isArray(S.battle.targetShots)) { S.battle.targetShots = []; }
+        S.battle.saved = Math.max(0, Number(S.battle.saved) || 0);
+      }
       hint('하던 판을 이어서 놀아요');
     } else {
       seedBoard();
@@ -453,7 +529,8 @@
     var f = S.flying;
     S.flying = null;
     var cell = nearestEmptyCell(x, y);
-    if (!cell) { gameOver('가득 참'); return; }
+    if (!cell) { if (S.battle) { S.battle.log.push(0); }   // 마지막 발도 로그에 남김
+      gameOver('가득 참'); return; }
     var r = cell[0], c = cell[1];
     S.grid[r][c] = f.color;
 
@@ -506,6 +583,34 @@
       }
     } else {
       S.chain = 0;
+    }
+
+    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(N-3) · 누적 10 이상 시 일괄 투입 · 도전 판의 상대 투입.
+       순서: 터짐 처리 → 투입 → 천장 내리기 → 데드라인 */
+    if (S.battle) {
+      S.battle.log.push(popped);
+      if (popped >= BATTLE_SAVE_MIN) {
+        S.battle.saved += popped - (BATTLE_SAVE_MIN - 1);
+        if (S.battle.saved >= BATTLE_INJECT_AT) {
+          var ownCount = S.battle.saved;
+          S.battle.saved = 0;
+          S.battle.ownShots.push({ turn: S.shots, count: ownCount });
+          injectBeads(ownCount);
+          S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개 투입!' });
+        }
+        paintCombo();
+      }
+      if (S.battle.mode === 'challenge') {
+        for (var ti = 0; ti < S.battle.targetShots.length; ti++) {
+          var tg = S.battle.targetShots[ti];
+          if (tg && tg.turn === S.shots) {
+            injectBeads(tg.count);
+            S.battle.targetShots[ti] = null;   // 한 번만
+            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 44, t: 1.4, text: '챔피언의 공격! ' + tg.count + '개' });
+            hintOnce('챔피언의 공격! 구슬이 쏟아져요!');
+          }
+        }
+      }
     }
 
     /* 이번 발이 천장 내리는 차례였다면 지금(도착·터짐 처리 뒤) 내립니다 */
@@ -845,7 +950,7 @@
   }
   function paintCombo() {
     if (!el.combo) { return; }
-    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo();
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
   }
   function paintPlays() {
     if (!el.plays) { return; }
@@ -878,7 +983,7 @@
   }
 
   function showOver() {
-    setLocalBest(S.score);
+    if (!S.battle) { setLocalBest(S.score); }   // 배틀 기록은 일반 최고 점수와 따로 (12/8 준형 님)
     draw();
     el.over.innerHTML =
       '<div class="gd-over__card">' +
@@ -895,12 +1000,13 @@
     show(el.over);
     var retry = $('#bb-over-retry', el.over);
     if (retry) { retry.addEventListener('click', startRun); }
+    if (retry && S.battle) { retry.style.display = 'none'; }   // 배틀은 끝나면 결과만 보고 나감
     var rk = $('#bb-over-rank', el.over);
     if (rk) { rk.addEventListener('click', function () { openSheet('rank'); }); }
 
     /* 문파 랭킹(12/7 준형 님) — 점수가 있으면 서버에 올립니다 */
-    if (opts.live && typeof opts.submitScore === 'function' && S.score > 0) { submitScore(); }
-    if (window.YM_TIERS) { window.YM_TIERS.update('bobble', S.score); }
+    if (opts.live && typeof opts.submitScore === 'function' && S.score > 0 && !S.battle) { submitScore(); }   // 배틀 점수는 일반 기록에 올리지 않음
+    if (window.YM_TIERS && !S.battle) { window.YM_TIERS.update('bobble', S.score); }
     S.submitted = true;
     S.playsToday = bumpLocalPlays();
     if (S.playsToday >= DAY_PLAYS) {
