@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v312';
+      var APP_BUILD_VER = 'v313';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5397,7 +5397,12 @@
     bindGameMenu();
     document.addEventListener('click', function (e) {
       var hb = e.target && e.target.closest ? e.target.closest('[data-hof-game]') : null;
-      if (hb) { e.stopPropagation(); openHallOfFame(hb.getAttribute('data-hof-game')); }
+      if (hb) {
+        e.stopPropagation();
+        /* 연못배틀보글 판에선 명예의 전당이 배틀 순위로 (12/8 준형 님) */
+        if (hb.getAttribute('data-hof-game') === 'bobble' && window.YM_BOBBLE && window.YM_BOBBLE.isBattle && window.YM_BOBBLE.isBattle()) { window.YM_BOBBLE.openBattle(); return; }
+        openHallOfFame(hb.getAttribute('data-hof-game'));
+      }
       /* ⚔️ 연못배틀보글 카드 칩 (12/8 준형 님) — 주간 랭킹은 배틀 로비(순위표)로, 설명서는 오즈 링크가 오면 연결 */
       var brk = e.target && e.target.closest ? e.target.closest('[data-hof-battle]') : null;
       if (brk) { e.stopPropagation(); openBobble(true); }
