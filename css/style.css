@@ -537,6 +537,7 @@ button.gm-card__main:active { transform: scale(.985); }
 }
 button.gm-card__chip:hover, button.gm-card__chip:focus-visible { background: rgba(240, 217, 165, .16); }
 button.gm-card__chip:active { transform: scale(.95); }
+.gm-card__chips { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .gm-card--soon { opacity: .55; }
 .gm-card__chip--soon { border-style: dashed; color: rgba(240, 217, 165, .7); }
 
