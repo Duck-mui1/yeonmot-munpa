@@ -757,6 +757,7 @@
         '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
         rankAvatarMarkup(row.nickname, row.avatar) +
         '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
+        rankPoopMarkup(row) +
         '<span class="gd-rank__score">초당점수 ' + (row.per_sec != null ? escapeHtml(String(row.per_sec)) : fmt(row.best_score)) +
           rankSubMarkup(row) + '</span>' +
         '</li>';
@@ -768,10 +769,14 @@
   /* 보조 숫자 (표시 전용, 12/8): 그 판의 총점(원점수) · 똥 개수. 순위·보상 계산에는 쓰지 않음 */
   function rankSubMarkup(row) {
     var raw = (row.raw_score != null) ? row.raw_score : row.best_score;
-    var parts = [];
-    if (raw != null) { parts.push('총점 ' + fmt(raw)); }
-    if (Number(row.poop) > 0) { parts.push('똥 ' + Number(row.poop) + '개'); }
-    return parts.length ? '<small class="gd-rank__sub">' + escapeHtml(parts.join(' · ')) + '</small>' : '';
+    return raw != null ? '<small class="gd-rank__sub">총점 ' + escapeHtml(fmt(raw)) + '</small>' : '';
+  }
+
+  /* 똥 개수: 초당점수 왼쪽에 똥 아이콘 + 숫자 (12/8 준형 님). 0개면 숨김 */
+  function rankPoopMarkup(row) {
+    var n = Math.floor(Number(row.poop) || 0);
+    if (n <= 0) { return ''; }
+    return '<span class="gd-rank__poop" title="똥 ' + n + '개"><img src="' + ASSET_DIR + SPRITE_FILES.poop + '" alt="똥" width="14" height="16">' + n + '</span>';
   }
 
   function openSheet(kind) {
