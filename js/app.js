@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v308';
+      var APP_BUILD_VER = 'v309';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5291,6 +5291,13 @@
     if (isLive()) {
       options.submitScore = function (score, durationMs) { return DB.submitBobbleScore(score, durationMs); };
       options.listRanking = function () { return DB.listBobbleRanking(20); };
+      /* ⚔️ 연못배틀보글 (12/8 준형 님) — 배틀 로비·시작·종료·포기 */
+      options.battleApi = {
+        status: function () { return DB.battleStatus(); },
+        start: function (mode, targetRunId) { return DB.battleStart(mode, targetRunId); },
+        end: function (runId, turns, log, dropped) { return DB.battleEnd(runId, turns, log, dropped); },
+        abandon: function () { return DB.battleAbandon(); }
+      };
     }
     openGameAfterEpoch(G, options);
   }

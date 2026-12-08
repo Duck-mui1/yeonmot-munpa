@@ -723,6 +723,38 @@
         return rpc('list_bobble_ranking', { p_token: t, p_limit: limit || 20 });
       });
     },
+    /* --- ⚔️ 연못배틀보글 (12/8 준형 님: 비동기 로그 대결, 상위 5명) ---
+     *  서버 함수는 migration-battle-01·02. 점수는 일반 연못보글 기록과 따로 갑니다. */
+    battleStatus: function () {
+      return withToken(function (t) {
+        return rpc('battle_status', { p_token: t });
+      });
+    },
+    battleStart: function (mode, targetRunId) {
+      return withToken(function (t) {
+        return rpc('battle_start', {
+          p_token: t,
+          p_mode: mode,
+          p_target_run_id: targetRunId ? Math.floor(Number(targetRunId)) : null
+        });
+      });
+    },
+    battleEnd: function (runId, turns, shotsLog, droppedTotal) {
+      return withToken(function (t) {
+        return rpc('battle_end', {
+          p_token: t,
+          p_run_id: Math.floor(Number(runId) || 0),
+          p_survive_turns: Math.max(1, Math.floor(Number(turns) || 1)),
+          p_shots_log: Array.isArray(shotsLog) ? shotsLog : [],
+          p_dropped_total: droppedTotal == null ? null : Math.max(0, Math.floor(Number(droppedTotal) || 0))
+        });
+      });
+    },
+    battleAbandon: function () {
+      return withToken(function (t) {
+        return rpc('battle_abandon', { p_token: t });
+      });
+    },
     listDuckRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_duck_ranking', { p_token: t, p_limit: limit || 20 });
