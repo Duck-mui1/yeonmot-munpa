@@ -757,11 +757,21 @@
         '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
         rankAvatarMarkup(row.nickname, row.avatar) +
         '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
-        '<span class="gd-rank__score">초당점수 ' + (row.per_sec != null ? escapeHtml(String(row.per_sec)) : fmt(row.best_score)) + '</span>' +
+        '<span class="gd-rank__score">초당점수 ' + (row.per_sec != null ? escapeHtml(String(row.per_sec)) : fmt(row.best_score)) +
+          rankSubMarkup(row) + '</span>' +
         '</li>';
     });
     html += '</ol>';
     return html;
+  }
+
+  /* 보조 숫자 (표시 전용, 12/8): 그 판의 총점(원점수) · 똥 개수. 순위·보상 계산에는 쓰지 않음 */
+  function rankSubMarkup(row) {
+    var raw = (row.raw_score != null) ? row.raw_score : row.best_score;
+    var parts = [];
+    if (raw != null) { parts.push('총점 ' + fmt(raw)); }
+    if (Number(row.poop) > 0) { parts.push('똥 ' + Number(row.poop) + '개'); }
+    return parts.length ? '<small class="gd-rank__sub">' + escapeHtml(parts.join(' · ')) + '</small>' : '';
   }
 
   function openSheet(kind) {
