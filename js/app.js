@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v301';
+      var APP_BUILD_VER = 'v302';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1408,6 +1408,7 @@
   function switchTab(tab, silent) {
     if (tab === 'chat') { tab = 'contents'; } /* v81: 문파채팅 탭은 컨텐츠 탭으로 대체 (채팅 기록은 그대로 보존) */
     S.tab = tab;
+    document.body.setAttribute('data-tab-now', tab); /* v302: 반딧불은 홈에서만 (발열 — 준형 님 12/8) */
     $$('.tab').forEach(function (btn) {
       var on = btn.getAttribute('data-tab') === tab;
       btn.classList.toggle('is-active', on);
