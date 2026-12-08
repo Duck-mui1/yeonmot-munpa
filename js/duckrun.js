@@ -629,6 +629,7 @@
       if (res && typeof res.plays_today === 'number') { S.playsToday = res.plays_today; }
       if (res && typeof res.best_score === 'number') { setLocalBest(res.best_score); }
       if (res && typeof res.best_per_sec === 'number') { S.bestPerSec = res.best_per_sec; }
+      if (window.YM_TIERS && window.YM_TIERS.refresh) { window.YM_TIERS.refresh(true); }   /* 지급 대기 구간 표시 갱신 */
       if (ranking.status === 'ready') { loadRanking(); }
       if (!el.over.hidden) {
         var box = $('#dk-over-result', el.over);
@@ -840,6 +841,7 @@
     if (!S) { S = freshState(); }
     resize();
     if (ranking.status === 'idle') { loadRanking(); }
+    if (window.YM_TIERS) { window.YM_TIERS.update('duckrun', 0); }   /* 구간 보상표(준형 님 12/8: 초당점수 30·40·50·60·100) */
     startRun();
   }
 

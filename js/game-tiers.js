@@ -11,14 +11,14 @@
     sinsupang: { id: 'sp-tiers', at: [5000, 7000, 8000, 10000, 15000], fmt: comma },
     sinsumoa: { id: 'sm-tiers', at: [20000, 40000, 70000, 100000, 150000], fmt: manwon },
     survival: { id: 'sv-tiers', at: [1000, 2000, 3000, 4000, 5000], fmt: seconds },
-    /* 오리 대모험 — 구간 점수·보상은 자리표시자(게임 완성 뒤 준형 님·혜민 님 확정). pts 는 칸마다 받는 보상.
-       tbd: 금액 확정 전이라 칸에는 '준비 중' 만 보여 줍니다(12/6 혜민 님 결정, 뮤즈 전달). */
     /* 연못보글 — 12/7 15:18 준형 님 확정: 구간 2,000·3,000·4,000·6,000·8,000점, 구간마다 500P(다른 미니게임과 같은 방식·주 1회·누계 최대 2,500P) */
     bobble: { id: 'bb-tiers', at: [2000, 3000, 4000, 6000, 8000], fmt: comma },
-    duckrun: { id: 'dk-tiers', at: [1000, 3000, 6000], pts: [100, 300, 500], tbd: true, fmt: comma }
+    /* 오리 대모험 — 12/8 준형 님 확정: 초당점수(점수÷플레이 초) 30·40·50·60·100, 구간마다 500P(주 1회·누계 최대 2,500P) */
+    duckrun: { id: 'dk-tiers', at: [30, 40, 50, 60, 100], fmt: persec }
   };
   function comma(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function manwon(n) { return (n % 10000 === 0) ? (n / 10000) + '만' : comma(n); }
+  function persec(n) { return '초당 ' + n; }
   function seconds(n) { return (n / 100) + '초'; }
 
   function build(g, node) {
