@@ -515,6 +515,10 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 
     <div class="survival__stage bobble__stage" id="bobble-stage">
       <canvas class="survival__canvas" id="bobble-canvas" aria-label="연못보글 놀이판"></canvas>
+      <div class="bobble__chips" id="bb-chips" hidden>
+        <span class="bobble__chip" id="bb-chip-turn">0턴째</span>
+        <span class="bobble__chip bobble__chip--warn" id="bb-chip-warn" hidden>⚠ 다음 턴 공격 0개</span>
+      </div>
       <div class="survival__over" id="bb-over" hidden></div>
     </div>
 
