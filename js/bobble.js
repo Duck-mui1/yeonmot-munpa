@@ -1271,7 +1271,7 @@
           rankAvatarMarkup(row.nickname, row.avatar) +
           '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
-          (canChal ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
+          (canChal && !mine ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
           '</li>';
       });
       html += '</ol>';
