@@ -615,8 +615,9 @@
           if (tg && tg.turn === S.shots) {
             injectBeads(tg.count);
             S.battle.targetShots[ti] = null;   // 한 번만
-            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 44, t: 1.4, text: '챔피언의 공격! ' + tg.count + '개' });
-            hintOnce('챔피언의 공격! 구슬이 쏟아져요!');
+            /* 12/9 준형 님 — 문구는 "수비측 공격". 모르고 당하지 않게 크게·한가운데·깜빡이며 오래 */
+            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: '수비측 공격! ' + tg.count + '개' });
+            hintOnce('수비측 공격! 구슬이 쏟아져요!');
           }
         }
       }
@@ -818,6 +819,30 @@
     /* 획득 점수·콤보 — 터진 자리에서 떠올랐다 사라짐 */
     for (var p = 0; p < S.popups.length; p++) {
       var pp = S.popups[p];
+      if (pp.big) {
+        /* 수비측 공격 경고 (12/9 준형 님) — 30px 굵게, 어두운 띠 배경, 첫 0.9초 흰색 깜빡임, 2.4초 표시 */
+        var elB = 2.4 - pp.t;
+        var pop = Math.min(1, Math.max(0, elB / 0.22));
+        var fsB = Math.round(30 * (0.55 + 0.45 * pop));
+        var alB = Math.max(0, Math.min(1, pp.t / 0.5));
+        var flash = elB < 0.9 && (Math.floor(elB * 7) % 2 === 0);
+        ctx.font = 'bold ' + fsB + 'px sans-serif';
+        ctx.textAlign = 'center';
+        var twB = ctx.measureText(pp.text).width;
+        ctx.globalAlpha = alB * 0.55;
+        ctx.fillStyle = '#101c28';
+        ctx.beginPath();
+        if (ctx.roundRect) { ctx.roundRect(pp.x - twB / 2 - 14, pp.y - fsB - 10, twB + 28, fsB + 20, 10); } else { ctx.rect(pp.x - twB / 2 - 14, pp.y - fsB - 10, twB + 28, fsB + 20); }
+        ctx.fill();
+        ctx.globalAlpha = alB;
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(20,32,44,.92)';
+        ctx.strokeText(pp.text, pp.x, pp.y);
+        ctx.fillStyle = flash ? '#ffffff' : '#ff5252';
+        ctx.fillText(pp.text, pp.x, pp.y);
+        ctx.globalAlpha = 1;
+        continue;
+      }
       var rise = (0.9 - pp.t) * 46;
       ctx.globalAlpha = Math.max(0, Math.min(1, pp.t / 0.5));
       ctx.font = 'bold 14px sans-serif';
