@@ -66,10 +66,37 @@
     return '';
   }
 
+  function pad2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
+  /* 월 탭 분류: 주간 기록(wk-YYYYMMDD)은 집계 끝날(period_end)이 속한 달, 그 밖의 날짜 키(pre08-YYYYMMDD)는 그 날짜의 달 */
   function weekMonth(w) {
+    if (w._m) { return w._m; }
     var m = /^(\d{4})-(\d{1,2})-/.exec(String(w.week_key || ''));
     if (m) { return m[1] + '-' + (m[2].length < 2 ? '0' + m[2] : m[2]); }
     return 'etc';
+  }
+  function prepareWeeks(list) {
+    var weekly = [];
+    list.forEach(function (w) {
+      w._m = ''; w._label = '';
+      var key = String(w.week_key || '');
+      var d = /^wk-(\d{4})(\d{2})(\d{2})$/.exec(key);
+      if (d) {
+        var pe = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(w.period_end || ''));
+        w._m = pe ? (pe[1] + '-' + pe[2]) : (d[1] + '-' + d[2]);
+        weekly.push(w);
+        return;
+      }
+      var x = /^[a-z0-9]+-(\d{4})(\d{2})(\d{2})$/.exec(key);
+      if (x) { w._m = x[1] + '-' + x[2]; }
+    });
+    /* 같은 달 안에서 오래된 주부터 1주차, 2주차 … */
+    weekly.slice().sort(function (a, b) { return String(a.period_start || a.week_key) < String(b.period_start || b.week_key) ? -1 : 1; })
+      .forEach(function (w) {
+        var n = 0;
+        weekly.forEach(function (o) { if (o._m === w._m && String(o.period_start || o.week_key) <= String(w.period_start || w.week_key)) { n += 1; } });
+        w._label = Number(w._m.slice(5)) + '월 ' + n + '주차';
+      });
+    return list;
   }
   function monthLabel(key) {
     var m = /^(\d{4})-(\d{2})$/.exec(key);
@@ -153,7 +180,7 @@
     notice('info', '기록을 불러오는 중이에요…');
     Promise.resolve().then(function () { return st.opts.fetchWeeks(); }).then(function (list) {
       if (my !== st.token) { return; }
-      st.weeks = Array.isArray(list) ? list : [];
+      st.weeks = prepareWeeks(Array.isArray(list) ? list : []);
       if (!st.weeks.length) {
         notice('info', '아직 올라온 기록이 없어요.<br>첫 기록이 쌓이면 여기에 나와요.');
         return;
@@ -209,7 +236,7 @@
       if (weekMonth(w) !== st.month) { return; }
       html += '<button type="button" class="hof__chip hof__chip--week' + (w.week_key === st.week ? ' is-on' : '') +
         '" data-hof-week="' + esc(w.week_key) + '" aria-pressed="' + (w.week_key === st.week ? 'true' : 'false') + '">' +
-        esc(w.label) + '</button>';
+        esc(w._label || w.label) + '</button>';
     });
     return html + '</div>';
   }
