@@ -473,6 +473,7 @@
       S.next = Math.floor(Math.random() * COLORS);
     }
     if (el.restartBtn) { el.restartBtn.style.display = (S.battle ? 'none' : ''); }   // 배틀은 다시하기 없음 (12/8 준형 님)
+    paintBattleChrome();
     S.running = true;
     S.startedAt = Date.now();
     if (!sv) { hint('누른 곳을 향해 구슬을 쏴요 · 같은 얼굴 세 개 이상 붙이면 터져요'); }
@@ -952,6 +953,12 @@
     paintPlays();
     paintCombo();
   }
+  /* 배틀 판 화면 정리 (12/8 준형 님) — 랭킹 버튼은 도전 목록으로, 구간 보상 칸은 배틀에선 숨김 */
+  function paintBattleChrome() {
+    if (el.rankBtn) { el.rankBtn.textContent = (S && S.battle) ? '⚔️ 도전 목록' : '🏆 문파 랭킹'; }
+    var tiers = $('#bb-tiers');
+    if (tiers) { tiers.style.display = (S && S.battle) ? 'none' : ''; }
+  }
   function paintCombo() {
     if (!el.combo) { return; }
     el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
@@ -1344,7 +1351,11 @@
       shoot();
     });
     if (el.close) { el.close.addEventListener('click', close); }
-    if (el.rankBtn) { el.rankBtn.addEventListener('click', function () { if (ranking.status === 'ready' || ranking.status === 'guest') { loadRanking(); } openSheet('rank'); }); }
+    if (el.rankBtn) { el.rankBtn.addEventListener('click', function () {
+      if (S && S.battle) { loadBattle(true); return; }   /* 배틀 판에선 도전 목록(배틀 순위) — 12/8 준형 님 */
+      if (ranking.status === 'ready' || ranking.status === 'guest') { loadRanking(); }
+      openSheet('rank');
+    }); }
     if (el.battleBtn) { el.battleBtn.addEventListener('click', function () { loadBattle(true); }); }
     if (el.restartBtn) { el.restartBtn.addEventListener('click', function () { clearSave(); startRun(false); }); }
     window.addEventListener('pagehide', function () { saveGame(); });
@@ -1383,5 +1394,7 @@
     document.body.classList.remove('is-game-open');
   }
 
-  window.YM_BOBBLE = { open: open, close: close };
+  window.YM_BOBBLE = { open: open, close: close,
+    isBattle: function () { return !!(S && S.battle); },
+    openBattle: function () { loadBattle(true); } };
 })();
