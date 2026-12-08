@@ -94,6 +94,7 @@ svg { max-width: 100%; }
   filter: blur(6px);
 }
 .fireflies { position: absolute; inset: 0; }
+body[data-tab-now]:not([data-tab-now="home"]) .fireflies { display: none; }  /* v302: 홈 밖에서는 반딧불 애니메이션 끔 */
 .fireflies span {
   position: absolute;
   width: 3px;
