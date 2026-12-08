@@ -620,6 +620,13 @@
             hintOnce('수비측 공격! 구슬이 쏟아져요!');
           }
         }
+        /* 12/9 준형 님 — 공격이 오기 바로 전 턴에 미리 알려 줍니다 */
+        for (var wi = 0; wi < S.battle.targetShots.length; wi++) {
+          var wt = S.battle.targetShots[wi];
+          if (wt && wt.turn === S.shots + 1) {
+            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 44, t: 1.6, text: '다음 턴 수비측 공격! ' + wt.count + '개' });
+          }
+        }
       }
     }
 
@@ -990,7 +997,18 @@
   }
   function paintCombo() {
     if (!el.combo) { return; }
-    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
+    var extra = '';
+    if (S && S.battle) {
+      /* 12/9 준형 님 — 도전 판에 진행 턴수와 다음 턴 공격 예고를 항상 표시 */
+      extra = ' · 저장 ' + (S.battle.saved || 0) + ' · ' + fmt(S.shots) + '턴째';
+      if (S.battle.mode === 'challenge' && S.battle.targetShots) {
+        for (var i = 0; i < S.battle.targetShots.length; i++) {
+          var tg = S.battle.targetShots[i];
+          if (tg && tg.turn === S.shots + 1) { extra += ' · ⚠다음 턴 공격 ' + tg.count + '개'; }
+        }
+      }
+    }
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + extra;
   }
   function paintPlays() {
     if (!el.plays) { return; }
