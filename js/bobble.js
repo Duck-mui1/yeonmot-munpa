@@ -1275,7 +1275,7 @@
       });
       html += '</ol>';
       if (!canChal) {
-        html += '<div class="gd-rank__empty">다섯 자리가 차면 도전할 수 있어요 · 혼자 등록으로 명단에 먼저 올라 보세요</div>';
+        html += '<div class="gd-rank__empty">다섯 자리가 차면 도전할 수 있어요<br>혼자 등록으로 명단에 먼저 올라 보세요</div>';
       }
     }
     if (d.solo_open) {
