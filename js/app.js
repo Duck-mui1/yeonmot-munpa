@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v310';
+      var APP_BUILD_VER = 'v311';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5274,7 +5274,7 @@
    *  서버 함수(submit_duck_score)가 아직 없으면(PGRST202) 이 기기 최고 점수로만 돌고 랭킹 칸에 안내가 뜹니다. */
   /** 🎮 미니게임 페이지의 연못보글 → 오리의 구슬 쏘기.
    *  12/7 준형 님: 경단 하나당 10점, 문파 랭킹·명예의 전당 도입(v290). 판수 제한 없음. 포인트 보상은 아직 없음. */
-  function openBobble() {
+  function openBobble(autoLobby) {
     var G = window.YM_BOBBLE;
     if (!G) {
       toast('연못보글을 불러오지 못했어요. 새로고침해 주세요.');
@@ -5299,6 +5299,7 @@
         abandon: function () { return DB.battleAbandon(); }
       };
     }
+    if (autoLobby) { options.autoLobby = true; }
     openGameAfterEpoch(G, options);
   }
 
@@ -5350,6 +5351,7 @@
     if (which === 'survival') { openSurvival(); return; }
     if (which === 'duckrun') { openDuckrun(); return; }
     if (which === 'bobble') { openBobble(); return; }
+    if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
   }
 
   function bindGameMenu() {
@@ -5396,6 +5398,15 @@
     document.addEventListener('click', function (e) {
       var hb = e.target && e.target.closest ? e.target.closest('[data-hof-game]') : null;
       if (hb) { e.stopPropagation(); openHallOfFame(hb.getAttribute('data-hof-game')); }
+      /* ⚔️ 연못배틀보글 카드 칩 (12/8 준형 님) — 주간 랭킹은 배틀 로비(순위표)로, 설명서는 오즈 링크가 오면 연결 */
+      var brk = e.target && e.target.closest ? e.target.closest('[data-hof-battle]') : null;
+      if (brk) { e.stopPropagation(); openBobble(true); }
+      var bgd = e.target && e.target.closest ? e.target.closest('[data-battle-guide]') : null;
+      if (bgd) {
+        e.stopPropagation();
+        if (window.YM_BATTLE_GUIDE_URL) { window.open(window.YM_BATTLE_GUIDE_URL, '_blank', 'noopener'); }
+        else { toast('설명서를 준비 중이에요. 곧 연결돼요!'); }
+      }
     });
   }
 
