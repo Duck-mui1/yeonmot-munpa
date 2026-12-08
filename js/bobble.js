@@ -1252,7 +1252,8 @@
     /* 12/9 준형 님 — 도전은 명단 5명이 차서부터(명단원은 그 전이라도 가능). 서버 구 버전(값 없음)이면 지금처럼 열어 둠 */
     var canChal = (d.challenge_open !== false);
     html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
-      '<span class="gd-sheet__line">오래 버틴 턴 수로 1~5위 · 한 발에 4개 이상 터뜨리면 구슬을 저장해 한 번에 쏟아요</span></p>';
+      '<span class="gd-sheet__line">오래 버틴 턴 수로 1~5위가 정해져요</span>' +
+      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬을 저장해 한 번에 쏟아요</span></p>';
     if (d.my_active_run && d.my_active_run.run_id) {
       html += '<div class="gd-rank__empty">진행 중인 판이 있어요 · ' + (d.my_active_run.mode === 'challenge' ? '도전 판' : '혼자 등록 판') + '<br>' +
         '<button type="button" class="btn btn--primary btn--small" data-battle-resume="1">이어하기</button> ' +
