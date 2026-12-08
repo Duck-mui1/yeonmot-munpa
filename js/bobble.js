@@ -56,7 +56,7 @@
   }
   var DAY_PLAYS = Infinity;     // 하루 판수 제한 없음 (12/7 준형 님 — 처음 설계의 하루 세 판을 풀었습니다)
 
-  /* 연못배틀보글(12/8 준형 님 확정) — 한 발에 4개 이상 터지면 (개수-3)개 저장, 저장 누적이 9개 이상이 되는 발에 전부 한 번에 투입.
+  /* 연못배틀보글(12/8 준형 님 확정) — 한 발에 4개 이상 터지면 (터진+떨어진-3)개 저장, 저장 누적이 9개 이상이 되는 발에 전부 한 번에 투입.
      혼자 등록 판은 일반 연못보글 규칙 그대로(7·8종 확장·가속), 도전 판은 6종 고정·가속 없음 */
   var BATTLE_SAVE_MIN = 4;
   var BATTLE_INJECT_AT = 9;
@@ -140,7 +140,7 @@
     };
     if (S.battle) {   // 배틀 판은 저장 누적·발별 로그·투입 목록·대상 정보도 함께 저장 (12/8 준형 님 — 이어하기 유지)
       payload.battle = { mode: S.battle.mode, runId: S.battle.runId, targetTurns: S.battle.targetTurns,
-                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0 };
+                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, dropLog: S.battle.dropLog || [], ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0 };
     }
     storeSet(SAVE_KEY, payload);
   }
@@ -446,7 +446,7 @@
         runId: opts.battle.runId || null,
         targetTurns: (typeof opts.battle.targetTurns === 'number') ? opts.battle.targetTurns : null,
         targetShots: Array.isArray(opts.battle.targetInjections) ? opts.battle.targetInjections.slice() : [],
-        saved: 0, log: [], ownShots: [], dropped: 0
+        saved: 0, log: [], dropLog: [], ownShots: [], dropped: 0
       };
     }
     hide(el.over); hide(el.sheet);
@@ -461,6 +461,7 @@
       if (sv.battle && (sv.battle.mode === 'solo' || sv.battle.mode === 'challenge')) {
         S.battle = sv.battle;
         if (!Array.isArray(S.battle.log)) { S.battle.log = []; }
+        if (!Array.isArray(S.battle.dropLog)) { S.battle.dropLog = []; }
         if (!Array.isArray(S.battle.ownShots)) { S.battle.ownShots = []; }
         if (!Array.isArray(S.battle.targetShots)) { S.battle.targetShots = []; }
         S.battle.saved = Math.max(0, Number(S.battle.saved) || 0);
@@ -589,13 +590,14 @@
       S.chain = 0;
     }
 
-    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(N-3) · 누적 9 이상 시 일괄 투입 · 도전 판의 상대 투입.
+    /* 연못배틀보글(12/8 준형 님) — 발별 로그 · 저장(터진+떨어진-3) · 누적 9 이상 시 일괄 투입 · 도전 판의 상대 투입.
        순서: 터짐 처리 → 투입 → 천장 내리기 → 데드라인 */
     if (S.battle) {
       S.battle.log.push(popped);
+      S.battle.dropLog.push(dropped);
       S.battle.dropped = (S.battle.dropped || 0) + dropped;
       if (popped >= BATTLE_SAVE_MIN) {
-        S.battle.saved += popped - (BATTLE_SAVE_MIN - 1);
+        S.battle.saved += popped + dropped - (BATTLE_SAVE_MIN - 1);   /* 터진+떨어진 합산 (12/8 준형 님: 떨어지는 구슬도 저장으로) */
         if (S.battle.saved >= BATTLE_INJECT_AT) {
           var ownCount = S.battle.saved;
           S.battle.saved = 0;
@@ -1070,7 +1072,7 @@
   function submitBattle() {
     var mine = S;
     mine.submitState.pending = true;
-    opts.battleApi.end(mine.battle.runId, mine.shots, mine.battle.log, mine.battle.dropped || 0).then(function (res) {
+    opts.battleApi.end(mine.battle.runId, mine.shots, mine.battle.log, mine.battle.dropped || 0, mine.battle.dropLog || []).then(function (res) {
       mine.submitState.pending = false;
       mine.battleResult = res || null;
       battle.status = 'idle';   // 순위가 바뀌었을 수 있어 다음엔 다시 불러옴
