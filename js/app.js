@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v317';
+      var APP_BUILD_VER = 'v318';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1636,7 +1636,9 @@
     'yosin|2026-11-18': pcWeekLabel('2026-11-18'),
     'gyegye|2026-11-18': pcWeekLabel('2026-11-18'),
     'yosin|2026-11-25': pcWeekLabel('2026-11-25'),
-    'gyegye|2026-11-25': pcWeekLabel('2026-11-25')
+    'gyegye|2026-11-25': pcWeekLabel('2026-11-25'),
+    'yosin|2026-12-02': pcWeekLabel('2026-12-02'),
+    'gyegye|2026-12-02': pcWeekLabel('2026-12-02')
   };
   function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
   /* 컨텐츠 탭 — 월 탭 + 주차 탭 (사용자 16:25 요청). 주차는 시작일(수) 기준: 12.2(수)~ = 12월 1주차.
