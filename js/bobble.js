@@ -1249,6 +1249,8 @@
     }
     var d = battle.data || {};
     var board = Array.isArray(d.board) ? d.board : [];
+    /* 12/9 준형 님 — 도전은 명단 5명이 차서부터(명단원은 그 전이라도 가능). 서버 구 버전(값 없음)이면 지금처럼 열어 둠 */
+    var canChal = (d.challenge_open !== false);
     html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
       '<span class="gd-sheet__line">오래 버틴 턴 수로 1~5위 · 한 발에 4개 이상 터뜨리면 구슬을 저장해 한 번에 쏟아요</span></p>';
     if (d.my_active_run && d.my_active_run.run_id) {
@@ -1268,10 +1270,13 @@
           rankAvatarMarkup(row.nickname, row.avatar) +
           '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
-          '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' +
+          (canChal ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
           '</li>';
       });
       html += '</ol>';
+      if (!canChal) {
+        html += '<div class="gd-rank__empty">다섯 자리가 차면 도전할 수 있어요 · 혼자 등록으로 명단에 먼저 올라 보세요</div>';
+      }
     }
     if (d.solo_open) {
       html += '<div class="gd-rank__empty"><button type="button" class="btn btn--primary btn--small" data-battle-solo="1">혼자 등록하기</button></div>';
