@@ -263,6 +263,34 @@
     return it && it.asset_path ? './' + it.asset_path : null;
   }
 
+  /* ---------- 착용 아바타 자리 (12/8 스펙, 서버: migration-myhome-avatar-pos.sql) ----------
+     myhome_rooms 의 avatar_x/avatar_y(0~1000, 발밑 아래 가운데 기준)·avatar_layer(아바타 뒤에 깔리는 가구 수)·
+     avatar_sit. room 에 avatar_x 키가 없으면(서버 SQL 미적용) 예전 고정 위치 그대로이고 드래그 기능은 꺼집니다.
+     값이 null 이면 기본 자리(가운데 아래, 모든 가구 뒤) = 예전 모습. */
+  var AV_DEFAULT_X = 500, AV_DEFAULT_Y = 920;   // 예전 CSS: left 50% · bottom 8%
+  var AV_WIDTH_PCT = { xs: 11, s: 18, m: 28, l: 38 };
+  var STAGE_RATIO = 724 / 543;                   // 스테이지 가로/세로 — 아바타는 정사각형이라 높이% = 폭% × 이 값
+  function hasAvatarPos(data) { return !!(data && data.room && Object.prototype.hasOwnProperty.call(data.room, 'avatar_x')); }
+  function avatarPosOf(data) {
+    var r = (data && data.room) || {};
+    return {
+      x: r.avatar_x == null ? AV_DEFAULT_X : r.avatar_x,
+      y: r.avatar_y == null ? AV_DEFAULT_Y : r.avatar_y,
+      custom: r.avatar_x != null,
+      layer: r.avatar_layer == null ? 0 : r.avatar_layer
+    };
+  }
+  /* 화면 밖으로 나가지 않게 (왼쪽·오른쪽은 폭의 절반, 위는 아바타 높이만큼 아래에서) */
+  function clampAvatar(xPct, yPct, scClass) {
+    var w = AV_WIDTH_PCT[scClass] || 28, h = w * STAGE_RATIO;
+    return { x: Math.max(w / 2, Math.min(100 - w / 2, xPct)), y: Math.max(Math.min(h, 100), Math.min(100, yPct)) };
+  }
+  /* 놓인 가구를 앞/뒤 순서(z 낮은 → 높은, 같으면 목록 순서)로 — placedList 와 같은 규칙 */
+  function placedSorted(items) {
+    return (items || []).map(function (i, idx) { return { i: i, idx: idx }; }).filter(function (o) { return o.i.placed; })
+      .sort(function (a, b) { return ((a.i.z || 0) - (b.i.z || 0)) || (a.idx - b.idx); });
+  }
+
   /* 방 그림(배경·가구·아바타) — 내 방 화면과 홈 카드가 같이 씁니다. tut=true 면 쓰레기를 얹습니다. */
   function stageHtml(data, tut, card) {
     var bgId = data.room && data.room.bg_item_id;
@@ -274,7 +302,10 @@
     (data.items || []).forEach(function (i) { if (i.equipped_slot) { worn[i.equipped_slot] = i.item_id; wornScale[i.equipped_slot] = i.scale; } });
     var html = '';
     var editing = !tut && !card && !visiting() && (M.drawerOpen || !!(M.room && M.room.isOwner));   // 본인 방이면 서랍을 열지 않아도 편집(드래그) 가능 (12/1 혜민 님 녹화: 서랍 닫힌 채 끌기 시도)
-    html += '<div class="mh-stage' + (editing ? ' is-editing' : '') + (visiting() ? ' is-visiting' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
+    var avPosOn = hasAvatarPos(data);
+    var figSlot0 = worn.costume ? 'costume' : (worn.avatar ? 'avatar' : null);
+    var avDrag = editing && avPosOn && !!figSlot0;
+    html += '<div class="mh-stage' + (editing ? ' is-editing' : '') + (avDrag ? ' is-avatar-drag' : '') + (visiting() ? ' is-visiting' : '') + '" role="' + (tut ? 'group' : 'img') + '" aria-label="내 방">';
     if (bgSrc) { html += '<img class="mh-stage__bg" src="' + esc(bgSrc) + '" alt="">'; }
     if (tut) {
       TRASH.forEach(function (t) {
@@ -282,21 +313,37 @@
         html += '<button type="button" class="mh-trash" data-trash="' + t.id + '" aria-label="쓰레기 치우기" style="left:' + t.x + '%;top:' + t.y + '%">' + t.icon + '</button>';
       });
     }
+    /* 아바타 자리 저장이 켜진 방(avatar_x 키 있음)은 가구 순서(rank)로 z-index 를 다시 매겨 아바타를 가구 사이에 끼웁니다:
+       가구 = 502 + 2×rank, 아바타 = 501 + 2×k (k = 아바타 뒤에 깔리는 가구 수). 꺼진 방은 예전 계산(501 + z) 그대로 */
+    var rankOf = {};
+    if (avPosOn) { placedSorted(data.items).forEach(function (o, n) { rankOf[o.i.item_id] = n; }); }
     placed.forEach(function (i) {
       var src = assetOf(i.item_id);
       if (!src) { return; }
       var left = (i.x == null ? 500 : i.x) / 10;
       var top = (i.y == null ? 500 : i.y) / 10;
       var sc = SCALE_CLASS[i.scale] || 'm';
-      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" draggable="false" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + (501 + Math.min(Math.max(i.z || 0, 0), 98)) + '">';
+      var zi = avPosOn ? (502 + 2 * rankOf[i.item_id]) : (501 + Math.min(Math.max(i.z || 0, 0), 98));
+      html += '<img class="mh-stage__item mh-stage__item--' + sc + '" src="' + esc(src) + '" alt="" draggable="false" data-placed="' + esc(i.item_id) + '" style="left:' + left + '%;top:' + top + '%;z-index:' + zi + '">';
     });
     // 아바타(착용 코스튬·장식 포함) — 방 한가운데 아래. 착용 아바타도 3단계 크기(토르 17:22)
     var avSc = SCALE_CLASS[wornScale.avatar] || 'm';
     /* 앉은 포즈: 입고 있는 전신 그림(코스튬이 있으면 코스튬, 없으면 아바타)에만 적용하고,
        남의 방(방문)에서는 방 주인 포즈를 모르니 항상 서 있는 그림으로 그립니다. */
     var figSlot = worn.costume ? 'costume' : (worn.avatar ? 'avatar' : null);
-    var sitSrc = (!visiting() && figSlot && M.pose === 'sit') ? sitSrcOf(worn[figSlot]) : null;
-    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + (sitSrc ? ' is-sitting' : '') + '">';
+    /* 앉은 자세: 내 방·홈 카드는 이 기기 설정(M.pose), 방문 화면은 방 주인이 저장한 avatar_sit (12/8 확정 ④).
+       avatar_sit 이 없으면(SQL 미적용·저장 전) 방문은 예전처럼 서 있는 그림 */
+    var wantSit = visiting() ? (avPosOn && data.room.avatar_sit === true) : (M.pose === 'sit');
+    var sitSrc = (wantSit && figSlot) ? sitSrcOf(worn[figSlot]) : null;
+    var avStyle = '';
+    if (avPosOn) {
+      var ap = avatarPosOf(data);
+      var nPlaced = placed.length;
+      var k = Math.max(0, Math.min(nPlaced, ap.layer));
+      var cl = clampAvatar(ap.x / 10, ap.y / 10, avSc);
+      avStyle = 'z-index:' + (501 + 2 * k) + ';' + (ap.custom ? 'left:' + cl.x + '%;top:' + cl.y + '%;bottom:auto;transform:translate(-50%,-100%);' : '');
+    }
+    html += '<div class="mh-stage__avatar mh-stage__avatar--' + avSc + (sitSrc ? ' is-sitting' : '') + '"' + (avStyle ? ' style="' + avStyle + '"' : '') + '>';
     /* acc_back(날개)은 아바타보다 먼저 넣어 뒤에 깔리게 합니다 (12/2 날개 착용 슬롯) */
     ['acc_back', 'avatar', 'costume', 'acc_head', 'acc_hand'].forEach(function (slot) {
       /* 앉은 그림은 전신을 대신하므로, 그 그림이 앉은 쪽이면 반대쪽 몸 그림(아바타↔코스튬)은 그리지 않습니다 */
@@ -400,6 +447,7 @@
         '<button type="button" class="mh-btn mh-btn--ghost" id="mh-sc-room">내 방 꾸미기</button></div></div>';
     }
     html += stageHtml(data, tut);
+    html += avatarBarHtml(data, tut);
 
     html += '<span class="mh-room__ver" id="mh-room-ver" aria-hidden="true"></span>' +
       /* C안 그룹 정리 (12/2): 현황 줄(작은 표시) → 내 방 관리 → 놀러가기 → 내 보관함. 기능은 그대로, 위치만 정리 */
@@ -460,6 +508,10 @@
     $('#mh-like').addEventListener('click', onLike);
     var poseBtn = $('#mh-pose');
     if (poseBtn) { poseBtn.addEventListener('click', onPoseToggle); }
+    var avBack = $('#mh-av-back'), avFront = $('#mh-av-front'), avReset = $('#mh-av-reset');
+    if (avBack) { avBack.addEventListener('click', function () { onAvatarLayer('back'); }); }
+    if (avFront) { avFront.addEventListener('click', function () { onAvatarLayer('front'); }); }
+    if (avReset) { avReset.addEventListener('click', onAvatarReset); }
     $('#mh-comment-form').addEventListener('submit', onComment);
     $$('[data-dcat]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.drawerCat = b.getAttribute('data-dcat'); M.drawerPage = 0; M.drawerOpen = true; renderRoom(); });
@@ -593,11 +645,21 @@
     $$('[data-dresell]', box).forEach(function (b) {
       b.addEventListener('click', function () { onResell(b.getAttribute('data-dresell')); });
     });
+    $$('[data-dpose]', box).forEach(function (b) {
+      b.addEventListener('click', onPoseToggle);
+    });
     $$('[data-dequip]', box).forEach(function (b) {
       b.addEventListener('click', function () { onEquip(b.getAttribute('data-dequip'), b.getAttribute('data-slot'), b); });
     });
   }
 
+  /* 지금 방에 그려지는 전신 그림(코스튬 우선, 없으면 아바타)인 아이템인지 — 앉기 버튼은 이 카드에만 */
+  function isWornFigure(itemId) {
+    var items = (M.room && M.room.data && M.room.data.items) || [];
+    var w = {};
+    items.forEach(function (x) { if (x.equipped_slot) { w[x.equipped_slot] = x.item_id; } });
+    return (w.costume || w.avatar || null) === itemId;
+  }
   function drawerCardHtml(i, bgId) {
     var it = M.catalog[i.item_id] || {};
     var src = it.asset_path ? './' + it.asset_path : null;
@@ -633,6 +695,11 @@
       /* 아직 방에 없음 — 착용(아바타·잡화)과 배치를 모두 고를 수 있어요
          착용 중이면 아바타처럼 잡화도 크기 버튼 줄을 보여 줍니다 (12/2 혜민 님 요청: 그랑죠·볼끼도 착용한 채로 조절) */
       if (i.equipped_slot === slot && WORN_SCALABLE_SLOTS.indexOf(slot) >= 0) { h += scaleRow; }
+      /* 12/8 준형 님 요청: 입고 있는 전신 그림(코스튬 우선)에 앉은 그림이 있으면 그 카드 안에서도 앉기/서기. 상태 줄 버튼과 같은 onPoseToggle */
+      if (i.equipped_slot === slot && isWornFigure(i.item_id) && sitSrcOf(i.item_id)) {
+        h += '<button type="button" class="mh-btn mh-btn--ghost mh-dcard__pose' + (M.pose === 'sit' ? ' is-sit' : '') + '" data-dpose="1" aria-pressed="' +
+          (M.pose === 'sit' ? 'true' : 'false') + '">' + (M.pose === 'sit' ? '🧍 서기' : '🪑 앉기') + '</button>';
+      }
       h += '<button type="button" class="mh-btn mh-btn--ghost" data-dequip="' + esc(i.item_id) + '" data-slot="' + slot + '">' +
         (i.equipped_slot === slot ? '착용 해제' : '착용하기') + '</button>';
       if (isPlaceable(it.category)) {
@@ -752,6 +819,85 @@
     afterRoomChange(M.api.setBackground(itemId || null), itemId ? '방 배경을 바꿨어요 🖼️' : '기본 배경으로 돌렸어요');
   }
 
+  /* ---------- 착용 아바타 자리 저장 · 앞/뒤 · 초기화 ---------- */
+  function avatarFigure(data) {
+    var w = {};
+    (data.items || []).forEach(function (i) { if (i.equipped_slot) { w[i.equipped_slot] = i.item_id; } });
+    return w.costume || w.avatar || null;
+  }
+  /* 아바타 앞/뒤(한 칸씩) · 기본 자리 버튼 — 본인 방, 서버 SQL 적용됨, 입은 전신 그림이 있을 때만 */
+  function avatarBarHtml(data, tut) {
+    if (tut || visiting() || !(M.room && M.room.isOwner) || !hasAvatarPos(data) || !avatarFigure(data)) { return ''; }
+    var ap = avatarPosOf(data);
+    var n = placedSorted(data.items).length;
+    var k = Math.max(0, Math.min(n, ap.layer));
+    return '<div class="mh-avbar" role="group" aria-label="내 아바타 자리">' +
+      '<span class="mh-avbar__label">내 아바타</span>' +
+      '<button type="button" class="mh-dcard__orderbtn" id="mh-av-back"' + (k <= 0 ? ' disabled' : '') + '>뒤로</button>' +
+      '<button type="button" class="mh-dcard__orderbtn" id="mh-av-front"' + (k >= n ? ' disabled' : '') + '>앞으로</button>' +
+      '<button type="button" class="mh-dcard__orderbtn" id="mh-av-reset"' + (ap.custom || k > 0 ? '' : ' disabled') + '>기본 자리</button>' +
+      '</div>';
+  }
+  /* 서버에 저장하고 방을 다시 읽어 그립니다. 실패하면 서버 값으로 되돌립니다. 저장 중엔 끌기·순서 변경을 막아요(M.reordering 재사용) */
+  function saveAvatarPos(x, y, layer, sit, okMsg) {
+    if (M.reordering) { renderRoom(); return Promise.resolve(); }
+    M.reordering = true;
+    return M.api.setAvatarPos(x, y, layer, sit).then(function () {
+      cardCache = null;
+      return loadRoom();
+    }).then(function () {
+      renderRoom();
+      if (okMsg) { M.toast(okMsg); }
+    }).catch(function (e) {
+      showErr(e);
+      return loadRoom().then(function () { renderRoom(); }).catch(function () { /* 다시 읽기도 실패하면 그대로 */ });
+    }).then(function () { M.reordering = false; });
+  }
+  function onAvatarLayer(dir) {
+    var data = M.room && M.room.data;
+    if (!data || !hasAvatarPos(data)) { return; }
+    var ap = avatarPosOf(data);
+    var n = placedSorted(data.items).length;
+    var k = Math.max(0, Math.min(n, ap.layer)) + (dir === 'front' ? 1 : -1);
+    if (k < 0 || k > n) { return; }
+    saveAvatarPos(ap.x, ap.y, k, M.pose === 'sit', dir === 'front' ? '아바타를 한 칸 앞으로 보냈어요' : '아바타를 한 칸 뒤로 보냈어요');
+  }
+  function onAvatarReset() {
+    var data = M.room && M.room.data;
+    if (!data || !hasAvatarPos(data)) { return; }
+    /* 앉아 있으면 앉은 자세를 방문자에게도 보이게 하려고 기본 좌표를 명시해서 저장(서버는 좌표가 null 이면 avatar_sit 도 비웁니다) */
+    var sit = M.pose === 'sit';
+    saveAvatarPos(sit ? AV_DEFAULT_X : null, sit ? AV_DEFAULT_Y : null, sit ? 0 : null, sit ? true : null, '아바타를 기본 자리로 돌렸어요');
+  }
+  /* 앉은 채 놓으면: 발밑점이 들어 있는 가구 중 가장 앞(rank 가장 큰) 가구 바로 앞으로 (k = rank + 1). 없으면 null */
+  function sitLayerAt(stage, px, py, data) {
+    var order = placedSorted(data.items);
+    var best = -1;
+    $$('.mh-stage__item[data-placed]', stage).forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (px < r.left || px > r.right || py < r.top || py > r.bottom) { return; }
+      var id = el.getAttribute('data-placed');
+      for (var n = 0; n < order.length; n++) { if (order[n].i.item_id === id && n > best) { best = n; } }
+    });
+    return best < 0 ? null : best + 1;
+  }
+  /* 그림의 그 지점이 투명한지 (object-fit: contain 계산). 읽을 수 없으면 불투명으로 봅니다 */
+  function figureOpaqueAt(img, px, py) {
+    try {
+      var r = img.getBoundingClientRect();
+      var nw = img.naturalWidth, nh = img.naturalHeight;
+      if (!nw || !nh) { return true; }
+      var sc = Math.min(r.width / nw, r.height / nh);
+      var ox = r.left + (r.width - nw * sc) / 2, oy = r.top + (r.height - nh * sc) / 2;
+      var ix = Math.floor((px - ox) / sc), iy = Math.floor((py - oy) / sc);
+      if (ix < 0 || iy < 0 || ix >= nw || iy >= nh) { return false; }
+      var cv = document.createElement('canvas'); cv.width = 1; cv.height = 1;
+      var cx = cv.getContext('2d');
+      cx.drawImage(img, ix, iy, 1, 1, 0, 0, 1, 1);
+      return cx.getImageData(0, 0, 1, 1).data[3] > 16;
+    } catch (e) { return true; }
+  }
+
   /* 스테이지 드래그 배치 — 본인 방이면 서랍이 닫혀 있어도 동작
      v114: iOS 사파리에서 pointerdown + setPointerCapture 조합이 pointermove를 주지 않는 사례
      (12/1 혜민 님 아이폰 녹화, 토르 분석)가 있어 touch·mouse 이벤트로 분리한다.
@@ -772,12 +918,51 @@
     };
     el.classList.add('is-dragging');
   }
+  /* 착용 아바타 끌기 시작 — 그림의 투명한 곳을 누르면 아래에 있는 가구(또는 다른 아바타 그림) 쪽으로 넘깁니다 */
+  function avatarDragStart(ev, img, stage) {
+    var p = dragPoint(ev);
+    var hits = document.elementsFromPoint ? document.elementsFromPoint(p.x, p.y) : [img];
+    var picked = null;
+    for (var n = 0; n < hits.length; n++) {
+      var h = hits[n];
+      if (!stage.contains(h)) { continue; }
+      if (h.hasAttribute && h.hasAttribute('data-placed')) { picked = { kind: 'item', el: h }; break; }
+      if (h.classList && (h.classList.contains('mh-stage__worn--avatar') || h.classList.contains('mh-stage__worn--costume')) && figureOpaqueAt(h, p.x, p.y)) { picked = { kind: 'avatar', el: h }; break; }
+    }
+    if (!picked) { return; }
+    if (picked.kind === 'item') { dragStart(ev, picked.el, stage); return; }
+    ev.preventDefault();
+    if (M.reordering) { return; }
+    var box = stage.querySelector('.mh-stage__avatar');
+    if (!box) { return; }
+    var rect = stage.getBoundingClientRect();
+    var br = box.getBoundingClientRect();
+    M.drag = {
+      kind: 'avatar', el: box, id: null, rect: rect, stage: stage,
+      hw: (box.offsetWidth / 2) / rect.width * 100,
+      hh: box.offsetHeight / rect.height * 100,      // 발밑 기준이라 위쪽 여유 = 아바타 전체 높이
+      offx: p.x - (br.left + br.width / 2), offy: p.y - br.bottom   // 잡은 자리와 발밑의 차이 — 처음에 튀지 않게
+    };
+    box.style.left = ((br.left + br.width / 2 - rect.left) / rect.width * 100) + '%';
+    box.style.top = ((br.bottom - rect.top) / rect.height * 100) + '%';
+    box.style.bottom = 'auto';
+    box.style.transform = 'translate(-50%,-100%)';
+    box.classList.add('is-dragging');
+  }
   function dragMove(ev) {
     if (!M.drag) { return; }
     if (ev.cancelable) { ev.preventDefault(); }
     var p = dragPoint(ev);
     var r = M.drag.rect;
     var el = M.drag.el;
+    if (M.drag.kind === 'avatar') {
+      var aleft = Math.max(M.drag.hw, Math.min(100 - M.drag.hw, (p.x - M.drag.offx - r.left) / r.width * 100));
+      var atop = Math.max(Math.min(M.drag.hh, 100), Math.min(100, (p.y - M.drag.offy - r.top) / r.height * 100));
+      el.style.left = aleft + '%';
+      el.style.top = atop + '%';
+      M.drag.left = aleft; M.drag.top = atop;
+      return;
+    }
     var left = Math.max(M.drag.hw, Math.min(100 - M.drag.hw, (p.x - r.left) / r.width * 100));
     var top = Math.max(M.drag.hh, Math.min(100 - M.drag.hh, (p.y - r.top) / r.height * 100));
     el.style.left = left + '%';
@@ -789,6 +974,21 @@
     var d = M.drag;
     M.drag = null;
     d.el.classList.remove('is-dragging');
+    if (d.kind === 'avatar') {
+      if (d.left == null) { renderRoom(); return; }   // 눌렀다 뗀 것뿐이면 원래 그림으로
+      var data = M.room && M.room.data;
+      var ap = avatarPosOf(data);
+      var sit = M.pose === 'sit';
+      var layer = ap.layer;
+      if (sit) {
+        /* 앉기: 놓은 발밑점이 가구 위면 그 가구 바로 앞으로 얹기 (앉기 스냅 없음 — 12/8 확정 ③) */
+        var fr = d.rect;
+        var hit = sitLayerAt(d.stage, fr.left + d.left / 100 * fr.width, fr.top + d.top / 100 * fr.height, data);
+        if (hit != null) { layer = hit; }
+      }
+      saveAvatarPos(Math.round(d.left * 10), Math.round(d.top * 10), layer, sit, null);
+      return;
+    }
     if (d.left == null) { return; }
     var x = Math.round(d.left * 10), y = Math.round(d.top * 10);
     M.api.moveItem(d.id, x, y, null).then(function () {
@@ -808,6 +1008,13 @@
       el.addEventListener('touchstart', function (ev) { dragStart(ev, el, stage); }, { passive: false });
       el.addEventListener('mousedown', function (ev) { dragStart(ev, el, stage); });
     });
+    if (stage.classList.contains('is-avatar-drag')) {
+      $$('.mh-stage__worn--avatar, .mh-stage__worn--costume', stage).forEach(function (img) {
+        img.setAttribute('draggable', 'false');
+        img.addEventListener('touchstart', function (ev) { avatarDragStart(ev, img, stage); }, { passive: false });
+        img.addEventListener('mousedown', function (ev) { avatarDragStart(ev, img, stage); });
+      });
+    }
     if (!stageDocWired) {
       stageDocWired = true;
       document.addEventListener('touchmove', dragMove, { passive: false });
@@ -898,6 +1105,14 @@
     writePose(M.pose);
     cardCache = null;   // 홈 탭 카드도 다음에 그릴 때 새 포즈로
     M.toast(M.pose === 'sit' ? '방바닥에 앉았어요 🪑' : '다시 일어섰어요 🧍');
+    var data = M.room && M.room.data;
+    if (data && hasAvatarPos(data) && M.room.isOwner && !visiting()) {
+      /* 방문자에게도 앉은 자세가 보이도록 서버에 저장(12/8 확정 ④). 좌표가 없으면 기본 좌표를 같이 저장 — 서버는 좌표가 null 이면 avatar_sit 을 비워요 */
+      var ap = avatarPosOf(data);
+      if (!ap.custom && M.pose !== 'sit') { saveAvatarPos(null, null, null, null, null); return; }
+      saveAvatarPos(ap.x, ap.y, ap.layer, M.pose === 'sit', null);
+      return;
+    }
     renderRoom();
   }
 
@@ -1583,6 +1798,8 @@
     M.myId = opts.myId;
     M.myNick = opts.myNick || '';
     M.showPoints = !!opts.showPoints;
+    /* M 을 만들 때는 POSE_KEY 가 아직 정해지기 전이라 저장된 포즈를 못 읽었어요(항상 서기로 시작). 여기서 다시 읽습니다 */
+    M.pose = readPose();
     M.members = typeof opts.members === 'function' ? opts.members : null;
     stopPoll(); M.viewId = null; M.viewNick = ''; M.fromList = false; M.vlist = null;
     var pendingVisit = opts.visit && opts.visit.id && opts.visit.id !== M.myId ? opts.visit : null;

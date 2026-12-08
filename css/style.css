@@ -6679,6 +6679,14 @@ body.is-locked-hof { overflow: hidden; }
 .mh-stage.is-editing .mh-stage__item[data-placed] { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 .mh-stage.is-editing .mh-stage__avatar { pointer-events: none; }
 /* 12/2 혜민 님 요청: 방문 화면에서도 놓인 아이템이 아바타 앞에 그려지게(본인 편집 화면과 같게 600). 보기 전용이라 드래그 규칙은 건드리지 않음 */
+/* 12/8 착용 아바타 끌기: 편집 중 입은 전신 그림(아바타·코스튬)만 잡히게 하고 상자(빈 부분)는 계속 통과 */
+.mh-stage.is-avatar-drag .mh-stage__worn--avatar,
+.mh-stage.is-avatar-drag .mh-stage__worn--costume { pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
+.mh-stage__avatar.is-dragging { z-index: 700 !important; opacity: .85; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+.mh-stage__avatar.is-dragging .mh-stage__worn--avatar, .mh-stage__avatar.is-dragging .mh-stage__worn--costume { cursor: grabbing; }
+.mh-dcard__pose.is-sit { border-color: rgba(127,217,198,.6); background: rgba(127,217,198,.16); color: #cdeee6; }
+.mh-avbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 0; }
+.mh-avbar__label { font-size: 12px; opacity: .7; margin-right: 2px; }
 .mh-stage__item.is-dragging { z-index: 700 !important; opacity: .85; cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
 
 
