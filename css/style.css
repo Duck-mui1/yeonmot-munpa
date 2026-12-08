@@ -3748,6 +3748,17 @@ body.is-locked { overflow: hidden; }
 
 /* 연못보글만 판을 세로 두 줄 분량 더 길게 (12/7 준형) — 구슬 크기·가로는 그대로 */
 .bobble .survival__stage { aspect-ratio: 540 / 625; }
+.bobble__chips {
+  position: absolute; top: 8px; right: 8px; z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  pointer-events: none;
+}
+.bobble__chip {
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(9, 18, 26, .72); color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap;
+}
+.bobble__chip--warn { background: rgba(122, 26, 26, .85); color: #ffe1e1; }
 .survival__canvas {
   display: block;
   width: 100%;

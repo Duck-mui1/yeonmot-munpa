@@ -108,6 +108,9 @@
     el.best = $('#bb-best');
     el.plays = $('#bb-plays');
     el.combo = $('#bb-combo');
+    el.chips = $('#bb-chips');
+    el.chipTurn = $('#bb-chip-turn');
+    el.chipWarn = $('#bb-chip-warn');
     el.over = $('#bb-over');
     el.close = $('#bobble-close');
     el.restartBtn = $('#bb-restart-btn');
@@ -997,18 +1000,27 @@
   }
   function paintCombo() {
     if (!el.combo) { return; }
-    var extra = '';
-    if (S && S.battle) {
-      /* 12/9 준형 님 — 도전 판에 진행 턴수와 다음 턴 공격 예고를 항상 표시 */
-      extra = ' · 저장 ' + (S.battle.saved || 0) + ' · ' + fmt(S.shots) + '턴째';
-      if (S.battle.mode === 'challenge' && S.battle.targetShots) {
-        for (var i = 0; i < S.battle.targetShots.length; i++) {
-          var tg = S.battle.targetShots[i];
-          if (tg && tg.turn === S.shots + 1) { extra += ' · ⚠다음 턴 공격 ' + tg.count + '개'; }
-        }
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
+    paintBattleChips();
+  }
+
+  /* 12/9 준형 님 — 턴수·공격 예고는 판 오른쪽 위 작은 배지로 (콤보 칸은 원래대로) */
+  function paintBattleChips() {
+    if (!el.chips) { return; }
+    if (!S || !S.battle) { el.chips.hidden = true; return; }
+    el.chips.hidden = false;
+    if (el.chipTurn) { el.chipTurn.textContent = fmt(S.shots) + '턴째'; }
+    var warn = 0;
+    if (S.battle.mode === 'challenge' && S.battle.targetShots) {
+      for (var i = 0; i < S.battle.targetShots.length; i++) {
+        var tg = S.battle.targetShots[i];
+        if (tg && tg.turn === S.shots + 1) { warn += tg.count; }
       }
     }
-    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + extra;
+    if (el.chipWarn) {
+      el.chipWarn.hidden = warn <= 0;
+      if (warn > 0) { el.chipWarn.textContent = '⚠ 다음 턴 공격 ' + warn + '개'; }
+    }
   }
   function paintPlays() {
     if (!el.plays) { return; }
