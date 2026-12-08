@@ -114,6 +114,7 @@
     el.hint = $('#bb-hint');
     el.sheet = $('#bb-sheet');
     el.rankBtn = $('#bb-rank-btn');
+    el.battleBtn = $('#bb-battle-btn');
     if (el.canvas) { ctx = el.canvas.getContext('2d'); }
   }
 
@@ -139,7 +140,7 @@
     };
     if (S.battle) {   // 배틀 판은 저장 누적·발별 로그·투입 목록·대상 정보도 함께 저장 (12/8 준형 님 — 이어하기 유지)
       payload.battle = { mode: S.battle.mode, runId: S.battle.runId, targetTurns: S.battle.targetTurns,
-                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, ownShots: S.battle.ownShots };
+                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0 };
     }
     storeSet(SAVE_KEY, payload);
   }
@@ -445,11 +446,11 @@
         runId: opts.battle.runId || null,
         targetTurns: (typeof opts.battle.targetTurns === 'number') ? opts.battle.targetTurns : null,
         targetShots: Array.isArray(opts.battle.targetInjections) ? opts.battle.targetInjections.slice() : [],
-        saved: 0, log: [], ownShots: []
+        saved: 0, log: [], ownShots: [], dropped: 0
       };
     }
     hide(el.over); hide(el.sheet);
-    if (el.restartBtn) { el.restartBtn.disabled = false; el.restartBtn.style.display = (S.battle ? 'none' : ''); }   // 배틀은 다시하기 없음 (12/8 준형 님)
+    if (el.restartBtn) { el.restartBtn.disabled = false; }
     var sv = resume ? readSave() : null;
     if (sv) {
       /* 저장된 판 이어하기 — 판·점수·콤보·남은 발수 그대로 */
@@ -463,6 +464,7 @@
         if (!Array.isArray(S.battle.ownShots)) { S.battle.ownShots = []; }
         if (!Array.isArray(S.battle.targetShots)) { S.battle.targetShots = []; }
         S.battle.saved = Math.max(0, Number(S.battle.saved) || 0);
+        S.battle.dropped = Math.max(0, Number(S.battle.dropped) || 0);
       }
       hint('하던 판을 이어서 놀아요');
     } else {
@@ -470,6 +472,7 @@
       S.cur = Math.floor(Math.random() * COLORS);
       S.next = Math.floor(Math.random() * COLORS);
     }
+    if (el.restartBtn) { el.restartBtn.style.display = (S.battle ? 'none' : ''); }   // 배틀은 다시하기 없음 (12/8 준형 님)
     S.running = true;
     S.startedAt = Date.now();
     if (!sv) { hint('누른 곳을 향해 구슬을 쏴요 · 같은 얼굴 세 개 이상 붙이면 터져요'); }
@@ -589,6 +592,7 @@
        순서: 터짐 처리 → 투입 → 천장 내리기 → 데드라인 */
     if (S.battle) {
       S.battle.log.push(popped);
+      S.battle.dropped = (S.battle.dropped || 0) + dropped;
       if (popped >= BATTLE_SAVE_MIN) {
         S.battle.saved += popped - (BATTLE_SAVE_MIN - 1);
         if (S.battle.saved >= BATTLE_INJECT_AT) {
@@ -971,6 +975,18 @@
 
   function currentResultHtml() {
     var res = S.res;
+    if (S.battle) {
+      if (S.submitState.pending) { return '배틀 기록을 올리는 중이에요…'; }
+      if (S.battleError) { return '배틀 기록을 올리지 못했어요 · ' + escapeHtml(S.battleError); }
+      var br = S.battleResult;
+      if (br) {
+        if (br.result === 'win') { return '⚔️ <b>도전 성공!</b> 생존 <b>' + fmt(S.shots) + '</b>턴으로 순위표에 올랐어요'; }
+        if (br.result === 'lose') { return '아쉽게 졌어요 · 생존 <b>' + fmt(S.shots) + '</b>턴 · 상대 기록 ' + fmt(br.target_turns || 0) + '턴'; }
+        if (br.result === 'registered') { return '🎉 <b>등록 완료!</b> 생존 <b>' + fmt(S.shots) + '</b>턴'; }
+        return '생존 ' + fmt(S.shots) + '턴 · 이번엔 순위에 오르지 못했어요';
+      }
+      return '';
+    }
     if (S.exhausted) { return '오늘의 세 판을 모두 놀았어요. 내일 다시 만나요!'; }
     if (S.serverOff) { return '문파 기록판을 준비 중이에요 · 이 기기에만 남겼어요'; }
     if (S.tooHigh) { return '이번 판 기록은 문파 랭킹에 올라가지 않았어요'; }
@@ -988,9 +1004,12 @@
     el.over.innerHTML =
       '<div class="gd-over__card">' +
         '<p class="gd-over__kicker">' + (S.overWhy === '가득 참' ? '구슬 무리가 가득 찼어요' : '구슬이 데드라인에 닿았어요') + '</p>' +
-        '<h3 class="gd-over__title">연못보글 끝!</h3>' +
-        '<p class="gd-over__score"><strong>' + fmt(S.score) + '</strong><span>점</span></p>' +
-        '<p class="gd-over__meta">이 기기 최고 <b>' + fmt(localBest()) + '</b>점</p>' +
+        '<h3 class="gd-over__title">' + (S.battle ? '배틀 끝!' : '연못보글 끝!') + '</h3>' +
+        (S.battle
+          ? '<p class="gd-over__score"><strong>' + fmt(S.shots) + '</strong><span>턴 생존</span></p>' +
+            '<p class="gd-over__meta">' + (S.battle.mode === 'challenge' ? '도전 판' : '혼자 등록 판') + ' · 점수 ' + fmt(S.score) + '점</p>'
+          : '<p class="gd-over__score"><strong>' + fmt(S.score) + '</strong><span>점</span></p>' +
+            '<p class="gd-over__meta">이 기기 최고 <b>' + fmt(localBest()) + '</b>점</p>') +
         '<p class="gd-over__result" id="bb-over-result">' + currentResultHtml() + '</p>' +
         '<div class="gd-over__row">' +
           '<button type="button" class="btn btn--ghost btn--small" id="bb-over-rank">🏆 문파 랭킹</button>' +
@@ -1002,11 +1021,13 @@
     if (retry) { retry.addEventListener('click', startRun); }
     if (retry && S.battle) { retry.style.display = 'none'; }   // 배틀은 끝나면 결과만 보고 나감
     var rk = $('#bb-over-rank', el.over);
-    if (rk) { rk.addEventListener('click', function () { openSheet('rank'); }); }
+    if (rk && S.battle) { rk.textContent = '⚔️ 배틀 순위'; rk.addEventListener('click', function () { loadBattle(true); }); }
+    else if (rk) { rk.addEventListener('click', function () { openSheet('rank'); }); }
 
     /* 문파 랭킹(12/7 준형 님) — 점수가 있으면 서버에 올립니다 */
     if (opts.live && typeof opts.submitScore === 'function' && S.score > 0 && !S.battle) { submitScore(); }   // 배틀 점수는 일반 기록에 올리지 않음
     if (window.YM_TIERS && !S.battle) { window.YM_TIERS.update('bobble', S.score); }
+    if (S.battle && S.battle.runId && opts.battleApi && typeof opts.battleApi.end === 'function') { submitBattle(); }
     S.submitted = true;
     S.playsToday = bumpLocalPlays();
     if (S.playsToday >= DAY_PLAYS) {
@@ -1039,6 +1060,20 @@
       refreshOverResult(mine);
     });
   }
+  function submitBattle() {
+    var mine = S;
+    mine.submitState.pending = true;
+    opts.battleApi.end(mine.battle.runId, mine.shots, mine.battle.log, mine.battle.dropped || 0).then(function (res) {
+      mine.submitState.pending = false;
+      mine.battleResult = res || null;
+      battle.status = 'idle';   // 순위가 바뀌었을 수 있어 다음엔 다시 불러옴
+      refreshOverResult(mine);
+    }).catch(function (err) {
+      mine.submitState.pending = false;
+      mine.battleError = String((err && err.message) || '기록하지 못했어요.');
+      refreshOverResult(mine);
+    });
+  }
   function refreshOverResult(mine) {
     if (S !== mine || !el.over || el.over.hidden) { return; }
     var box = $('#bb-over-result', el.over);
@@ -1055,7 +1090,7 @@
     ranking.status = 'loading';
     opts.listRanking().then(function (rows) {
       ranking = { status: 'ready', rows: Array.isArray(rows) ? rows : [], message: '' };
-      if (el.sheet && !el.sheet.hidden) { openSheet('rank'); }
+      if (el.sheet && !el.sheet.hidden && el.sheet.getAttribute('data-kind') === 'rank') { openSheet('rank'); }
     }).catch(function (err) {
       var msg = String((err && err.message) || '');
       var code = String((err && err.code) || '');
@@ -1064,7 +1099,7 @@
       } else {
         ranking = { status: 'error', rows: [], message: '문파 기록을 불러오지 못했어요.' };
       }
-      if (el.sheet && !el.sheet.hidden) { openSheet('rank'); }
+      if (el.sheet && !el.sheet.hidden && el.sheet.getAttribute('data-kind') === 'rank') { openSheet('rank'); }
     });
   }
 
@@ -1106,14 +1141,164 @@
     return html + '</ol>';
   }
 
+  /* ===================================================================
+     ⚔️ 연못배틀보글 로비 (12/8 준형 님 — 비동기 로그 대결, 상위 5명)
+     =================================================================== */
+  var battle = { status: 'idle', data: null, message: '' };
+
+  function loadBattle(openNow) {
+    if (!opts.live || !opts.battleApi || typeof opts.battleApi.status !== 'function') {
+      battle = { status: 'guest', data: null, message: '' };
+      if (openNow) { openSheet('battle'); }
+      return;
+    }
+    battle.status = 'loading';
+    if (openNow) { openSheet('battle'); }
+    opts.battleApi.status().then(function (d) {
+      battle = { status: 'ready', data: d || null, message: '' };
+      if (el.sheet && !el.sheet.hidden && el.sheet.getAttribute('data-kind') === 'battle') { openSheet('battle'); }
+    }).catch(function (err) {
+      var msg = String((err && err.message) || '');
+      var code = String((err && err.code) || '');
+      if (code === 'PGRST202' || msg.indexOf('Could not find the function') !== -1) {
+        battle = { status: 'pending', data: null, message: '배틀을 준비 중이에요. 조금 뒤 다시 열어 주세요.' };
+      } else {
+        battle = { status: 'error', data: null, message: '배틀 정보를 불러오지 못했어요.' };
+      }
+      if (el.sheet && !el.sheet.hidden && el.sheet.getAttribute('data-kind') === 'battle') { openSheet('battle'); }
+    });
+  }
+
+  function battleMarkup() {
+    var html = '<div class="gd-sheet__head"><h3>⚔️ 연못배틀보글</h3>' +
+      '<button type="button" class="gd-sheet__close" data-sheet-close="1" aria-label="닫기">×</button></div>';
+    if (battle.status === 'guest') {
+      return html + '<div class="gd-rank__empty">체험 모드에서는 배틀을 할 수 없어요.</div>';
+    }
+    if (battle.status === 'loading' || battle.status === 'idle') {
+      return html + '<div class="gd-rank__empty">배틀 정보를 불러오는 중이에요…</div>';
+    }
+    if (battle.status === 'pending' || battle.status === 'error') {
+      return html + '<div class="gd-rank__empty">' + escapeHtml(battle.message) + '</div>';
+    }
+    var d = battle.data || {};
+    var board = Array.isArray(d.board) ? d.board : [];
+    html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
+      '<span class="gd-sheet__line">오래 버틴 턴 수로 1~5위 · 한 발에 4개 이상 터뜨리면 구슬을 저장해 한 번에 쏟아요</span></p>';
+    if (d.my_active_run && d.my_active_run.run_id) {
+      html += '<div class="gd-rank__empty">진행 중인 판이 있어요 · ' + (d.my_active_run.mode === 'challenge' ? '도전 판' : '혼자 등록 판') + '<br>' +
+        '<button type="button" class="btn btn--primary btn--small" data-battle-resume="1">이어하기</button> ' +
+        '<button type="button" class="btn btn--ghost btn--small" data-battle-abandon="1">포기하고 새 판</button></div>';
+    }
+    if (!board.length) {
+      html += '<div class="gd-rank__empty">아직 등록된 기록이 없어요 · 첫 기록의 주인이 되어 보세요!</div>';
+    } else {
+      html += '<ol class="gd-rank">';
+      var me = opts.nickname ? String(opts.nickname).toLowerCase() : '';
+      board.forEach(function (row, i) {
+        var mine = me && String(row.nickname || '').toLowerCase() === me;
+        html += '<li class="gd-rank__row' + (mine ? ' is-mine' : '') + '">' +
+          '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
+          rankAvatarMarkup(row.nickname, row.avatar) +
+          '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
+          '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
+          '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' +
+          '</li>';
+      });
+      html += '</ol>';
+    }
+    if (d.solo_open) {
+      html += '<div class="gd-rank__empty"><button type="button" class="btn btn--primary btn--small" data-battle-solo="1">혼자 등록하기</button></div>';
+    } else if (!d.my_active_run || !d.my_active_run.run_id) {
+      html += '<div class="gd-rank__empty">다섯 자리가 다 찼어요 · 위에서 골라 도전하세요</div>';
+    }
+    if (d.my_rank && d.my_rank.survive_turns) {
+      html += '<div class="gd-rank__empty">내 기록 · 생존 <b>' + fmt(d.my_rank.survive_turns) + '턴</b></div>';
+    }
+    return html;
+  }
+
+  function wireBattleActions() {
+    var soloBtn = $('[data-battle-solo]', el.sheet);
+    if (soloBtn) { soloBtn.addEventListener('click', function () { startBattle('solo', null); }); }
+    var resumeBtn = $('[data-battle-resume]', el.sheet);
+    if (resumeBtn) { resumeBtn.addEventListener('click', function () { resumeBattle(); }); }
+    var abandonBtn = $('[data-battle-abandon]', el.sheet);
+    if (abandonBtn) { abandonBtn.addEventListener('click', function () { abandonBattle(); }); }
+    var chals = el.sheet.querySelectorAll('[data-battle-challenge]');
+    for (var i = 0; i < chals.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { startBattle('challenge', Number(btn.getAttribute('data-battle-challenge'))); });
+      })(chals[i]);
+    }
+  }
+
+  function startBattle(mode, targetRunId) {
+    if (!opts.battleApi || typeof opts.battleApi.start !== 'function') { return; }
+    battle.status = 'loading';
+    openSheet('battle');
+    opts.battleApi.start(mode, targetRunId).then(function (res) {
+      opts.battle = {
+        mode: mode,
+        runId: res && res.run_id,
+        targetTurns: res && typeof res.target_turns === 'number' ? res.target_turns : null,
+        targetInjections: res && Array.isArray(res.target_injections) ? res.target_injections : []
+      };
+      clearSave();
+      hide(el.sheet); el.sheet.innerHTML = '';
+      hide(el.over);
+      startRun(false);
+    }).catch(function (err) {
+      battle.status = 'ready';
+      loadBattle(false);   // 진행 중 판 등 최신 상태로 다시 그림
+      if (typeof opts.onToast === 'function') { opts.onToast(String((err && err.message) || '판을 시작하지 못했어요.')); }
+    });
+  }
+
+  function resumeBattle() {
+    var run = battle.data && battle.data.my_active_run;
+    if (!run || !run.run_id) { return; }
+    var sv = readSave();
+    if (!sv || !sv.battle || sv.battle.runId !== run.run_id) {
+      battle.status = 'ready';
+      openSheet('battle');
+      if (typeof opts.onToast === 'function') { opts.onToast('이 기기에 저장된 판이 없어 이어갈 수 없어요. 포기하고 새 판을 시작해 주세요.'); }
+      return;
+    }
+    opts.battle = {
+      mode: run.mode,
+      runId: run.run_id,
+      targetTurns: typeof run.target_turns === 'number' ? run.target_turns : null,
+      targetInjections: Array.isArray(run.target_injections) ? run.target_injections : []
+    };
+    hide(el.sheet); el.sheet.innerHTML = '';
+    hide(el.over);
+    startRun(true);
+  }
+
+  function abandonBattle() {
+    if (!opts.battleApi || typeof opts.battleApi.abandon !== 'function') { return; }
+    battle.status = 'loading';
+    openSheet('battle');
+    opts.battleApi.abandon().then(function () {
+      clearSave();
+      loadBattle(true);
+    }).catch(function (err) {
+      battle.status = 'ready';
+      openSheet('battle');
+      if (typeof opts.onToast === 'function') { opts.onToast(String((err && err.message) || '포기하지 못했어요.')); }
+    });
+  }
+
   function openSheet(kind) {
-    if (kind !== 'rank' || !el.sheet) { return; }
+    if ((kind !== 'rank' && kind !== 'battle') || !el.sheet) { return; }
     el.sheet.hidden = false;
     el.sheet.setAttribute('data-kind', kind);
-    el.sheet.innerHTML = rankingMarkup();
+    el.sheet.innerHTML = (kind === 'battle') ? battleMarkup() : rankingMarkup();
     var closer = $('[data-sheet-close]', el.sheet);
     if (closer) { closer.addEventListener('click', function () { hide(el.sheet); el.sheet.innerHTML = ''; }); }
-    if (ranking.status === 'idle') { loadRanking(); }
+    if (kind === 'rank' && ranking.status === 'idle') { loadRanking(); }
+    if (kind === 'battle') { wireBattleActions(); }
   }
 
   function showExhausted() {
@@ -1160,6 +1345,7 @@
     });
     if (el.close) { el.close.addEventListener('click', close); }
     if (el.rankBtn) { el.rankBtn.addEventListener('click', function () { if (ranking.status === 'ready' || ranking.status === 'guest') { loadRanking(); } openSheet('rank'); }); }
+    if (el.battleBtn) { el.battleBtn.addEventListener('click', function () { loadBattle(true); }); }
     if (el.restartBtn) { el.restartBtn.addEventListener('click', function () { clearSave(); startRun(false); }); }
     window.addEventListener('pagehide', function () { saveGame(); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { saveGame(); } });
