@@ -27,6 +27,7 @@
   var BEST_COMBO_KEY = 'ym.bobble.bestcombo';   /* 이 기기 역대 최대 콤보 */
   var PLAYS_KEY = 'ym.bobble.plays';   /* {d:'YYYY-MM-DD', n:판수} — 서버 도입 전까지 이 기기에서 하루 세 판을 셉니다 */
   var SAVE_KEY = 'ym.bobble.save.v1';  /* 진행 중인 판 — 경단만들기처럼 기기에 저장해 닫아도 이어서 합니다 */
+  var BATTLE_SAVE_KEY = 'ym.bobble.battle.save.v1';  /* 12/9 준형 님 — 배틀 판 저장은 싱글과 분리 (싱글에 저장·배지가 섞여 보인다는 지적) */
   var SCORE_CAP = 99999;
   /* 12/7 준형 님: 점수는 일단 1점으로만 — 터뜨림·낙하 모두 개당 1점, 배율 없음 */
   var POP_SCORE = 10;
@@ -145,11 +146,11 @@
       payload.battle = { mode: S.battle.mode, runId: S.battle.runId, targetTurns: S.battle.targetTurns,
                          targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, dropLog: S.battle.dropLog || [], ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0 };
     }
-    storeSet(SAVE_KEY, payload);
+    storeSet(S.battle ? BATTLE_SAVE_KEY : SAVE_KEY, payload);
   }
   function clearSave() { try { window.localStorage.removeItem((window.YM_GAME_KEY_PREFIX || '') + SAVE_KEY); } catch (e) { /* 무시 */ } }
-  function readSave() {
-    var sv = storeGet(SAVE_KEY, null);
+  function readSave(key) {
+    var sv = storeGet(key || SAVE_KEY, null);
     if (!sv || typeof sv !== 'object') { return null; }
     if (sv.d !== todayKey()) { return null; }                          // 어제 판은 이어하지 않음
     if (!Array.isArray(sv.grid) || !sv.grid.length) { return null; }
@@ -159,6 +160,15 @@
       if (typeof sv.battle !== 'object' || (sv.battle.mode !== 'solo' && sv.battle.mode !== 'challenge')) { sv.battle = null; }
     }
     return sv;
+  }
+
+  /* 배틀 판 저장본 읽기 — 전용 슬롯 우선, 슬롯 나누기 전 저장(구 슬롯의 배틀 판)도 찾아 줍니다 */
+  function readBattleSave() {
+    var sv = readSave(BATTLE_SAVE_KEY);
+    if (sv && sv.battle) { return sv; }
+    var legacy = readSave(SAVE_KEY);
+    if (legacy && legacy.battle) { return legacy; }
+    return null;
   }
 
   function localBestCombo() { return Math.max(0, Number(storeGet(BEST_COMBO_KEY, 0)) || 0); }
@@ -454,7 +464,12 @@
     }
     hide(el.over); hide(el.sheet);
     if (el.restartBtn) { el.restartBtn.disabled = false; }
-    var sv = resume ? readSave() : null;
+    var sv = resume ? (opts.battle ? readBattleSave() : readSave()) : null;
+    if (sv && !opts.battle && sv.battle) {
+      /* 싱글로 열었는데 배틀 판 저장본이면 이어하지 않음 — 배틀 슬롯으로 옮겨 두고 새 싱글 판 (12/9 준형 님) */
+      storeSet(BATTLE_SAVE_KEY, sv);
+      sv = null;
+    }
     if (sv) {
       /* 저장된 판 이어하기 — 판·점수·콤보·남은 발수 그대로 */
       S.grid = sv.grid; S.rows = sv.rows; S.par = sv.par || 0;
@@ -1330,7 +1345,7 @@
   function resumeBattle() {
     var run = battle.data && battle.data.my_active_run;
     if (!run || !run.run_id) { return; }
-    var sv = readSave();
+    var sv = readBattleSave();
     if (!sv || !sv.battle || sv.battle.runId !== run.run_id) {
       battle.status = 'ready';
       openSheet('battle');
