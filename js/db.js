@@ -1007,6 +1007,11 @@
       placeItem: function (itemId, x, y, z, scale) {
         return withToken(function (t) { return rpc('myhome_place_item', { p_token: t, p_item: itemId, p_x: x, p_y: y, p_z: z || 0, p_scale: scale || '보통' }); });
       },
+      // 착용 아바타 자리 저장(본인 방). x,y 0~1000 발밑 기준 · layer = 아바타 뒤에 깔리는 가구 수 · sit = 방문자에게 보일 앉은 자세. x,y 가 null 이면 기본 자리.
+      // 서버: supabase/migration-myhome-avatar-pos.sql (draft)
+      setAvatarPos: function (x, y, layer, sit) {
+        return withToken(function (t) { return rpc('myhome_set_avatar_pos', { p_token: t, p_x: x, p_y: y, p_layer: (layer == null ? null : layer), p_sit: (sit == null ? null : sit) }); });
+      },
       // 배치한 가구 위치 이동
       moveItem: function (itemId, x, y, z) {
         return withToken(function (t) { return rpc('myhome_move_item', { p_token: t, p_item: itemId, p_x: x, p_y: y, p_z: (z == null ? null : z) }); });
