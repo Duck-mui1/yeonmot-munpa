@@ -639,11 +639,19 @@
         for (var ti = 0; ti < S.battle.targetShots.length; ti++) {
           var tg = S.battle.targetShots[ti];
           if (tg && tg.turn === S.shots) {
-            injectBeads(tg.count);
+            /* 상쇄 방어 (12/9 준형 님 확정) — 수비측 공격이 들어오는 턴에 쌓아 둔 저장 구슬이 먼저 막습니다.
+               막은 만큼 저장은 소모하고, 저장이 더 많으면 공격 개수만큼만 차감(남은 저장은 다음에 그대로). */
+            var blocked = Math.min(S.battle.saved, tg.count);
+            var left = tg.count - blocked;
+            S.battle.saved -= blocked;
+            if (left > 0) { injectBeads(left); }
             S.battle.targetShots[ti] = null;   // 한 번만
             /* 12/9 준형 님 — 문구는 "수비측 공격". 모르고 당하지 않게 크게·한가운데·깜빡이며 오래 */
-            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: '수비측 공격! ' + tg.count + '개' });
-            hintOnce('수비측 공격! 구슬이 쏟아져요!');
+            var atkText = blocked <= 0 ? '수비측 공격! ' + left + '개'
+              : (left > 0 ? '수비측 공격! ' + left + '개 (저장 ' + blocked + '개로 ' + blocked + '개 상쇄)'
+                          : '수비측 공격 ' + tg.count + '개, 저장 ' + blocked + '개로 전부 상쇄!');
+            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: atkText });
+            hintOnce(left > 0 ? '수비측 공격! 구슬이 쏟아져요!' : '저장 구슬이 수비측 공격을 막았어요!');
           }
         }
         /* 12/9 준형 님 — 공격이 오기 바로 전 턴에 미리 알려 줍니다 */
