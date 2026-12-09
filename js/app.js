@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v343';
+      var APP_BUILD_VER = 'v344';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5391,6 +5391,79 @@
     });
   }
 
+  function askLeaveGame(gameId) {
+    openModal(modalTitle('나가시겠습니까?') +
+      '<div class="lightbox__actions">' +
+      '<button type="button" class="btn btn--primary" id="leave-ok">확인</button>' +
+      '<button type="button" class="btn btn--ghost" data-close="1">취소</button></div>');
+    var ok = $('#leave-ok');
+    if (ok) {
+      ok.addEventListener('click', function () {
+        closeModal();
+        var btn = document.getElementById(gameId + '-close');
+        if (btn) { btn.click(); }
+      });
+    }
+  }
+
+  /* v344 (12/10 준형 님 신고): 폰의 뒤로가기(취소)를 누르면 앱이 닫히고 홈 화면으로 나가는 문제 (미니게임·앱 전체).
+     원인: 앱이 history 를 전혀 쓰지 않아서(앱 전체에 pushState/popstate 없음) 어떤 창·탭에서든 뒤로가기가 곧바로 앱 밖 이동.
+     해결: 게임 창·모달·사진 보기·명예의 전당이 열리거나 홈이 아닌 탭에 있으면 기록 한 칸씩 쌓고, 뒤로가기가 오면
+     앱을 나가지 않고 가장 위 창부터 닫은 뒤 마지막엔 홈 탭으로 돌아갑니다. 홈에서 뒤로가기는 평소처럼 앱을 나갑니다.
+     창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
+  function bindBackGuard() {
+    if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var depth = 0, ignore = 0, watched = {};
+    function watch() {
+      ids.forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node && !watched[id]) {
+          watched[id] = true;
+          new MutationObserver(sync).observe(node, { attributes: true, attributeFilter: ['hidden'] });
+        }
+      });
+    }
+    function openIds() {
+      return ids.filter(function (id) { var n = document.getElementById(id); return n && !n.hidden; });
+    }
+    function tabLayer() { return (S && S.tab && S.tab !== 'home') ? 1 : 0; }
+    function sync() {
+      watch();
+      var n = openIds().length + tabLayer();
+      while (depth < n) { window.history.pushState({ ymGuard: depth + 1 }, ''); depth += 1; }
+      if (depth > n) {
+        var back = depth - n;
+        depth = n;
+        ignore += 1;
+        window.history.go(-back);
+      }
+    }
+    new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['data-tab-now'], childList: true });
+    window.addEventListener('popstate', function () {
+      if (ignore > 0) { ignore -= 1; return; }
+      var open = openIds();
+      if (!open.length && !tabLayer()) { depth = 0; return; }
+      depth = Math.max(0, depth - 1);
+      if (open.length) {
+        var top = open[open.length - 1];
+        if (top === 'modal') { closeModal(); }
+        else if (top === 'viewer') { closeViewer(); }
+        else if (top === 'hof') {
+          var hb = document.getElementById('hof-close');
+          if (hb) { hb.click(); }
+        } else {
+          /* 12/10 준형 님: 미니게임 실행 화면에서 뒤로가기(취소)는 바로 닫지 않고 "나가시겠습니까?" 확인 */
+          askLeaveGame(top);
+        }
+      } else {
+        switchTab('home');
+      }
+      sync();
+    });
+    sync();
+  }
+
   function bindGlobal() {
     $('#modal').addEventListener('click', function (e) {
       var target = e.target;
@@ -5404,6 +5477,7 @@
       }
     });
     bindGameMenu();
+    bindBackGuard();
     document.addEventListener('click', function (e) {
       var hb = e.target && e.target.closest ? e.target.closest('[data-hof-game]') : null;
       if (hb) {
