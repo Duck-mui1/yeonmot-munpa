@@ -144,7 +144,7 @@
     };
     if (S.battle) {   // 배틀 판은 저장 누적·발별 로그·투입 목록·대상 정보도 함께 저장 (12/8 준형 님 — 이어하기 유지)
       payload.battle = { mode: S.battle.mode, runId: S.battle.runId, targetTurns: S.battle.targetTurns,
-                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, dropLog: S.battle.dropLog || [], ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0 };
+                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, dropLog: S.battle.dropLog || [], ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0, recordBroken: !!S.battle.recordBroken };
     }
     storeSet(S.battle ? BATTLE_SAVE_KEY : SAVE_KEY, payload);
   }
@@ -218,7 +218,8 @@
     return st.every - st.into === 1;
   }
   function colorCount() {
-    if (S && S.battle && S.battle.mode === 'challenge') { return COLORS; }   // 도전 판은 6종 고정 (12/8 준형 님)
+    /* 도전 판은 6종 고정, 기록(목표 턴)을 넘기는 순간 새 구슬 3종 추가 (12/9 혜민 님) */
+    if (S && S.battle && S.battle.mode === 'challenge') { return S.battle.recordBroken ? COLORS + 3 : COLORS; }
     var rowsDown = S ? rowStats(S.shots).rows : 0;
     var n = COLORS;
     for (var i = 0; i < COLOR_STEPS.length; i++) {
@@ -518,6 +519,13 @@
     S.next = randColor();
     S.pose = SHOOT_POSE_S;
     S.shots += 1;
+    /* 도전 판, 기록(목표 턴)을 넘는 발을 쏘는 순간 새 구슬 3종 등장 (12/9 혜민 님) */
+    if (S.battle && S.battle.mode === 'challenge' && !S.battle.recordBroken &&
+        typeof S.battle.targetTurns === 'number' && S.shots > S.battle.targetTurns) {
+      S.battle.recordBroken = true;
+      S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.6, big: true, text: '기록 돌파! 새 구슬 3종 등장!' });
+      hintOnce('기록 돌파! 새 구슬 3종이 섞여요!');
+    }
     /* 천장은 쏜 구슬이 날아가는 동안엔 내려오지 않고, 도착해 붙고 터지는 처리가 끝난 뒤에 내려옵니다(12/7 준형 님) */
     if (rowStats(S.shots).into === 0) { S.pendingRow = true; }
   }
