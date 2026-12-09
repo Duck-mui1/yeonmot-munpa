@@ -1285,6 +1285,7 @@
           '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
           rankAvatarMarkup(row.nickname, row.avatar) +
           '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
+          (row.def_win != null ? '<span class="gd-rank__wl">' + fmt(row.def_win) + '승 ' + fmt(row.def_lose || 0) + '패</span>' : '') +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
           (canChal ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
           '</li>';
