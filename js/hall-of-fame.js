@@ -112,6 +112,7 @@
   function build() {
     if (root) { return; }
     root = document.createElement('section');
+    root.id = 'hof';   /* v347: 뒤로가기 처리가 이 창을 찾을 수 있게 (v344 누락) */
     root.className = 'hof';
     root.hidden = true;
     root.setAttribute('role', 'dialog');
