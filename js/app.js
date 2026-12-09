@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v345';
+      var APP_BUILD_VER = 'v346';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5389,6 +5389,22 @@
       if (!item) { return; }
       openGamePick(item.getAttribute('data-game'));
     });
+    /* 12/10 준형 님: 목록 카드 '🏆 주간 랭킹' — 그 게임을 열고 이번 주 랭킹 창을 바로 띄웁니다(배틀은 기존 도전 목록) */
+    document.addEventListener('click', function (e) {
+      var rk = e.target && e.target.closest ? e.target.closest('[data-rank-game]') : null;
+      if (!rk) { return; }
+      var gid = rk.getAttribute('data-rank-game');
+      var btnIds = { gyeongdan: 'gd-rank-btn', sinsupang: 'sp-rank-btn', sinsumoa: 'sm-rank-btn', survival: 'sv-rank-btn', duckrun: 'dk-rank-btn', bobble: 'bb-rank-btn' };
+      if (!btnIds[gid]) { return; }
+      openGamePick(gid);
+      var tries = 0;
+      var timer = window.setInterval(function () {
+        tries += 1;
+        var root = document.getElementById(gid), b = document.getElementById(btnIds[gid]);
+        if (root && !root.hidden && b) { window.clearInterval(timer); b.click(); }
+        else if (tries > 30) { window.clearInterval(timer); }
+      }, 100);
+    });
   }
 
   function askLeaveGame(gameId) {
@@ -5413,7 +5429,7 @@
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -5458,6 +5474,10 @@
         var top = open[open.length - 1];
         if (top === 'modal') { closeModal(); }
         else if (top === 'viewer') { closeViewer(); }
+        else if (/-sheet$/.test(top)) {   /* 게임 안 랭킹·도감 창: 뒤로가기는 창만 닫고 게임은 그대로 */
+          var sc = document.querySelector('#' + top + ' [data-sheet-close]');
+          if (sc) { sc.click(); }
+        }
         else if (top === 'hof') {
           var hb = document.getElementById('hof-close');
           if (hb) { hb.click(); }
