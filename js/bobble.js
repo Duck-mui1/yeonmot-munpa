@@ -1444,7 +1444,11 @@
     el.sheet.setAttribute('data-kind', kind);
     el.sheet.innerHTML = (kind === 'battle') ? battleMarkup() : rankingMarkup();
     var closer = $('[data-sheet-close]', el.sheet);
-    if (closer) { closer.addEventListener('click', function () { hide(el.sheet); el.sheet.innerHTML = ''; }); }
+    if (closer) { closer.addEventListener('click', function () {
+      /* 배틀 카드로 바로 들어온 뒤 배틀 판이 아니면 X가 게임 전체를 닫음 — 로비를 닫았는데 뒤에서 돌던 일반 연못보글이 열리던 문제 (12/9 준형 님) */
+      if (opts.autoLobby && !(S && S.battle)) { hide(el.sheet); el.sheet.innerHTML = ''; close(); return; }
+      hide(el.sheet); el.sheet.innerHTML = '';
+    }); }
     if (kind === 'rank' && ranking.status === 'idle') { loadRanking(); }
     if (kind === 'battle') { wireBattleActions(); }
   }
