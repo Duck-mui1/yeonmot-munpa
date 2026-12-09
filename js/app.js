@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v347';
+      var APP_BUILD_VER = 'v348';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5389,21 +5389,90 @@
       if (!item) { return; }
       openGamePick(item.getAttribute('data-game'));
     });
-    /* 12/10 준형 님: 목록 카드 '🏆 주간 랭킹' — 그 게임을 열고 이번 주 랭킹 창을 바로 띄웁니다(배틀은 기존 도전 목록) */
+    /* 12/10 준형 님: 목록 카드 '🏆 주간 랭킹' — 게임을 열지 않고 이번 주 랭킹 창만 목록 위에 띄웁니다 */
     document.addEventListener('click', function (e) {
       var rk = e.target && e.target.closest ? e.target.closest('[data-rank-game]') : null;
       if (!rk) { return; }
-      var gid = rk.getAttribute('data-rank-game');
-      var btnIds = { gyeongdan: 'gd-rank-btn', sinsupang: 'sp-rank-btn', sinsumoa: 'sm-rank-btn', survival: 'sv-rank-btn', duckrun: 'dk-rank-btn', bobble: 'bb-rank-btn' };
-      if (!btnIds[gid]) { return; }
-      openGamePick(gid);
-      var tries = 0;
-      var timer = window.setInterval(function () {
-        tries += 1;
-        var root = document.getElementById(gid), b = document.getElementById(btnIds[gid]);
-        if (root && !root.hidden && b) { window.clearInterval(timer); b.click(); }
-        else if (tries > 30) { window.clearInterval(timer); }
-      }, 100);
+      e.stopPropagation();
+      openWeeklyBoard(rk.getAttribute('data-rank-game'));
+    });
+  }
+
+  /* ============================================================
+     🏆 주간 랭킹 창 (12/10 준형 님) — 미니게임 목록 카드에서 게임을 열지 않고 이번 주 랭킹만 봅니다.
+     서버 랭킹 함수는 게임 안 '문파 랭킹'과 같은 것을 씁니다. 매주 월요일 0시에 초기화.
+     ============================================================ */
+  var WK_GAMES = {
+    gyeongdan: { name: '경단만들기', list: function () { return DB.listGyeongdanRanking(20); } },
+    sinsupang: { name: '신수팡', list: function () { return DB.listSinsupangRanking(20); } },
+    sinsumoa: { name: '신수모아', list: function () { return DB.listSinsumoaRanking(20); } },
+    survival: { name: '연못 생존기', list: function () { return DB.listSurvivalRanking(20); } },
+    duckrun: { name: '오리 대모험', list: function () { return DB.listDuckRanking(20); } },
+    bobble: { name: '연못보글', list: function () { return DB.listBobbleRanking(20); } },
+    battle: { name: '연못배틀보글', list: function () { return DB.battleStatus().then(function (d) { return (d && d.board) || []; }); } }
+  };
+  function closeWeeklyBoard() {
+    var r = document.getElementById('wkrank');
+    if (r) { r.hidden = true; r.innerHTML = ''; }
+  }
+  function wkNum(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+  function wkScore(gid, row) {
+    if (gid === 'survival') {
+      return (window.YM_SURVIVAL && window.YM_SURVIVAL.fmtSec) ? window.YM_SURVIVAL.fmtSec(row.best_score) : wkNum(row.best_score);
+    }
+    if (gid === 'duckrun') {
+      return '초당점수 ' + (row.per_sec != null ? esc(String(row.per_sec)) : wkNum(row.best_score));
+    }
+    if (gid === 'battle') { return wkNum(row.survive_turns) + '턴'; }
+    if (gid === 'gyeongdan' || gid === 'bobble') { return wkNum(row.best_score) + (gid === 'bobble' ? '점' : ''); }
+    return wkNum(row.best_score);
+  }
+  function openWeeklyBoard(gid) {
+    var g = WK_GAMES[gid];
+    if (!g) { return; }
+    if (isTrialBrowse() || !isLive()) { trialMiniGameNotice(); return; }
+    var root = document.getElementById('wkrank');
+    var fresh = !root;
+    if (!root) {
+      root = document.createElement('section');
+      root.id = 'wkrank';
+      root.className = 'wkrank';
+      root.hidden = true;
+      root.setAttribute('role', 'dialog');
+      root.setAttribute('aria-modal', 'true');
+      document.body.appendChild(root);
+      root.addEventListener('click', function (ev) {
+        if (ev.target === root || (ev.target.closest && ev.target.closest('#wkrank-close'))) { closeWeeklyBoard(); }
+      });
+    }
+    var head = '<div class="wkrank__box"><div class="gd-sheet__head"><h3>🏆 ' + esc(g.name) + ' 주간 랭킹</h3>' +
+      '<button type="button" class="gd-sheet__close" id="wkrank-close" aria-label="닫기">×</button></div>' +
+      '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
+      '<span class="gd-sheet__line">지난 순위는 <b>명예의 전당</b>에서 볼 수 있어요</span></p>';
+    function paint(body) { root.innerHTML = head + body + '</div>'; }
+    paint('<div class="gd-rank__empty">문파 기록을 불러오는 중이에요…</div>');
+    if (fresh) { window.setTimeout(function () { root.hidden = false; }, 30); } else { root.hidden = false; }
+    g.list().then(function (rows) {
+      rows = Array.isArray(rows) ? rows : [];
+      if (root.hidden && !fresh) { return; }
+      if (!rows.length) { paint('<div class="gd-rank__empty">아직 기록이 없어요 · 첫 기록의 주인이 되어 보세요!</div>'); return; }
+      var me = (myNick() || '').toLowerCase();
+      var html = '<ol class="gd-rank">';
+      rows.forEach(function (row, i) {
+        var mine = me && String(row.nickname || '').toLowerCase() === me;
+        var painted = !!presetName(row.avatar) || isImageAvatar(row.avatar);
+        var av = painted ? avatarSpan('gd-rank__avatar', row.nickname, row.avatar)
+          : '<span class="gd-rank__avatar gd-rank__avatar--initial" aria-hidden="true">' + esc(String(row.nickname || '?').charAt(0)) + '</span>';
+        html += '<li class="gd-rank__row' + (mine ? ' is-mine' : '') + '">' +
+          '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' + av +
+          '<span class="gd-rank__who"><b>' + esc(row.nickname || '') + '</b>' +
+          (gid === 'battle' ? '' : '<span class="gd-rank__role">' + esc(ROLE_LABEL[row.role] || '문파원') + '</span>') + '</span>' +
+          (gid === 'battle' && row.def_win != null ? '<span class="gd-rank__wl">' + wkNum(row.def_win) + '승 ' + wkNum(row.def_lose || 0) + '패</span>' : '') +
+          '<span class="gd-rank__score">' + wkScore(gid, row) + '</span></li>';
+      });
+      paint(html + '</ol>');
+    }).catch(function () {
+      if (!root.hidden) { paint('<div class="gd-rank__empty">랭킹을 불러오지 못했어요 · 잠시 뒤 다시 열어 주세요.</div>'); }
     });
   }
 
@@ -5429,7 +5498,7 @@
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -5474,6 +5543,7 @@
         var top = open[open.length - 1];
         if (top === 'modal') { closeModal(); }
         else if (top === 'viewer') { closeViewer(); }
+        else if (top === 'wkrank') { closeWeeklyBoard(); }
         else if (/-sheet$/.test(top)) {   /* 게임 안 랭킹·도감 창: 뒤로가기는 창만 닫고 게임은 그대로 */
           var sc = document.querySelector('#' + top + ' [data-sheet-close]');
           if (sc) { sc.click(); }
@@ -5527,7 +5597,7 @@
       }
       /* ⚔️ 연못배틀보글 카드 칩 (12/8 준형 님) — 주간 랭킹은 배틀 로비(순위표)로, 설명서는 오즈 링크가 오면 연결 */
       var brk = e.target && e.target.closest ? e.target.closest('[data-hof-battle]') : null;
-      if (brk) { e.stopPropagation(); openBobble(true); }
+      if (brk) { e.stopPropagation(); openWeeklyBoard('battle'); }
       var bgd = e.target && e.target.closest ? e.target.closest('[data-battle-guide]') : null;
       if (bgd) {
         e.stopPropagation();
