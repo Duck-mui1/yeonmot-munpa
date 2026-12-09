@@ -15,7 +15,8 @@
     sinsumoa: { name: '신수모아', mark: '🫧' },
     survival: { name: '연못 생존기', mark: '🦆' },
     duckrun: { name: '오리 대모험', mark: '🐤' },
-    bobble: { name: '연못보글', mark: '🫧' }
+    bobble: { name: '연못보글', mark: '🫧' },
+    battle: { name: '연못배틀보글', mark: '⚔️' }   /* 12/9 준형 님 — 배틀 주간 기록도 명예의 전당에 보관 */
   };
   var MEDAL = { 1: ['gold', '금'], 2: ['silver', '은'], 3: ['bronze', '동'] };
   var MEDAL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M7 2h4l1 5-3 1zM17 2h-4l-1 5 3 1z" fill="currentColor" opacity=".6"/><circle cx="12" cy="15" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11.8l1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z" fill="currentColor"/></svg>';
@@ -57,12 +58,17 @@
   function scoreText(game, e) {
     var n = Number(e.score) || 0;
     if (game === 'survival') { return (n / 100).toFixed(2) + '초'; }
+    if (game === 'battle') { return n.toLocaleString('ko-KR') + '턴'; }   /* 배틀: 생존 턴 */
     return n.toLocaleString('ko-KR') + '점';
   }
   function extraText(game, e) {
     if (e.extra === null || e.extra === undefined) { return ''; }
     if (game === 'gyeongdan') { return '최고 ' + e.extra + '단계'; }
     if (game === 'sinsupang' || game === 'sinsumoa') { return '콤보 ' + e.extra; }
+    if (game === 'battle') {   /* 배틀: extra = 방어승*1000+방어패 (서버 보관 규칙) */
+      var w = Math.floor((Number(e.extra) || 0) / 1000), l = (Number(e.extra) || 0) % 1000;
+      return w + '승 ' + l + '패';
+    }
     return '';
   }
 
