@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v327';
+      var APP_BUILD_VER = 'v328';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5411,8 +5411,8 @@
       var bgd = e.target && e.target.closest ? e.target.closest('[data-battle-guide]') : null;
       if (bgd) {
         e.stopPropagation();
-        /* 연못배틀보글 설명서 (12/9 오즈 공유 링크) */
-        window.open('https://muse.ai/s/yeonmosbaeteulbogeul-seolmyeongseo-is6xe6xvxn8dz6/PPeBD5v9gRTHPbnFElFOLs-gnE45KvQzfCdFbHqLry8', '_blank', 'noopener');
+        /* 연못배틀보글 설명서 (12/9 오즈·준형 님) — 앱 안 고정 사본으로 연결 (외부 링크 아님) */
+        window.open('battle-bobble-guide.html', '_blank', 'noopener');
       }
     });
   }

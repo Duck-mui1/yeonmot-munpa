@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>연못배틀보글 설명서</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root{
+    --bg:#e7f3ef; --bg2:#d7ece5; --card:#ffffff; --card2:#f2faf7;
+    --ink:#10332f; --muted:#4c6b66; --line:#c4ddd4;
+    --teal:#0d7a6c; --teal-deep:#0a5c51; --mint:#bfe8db;
+    --pink:#e5638c; --pink-soft:#fde3ec; --yellow:#f2b63c; --yellow-soft:#fdf0d3;
+    --red:#e0524d; --shadow:0 10px 28px rgba(10,70,60,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#08272b; --bg2:#0b3237; --card:#10383d; --card2:#0d3136;
+      --ink:#ecf7f3; --muted:#a9c8c0; --line:#21525a;
+      --teal:#3ec9b2; --teal-deep:#7fe0cd; --mint:#17484c;
+      --pink:#ff8fb0; --pink-soft:#3d2531; --yellow:#ffc95e; --yellow-soft:#3d3420;
+      --red:#ff7a72; --shadow:0 10px 28px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{animation:none!important;transition:none!important} }
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    background:
+      radial-gradient(560px 300px at 88% -60px, var(--mint) 0%, transparent 65%),
+      radial-gradient(480px 280px at -10% 340px, var(--pink-soft) 0%, transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 420px);
+    background-color:var(--bg);
+    line-height:1.65; word-break:keep-all;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:780px;margin:0 auto;padding:28px 18px 56px}
+  h1,h2,.jua{font-family:"Jua","Pretendard Variable",sans-serif;font-weight:400;letter-spacing:.01em}
+  p{margin:0}
+  strong{font-weight:800}
+  .hl{color:var(--teal-deep);font-weight:800}
+  .hl-pink{color:var(--pink);font-weight:800}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;text-align:center;padding:26px 10px 8px}
+  .lotus{font-size:15px;font-weight:800;color:var(--teal);letter-spacing:.14em}
+  h1{font-size:clamp(38px,9vw,56px);line-height:1.15;margin:10px 0 12px}
+  h1 .accent{color:var(--pink)}
+  .hero .sub{font-size:17px;color:var(--muted);max-width:520px;margin:0 auto}
+  .hero .sub b{color:var(--ink)}
+  .bubbles{display:flex;justify-content:center;gap:8px;margin:22px 0 4px}
+  .bub{width:34px;height:34px;border-radius:50%;position:relative;flex:none;
+       box-shadow:inset -5px -7px 10px rgba(0,0,0,.16), inset 5px 7px 9px rgba(255,255,255,.45)}
+  .bub::after{content:"";position:absolute;top:6px;left:7px;width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.85)}
+  .bub.sm{width:24px;height:24px}.bub.sm::after{width:6px;height:6px;top:4px;left:5px}
+  .b1{background:#ff7d9c}.b2{background:#ffb84d}.b3{background:#ffe066}
+  .b4{background:#5fd68b}.b5{background:#4db8e8}.b6{background:#a78bfa}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  .bubbles .bub{animation:bob 2.6s ease-in-out infinite}
+  .bubbles .bub:nth-child(2){animation-delay:.25s}.bubbles .bub:nth-child(3){animation-delay:.5s}
+  .bubbles .bub:nth-child(4){animation-delay:.75s}.bubbles .bub:nth-child(5){animation-delay:1s}
+  .bubbles .bub:nth-child(6){animation-delay:1.25s}
+
+  .keypoints{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:24px 0 6px}
+  .key{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 12px;text-align:center;box-shadow:var(--shadow)}
+  .key .big{font-family:"Jua",sans-serif;font-size:21px;line-height:1.3;color:var(--teal-deep)}
+  .key .small{font-size:13.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+  @media (max-width:560px){ .keypoints{grid-template-columns:1fr} .key{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 18px} .key .big{flex:0 0 122px;font-size:20px} .key .small{margin-top:0} }
+
+  /* ---------- sections ---------- */
+  section{margin-top:38px;scroll-margin-top:16px}
+  .sec-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .sec-num{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+           background:var(--teal);color:#fff;font-family:"Jua",sans-serif;font-size:19px}
+  @media (prefers-color-scheme: dark){ .sec-num{color:#06272b} }
+  h2{font-size:27px;margin:0;line-height:1.3}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:12px}
+  .card p + p{margin-top:10px}
+  ul.plain{margin:0;padding:0;list-style:none}
+  ul.plain li{position:relative;padding-left:22px;margin-top:9px}
+  ul.plain li:first-child{margin-top:0}
+  ul.plain li::before{content:"";position:absolute;left:2px;top:11px;width:9px;height:9px;border-radius:50%;
+                      background:var(--pink);box-shadow:inset 2px 2px 3px rgba(255,255,255,.6)}
+  .note{margin-top:14px;background:var(--yellow-soft);border-radius:14px;padding:13px 16px;font-size:15px}
+  .note b{color:var(--ink)}
+
+  /* two modes */
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:600px){ .modes{grid-template-columns:1fr} }
+  .mode{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+  .mode .tag{display:inline-block;font-weight:800;font-size:13px;padding:4px 12px;border-radius:999px;margin-bottom:10px}
+  .mode.solo .tag{background:var(--mint);color:var(--teal-deep)}
+  .mode.vs .tag{background:var(--pink-soft);color:var(--pink)}
+  .mode h3{margin:0 0 8px;font-family:"Jua",sans-serif;font-weight:400;font-size:22px}
+  .mode p{font-size:15.5px;color:var(--muted)}
+  .mode p b{color:var(--ink)}
+
+  /* attack lab */
+  .lab{background:var(--card);border:2px solid var(--pink);border-radius:22px;padding:22px 20px;box-shadow:var(--shadow)}
+  .lab .lab-title{font-family:"Jua",sans-serif;font-size:21px;text-align:center}
+  .lab .lab-sub{text-align:center;color:var(--muted);font-size:14.5px;margin-top:4px}
+  .pick{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:18px 0 6px}
+  .pick button{min-width:64px;min-height:48px;padding:10px 14px;border-radius:999px;cursor:pointer;
+    border:2px solid var(--line);background:var(--card2);color:var(--ink);
+    font:inherit;font-weight:800;font-size:16px;transition:border-color .15s,background .15s,transform .1s}
+  .pick button:active{transform:scale(.96)}
+  .pick button[aria-pressed="true"]{border-color:var(--pink);background:var(--pink-soft);color:var(--pink)}
+  .stage{min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:14px 0 4px}
+  .pop-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .pop-row .bub{width:30px;height:30px}
+  @keyframes popin{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}
+  .pop-row .bub{animation:popin .35s ease both}
+  .result{font-size:17px;text-align:center}
+  .result .num{font-family:"Jua",sans-serif;font-size:30px;color:var(--pink);vertical-align:-4px;padding:0 2px}
+  .formula{text-align:center;color:var(--muted);font-size:14.5px;margin-top:2px}
+  .gauge-wrap{margin-top:18px;border-top:1px dashed var(--line);padding-top:18px}
+  .gauge-label{text-align:center;font-weight:800;font-size:15.5px}
+  .gauge{display:flex;justify-content:center;gap:6px;margin:12px 0 10px;flex-wrap:wrap}
+  .gauge span{width:26px;height:26px;border-radius:50%;background:var(--card2);border:2px solid var(--line);
+              display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--muted)}
+  .gauge span.full{background:var(--pink);border-color:var(--pink);color:#fff}
+  .gauge-note{text-align:center;color:var(--muted);font-size:15px}
+  .gauge-note b{color:var(--ink)}
+
+  /* challenge timeline */
+  .steps{display:grid;gap:0}
+  .step{display:grid;grid-template-columns:44px 1fr;gap:14px;position:relative;padding-bottom:22px}
+  .step:last-child{padding-bottom:0}
+  .step::before{content:"";position:absolute;left:21px;top:46px;bottom:2px;width:2px;background:var(--line)}
+  .step:last-child::before{display:none}
+  .step .dot{width:44px;height:44px;border-radius:50%;background:var(--card2);border:2px solid var(--line);
+             display:grid;place-items:center;font-size:20px;position:relative;z-index:1}
+  .step h3{margin:6px 0 4px;font-size:17.5px}
+  .step p{color:var(--muted);font-size:15.5px}
+  .step p b{color:var(--ink)}
+  .alert-chip{display:inline-block;background:var(--pink);color:#fff;font-weight:800;border-radius:10px;
+              padding:3px 12px;font-size:15px;margin:2px 0}
+  .deadline{margin-top:16px;border-top:3px dashed var(--red);padding-top:12px;text-align:center;
+            color:var(--red);font-weight:800;font-size:15.5px}
+  .deadline span{font-weight:600;color:var(--muted)}
+
+  /* win / lose */
+  .verdict{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:600px){ .verdict{grid-template-columns:1fr} }
+  .verdict .v{border-radius:20px;padding:20px;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow)}
+  .verdict .v.win{border-color:var(--teal);background:var(--card2)}
+  .verdict h3{margin:0 0 8px;font-family:"Jua",sans-serif;font-weight:400;font-size:22px}
+  .verdict .win h3{color:var(--teal-deep)}
+  .verdict p{font-size:15.5px;color:var(--muted)}
+  .verdict p b{color:var(--ink)}
+
+  /* ranking */
+  .rank-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .rank-list li{display:flex;align-items:center;gap:14px;background:var(--card2);
+                border:1px solid var(--line);border-radius:14px;padding:11px 16px}
+  .rank-list .r{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+                font-family:"Jua",sans-serif;font-size:17px;background:var(--mint);color:var(--teal-deep)}
+  .rank-list li:first-child .r{background:var(--yellow);color:#5c3d00}
+  .rank-list .who{font-weight:800}
+  .rank-list .desc{color:var(--muted);font-size:14.5px;margin-left:auto;text-align:right}
+
+  /* compare */
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:600px){ .compare{grid-template-columns:1fr} }
+  .compare .c{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+  .compare h3{margin:0 0 12px;font-family:"Jua",sans-serif;font-weight:400;font-size:21px}
+  .compare ul{margin:0;padding:0;list-style:none}
+  .compare li{padding:9px 0;border-top:1px dashed var(--line);font-size:15.5px;color:var(--muted)}
+  .compare li:first-child{border-top:none;padding-top:0}
+  .compare li b{color:var(--ink)}
+  .easy{display:inline-block;margin-top:12px;background:var(--mint);color:var(--teal-deep);
+        font-weight:800;font-size:13.5px;border-radius:999px;padding:4px 13px}
+
+  footer{margin-top:46px;text-align:center;color:var(--muted);font-size:15px}
+  footer .bubbles{margin:0 0 14px}
+  footer .bub{width:18px;height:18px}
+  footer .bub::after{width:5px;height:5px;top:3px;left:4px}
+</style>
+</head>
+<body>
+<main>
+
+  <header class="hero">
+    <div class="lotus">연못 문파 미니게임</div>
+    <h1>연못<span class="accent">배틀</span>보글<br>설명서</h1>
+    <p class="sub">연못보글의 <b>대결 버전</b>이에요.<br>
+    실시간으로 붙는 게 아니라, <b>상대가 남긴 플레이 기록</b>과 겨루는 방식이에요.</p>
+    <div class="bubbles" aria-hidden="true">
+      <span class="bub b1"></span><span class="bub b2"></span><span class="bub b3"></span>
+      <span class="bub b4"></span><span class="bub b5"></span><span class="bub b6"></span>
+    </div>
+    <div class="keypoints">
+      <div class="key">
+        <div class="big">기록과 대결</div>
+        <div class="small">내가 만든 공격이 기록에 남아, 도전한 사람 판에 똑같이 떨어져요</div>
+      </div>
+      <div class="key">
+        <div class="big">오래 버티면 승리</div>
+        <div class="small">상대보다 한 턴이라도 더 버티면 이겨요</div>
+      </div>
+      <div class="key">
+        <div class="big">순위표 TOP 5</div>
+        <div class="small">매주 월요일 0시에 새로 시작해요</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="modes">
+    <div class="sec-head"><span class="sec-num">1</span><h2>노는 법은 두 가지</h2></div>
+    <div class="modes">
+      <div class="mode solo">
+        <span class="tag">혼자 등록</span>
+        <h3>내 기록 올리기</h3>
+        <p>평소처럼 연못보글을 플레이하면 <b>내 기록이 순위표에 올라가요.</b></p>
+        <p style="margin-top:8px">순위표에 <b>5명이 다 차면</b> 혼자 등록은 끝나고, 그때부터는 도전만 할 수 있어요.</p>
+      </div>
+      <div class="mode vs">
+        <span class="tag">도전하기</span>
+        <h3>남의 기록 깨기</h3>
+        <p>순위표 <b>1~5위 중 한 명</b>을 골라 그 기록에 도전해요.</p>
+        <p style="margin-top:8px">도전 횟수는 <b>무제한</b>이고, <b>내 기록에도 도전</b>할 수 있어요. (기록 갱신)</p>
+      </div>
+    </div>
+    <div class="note">등록하는 도중에 5명이 다 찼어도 괜찮아요. <b>내 기록이 5위보다 좋으면</b> 5위와 바뀌어 들어가요.</div>
+  </section>
+
+  <section id="attack">
+    <div class="sec-head"><span class="sec-num">2</span><h2>공격이 쌓이는 법 <span style="color:var(--pink);font-size:19px">(제일 중요해요!)</span></h2></div>
+    <div class="lab">
+      <div class="lab-title">한 번에 몇 개 터뜨렸나요?</div>
+      <div class="lab-sub">버튼을 눌러보세요. 공격이 몇 개 쌓이는지 보여드릴게요.</div>
+      <div class="pick" role="group" aria-label="한 번에 터뜨린 구슬 개수 고르기">
+        <button type="button" data-n="3" aria-pressed="false">3개</button>
+        <button type="button" data-n="4" aria-pressed="true">4개</button>
+        <button type="button" data-n="5" aria-pressed="false">5개</button>
+        <button type="button" data-n="6" aria-pressed="false">6개</button>
+        <button type="button" data-n="7" aria-pressed="false">7개</button>
+        <button type="button" data-n="8" aria-pressed="false">8개</button>
+      </div>
+      <div class="stage" aria-live="polite">
+        <div class="pop-row" id="popRow" aria-hidden="true"></div>
+        <div>
+          <p class="result" id="resultText"></p>
+          <p class="formula">규칙: 4개 이상 터뜨리면 <b>터뜨린 개수 − 3</b> 만큼 쌓여요. 3개 이하는 안 쌓여요.</p>
+        </div>
+      </div>
+      <div class="gauge-wrap">
+        <p class="gauge-label">쌓인 공격이 9개가 되면?</p>
+        <div class="gauge" aria-hidden="true">
+          <span class="full">1</span><span class="full">2</span><span class="full">3</span><span class="full">4</span><span class="full">5</span>
+          <span class="full">6</span><span class="full">7</span><span class="full">8</span><span class="full">9</span>
+        </div>
+        <p class="gauge-note">그 즉시 <b>전부 한꺼번에</b> 상대 판의 <b>천장 쪽</b>에 구슬로 채워져요.<br>채워지는 구슬 색은 <b>무작위</b>예요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="challenge">
+    <div class="sec-head"><span class="sec-num">3</span><h2>도전하면 무슨 일이 생겨요?</h2></div>
+    <div class="card">
+      <div class="steps">
+        <div class="step">
+          <span class="dot" aria-hidden="true"><span class="bub sm b5"></span></span>
+          <div>
+            <h3>상대 기록에 도전해요</h3>
+            <p>순위표에서 한 명을 골라 플레이를 시작해요. 상대가 플레이할 때 만든 <b>공격이 기록에 그대로 남아</b> 있어요.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="dot" aria-hidden="true"><span class="bub sm b1"></span></span>
+          <div>
+            <h3>같은 순서(턴)에 공격이 떨어져요</h3>
+            <p>상대가 공격을 터뜨렸던 <b>바로 그 순서</b>가 되면, 내 판에도 똑같이 구슬이 채워져요.</p>
+            <p style="margin-top:6px"><span class="alert-chip">챔피언의 공격!</span></p>
+            <p>이 알림이 뜨면 공격이 온 거예요.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="dot" aria-hidden="true"><span class="bub sm b4"></span></span>
+          <div>
+            <h3>버티면 돼요</h3>
+            <p>공격 구슬에 밀리지 않도록 구슬을 터뜨리며 <b>오래 버티는 것</b>이 목표예요.</p>
+          </div>
+        </div>
+      </div>
+      <p class="deadline">— — 맨 아래 선 (데드라인) — —<br>
+        <span>공격 구슬에 밀려서 내 구슬이 이 선에 닿으면 게임이 끝나요.</span></p>
+    </div>
+  </section>
+
+  <section id="winlose">
+    <div class="sec-head"><span class="sec-num">4</span><h2>이기고 지는 법</h2></div>
+    <div class="verdict">
+      <div class="v win">
+        <h3>이겼을 때</h3>
+        <p>상대보다 <b>한 턴이라도 더 오래 버티면</b> 내 승리예요.</p>
+        <p style="margin-top:8px">순위표에 <b>내 기록이 들어가고</b>, 상대는 아래로 밀려요.</p>
+      </div>
+      <div class="v">
+        <h3>아쉬울 때</h3>
+        <p>버틴 턴이 상대와 <b>같거나 적으면</b>, 상대 기록이 그대로 남아요.</p>
+        <p style="margin-top:8px">도전은 무제한이니 다시 도전하면 돼요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="ranking">
+    <div class="sec-head"><span class="sec-num">5</span><h2>순위표</h2></div>
+    <div class="card">
+      <ol class="rank-list">
+        <li><span class="r">1</span><span class="who">가장 오래 버틴 사람</span><span class="desc">챔피언</span></li>
+        <li><span class="r">2</span><span class="who">두 번째로 오래 버틴 사람</span><span class="desc"></span></li>
+        <li><span class="r">3</span><span class="who">세 번째</span><span class="desc"></span></li>
+        <li><span class="r">4</span><span class="who">네 번째</span><span class="desc"></span></li>
+        <li><span class="r">5</span><span class="who">다섯 번째</span><span class="desc">여기까지만 올라가요</span></li>
+      </ol>
+      <ul class="plain" style="margin-top:18px">
+        <li><strong>오래 버틴 순서대로 상위 5명</strong>만 올라가고, <strong>한 사람당 기록은 1개</strong>예요.</li>
+        <li>버틴 턴이 같으면 <strong>먼저 기록한 사람</strong>이 위예요.</li>
+        <li><strong>매주 월요일 0시</strong>에 새로 시작해요. 순위표가 비어 있으면 혼자 플레이로 5명이 찰 때까지 등록할 수 있어요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="diff">
+    <div class="sec-head"><span class="sec-num">6</span><h2>두 판의 차이</h2></div>
+    <div class="compare">
+      <div class="c">
+        <h3>혼자 등록 판</h3>
+        <ul>
+          <li><b>일반 연못보글과 똑같아요</b></li>
+          <li>구슬 종류가 점점 늘어나요</li>
+          <li>판이 내려오는 속도도 빨라져요</li>
+        </ul>
+      </div>
+      <div class="c">
+        <h3>도전 판</h3>
+        <ul>
+          <li>구슬 <b>6종으로 고정</b>돼요</li>
+          <li>종류 늘어나기가 없어요</li>
+          <li>가속도 없어요</li>
+        </ul>
+        <span class="easy">혼자 판보다 조금 쉬워요 · 일부러 그렇게 만들었어요</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="tips">
+    <div class="sec-head"><span class="sec-num">7</span><h2>알아두면 좋아요</h2></div>
+    <div class="card">
+      <ul class="plain">
+        <li>하던 판은 <strong>이어서 할 수 있어요.</strong> 다만 배틀에서는 <strong>'다시하기' 버튼이 없어요.</strong></li>
+        <li>아직 <strong>포인트나 보상은 없어요.</strong> 순수하게 기록 대결이에요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <div class="bubbles" aria-hidden="true">
+      <span class="bub b1"></span><span class="bub b2"></span><span class="bub b3"></span>
+      <span class="bub b4"></span><span class="bub b5"></span><span class="bub b6"></span>
+    </div>
+    <p>많이 터뜨려서 공격을 쌓고, 오래 버텨서 챔피언이 되어보세요!</p>
+  </footer>
+
+</main>
+<script>
+(function(){
+  var colors = ['b1','b2','b3','b4','b5','b6'];
+  var row = document.getElementById('popRow');
+  var text = document.getElementById('resultText');
+  var buttons = document.querySelectorAll('.pick button');
+
+  function render(n){
+    row.innerHTML = '';
+    for (var i = 0; i < n; i++){
+      var s = document.createElement('span');
+      s.className = 'bub ' + colors[i % colors.length];
+      s.style.animationDelay = (i * 0.05) + 's';
+      row.appendChild(s);
+    }
+    if (n <= 3){
+      text.innerHTML = n + '개 터뜨리면 공격은 <span class="num">0개</span> 쌓여요';
+    } else {
+      text.innerHTML = n + '개 터뜨리면 공격이 <span class="num">' + (n - 3) + '개</span> 쌓여요';
+    }
+  }
+  buttons.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      buttons.forEach(function(b){ b.setAttribute('aria-pressed','false'); });
+      btn.setAttribute('aria-pressed','true');
+      render(parseInt(btn.getAttribute('data-n'), 10));
+    });
+  });
+  render(4);
+})();
+</script>
+</body>
+</html>
