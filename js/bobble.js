@@ -80,7 +80,8 @@
   var BUBBLE_FILES = ['assets/gyeongdan/tier-11.png', 'assets/gyeongdan/tier-9.png',
                       'assets/gyeongdan/tier-7.png', 'assets/gyeongdan/tier-6.png',
                       'assets/gyeongdan/tier-3.png', 'assets/gyeongdan/tier-2.png',
-                      'assets/gyeongdan/tier-10.png', 'assets/gyeongdan/tier-5.png'];
+                      'assets/gyeongdan/tier-10.png', 'assets/gyeongdan/tier-5.png',
+                      'assets/gyeongdan/tier-8.png'];
   var DUCK_FILE = 'assets/bobble/duck_ready_clear.png';     // 12/7 준형 확정 — 준비 자세
   var DUCK_JUMP_FILE = 'assets/bobble/duck_throw_clear.png'; // 던지는 자세
   var DUCK_ASSIST_FILE = 'assets/bobble/duck_assist_clear.png'; // 다음 경단을 건네는 오리   // 발사 순간에만 섞음
