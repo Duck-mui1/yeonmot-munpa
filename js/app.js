@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v344';
+      var APP_BUILD_VER = 'v345';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5414,7 +5414,7 @@
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
     var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
-    var depth = 0, ignore = 0, watched = {};
+    var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
         var node = document.getElementById(id);
@@ -5430,7 +5430,7 @@
     function tabLayer() { return (S && S.tab && S.tab !== 'home') ? 1 : 0; }
     function sync() {
       watch();
-      var n = openIds().length + tabLayer();
+      var n = openIds().length + tabLayer() + 1;   // +1 = 홈 바닥 칸 (홈에서 뒤로가기 한 번은 안내만, 두 번째에 종료)
       while (depth < n) { window.history.pushState({ ymGuard: depth + 1 }, ''); depth += 1; }
       if (depth > n) {
         var back = depth - n;
@@ -5443,8 +5443,17 @@
     window.addEventListener('popstate', function () {
       if (ignore > 0) { ignore -= 1; return; }
       var open = openIds();
-      if (!open.length && !tabLayer()) { depth = 0; return; }
       depth = Math.max(0, depth - 1);
+      if (!open.length && !tabLayer()) {
+        /* 홈: 첫 뒤로가기는 안내만, 3초 안의 두 번째 뒤로가기에 앱 종료 (12/10 준형 님) */
+        if (exitArmed) { exitArmed = false; if (exitTimer) { clearTimeout(exitTimer); } window.history.back(); return; }
+        exitArmed = true;
+        toast('한 번 더 누르면 앱이 종료됩니다');
+        if (exitTimer) { clearTimeout(exitTimer); }
+        exitTimer = setTimeout(function () { exitArmed = false; }, 3000);
+        sync();
+        return;
+      }
       if (open.length) {
         var top = open[open.length - 1];
         if (top === 'modal') { closeModal(); }
@@ -5461,6 +5470,16 @@
       }
       sync();
     });
+    /* 게임 안 X(닫기) 버튼도 확인창을 먼저 (12/10 준형 님). 앱 코드가 부르는 자동 닫기(클릭 흉내)는 그대로 통과 */
+    document.addEventListener('click', function (e) {
+      if (!e.isTrusted) { return; }
+      var t = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!t || !/-close$/.test(t.id || '')) { return; }
+      var gid = t.id.replace(/-close$/, '');
+      if (['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble'].indexOf(gid) < 0) { return; }
+      e.stopPropagation(); e.preventDefault();
+      askLeaveGame(gid);
+    }, true);
     sync();
   }
 
