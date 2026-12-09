@@ -628,22 +628,28 @@
         S.battle.saved += saveGain;
         paintCombo();
       }
+      var atkThisTurn = false;
       if (S.battle.mode === 'challenge') {
         for (var ti = 0; ti < S.battle.targetShots.length; ti++) {
           var tg = S.battle.targetShots[ti];
           if (tg && tg.turn === S.shots) {
-            /* 상쇄 방어 (12/9 준형 님 확정) — 수비측 공격이 들어오는 턴에 쌓아 둔 저장 구슬이 먼저 막습니다.
-               막은 만큼 저장은 소모하고, 저장이 더 많으면 공격 개수만큼만 차감(남은 저장은 다음에 그대로). */
-            var blocked = Math.min(S.battle.saved, tg.count);
+            atkThisTurn = true;
+            /* 상쇄 방어 (12/9 준형 님 최종 확정) — 저장 9개 이상일 때만 상쇄 가능. 공격 턴에는 발사하지 않고
+               뺄셈으로만 막습니다. 저장이 공격보다 적으면 저장만큼만 막고 나머지 투입(저장 0),
+               저장이 더 많으면 공격 개수만큼만 차감하고 남은 저장은 그대로 이월. */
+            var blocked = (S.battle.saved >= BATTLE_INJECT_AT) ? Math.min(S.battle.saved, tg.count) : 0;
             var left = tg.count - blocked;
             S.battle.saved -= blocked;
             if (left > 0) { injectBeads(left); }
             S.battle.targetShots[ti] = null;   // 한 번만
-            /* 12/9 준형 님 — 문구는 "수비측 공격". 모르고 당하지 않게 크게·한가운데·깜빡이며 오래 */
-            var atkText = blocked <= 0 ? '수비측 공격! ' + left + '개'
-              : (left > 0 ? '수비측 공격! ' + left + '개 (저장 ' + blocked + '개로 ' + blocked + '개 상쇄)'
-                          : '수비측 공격 ' + tg.count + '개, 저장 ' + blocked + '개로 전부 상쇄!');
-            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: atkText });
+            /* 12/9 준형 님 — 큰 줄은 "수비측 공격! N개", 상쇄가 있으면 아래 줄에 '방어 +M 상쇄'·'투입 K개'.
+               모르고 당하지 않게 크게·한가운데·깜빡이며 오래 */
+            var atkSub = [];
+            if (blocked > 0) {
+              atkSub.push('방어 +' + blocked + ' 상쇄');
+              if (left > 0) { atkSub.push('투입 ' + left + '개'); }
+            }
+            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: '수비측 공격! ' + tg.count + '개', sub: atkSub });
             hintOnce(left > 0 ? '수비측 공격! 구슬이 쏟아져요!' : '저장 구슬이 수비측 공격을 막았어요!');
           }
         }
@@ -655,13 +661,13 @@
           }
         }
       }
-      /* 12/9 준형 님 확정 — 상쇄 먼저, 선발사 금지: 상쇄(또는 누적) 후 남은 저장이 9 이상이면 그때 자동발사.
+      /* 12/9 준형 님 최종 확정 — 공격이 없는 턴에만: 저장 9 이상이면 전량 자동발사. 공격(상쇄) 턴에는 발사하지 않고 이월.
          내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 (12/9 준형 님) */
-      if (S.battle.saved >= BATTLE_INJECT_AT) {
+      if (!atkThisTurn && S.battle.saved >= BATTLE_INJECT_AT) {
         var ownCount = S.battle.saved;
         S.battle.saved = 0;
         S.battle.ownShots.push({ turn: S.shots, count: ownCount });
-        S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개, 공격으로 기록!' });
+        S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개, 한 줄로 기록에 쌓여요!' });
       }
     }
 
@@ -868,20 +874,51 @@
         var fsB = Math.round(30 * (0.55 + 0.45 * pop));
         var alB = Math.max(0, Math.min(1, pp.t / 0.5));
         var flash = elB < 0.9 && (Math.floor(elB * 7) % 2 === 0);
-        ctx.font = 'bold ' + fsB + 'px sans-serif';
+        var subLines = (pp.sub && pp.sub.length) ? pp.sub : null;
+        var fsS = subLines ? Math.max(13, Math.round(fsB * 0.62)) : 0;
         ctx.textAlign = 'center';
+        ctx.font = 'bold ' + fsB + 'px sans-serif';
         var twB = ctx.measureText(pp.text).width;
+        var sW = [], iS;
+        if (subLines) {
+          ctx.font = 'bold ' + fsS + 'px sans-serif';
+          for (iS = 0; iS < subLines.length; iS++) { sW[iS] = ctx.measureText(subLines[iS]).width; if (sW[iS] > twB) { twB = sW[iS]; } }
+        }
+        /* 긴 문구가 필드 폭을 넘지 않게 축소 (12/9) */
+        if (twB > FIELD_W - 16) {
+          var scB = (FIELD_W - 16) / twB;
+          fsB = Math.max(14, Math.floor(fsB * scB));
+          fsS = subLines ? Math.max(11, Math.floor(fsS * scB)) : 0;
+          ctx.font = 'bold ' + fsB + 'px sans-serif';
+          twB = ctx.measureText(pp.text).width;
+          if (subLines) {
+            ctx.font = 'bold ' + fsS + 'px sans-serif';
+            for (iS = 0; iS < subLines.length; iS++) { sW[iS] = ctx.measureText(subLines[iS]).width; if (sW[iS] > twB) { twB = sW[iS]; } }
+          }
+        }
+        var bandH = fsB + 20 + (subLines ? subLines.length * (fsS + 8) : 0);
         ctx.globalAlpha = alB * 0.55;
         ctx.fillStyle = '#101c28';
         ctx.beginPath();
-        if (ctx.roundRect) { ctx.roundRect(pp.x - twB / 2 - 14, pp.y - fsB - 10, twB + 28, fsB + 20, 10); } else { ctx.rect(pp.x - twB / 2 - 14, pp.y - fsB - 10, twB + 28, fsB + 20); }
+        if (ctx.roundRect) { ctx.roundRect(pp.x - twB / 2 - 14, pp.y - fsB - 10, twB + 28, bandH, 10); } else { ctx.rect(pp.x - twB / 2 - 14, pp.y - fsB - 10, twB + 28, bandH); }
         ctx.fill();
         ctx.globalAlpha = alB;
         ctx.lineWidth = 6;
         ctx.strokeStyle = 'rgba(20,32,44,.92)';
+        ctx.font = 'bold ' + fsB + 'px sans-serif';
         ctx.strokeText(pp.text, pp.x, pp.y);
         ctx.fillStyle = flash ? '#ffffff' : '#ff5252';
         ctx.fillText(pp.text, pp.x, pp.y);
+        if (subLines) {
+          ctx.font = 'bold ' + fsS + 'px sans-serif';
+          ctx.lineWidth = 4;
+          for (iS = 0; iS < subLines.length; iS++) {
+            var syB = pp.y + (fsS + 8) * iS + fsS + 12;
+            ctx.strokeText(subLines[iS], pp.x, syB);
+            ctx.fillStyle = subLines[iS].indexOf('투입') === 0 ? '#ff8a80' : '#ffffff';
+            ctx.fillText(subLines[iS], pp.x, syB);
+          }
+        }
         ctx.globalAlpha = 1;
         continue;
       }
@@ -1285,7 +1322,7 @@
     var canChal = (d.challenge_open !== false);
     html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
       '<span class="gd-sheet__line">오래 버틴 턴 수로 1~5위가 정해져요</span>' +
-      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬을 저장해 한 번에 쏟아요</span></p>' +
+      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요 · 저장 9개면 한 줄이 채워져요</span></p>' +
       '<div class="gd-rank__empty"><button type="button" class="btn btn--ghost btn--small" data-hof-game="battle">🏅 지난 주 순위 · 명예의 전당</button></div>';   /* 12/9 준형 님 — 배틀 명예의 전당 */
 
     if (d.my_active_run && d.my_active_run.run_id) {
