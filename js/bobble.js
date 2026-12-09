@@ -626,13 +626,6 @@
       var saveGain = (popped >= BATTLE_SAVE_MIN ? popped - (BATTLE_SAVE_MIN - 1) : 0) + dropped;
       if (saveGain > 0) {
         S.battle.saved += saveGain;
-        if (S.battle.saved >= BATTLE_INJECT_AT) {
-          /* 내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 (12/9 준형 님) */
-          var ownCount = S.battle.saved;
-          S.battle.saved = 0;
-          S.battle.ownShots.push({ turn: S.shots, count: ownCount });
-          S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개, 공격으로 기록!' });
-        }
         paintCombo();
       }
       if (S.battle.mode === 'challenge') {
@@ -661,6 +654,14 @@
             S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 44, t: 1.6, text: '다음 턴 수비측 공격! ' + wt.count + '개' });
           }
         }
+      }
+      /* 12/9 준형 님 확정 — 상쇄 먼저, 선발사 금지: 상쇄(또는 누적) 후 남은 저장이 9 이상이면 그때 자동발사.
+         내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 (12/9 준형 님) */
+      if (S.battle.saved >= BATTLE_INJECT_AT) {
+        var ownCount = S.battle.saved;
+        S.battle.saved = 0;
+        S.battle.ownShots.push({ turn: S.shots, count: ownCount });
+        S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개, 공격으로 기록!' });
       }
     }
 
