@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v331';
+      var APP_BUILD_VER = 'v332';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1782,13 +1782,20 @@
     });
   }
 
-  function pcLoadDetail(runId) {
+  function pcLoadDetail(runId, retried) {
     if (!runId || PC.detail[runId]) { return; }
     delete PC.detailErr[runId];
     DB.getContentRun(runId).then(function (rows) {
       PC.detail[runId] = Array.isArray(rows) ? rows : [];
       pcRerender();
-    }).catch(function () { PC.detailErr[runId] = true; pcRerender(); });
+    }).catch(function () {
+      /* 12/9 — 일시 끊김(자동 새로고침 경합·네트워크 순단)에는 1.5초 뒤 1회 자동 재시도 (준형 님 승인) */
+      if (!retried) {
+        setTimeout(function () { if (!PC.detail[runId]) { pcLoadDetail(runId, true); } }, 1500);
+        return;
+      }
+      PC.detailErr[runId] = true; pcRerender();
+    });
   }
 
   function wirePinned() {
