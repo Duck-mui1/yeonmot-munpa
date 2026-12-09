@@ -145,7 +145,7 @@
     };
     if (S.battle) {   // 배틀 판은 저장 누적·발별 로그·투입 목록·대상 정보도 함께 저장 (12/8 준형 님 — 이어하기 유지)
       payload.battle = { mode: S.battle.mode, runId: S.battle.runId, targetTurns: S.battle.targetTurns,
-                         targetShots: S.battle.targetShots, saved: S.battle.saved, log: S.battle.log, dropLog: S.battle.dropLog || [], ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0, recordBroken: !!S.battle.recordBroken };
+                         targetShots: S.battle.targetShots, saved: S.battle.saved, banked: S.battle.banked || 0, log: S.battle.log, dropLog: S.battle.dropLog || [], ownShots: S.battle.ownShots, dropped: S.battle.dropped || 0, recordBroken: !!S.battle.recordBroken };
     }
     storeSet(S.battle ? BATTLE_SAVE_KEY : SAVE_KEY, payload);
   }
@@ -485,6 +485,7 @@
         if (!Array.isArray(S.battle.ownShots)) { S.battle.ownShots = []; }
         if (!Array.isArray(S.battle.targetShots)) { S.battle.targetShots = []; }
         S.battle.saved = Math.max(0, Number(S.battle.saved) || 0);
+        S.battle.banked = Math.max(0, Number(S.battle.banked) || 0);
         S.battle.dropped = Math.max(0, Number(S.battle.dropped) || 0);
       }
       hint('하던 판을 이어서 놀아요');
@@ -638,9 +639,14 @@
             /* 상쇄 방어 (12/9 준형 님 최종 확정) — 저장 9개 이상일 때만 상쇄 가능. 공격 턴에는 발사하지 않고
                뺄셈으로만 막습니다. 저장이 공격보다 적으면 저장만큼만 막고 나머지 투입(저장 0),
                저장이 더 많으면 공격 개수만큼만 차감하고 남은 저장은 그대로 이월. */
-            var blocked = (S.battle.saved >= BATTLE_INJECT_AT) ? Math.min(S.battle.saved, tg.count) : 0;
+            /* 12/9 22:08 준형 님 — 방어에 쓰는 양 = 저장 + 이미 기록된 한 줄(기록분). 저장부터 쓰고 모자라면 기록분을 씀.
+               기록 자체(ownShots)는 방어해도 그대로 남음. */
+            var pool = S.battle.saved + (S.battle.banked || 0);
+            var blocked = (pool >= BATTLE_INJECT_AT) ? Math.min(pool, tg.count) : 0;
             var left = tg.count - blocked;
-            S.battle.saved -= blocked;
+            var useSaved = Math.min(S.battle.saved, blocked);
+            S.battle.saved -= useSaved;
+            S.battle.banked = (S.battle.banked || 0) - (blocked - useSaved);
             if (left > 0) { injectBeads(left); }
             S.battle.targetShots[ti] = null;   // 한 번만
             /* 12/9 준형 님 — 큰 줄 "수비측 공격! N개"가 먼저 뜨고, 상쇄가 있으면 잠시 뒤 아래 줄
@@ -659,14 +665,20 @@
           }
         }
       }
-      /* 12/9 준형 님 최종 확정 — 공격이 없는 턴에만: 저장 9 이상이면 전량 자동발사. 공격(상쇄) 턴에는 발사하지 않고 이월.
+      /* 12/9 준형 님 규칙 변경(22:04) — 공격이 없는 턴에만: 저장이 9 이상이면 9개마다 한 줄씩만 기록으로 쌓고
+         남은 저장은 그대로 이월(예: 14 → 한 줄 9 + 저장 5, 18 → 두 줄 18 + 저장 0). 공격(상쇄) 턴에는 쌓지 않고 이월.
          내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 (12/9 준형 님) */
       if (!atkThisTurn && S.battle.saved >= BATTLE_INJECT_AT) {
-        var ownCount = S.battle.saved;
-        S.battle.saved = 0;
+        var ownRows = Math.floor(S.battle.saved / BATTLE_INJECT_AT);
+        var ownCount = ownRows * BATTLE_INJECT_AT;
+        S.battle.saved -= ownCount;
         S.battle.ownShots.push({ turn: S.shots, count: ownCount });
-        S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2, text: '저장한 구슬 ' + ownCount + '개, 한 줄로 기록에 쌓여요!' });
+        S.battle.banked = (S.battle.banked || 0) + ownCount;   // 기록된 줄은 다음 수비측 공격 방어에도 쓰임
+        S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2,
+                        text: '저장 ' + ownCount + '개, ' + (ownRows > 1 ? ownRows + '줄' : '한 줄') + '로 기록에 쌓여요!' +
+                              (S.battle.saved > 0 ? ' (저장 ' + S.battle.saved + ' 남음)' : '') });
       }
+      paintCombo();   // 기록·상쇄 뒤 저장/기록분 표시 갱신
     }
 
     /* 이번 발이 천장 내리는 차례였다면 지금(도착·터짐 처리 뒤) 내립니다 */
@@ -1074,7 +1086,7 @@
   }
   function paintCombo() {
     if (!el.combo) { return; }
-    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) + (S.battle.banked > 0 ? ' + 기록 ' + S.battle.banked : '') : '');
     paintBattleChips();
   }
 
