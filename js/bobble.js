@@ -642,14 +642,11 @@
             S.battle.saved -= blocked;
             if (left > 0) { injectBeads(left); }
             S.battle.targetShots[ti] = null;   // 한 번만
-            /* 12/9 준형 님 — 큰 줄은 "수비측 공격! N개", 상쇄가 있으면 아래 줄에 '방어 +M 상쇄'·'투입 K개'.
-               모르고 당하지 않게 크게·한가운데·깜빡이며 오래 */
+            /* 12/9 준형 님 — 큰 줄 "수비측 공격! N개"가 먼저 뜨고, 상쇄가 있으면 잠시 뒤 아래 줄
+               "공격측 방어 +M 상쇄"가 맞받아치듯 올라오는 2줄 연출. 모르고 당하지 않게 크게·한가운데·깜빡이며 오래 */
             var atkSub = [];
-            if (blocked > 0) {
-              atkSub.push('방어 +' + blocked + ' 상쇄');
-              if (left > 0) { atkSub.push('투입 ' + left + '개'); }
-            }
-            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: '수비측 공격! ' + tg.count + '개', sub: atkSub });
+            if (blocked > 0) { atkSub.push('공격측 방어 +' + blocked + ' 상쇄'); }
+            S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + (deadlineY() - cellY(0)) / 2, t: 2.4, big: true, text: '수비측 공격! ' + tg.count + '개', sub: atkSub, subDelay: 0.55 });
             hintOnce(left > 0 ? '수비측 공격! 구슬이 쏟아져요!' : '저장 구슬이 수비측 공격을 막았어요!');
           }
         }
@@ -910,12 +907,19 @@
         ctx.fillStyle = flash ? '#ffffff' : '#ff5252';
         ctx.fillText(pp.text, pp.x, pp.y);
         if (subLines) {
-          ctx.font = 'bold ' + fsS + 'px sans-serif';
+          var dS = pp.subDelay || 0;
           ctx.lineWidth = 4;
           for (iS = 0; iS < subLines.length; iS++) {
-            var syB = pp.y + (fsS + 8) * iS + fsS + 12;
+            var eS = elB - dS - iS * 0.25;
+            if (eS < 0) { continue; }   /* 아래 줄은 지연 후 맞받아치듯 등장 */
+            var sc2 = Math.min(1, eS / 0.16);
+            var fsS2 = Math.max(11, Math.round(fsS * (0.6 + 0.4 * sc2)));
+            var syB = pp.y + (fsS + 8) * iS + fsS + 12 + (1 - sc2) * 12;
+            var flash2 = eS < 0.45 && (Math.floor(eS * 7) % 2 === 0);
+            ctx.font = 'bold ' + fsS2 + 'px sans-serif';
+            ctx.globalAlpha = alB * sc2;
             ctx.strokeText(subLines[iS], pp.x, syB);
-            ctx.fillStyle = subLines[iS].indexOf('투입') === 0 ? '#ff8a80' : '#ffffff';
+            ctx.fillStyle = flash2 ? '#ffffff' : '#8fd3ff';
             ctx.fillText(subLines[iS], pp.x, syB);
           }
         }
