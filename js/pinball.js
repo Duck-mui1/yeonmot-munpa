@@ -21,7 +21,7 @@
         api: null, view: 'list', list: [], payout: false, events: [],
         myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0 },
         buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
-        timer: null, replayTimer: null, replaying: false, busy: false, msg: '',
+        timer: null, replayTimer: null, replaying: false, replayed: false, busy: false, msg: '',
         fsOpen: false, fsReveal: false, pendingDrops: [],
         hostId: null, members: null, shop: null, weekly: null, internal: null, isStaff: false,
         form: { title: '', note: '', kind: 'item', itemId: '', point: '', pos: 1, member: '', search: '', newInternal: '' }
@@ -263,7 +263,7 @@
     s.view = 'event';
     s.pendingId = id;
     s.ev = null; s.steps = []; s.prizes = []; s.entries = []; s.lastSeq = 0;
-    s.replaying = false; s.msg = '';
+    s.replaying = false; s.replayed = false; s.msg = '';
     render();
     return refreshEvent(0);
   }
@@ -593,7 +593,7 @@
         } else if (myNo()) {
           w.YM_OZ_PAGE.setMyNo(myNo());
         }
-        if (w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
+        if (!s.replaying && !s.replayed && w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
         if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
         return true;
       } catch (e) { return false; }
@@ -647,7 +647,7 @@
           byNo[no].count += 1;
         });
         w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
-        if (w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
+        if (!s.replaying && !s.replayed && w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
         if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
         return true;
       } catch (e) { return false; }
@@ -802,6 +802,16 @@
     return h;
   }
 
+  /* 서버에 남은 결과(등수)를 판에 그대로 재생하기 위한 순서 만들기 */
+  function replayOrder() {
+    var s = S();
+    var noMap = entryNoMap();
+    var list = (s.entries || []).map(function (en) {
+      return { num: noMap[en.entry_id] || Number(en.no) || 0, rank: en.rank || 0 };
+    }).filter(function (x) { return x.num; });
+    return list;
+  }
+
   function replay() {
     var s = S();
     if (!s.steps.length) { return; }
@@ -809,6 +819,20 @@
     s.replaying = true;
     s.msg = '';
     render();
+    /* 판이 오즈 페이지(iframe)면 그 판에서 기록 순서대로 다시 내려보낸다 */
+    var order = replayOrder();
+    var frame = document.getElementById('pb-oz-frame');
+    if (frame && frame.contentWindow && frame.contentWindow.YM_OZ_PAGE &&
+        frame.contentWindow.YM_OZ_PAGE.replayOrder && order.length) {
+      frame.contentWindow.YM_OZ_PAGE.replayOrder(order);
+      window.setTimeout(function () {
+        S().replaying = false;
+        S().replayed = true;
+        S().msg = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요';
+        render();
+      }, 1200 + order.length * 1300);
+      return;
+    }
     var i = 0;
     var tick = function () {
       if (!S().replaying) { return; }
@@ -1081,9 +1105,17 @@
        판은 body에 붙여 두고, 그릴 때마다 새 자리(slot) 위에 겹쳐 놓는다. */
     var keepFrame = document.getElementById('pb-oz-frame');
     if (keepFrame && s.view !== 'event') { keepFrame.remove(); keepFrame = null; }
-    body.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
+    /* 판 iframe을 body 안에서 다시 그리면 페이지가 새로 열려 재생이 끊긴다.
+       내용은 안쪽 상자에만 다시 그리고, 판은 body에 그대로 둔다. */
+    var inner = document.getElementById('pb-body-inner');
+    if (!inner) {
+      inner = document.createElement('div');
+      inner.id = 'pb-body-inner';
+      body.insertBefore(inner, body.firstChild);
+    }
+    inner.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
     if (s.view === 'host' && !canOperate()) {
-      Array.prototype.forEach.call(body.querySelectorAll(
+      Array.prototype.forEach.call(inner.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
         '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
         '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant]'
@@ -1517,6 +1549,19 @@
   /* 다시보기: 기록에 남은 볼들을 한꺼번에 다시 떨어뜨린다 */
   function fsReplay() {
     var s = S();
+    var order = replayOrder();
+    var fr = document.getElementById('pb-fs-oz');
+    if (fr && fr.contentWindow && fr.contentWindow.YM_OZ_PAGE &&
+        fr.contentWindow.YM_OZ_PAGE.replayOrder && order.length) {
+      fr.contentWindow.YM_OZ_PAGE.replayOrder(order);
+      var res = document.getElementById('pb-fs-result');
+      if (res) { res.textContent = '다시보기 재생 중…'; }
+      window.setTimeout(function () {
+        var r2 = document.getElementById('pb-fs-result');
+        if (r2) { r2.textContent = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요'; }
+      }, 1200 + order.length * 1300);
+      return;
+    }
     var steps = (s.steps || []).filter(function (x) { return x.kind === 'drop'; });
     if (!steps.length) { return; }
     fsDrop(steps);

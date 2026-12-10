@@ -81,7 +81,7 @@
    v249 (2026-12-07) — 경단 1단계 굴림 20% 완만(보이는 회전만, 물리·속도 그대로) · 로그인 화면 「체험 모드로 둘러보기」→ 별도 체험판 앱(yeonmot-trial)으로 교체
    v250 (2026-12-07) — 경단 손맛: 쌓인 경단이 조금 더 밀리게(깨움 기준 20% 낮춤) · 튕김 추가 완화(바닥 0.10→0.05, 벽 0.15→0.08, 경단끼리 1.04→1.01) */
 
-var CACHE_NAME = 'yeonmot-munpa-v386';
+var CACHE_NAME = 'yeonmot-munpa-v387';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
