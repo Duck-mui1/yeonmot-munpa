@@ -22,7 +22,7 @@
         myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0 },
         buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
         timer: null, replayTimer: null, replaying: false, busy: false, msg: '',
-        hostId: null, members: null, shop: null, weekly: null, internal: null,
+        hostId: null, members: null, shop: null, weekly: null, internal: null, isStaff: false,
         form: { title: '', note: '', kind: 'item', itemId: '', point: '', qty: 1, member: '', search: '', newInternal: '' }
       };
     }
@@ -117,6 +117,7 @@
     return fn().then(function (res) {
       s.list = listOf(res);
       s.payout = !!(res && res.payout_enabled);
+      s.isStaff = !!(res && res.is_staff);
       if (res && res.my_balls != null) { s.myBalls.unused = Number(res.my_balls) || 0; }
       if (res && res.ball_price) { s.myBalls.price = Number(res.ball_price); }
       if (res && res.ball_max) { s.myBalls.max = Number(res.ball_max); }
@@ -189,7 +190,7 @@
       });
       h += '</ul>';
     }
-    h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-staff="1">🛠 운영진 화면</button>' +
+    h += '<div class="pb-foot">' + (s.isStaff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-staff="1">🛠 운영진 화면</button>' : '') +
       '<button type="button" class="btn btn--ghost btn--small" data-pb-reload="1">새로고침</button></div>';
     return h;
   }
