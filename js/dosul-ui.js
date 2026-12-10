@@ -439,7 +439,7 @@
       '  <h2 class="ds-head__title"><svg class="ds-head__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
       '<path d="M20 4v5.1L11.3 17.8H6.9v-4.4L15.6 4.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
       '<path d="M4.3 19.7 8 16M3.5 15.3l5.2 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
-      '도술 계산기</h2>',
+      '계산기</h2>',
       '  <p class="ds-head__sub"><b>단일 보스 DPS</b>와 자동사냥 <b>자사계산기</b>(분당 처치·버티기)를 따로 계산합니다</p>',
       '</div>',
 
