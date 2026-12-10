@@ -65,7 +65,10 @@
       '<button type="button" class="pb__close" data-sheet-close="1" aria-label="닫기">×</button></div>' +
       '<div class="pb__body" id="pb-body"></div></div>';
     document.body.appendChild(node);
-    node.addEventListener('click', function (e) { if (e.target === node) { close(); } });
+    node.addEventListener('click', function (e) {
+      if (e.target === node) { close(); return; }
+      if (e.target && e.target.closest && e.target.closest('[data-sheet-close]')) { close(); }
+    });
     return node;
   }
 
