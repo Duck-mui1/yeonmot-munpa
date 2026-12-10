@@ -524,11 +524,9 @@
   function boardCanvasHtml() {
     /* 12/11 준형 님 — 문파원 화면은 오즈 페이지를 보기 전용(mode=member)으로 그대로 넣는다.
        운영진은 기존 캔버스 판을 그대로 쓴다. */
-    if (!staffNow()) {
-      return '<div class="pb-board2 pb-board2--oz"><iframe id="pb-oz-frame" class="pb-oz-frame" ' +
-        'src="./oz/pinball.html?mode=member" title="핀볼 판" loading="lazy"></iframe></div>';
-    }
-    return '<div class="pb-board2"><canvas id="pb-canvas" aria-label="핀볼 판"></canvas></div>';
+    var mode = staffNow() ? 'staff' : 'member';
+    return '<div class="pb-board2 pb-board2--oz"><iframe id="pb-oz-frame" class="pb-oz-frame" ' +
+      'src="./oz/pinball.html?mode=' + mode + '" data-mode="' + mode + '" title="핀볼 판" loading="lazy"></iframe></div>';
   }
 
   function arriveHtml() {
