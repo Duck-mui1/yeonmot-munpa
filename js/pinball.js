@@ -421,6 +421,38 @@
     return h + '</div>';
   }
 
+  /* 12/10 준형 님 — 번호는 참가 신청 순서대로. 한 사람이 볼을 여러 개 가지면 같은 번호를 쓴다 */
+  function entryNoMap() {
+    var s = S(), map = {}, byMember = {}, next = 0;
+    s.entries.forEach(function (en) {
+      var key = en.member_key || en.entry_id;
+      if (!(key in byMember)) { next += 1; byMember[key] = next; }
+      map[en.entry_id] = byMember[key];
+    });
+    return map;
+  }
+
+  /* 12/10 준형 님 — 판 위 패널: 내 볼이 몇 개이고 몇 개 남았는지, 공개 뒤에는 당첨 등수 범위 */
+  function myBallsHtml() {
+    var s = S();
+    var mine = s.entries.filter(function (en) { return en.mine; });
+    if (!mine.length) { return ''; }
+    var left = 0, ranks = [];
+    mine.forEach(function (en) {
+      if (en.rank) { ranks.push(en.rank); }
+      else if (en.status !== 'out') { left += 1; }
+    });
+    ranks.sort(function (a, b) { return a - b; });
+    var reveal = !!(s.ev && s.ev.status === 'closed');
+    var tail = '남은 볼 ' + num(left) + '개';
+    if (reveal && ranks.length) {
+      tail += ' · 당첨 등수 ' + (ranks[0] === ranks[ranks.length - 1]
+        ? num(ranks[0]) + '등'
+        : num(ranks[0]) + '~' + num(ranks[ranks.length - 1]) + '등');
+    }
+    return '<div class="pb-my"><b>내 볼 ' + num(mine.length) + '개</b><span>' + tail + '</span></div>';
+  }
+
   function boardHtml() {
     var s = S();
     var h = '<div class="pb-board" id="pb-board">' + pegsHtml() +
@@ -428,18 +460,16 @@
     if (!s.entries.length) {
       h += '<li class="pb-lanes__empty">아직 참가 볼이 없어요</li>';
     } else {
-      var byName = {};
-      s.entries.forEach(function (en) { byName[en.nickname] = (byName[en.nickname] || 0) + 1; });
-      var seen = {};
+      var noMap = entryNoMap();
       s.entries.forEach(function (en, i) {
-        var no = 1;
-        if (byName[en.nickname] > 1) { seen[en.nickname] = (seen[en.nickname] || 0) + 1; no = seen[en.nickname]; }
+        var no = noMap[en.entry_id] || (i + 1);
         var cls = 'pb-lane';
         if (en.status === 'out') { cls += ' is-out'; }
         if (en.rank) { cls += ' is-won'; }
+        if (en.mine) { cls += ' is-mine'; }
         h += '<li class="' + cls + '" data-mid="' + esc(en.member_key) + '" data-ball="' + esc(en.ball || '') + '">' +
-          '<span class="pb-lane__no">' + (en.rank ? ('👑' + en.rank) : (i + 1)) + '</span>' +
-          '<span class="pb-lane__name">' + esc(en.nickname) + (byName[en.nickname] > 1 ? ' <em>' + no + '번 볼</em>' : '') + '</span>' +
+          '<span class="pb-lane__no">' + (en.rank ? ('👑' + en.rank) : no) + '</span>' +
+          '<span class="pb-lane__name">' + esc(en.nickname) + '</span>' +
           (en.status === 'out' ? '<span class="pb-lane__out">떨어짐</span>' : '') +
           '</li>';
       });
@@ -522,6 +552,7 @@
       (ranked.length
         ? '🏆 ' + ranked.map(function (en) { return en.rank + '등 ' + esc(en.nickname); }).join(' · ')
         : (ev.status === 'running' ? '운영진이 볼을 떨어뜨리고 있어요' : '아직 뽑기 전이에요')) + '</div>';
+    h += myBallsHtml();
     h += boardHtml();
     h += '<h4 class="pb-h4">경품</h4>' + prizesHtml(false);
     h += '<h4 class="pb-h4">진행 기록</h4>' + stepsHtml();
@@ -1081,12 +1112,15 @@
     var cols = ents.length > 8 ? 5 : (ents.length > 4 ? 4 : Math.max(2, ents.length || 4));
     lanes.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0,1fr))';
     var h = '', i;
+    var noMap = entryNoMap();
     for (i = 0; i < ents.length; i++) {
       var en = ents[i];
       var cls = 'pb-fs__lane';
       if (en.status === 'out') { cls += ' is-out'; }
       if (reveal && en.rank) { cls += ' is-won'; }
+      if (en.mine) { cls += ' is-mine'; }
       h += '<div class="' + cls + '" data-lane="' + esc(en.ball || en.member_key) + '">' +
+        '<span class="pb-fs__no">' + (noMap[en.entry_id] || (i + 1)) + '</span>' +
         '<b>' + (reveal && en.rank ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
         '<small>' + (reveal && en.rank ? '당첨' : (en.status === 'out' ? '떨어짐' : '남은 볼')) + '</small></div>';
     }
