@@ -365,7 +365,7 @@
     var extra = '';
     if (p.qty && Number(p.qty) > 1) { extra += ' ×' + num(p.qty); }
     var h = '<li class="pb-prizes__row pb-prizes__row--' + esc(p.status) + ' pb-kind--' + esc(p.kind || 'item') + '">' +
-      '<span class="pb-prizes__no">' + num(p.position) + '</span>' +
+      '<span class="pb-prizes__no">' + num(p.position) + '등</span>' +
       '<span class="pb-prizes__label"><b>' + esc(p.label) + '</b>' + extra +
       (p.point_value ? ' <em>' + num(p.point_value) + 'P</em>' : '') +
       '<span class="pb-prizes__kind">' + esc(kindLabel(p.kind || 'item')) + '</span>' +
@@ -531,10 +531,16 @@
     if (kind === 'item') { h += shopPickHtml(); }
     else if (kind === 'internal') { h += internalPickHtml(); }
     else { h += '<input type="number" id="pb-point" min="1" step="100" placeholder="포인트 값" value="' + esc(s.form.point) + '">'; }
-    h += '<div class="pb-form__row">' +
-      '<input type="number" id="pb-qty" min="1" max="99" placeholder="수량" value="' + esc(s.form.qty || 1) + '">' +
+    var nextRank = (s.prizes ? s.prizes.length : 0) + 1;
+    h += '<div class="pb-form__row pb-form__row--prize">' +
+      '<label class="pb-qty"><span class="pb-qty__label">수량</span>' +
+      '<input type="number" id="pb-qty" min="1" max="99" placeholder="수량" value="' + esc(s.form.qty || 1) + '"></label>' +
       '<button type="button" class="btn btn--primary btn--small" data-pb-prize-add="1">경품 넣기</button>' +
-      '</div></div>';
+      '</div>' +
+      '<p class="pb-form__hint">' + (nextRank <= 5
+        ? ('넣으면 <b>' + nextRank + '등</b> 경품이 돼요 — 등수는 넣은 순서대로 자동으로 붙어요')
+        : '경품은 1~5등까지, 5개까지만 넣을 수 있어요') + '</p>' +
+      '</div>';
     return h;
   }
 
