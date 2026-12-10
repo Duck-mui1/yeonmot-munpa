@@ -852,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v384';
+      var APP_BUILD_VER = 'v385';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5399,6 +5399,12 @@
           var r = myRole();
           return r === 'admin' || r === 'officer' || r === 'ai_admin';
         },
+        /* 운영진 조작(진행 시작·마감·경품·삭제 등)은 서버가 admin·officer만 받는다.
+           ai_admin은 화면만 볼 수 있어서, 누를 수 있는 것처럼 보이면 안 된다. */
+        canOperate: function () {
+          var r = myRole();
+          return r === 'admin' || r === 'officer';
+        },
         list: function () { return DB.pinballList(); },
         state: function (id, since) { return DB.pinballState(id, since); },
         eventList: function () { return DB.pinballEventList(); },
@@ -5422,7 +5428,9 @@
         payoutPending: function (id) { return DB.pinballPayoutPending(id); },
         weeklyPreview: function () { return DB.pinballWeeklyPreview(); },
         weeklyGrant: function () { return DB.pinballWeeklyGrant(); },
-        cancel: function (id, note) { return DB.pinballCancel(id, note); }
+        cancel: function (id, note) { return DB.pinballCancel(id, note); },
+        deleteInfo: function (id) { return DB.pinballEventDeleteInfo(id); },
+        remove: function (id, note) { return DB.pinballEventDelete(id, note); }
     };
   }
 

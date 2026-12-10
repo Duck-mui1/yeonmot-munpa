@@ -805,6 +805,16 @@
         return rpc('pinball_event_set_status', { p_token: t, p_event_id: eventId, p_status: status });
       });
     },
+    pinballEventDeleteInfo: function (eventId) {
+      return withToken(function (t) {
+        return rpc('pinball_event_delete_info', { p_token: t, p_event_id: eventId });
+      });
+    },
+    pinballEventDelete: function (eventId, note) {
+      return withToken(function (t) {
+        return rpc('pinball_event_delete', { p_token: t, p_event_id: eventId, p_note: note || null });
+      });
+    },
     pinballPrizeAdd: function (eventId, prize) {
       var p = prize || {};
       return withToken(function (t) {
