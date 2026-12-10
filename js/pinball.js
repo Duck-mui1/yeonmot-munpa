@@ -240,6 +240,7 @@
     var s = S();
     var h = RULES + ballsHtml();
     if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
+    if (s.recNote && s.recNote !== s.msg) { h += '<p class="pb-note pb-note--warn">' + esc(s.recNote) + '</p>'; }
     if (!s.list.length) {
       h += '<div class="pb-empty">지금 열린 핀볼 이벤트가 없어요<br><span>운영진이 이벤트를 열면 여기에 보여요</span></div>';
     } else {
@@ -263,7 +264,8 @@
     s.view = 'event';
     s.pendingId = id;
     s.ev = null; s.steps = []; s.prizes = []; s.entries = []; s.lastSeq = 0;
-    s.replaying = false; s.replayed = false; s.msg = '';
+    s.replaying = false; s.replayed = false; s.msg = ''; s.recNote = '';
+    stopRecUpload(); s.recSeq = 0; s.recDone = false;
     render();
     return refreshEvent(0);
   }
@@ -812,25 +814,98 @@
     return list;
   }
 
+  /* ---------------- 라이브 화면 기록 올리기 ---------------- */
+  /* 운영진 [진행] 화면이 모은 좌표를 5초마다 서버로 올린다. 화면이 꺼지면 거기까지만 남는다. */
+  function startRecUpload() {
+    var s = S();
+    if (s.recTimer || !s.api || !s.api.recAppend || !s.ev || !canOperate()) { return; }
+    s.recTimer = window.setInterval(function () {
+      var st = S();
+      if (!st.ev) { return; }
+      var fr = document.getElementById('pb-oz-frame');
+      var w = fr && fr.contentWindow;
+      if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
+      var pack = null;
+      try { pack = w.YM_OZ_PAGE.takeRecording(); } catch (e) { return; }
+      if (!pack) { return; }
+      (pack.chunks || []).forEach(function (ch) {
+        st.recSeq = (st.recSeq || 0) + 1;
+        try { st.api.recAppend(st.ev.id, st.recSeq, ch.t_ms, ch.frames, pack.ball_count); } catch (e) {}
+      });
+      if (pack.stopped && !st.recDone) {
+        st.recDone = true;
+        try { st.api.recFinish(st.ev.id, !!pack.complete); } catch (e) {}
+        stopRecUpload();
+      }
+    }, 5000);
+  }
+  function stopRecUpload() {
+    var s = S();
+    if (s.recTimer) { window.clearInterval(s.recTimer); s.recTimer = null; }
+  }
+
+  /* 기록이 없거나 끊겼을 때: 등수만으로 재생하고 그 사실을 화면에 남긴다 */
+  function fallbackReplay(win, board, order, note) {
+    S().recNote = note || '라이브 화면 기록이 없어 등수로만 재생했어요.';
+    S().msg = S().recNote;
+    render();
+    if (board && board.replayOrder && order.length) {
+      board.replayOrder(order);
+      waitReplayEnd(win, function () {
+        S().replaying = false; S().replayed = true;
+        S().msg = '다시보기 끝 · ' + S().recNote;
+        render();
+      });
+      return;
+    }
+  }
+
+  /* 판이 다시보기를 끝낼 때까지 확인한다. 판이 상태를 알려주지 않으면 90초 뒤 그냥 마무리한다 */
+  function waitReplayEnd(win, done) {
+    var started = Date.now();
+    var seen = false;
+    var tick = function () {
+      var st = null;
+      try { st = (win && win.YM_OZ_PAGE && win.YM_OZ_PAGE.replayState) ? win.YM_OZ_PAGE.replayState() : null; } catch (e) { st = null; }
+      if (st && st.done) { done(); return; }
+      if (st && st.playing) { seen = true; }
+      if (Date.now() - started > 90000) { done(); return; }
+      window.setTimeout(tick, 300);
+    };
+    window.setTimeout(tick, 400);
+  }
+
   function replay() {
     var s = S();
     if (!s.steps.length) { return; }
     stopPoll();
     s.replaying = true;
+    s.recNote = '';
     s.msg = '';
     render();
-    /* 판이 오즈 페이지(iframe)면 그 판에서 기록 순서대로 다시 내려보낸다 */
     var order = replayOrder();
     var frame = document.getElementById('pb-oz-frame');
-    if (frame && frame.contentWindow && frame.contentWindow.YM_OZ_PAGE &&
-        frame.contentWindow.YM_OZ_PAGE.replayOrder && order.length) {
-      frame.contentWindow.YM_OZ_PAGE.replayOrder(order);
-      window.setTimeout(function () {
-        S().replaying = false;
-        S().replayed = true;
-        S().msg = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요';
-        render();
-      }, 1200 + order.length * 1300);
+    var win = frame && frame.contentWindow;
+    var board = win && win.YM_OZ_PAGE;
+    if (board && board.replayFrames && s.api && s.api.recording) {
+      s.api.recording(s.ev.id).then(function (rec) {
+        if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length) {
+          if (!board.replayFrames(rec)) { fallbackReplay(win, board, order, '기록을 재생하지 못해 등수로 재생했어요.'); return; }
+          waitReplayEnd(win, function () {
+            S().replaying = false;
+            S().replayed = true;
+            S().msg = '다시보기 끝 · 그날 판 화면 기록을 그대로 재생했어요';
+            render();
+          });
+          return;
+        }
+        var note = (rec && rec.status === 'partial')
+          ? '라이브 화면 기록이 중간에 끊겨 등수로만 재생했어요.'
+          : '라이브 화면 기록이 없어 등수로만 재생했어요.';
+        fallbackReplay(win, board, order, note);
+      }).catch(function () {
+        fallbackReplay(win, board, order, '라이브 화면 기록을 불러오지 못해 등수로만 재생했어요.');
+      });
       return;
     }
     var i = 0;
@@ -1122,6 +1197,11 @@
       ), function (b) { b.disabled = true; });
     }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
+    if (s.view === 'event' && s.ev && s.ev.status === 'running' && canOperate()) {
+      startRecUpload();
+    } else if (s.view !== 'event' || !s.ev || s.ev.status !== 'running') {
+      stopRecUpload();
+    }
     bind();
     if (s.view === 'event' && !s.fsOpen) { mountBoard(); } else { stopBoard(); }
   }
@@ -1551,15 +1631,42 @@
     var s = S();
     var order = replayOrder();
     var fr = document.getElementById('pb-fs-oz');
-    if (fr && fr.contentWindow && fr.contentWindow.YM_OZ_PAGE &&
-        fr.contentWindow.YM_OZ_PAGE.replayOrder && order.length) {
-      fr.contentWindow.YM_OZ_PAGE.replayOrder(order);
-      var res = document.getElementById('pb-fs-result');
-      if (res) { res.textContent = '다시보기 재생 중…'; }
-      window.setTimeout(function () {
+    var win = fr && fr.contentWindow;
+    var board = win && win.YM_OZ_PAGE;
+    var res0 = document.getElementById('pb-fs-result');
+    if (res0) { res0.textContent = '다시보기 재생 중…'; }
+    if (board && board.replayFrames && s.api && s.api.recording) {
+      s.api.recording(s.ev.id).then(function (rec) {
+        var r = document.getElementById('pb-fs-result');
+        if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length && board.replayFrames(rec)) {
+          waitReplayEnd(win, function () {
+            var r2 = document.getElementById('pb-fs-result');
+            if (r2) { r2.textContent = '다시보기 끝 · 그날 판 화면 기록을 그대로 재생했어요'; }
+          });
+          return;
+        }
+        var note = (rec && rec.status === 'partial')
+          ? '다시보기 끝 · 기록이 중간에 끊겨 등수로만 재생했어요'
+          : '다시보기 끝 · 기록이 없어 등수로만 재생했어요';
+        if (board.replayOrder && order.length) {
+          board.replayOrder(order);
+          waitReplayEnd(win, function () {
+            var r3 = document.getElementById('pb-fs-result');
+            if (r3) { r3.textContent = note; }
+          });
+        } else if (r) { r.textContent = note; }
+      }).catch(function () {
+        var r4 = document.getElementById('pb-fs-result');
+        if (r4) { r4.textContent = '다시보기 끝 · 기록을 불러오지 못해 등수로만 재생했어요'; }
+      });
+      return;
+    }
+    if (board && board.replayOrder && order.length) {
+      board.replayOrder(order);
+      waitReplayEnd(win, function () {
         var r2 = document.getElementById('pb-fs-result');
         if (r2) { r2.textContent = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요'; }
-      }, 1200 + order.length * 1300);
+      });
       return;
     }
     var steps = (s.steps || []).filter(function (x) { return x.kind === 'drop'; });

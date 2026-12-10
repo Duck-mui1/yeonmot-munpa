@@ -778,6 +778,24 @@
         });
       });
     },
+    /* 라이브 화면 기록(다시보기 원본) — 운영진 화면이 5초 묶음으로 올린다 */
+    pinballRecAppend: function (eventId, chunk, tMs, frames, ballCount) {
+      return withToken(function (t) {
+        return rpc('pinball_rec_append', {
+          p_token: t, p_event_id: eventId, p_chunk: Math.max(1, Math.floor(Number(chunk) || 1)),
+          p_t_ms: Math.max(0, Math.floor(Number(tMs) || 0)), p_frames: frames || [],
+          p_ball_count: Math.max(0, Math.floor(Number(ballCount) || 0))
+        });
+      });
+    },
+    pinballRecFinish: function (eventId, complete) {
+      return withToken(function (t) {
+        return rpc('pinball_rec_finish', { p_token: t, p_event_id: eventId, p_complete: complete !== false });
+      });
+    },
+    pinballRecording: function (eventId) {
+      return withToken(function (t) { return rpc('pinball_recording', { p_token: t, p_event_id: eventId }); });
+    },
     pinballEventList: function () {
       return withToken(function (t) { return rpc('pinball_event_list', { p_token: t }); });
     },
