@@ -118,6 +118,29 @@
     }, function () { gateOpen = false; applyEntry(false); return false; });
   }
 
+  /* 🧪 시뮬레이션 (12/10 23:49 준형 님) — 오즈가 만든 판 페이지를 그대로 우리 앱 안에서 엽니다.
+     운영진 화면에서만 열리고, 서버에는 아무것도 쓰지 않습니다(참가·포인트·지급·기록 없음). */
+  function openSim() {
+    if (!staffNow()) { return; }
+    var node = document.getElementById('pb-sim');
+    if (node && node.parentNode) { node.parentNode.removeChild(node); node = null; }
+    node = document.createElement('div');
+    node.id = 'pb-sim';
+    node.className = 'pb-sim-overlay';
+    node.innerHTML = '<div class="pb-sim-overlay__bar"><b>🧪 핀볼 시뮬레이션</b>' +
+      '<span class="pb-sim-overlay__note">기록에 남지 않아요 · 포인트·지급 없음</span>' +
+      '<button type="button" class="pb-sim-overlay__x" data-pb-sim-close="1" aria-label="닫기">×</button></div>' +
+      '<iframe class="pb-sim-overlay__frame" src="./oz/pinball.html" title="핀볼 시뮬레이션"></iframe>';
+    document.body.appendChild(node);
+    node.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('[data-pb-sim-close]')) { closeSim(); }
+    });
+  }
+  function closeSim() {
+    var node = document.getElementById('pb-sim');
+    if (node && node.parentNode) { node.parentNode.removeChild(node); }
+  }
+
   function close() {
     var s = S();
     if (s.timer) { window.clearInterval(s.timer); s.timer = null; }
@@ -888,6 +911,10 @@
         '<button type="button" class="btn btn--ghost btn--small" data-pb-drop="1"' + (ev.status === 'running' ? '' : ' disabled') + '>볼 하나 떨어뜨리기</button>' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-draw-all="1"' + (ev.status === 'running' ? '' : ' disabled') + '>끝까지 진행</button>' +
         '</div></details>';
+      h += '<div class="pb-foot pb-foot--tight">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-sim="1">🧪 시뮬레이션 (오즈 판 · 기록 안 남김)</button>' +
+        '</div>' +
+        '<p class="pb-note">가짜 이름과 볼 개수를 넣어 판을 미리 돌려볼 수 있어요. 서버에는 아무것도 남지 않습니다.</p>';
       if (!s.payout) {
         h += '<p class="pb-note pb-note--warn">지급 스위치가 꺼져 있어 당첨은 기록만 남아요. 켜면 아래 [밀린 지급 처리]로 한 번에 지급할 수 있어요.</p>';
       }
@@ -939,7 +966,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view],[data-pb-fs]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view],[data-pb-fs],[data-pb-sim]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -971,6 +998,7 @@
         });
         return;
       }
+      if (t.hasAttribute('data-pb-sim')) { openSim(); return; }
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { return; }

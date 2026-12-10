@@ -1,0 +1,3539 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>핀볼 시뮬레이션</title>
+<style>
+* { box-sizing: border-box; }
+:root { --bg: #07090d; --panel: #10141c; --panel2: #151b26; --line: #263143; --text: #f2f6fb; --muted: #9fb0c3; --sky: #63c7e8; --sky2: #9be3ff; --yellow: #ffd23f; --pink: #ff6b9a; --green: #4ade80; }
+html { background: var(--bg); }
+body { margin: 0px; color: var(--text); background: radial-gradient(900px 500px at 15% -10%, rgba(99,199,232,.16), transparent 60%),
+      radial-gradient(700px 500px at 100% 0%, rgba(255,210,63,.10), transparent 55%),
+      var(--bg); font-family: "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif; padding-bottom: max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
+button, input, textarea { font: inherit; }
+button { min-height: 44px; cursor: pointer; }
+.wrap { max-width: 1180px; margin: 0px auto; padding: 20px 16px 40px; }
+header { max-width: 760px; margin: 4px 0px 18px; }
+h1 { margin: 0px; font-size: clamp(28px, 5vw, 44px); line-height: 1.15; font-weight: 900; letter-spacing: -0.02em; }
+h1 .hl { color: var(--yellow); }
+.sub { margin: 10px 0px 0px; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.layout { display: grid; grid-template-columns: minmax(0px, 560px) minmax(300px, 1fr); gap: 18px; align-items: start; }
+.layout > * { min-width: 0px; }
+.board-card { min-width: 0px; max-width: 100%; background: rgb(5, 7, 10); border: 1px solid var(--line); border-radius: 20px; padding: 10px; box-shadow: rgba(0, 0, 0, 0.45) 0px 24px 60px; }
+.board-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px 10px; min-width: 0px; }
+.status { font-weight: 700; font-size: 15px; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 7px; vertical-align: 1px; }
+.status.live .dot { background: var(--green); box-shadow: rgba(74, 222, 128, 0.18) 0px 0px 0px 4px; }
+.remain { color: var(--muted); font-size: 14px; white-space: nowrap; flex: 0 0 auto; }
+.remain b { color: var(--sky2); font-size: 18px; }
+.commentary { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0px 2px 8px; padding: 8px 11px; border: 1px solid rgba(99, 199, 232, 0.35); border-radius: 11px; background: rgba(99, 199, 232, 0.09); color: rgb(223, 244, 255); font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.commentary .mic { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); box-shadow: rgba(255, 107, 154, 0.16) 0px 0px 0px 4px; }
+.commentary span:last-child { flex: 1 1 0%; min-width: 0px; overflow-wrap: anywhere; }
+.myhud { display: flex; align-items: center; gap: 11px; margin: 0px 2px 8px; padding: 9px 12px; border: 1.5px solid rgba(255, 210, 63, 0.65); border-radius: 13px; background: linear-gradient(rgba(255, 210, 63, 0.16), rgba(255, 210, 63, 0.07)); }
+.mybadge { flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgb(255, 255, 255); color: rgb(20, 26, 36); font-weight: 900; font-size: 22px; line-height: 1; border: 4px solid var(--yellow); box-shadow: rgba(255, 210, 63, 0.25) 0px 0px 0px 3px, rgba(0, 0, 0, 0.4) 0px 6px 16px; }
+.mybadge small { display: block; font-size: 9.5px; font-weight: 800; color: rgb(122, 91, 0); letter-spacing: 0.04em; margin-top: 1px; }
+.mybadge .num { display: block; text-align: center; }
+.myhud-main { flex: 1 1 0%; min-width: 0px; }
+.myhud-title { font-weight: 900; font-size: 16.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myhud-title .tag { color: var(--yellow); }
+.myhud-sub { color: rgb(255, 233, 168); font-size: 13px; font-weight: 700; line-height: 1.4; margin-top: 1px; }
+.myhud-sub.danger { color: rgb(255, 179, 200); }
+.myhud-sub.good { color: rgb(167, 243, 196); }
+.mybar { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); margin-top: 7px; overflow: hidden; }
+.mybar i { display: block; height: 100%; width: 0px; border-radius: 99px; background: linear-gradient(90deg,var(--sky),var(--yellow)); transition: width 0.18s linear; }
+.myrank { flex: 0 0 auto; text-align: right; }
+.myrank .cap { display: block; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: 0.05em; }
+.myrank .big { display: block; color: var(--yellow); font-weight: 900; font-size: 23px; line-height: 1.15; white-space: nowrap; }
+.livefeed { display: flex; align-items: center; gap: 7px; margin: 0px 2px 8px; min-height: 34px; flex-wrap: wrap; }
+.livefeed .cap { flex: 0 0 auto; color: var(--muted); font-size: 12px; font-weight: 900; letter-spacing: 0.04em; }
+.livefeed .cap .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); margin-right: 5px; vertical-align: 0px; }
+.feed-chip { padding: 5px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.feed-chip b { color: var(--sky2); }
+.feed-chip.newest { border-color: var(--sky); background: rgba(99, 199, 232, 0.16); }
+.feed-chip.mine { border-color: var(--yellow); background: rgba(255, 210, 63, 0.18); color: rgb(255, 233, 168); }
+.feed-chip.mine b { color: var(--yellow); }
+.feed-empty { color: rgb(113, 131, 154); font-size: 13px; font-weight: 600; }
+select { width: 100%; min-height: 48px; border-radius: 12px; border: 1.5px solid rgba(255, 210, 63, 0.55); background: var(--panel2); color: var(--text); padding: 10px 12px; font-size: 16px; font-weight: 800; }
+select:focus { outline: 2px solid var(--yellow); outline-offset: 2px; }
+canvas { cursor: pointer; }
+.live-panel { margin: 0px 2px 8px; padding: 8px 11px; border: 1.5px solid rgba(255, 210, 63, 0.55); border-radius: 14px; background: linear-gradient(rgba(255, 210, 63, 0.12), rgba(99, 199, 232, 0.06)); }
+.live-panel .myhud { margin: 0px; padding: 0px; border: 0px; background: none; }
+.live-panel .mybadge { width: 46px; height: 46px; font-size: 20px; border-width: 3px; }
+.below-panel { margin: 8px 2px 0px; }
+.below-panel .commentary { margin: 0px; }
+.below-panel .livefeed { margin: 7px 0px 0px; min-height: 30px; flex-wrap: nowrap; overflow: hidden; }
+canvas { display: block; width: 100%; max-width: 100%; height: auto; margin: 0px auto; border-radius: 14px; background: rgb(5, 7, 10); touch-action: manipulation; }
+.board-card { scroll-margin-top: 8px; }
+.panel { display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+.card h2 { margin: 0px 0px 6px; font-size: 17px; font-weight: 800; }
+.hint { margin: 0px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0px 7px; }
+textarea { width: 100%; min-height: 104px; resize: vertical; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 11px 12px; line-height: 1.55; font-size: 15px; }
+textarea::placeholder { color: rgb(109, 127, 148); }
+textarea:focus, input:focus, button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.count-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+input[type="range"] { flex: 1 1 0%; accent-color: var(--sky); min-height: 36px; }
+.count-num { min-width: 64px; text-align: right; font-weight: 900; font-size: 20px; color: var(--sky2); }
+.count-num small { font-size: 13px; color: var(--muted); font-weight: 500; }
+.total-line { margin: 14px 0px 0px; padding: 11px 13px; border: 1px solid rgba(255, 210, 63, 0.45); border-radius: 12px; background: rgba(255, 210, 63, 0.09); font-size: 14.5px; font-weight: 700; line-height: 1.5; }
+.total-line b { color: var(--yellow); font-size: 17px; }
+input[type="range"]:disabled { opacity: 0.35; }
+.chip:disabled { opacity: 0.4; cursor: not-allowed; }
+.bulk-label { align-self: center; color: var(--muted); font-size: 13px; font-weight: 800; }
+.count-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 7px; max-height: 318px; overflow: auto; margin-top: 10px; padding: 2px; }
+.count-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); }
+.count-badge { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgb(255, 255, 255); color: rgb(20, 26, 36); font-weight: 900; font-size: 14px; }
+.count-name { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; }
+.stepper { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.step-btn { width: 38px; height: 38px; min-height: 38px; padding: 0px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 19px; font-weight: 900; line-height: 1; }
+.step-btn:hover { border-color: var(--sky); }
+.step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.count-val { min-width: 38px; text-align: center; font-weight: 900; color: var(--yellow); font-size: 15px; }
+.count-val.zero { color: var(--muted); }
+.field-label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0px 7px; }
+.map-list { display: flex; flex-direction: column; gap: 12px; }
+.map-btn { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; background: var(--panel2); color: var(--text); line-height: 1.4; }
+.map-no { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line); color: var(--muted); font-weight: 900; font-size: 14px; }
+.map-text { flex: 1 1 0%; min-width: 0px; }
+.map-text b { display: block; font-size: 15.5px; font-weight: 800; }
+.map-desc { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.map-check { flex: 0 0 auto; display: none; padding: 4px 10px; border-radius: 999px; background: var(--yellow); color: rgb(35, 26, 0); font-size: 12px; font-weight: 900; }
+.map-btn:hover { border-color: var(--sky); }
+.map-btn.selected { border-color: var(--yellow); background: rgba(255, 210, 63, 0.12); }
+.map-btn.selected .map-no { background: var(--yellow); border-color: var(--yellow); color: rgb(35, 26, 0); }
+.map-btn.selected .map-desc { color: rgb(232, 217, 168); }
+.map-btn.selected .map-check { display: block; }
+.map-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { min-height: 38px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-weight: 700; font-size: 14px; }
+.chip:hover { border-color: var(--sky); }
+.actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 16px; }
+.drop { border: 0px; border-radius: 14px; padding: 13px 18px; font-size: 18px; font-weight: 900; color: rgb(35, 26, 0); background: linear-gradient(180deg,#ffe066,var(--yellow)); box-shadow: rgba(255, 210, 63, 0.22) 0px 10px 24px; }
+.drop:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.ghost { border: 1px solid var(--line); border-radius: 14px; padding: 13px 16px; background: var(--panel2); color: var(--text); font-weight: 700; }
+.ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+.winner { display: none; border: 1px solid rgba(255, 210, 63, 0.55); background: rgba(255, 210, 63, 0.1); border-radius: 18px; padding: 16px; text-align: center; }
+.winner.show { display: block; }
+.winner .crown { font-size: 13px; font-weight: 800; letter-spacing: 0.14em; color: var(--yellow); }
+.winner .name { font-size: 34px; font-weight: 900; line-height: 1.25; margin: 4px 0px 2px; word-break: break-all; }
+.winner p { margin: 0px; color: var(--muted); font-size: 14px; }
+.rank-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.copy { min-height: 38px; padding: 7px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-weight: 700; font-size: 13.5px; }
+.copy:disabled { opacity: 0.45; cursor: not-allowed; }
+ol.rank { list-style: none; margin: 12px 0px 0px; padding: 0px; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow: auto; }
+ol.rank li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 11px; background: var(--panel2); border: 1px solid transparent; font-size: 15px; }
+ol.rank li .no { font-weight: 900; min-width: 44px; color: var(--sky2); }
+ol.rank li .nm { flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+ol.rank li .sw { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto; border: 2px solid rgba(255, 255, 255, 0.65); }
+ol.rank li.first { border-color: rgba(255, 210, 63, 0.6); background: rgba(255, 210, 63, 0.12); }
+ol.rank li.first .no { color: var(--yellow); }
+ol.rank li.pending { opacity: 0.55; }
+ol.rank li.mine { opacity: 1; border-color: var(--yellow); background: rgba(255, 210, 63, 0.16); box-shadow: rgba(255, 210, 63, 0.5) 0px 0px 0px 1px inset; }
+ol.rank li .ballno { flex: 0 0 auto; min-width: 34px; height: 26px; padding: 0px 7px; border-radius: 99px; display: grid; place-items: center; background: rgb(255, 255, 255); color: rgb(20, 26, 36); font-weight: 900; font-size: 13.5px; }
+ol.rank li .mine-tag { flex: 0 0 auto; padding: 3px 9px; border-radius: 999px; background: var(--yellow); color: rgb(35, 26, 0); font-size: 11.5px; font-weight: 900; }
+.empty { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 12px 0px 0px; }
+.rules { margin: 0px; padding-left: 19px; color: var(--muted); font-size: 14px; line-height: 1.75; }
+.rules b { color: var(--text); }
+footer { margin-top: 20px; color: rgb(113, 131, 154); font-size: 13px; line-height: 1.6; }
+footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
+@media (max-width: 860px) {
+  .wrap { padding: 10px 6px 32px; }
+  header { margin: 2px 4px 10px; }
+  h1 { font-size: 22px; }
+  .sub { font-size: 13.5px; line-height: 1.5; margin-top: 6px; }
+  .layout { grid-template-columns: minmax(0px, 1fr); gap: 14px; }
+  .board-card { order: 1; padding: 6px; border-radius: 16px; }
+  .panel { order: 2; }
+  .board-top { padding: 2px 4px 6px; }
+  .status { font-size: 14px; }
+  .remain { font-size: 13px; }
+  .remain b { font-size: 16px; }
+  .commentary { font-size: 12.5px; min-height: 42px; margin: 0px 0px 6px; padding: 6px 9px; }
+  .myhud { margin: 0px 0px 6px; padding: 8px 10px; gap: 9px; }
+  .mybadge { width: 46px; height: 46px; font-size: 19px; border-width: 3px; }
+  .myhud-title { font-size: 15px; }
+  .myhud-sub { font-size: 12.5px; }
+  .myrank .big { font-size: 19px; }
+  .livefeed { margin: 0px 0px 6px; }
+  canvas { width: 100%; border-radius: 12px; }
+  .live-panel { margin: 0px 0px 6px; padding: 7px 9px; }
+  .live-panel .mybadge { width: 42px; height: 42px; font-size: 18px; }
+  .below-panel { margin: 6px 0px 0px; }
+  ol.rank { max-height: 340px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}
+
+</style>
+</head>
+
+<main class="wrap">
+  <header>
+    <h1>전부 한 번에 떨어뜨리고,<br><span class="hl">마지막까지 남은 볼이 1등</span></h1>
+    <p class="sub">맵을 고르고 전부 한 번에 떨어뜨리면, 볼이 범퍼와 돌아가는 막대에 세게 튕겨 날아다니며 내려갑니다. 먼저 아래에 닿을수록 아래 등수, 끝까지 버틴 볼이 1등이에요. 공 번호는 50번까지, 볼 개수는 사람마다 최대 4개까지 다르게 정할 수 있어요. 내 번호를 골라두면 그 번호 볼이 전부 표시되고 등수가 실시간으로 나와요.</p>
+  </header>
+
+  <div class="layout">
+    <section class="board-card" aria-label="핀볼 판">
+      <div class="board-top">
+        <div class="status" id="status"><span class="dot"></span><span id="statusText">떨어뜨릴 준비 완료</span></div>
+        <div class="remain">남은 볼 <b id="remainNum">200</b>개</div>
+      </div>
+      <div class="live-panel">
+        <div class="myhud" aria-live="polite">
+          <div class="mybadge" id="myBadge" style="border-color: rgb(238, 79, 79);"><span class="num"><span id="myBadgeNum">1</span><small>내 볼</small></span></div>
+          <div class="myhud-main">
+            <div class="myhud-title"><span class="tag">내 볼</span> <span id="myTitle">1번 볼 · 4개</span></div>
+            <div class="myhud-sub" id="mySub">전체 200개 중 내 번호 1번 볼 4개예요.</div>
+            <div class="mybar" aria-hidden="true"><i id="myBarFill" style="width: 0%;"></i></div>
+          </div>
+          <div class="myrank"><span class="cap" id="myRankCap">지금 등수</span><span class="big" id="myRankBig">대기 중</span></div>
+        </div>
+      </div>
+      <canvas id="board" width="480" height="800" aria-label="울퉁불퉁한 핀볼 장애물 판. 볼을 누르면 그 볼이 내 볼로 지정됩니다."></canvas>
+      <div class="below-panel">
+        <div class="commentary" aria-live="polite"><span class="mic"></span><span id="commentaryText">울퉁불퉁 기본판 맵이에요. 볼들이 출발선에서 기다리고 있어요. 세게 튕길 준비하세요!</span></div>
+        <div class="livefeed" aria-live="polite"><span class="cap"><span class="dot"></span>실시간 도착</span><span id="liveFeedChips" style="display:contents"><span class="feed-empty">아직 도착한 볼이 없어요</span></span></div>
+      </div>
+    </section>
+
+    <div class="panel">
+      <section class="card" aria-label="참가 볼 설정">
+        <h2>참가 볼</h2>
+        <p class="hint">공 번호는 <b>50번까지</b>이고, 볼 개수는 <b>사람마다 최대 4개까지 다르게</b> 정할 수 있어요. 4개인 사람도, 2개인 사람도 그대로 넣으면 됩니다. 이름을 한 줄에 하나씩 적으면 최대 50명까지 그 이름의 볼이 떨어집니다.</p>
+        <span class="field-label" id="mapLabel">맵 선택</span>
+        <div class="map-list" role="group" aria-labelledby="mapLabel">
+          <button type="button" class="map-btn selected" data-map="0" aria-pressed="true"><span class="map-no">1</span><span class="map-text"><b>울퉁불퉁 기본판</b><span class="map-desc">못·범퍼·돌아가는 막대가 골고루 있는 기본 맵</span></span><span class="map-check">선택됨</span></button>
+          <button type="button" class="map-btn" data-map="1" aria-pressed="false"><span class="map-no">2</span><span class="map-text"><b>범퍼 대폭발</b><span class="map-desc">둥근 판 안에 큰 노란 범퍼 여섯 개가 볼을 펑펑 쳐내요</span></span><span class="map-check">선택됨</span></button>
+          <button type="button" class="map-btn" data-map="2" aria-pressed="false"><span class="map-no">3</span><span class="map-text"><b>바람개비 지옥</b><span class="map-desc">뾰족한 판 안에서 돌아가는 막대 다섯 개가 휘둘러요</span></span><span class="map-check">선택됨</span></button>
+          <button type="button" class="map-btn" data-map="3" aria-pressed="false"><span class="map-no">4</span><span class="map-text"><b>지그재그 슬라럼</b><span class="map-desc">허리가 잘록한 판에서 비스듬한 경사면을 타고 좌우로 튕겨요</span></span><span class="map-check">선택됨</span></button>
+          <button type="button" class="map-btn" data-map="4" aria-pressed="false"><span class="map-no">5</span><span class="map-text"><b>거대 맵 · 카메라 추적</b><span class="map-desc">화면 세 개 높이의 커다란 판! 장애물이 빼곡하고, 카메라가 구슬이 많은 쪽을 따라 내려가요</span></span><span class="map-check">선택됨</span></button>
+        </div>
+        <label for="names">이름 목록 (최대 50명) · 이름 뒤 숫자는 그 사람 볼 개수</label>
+        <textarea id="names" placeholder="예)
+가온 4
+나래 2
+다온 4
+라온 1"></textarea>
+
+        <label for="numCount">공 번호 (몇 번까지)</label>
+        <div class="count-row">
+          <input type="range" id="numCount" min="2" max="50" step="1" value="50" aria-label="공 번호 최대값">
+          <div class="count-num"><span id="numCountNum">50</span><small> 번까지</small></div>
+        </div>
+        <div class="chips" aria-label="공 번호 빠른 선택">
+          <button type="button" class="chip" data-numcount="10">10번까지</button>
+          <button type="button" class="chip" data-numcount="20">20번까지</button>
+          <button type="button" class="chip" data-numcount="30">30번까지</button>
+          <button type="button" class="chip" data-numcount="50">50번까지</button>
+        </div>
+
+        <span class="field-label" id="countLabel">각자 볼 개수 (한 사람 최대 4개)</span>
+        <p class="hint">사람마다 다르게 정할 수 있어요. 아래 목록에서 <b>− / +</b>로 조절하거나, 이름 뒤에 숫자를 적어도 돼요. 예) <b>가온 4</b>, <b>나래 2</b> · <b>0개</b>로 두면 그 사람은 참가하지 않아요.</p>
+        <div class="chips" aria-label="전부 같은 개수로 맞추기">
+          <span class="bulk-label">전부 맞추기</span>
+          <button type="button" class="chip" data-bulk="1">전부 1개</button>
+          <button type="button" class="chip" data-bulk="2">전부 2개</button>
+          <button type="button" class="chip" data-bulk="3">전부 3개</button>
+          <button type="button" class="chip" data-bulk="4">전부 4개</button>
+        </div>
+        <div class="count-list" id="countList" role="group" aria-labelledby="countLabel"><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 79) 0px 0px 0px 3px inset;">1</span><span class="count-name" title="1번 볼">1번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="1번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="1번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 126) 0px 0px 0px 3px inset;">2</span><span class="count-name" title="2번 볼">2번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="2번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="2번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(171, 79, 238) 0px 0px 0px 3px inset;">3</span><span class="count-name" title="3번 볼">3번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="3번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="3번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 219, 79) 0px 0px 0px 3px inset;">4</span><span class="count-name" title="4번 볼">4번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="4번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="4번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 211, 238) 0px 0px 0px 3px inset;">5</span><span class="count-name" title="5번 볼">5번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="5번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="5번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 163) 0px 0px 0px 3px inset;">6</span><span class="count-name" title="6번 볼">6번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="6번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="6번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(118, 238, 79) 0px 0px 0px 3px inset;">7</span><span class="count-name" title="7번 볼">7번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="7번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="7번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(87, 79, 238) 0px 0px 0px 3px inset;">8</span><span class="count-name" title="8번 볼">8번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="8번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="8번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 132, 79) 0px 0px 0px 3px inset;">9</span><span class="count-name" title="9번 볼">9번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="9번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="9번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 179) 0px 0px 0px 3px inset;">10</span><span class="count-name" title="10번 볼">10번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="10번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="10번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(224, 79, 238) 0px 0px 0px 3px inset;">11</span><span class="count-name" title="11번 볼">11번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="11번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="11번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(203, 238, 79) 0px 0px 0px 3px inset;">12</span><span class="count-name" title="12번 볼">12번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="12번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="12번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 158, 238) 0px 0px 0px 3px inset;">13</span><span class="count-name" title="13번 볼">13번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="13번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="13번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 110) 0px 0px 0px 3px inset;">14</span><span class="count-name" title="14번 볼">14번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="14번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="14번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 92) 0px 0px 0px 3px inset;">15</span><span class="count-name" title="15번 볼">15번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="15번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="15번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(140, 79, 238) 0px 0px 0px 3px inset;">16</span><span class="count-name" title="16번 볼">16번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="16번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="16번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 185, 79) 0px 0px 0px 3px inset;">17</span><span class="count-name" title="17번 볼">17번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="17번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="17번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 232) 0px 0px 0px 3px inset;">18</span><span class="count-name" title="18번 볼">18번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="18번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="18번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 198) 0px 0px 0px 3px inset;">19</span><span class="count-name" title="19번 볼">19번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="19번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="19번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(150, 238, 79) 0px 0px 0px 3px inset;">20</span><span class="count-name" title="20번 볼">20번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="20번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="20번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 105, 238) 0px 0px 0px 3px inset;">21</span><span class="count-name" title="21번 볼">21번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="21번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="21번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 100, 79) 0px 0px 0px 3px inset;">22</span><span class="count-name" title="22번 볼">22번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="22번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="22번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 145) 0px 0px 0px 3px inset;">23</span><span class="count-name" title="23번 볼">23번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="23번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="23번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(193, 79, 238) 0px 0px 0px 3px inset;">24</span><span class="count-name" title="24번 볼">24번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="24번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="24번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 238, 79) 0px 0px 0px 3px inset;">25</span><span class="count-name" title="25번 볼">25번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="25번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="25번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 190, 238) 0px 0px 0px 3px inset;">26</span><span class="count-name" title="26번 볼">26번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="26번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="26번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 145) 0px 0px 0px 3px inset;">27</span><span class="count-name" title="27번 볼">27번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="27번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="27번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(97, 238, 79) 0px 0px 0px 3px inset;">28</span><span class="count-name" title="28번 볼">28번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="28번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="28번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(105, 79, 238) 0px 0px 0px 3px inset;">29</span><span class="count-name" title="29번 볼">29번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="29번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="29번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 153, 79) 0px 0px 0px 3px inset;">30</span><span class="count-name" title="30번 볼">30번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="30번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="30번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 198) 0px 0px 0px 3px inset;">31</span><span class="count-name" title="31번 볼">31번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="31번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="31번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 230) 0px 0px 0px 3px inset;">32</span><span class="count-name" title="32번 볼">32번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="32번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="32번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(185, 238, 79) 0px 0px 0px 3px inset;">33</span><span class="count-name" title="33번 볼">33번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="33번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="33번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 137, 238) 0px 0px 0px 3px inset;">34</span><span class="count-name" title="34번 볼">34번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="34번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="34번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 92) 0px 0px 0px 3px inset;">35</span><span class="count-name" title="35번 볼">35번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="35번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="35번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 113) 0px 0px 0px 3px inset;">36</span><span class="count-name" title="36번 볼">36번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="36번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="36번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(158, 79, 238) 0px 0px 0px 3px inset;">37</span><span class="count-name" title="37번 볼">37번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="37번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="37번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 206, 79) 0px 0px 0px 3px inset;">38</span><span class="count-name" title="38번 볼">38번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="38번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="38번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 224, 238) 0px 0px 0px 3px inset;">39</span><span class="count-name" title="39번 볼">39번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="39번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="39번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 177) 0px 0px 0px 3px inset;">40</span><span class="count-name" title="40번 볼">40번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="40번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="40번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(132, 238, 79) 0px 0px 0px 3px inset;">41</span><span class="count-name" title="41번 볼">41번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="41번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="41번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 84, 238) 0px 0px 0px 3px inset;">42</span><span class="count-name" title="42번 볼">42번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="42번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="42번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 118, 79) 0px 0px 0px 3px inset;">43</span><span class="count-name" title="43번 볼">43번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="43번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="43번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 166) 0px 0px 0px 3px inset;">44</span><span class="count-name" title="44번 볼">44번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="44번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="44번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(211, 79, 238) 0px 0px 0px 3px inset;">45</span><span class="count-name" title="45번 볼">45번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="45번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="45번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(216, 238, 79) 0px 0px 0px 3px inset;">46</span><span class="count-name" title="46번 볼">46번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="46번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="46번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 171, 238) 0px 0px 0px 3px inset;">47</span><span class="count-name" title="47번 볼">47번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="47번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="47번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(238, 79, 124) 0px 0px 0px 3px inset;">48</span><span class="count-name" title="48번 볼">48번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="48번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="48번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(79, 238, 79) 0px 0px 0px 3px inset;">49</span><span class="count-name" title="49번 볼">49번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="49번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="49번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div><div class="count-item"><span class="count-badge" style="box-shadow: rgb(126, 79, 238) 0px 0px 0px 3px inset;">50</span><span class="count-name" title="50번 볼">50번 볼</span><span class="stepper"><button type="button" class="step-btn" aria-label="50번 볼 볼 개수 줄이기" data-bound="">−</button><span class="count-val">4개</span><button type="button" class="step-btn" aria-label="50번 볼 볼 개수 늘리기" data-bound="1" disabled="">+</button></span></div></div>
+        <p class="total-line" id="totalHint">총 <b>200개</b> · 참가 50명 · 4개 50명</p>
+
+        <label for="myBallSelect">내 볼 번호 고르기</label>
+        <select id="myBallSelect" aria-label="내 볼 번호 고르기"><option value="1">1번 볼 · 4개  (내 볼로 보기)</option><option value="2">2번 볼 · 4개  (내 볼로 보기)</option><option value="3">3번 볼 · 4개  (내 볼로 보기)</option><option value="4">4번 볼 · 4개  (내 볼로 보기)</option><option value="5">5번 볼 · 4개  (내 볼로 보기)</option><option value="6">6번 볼 · 4개  (내 볼로 보기)</option><option value="7">7번 볼 · 4개  (내 볼로 보기)</option><option value="8">8번 볼 · 4개  (내 볼로 보기)</option><option value="9">9번 볼 · 4개  (내 볼로 보기)</option><option value="10">10번 볼 · 4개  (내 볼로 보기)</option><option value="11">11번 볼 · 4개  (내 볼로 보기)</option><option value="12">12번 볼 · 4개  (내 볼로 보기)</option><option value="13">13번 볼 · 4개  (내 볼로 보기)</option><option value="14">14번 볼 · 4개  (내 볼로 보기)</option><option value="15">15번 볼 · 4개  (내 볼로 보기)</option><option value="16">16번 볼 · 4개  (내 볼로 보기)</option><option value="17">17번 볼 · 4개  (내 볼로 보기)</option><option value="18">18번 볼 · 4개  (내 볼로 보기)</option><option value="19">19번 볼 · 4개  (내 볼로 보기)</option><option value="20">20번 볼 · 4개  (내 볼로 보기)</option><option value="21">21번 볼 · 4개  (내 볼로 보기)</option><option value="22">22번 볼 · 4개  (내 볼로 보기)</option><option value="23">23번 볼 · 4개  (내 볼로 보기)</option><option value="24">24번 볼 · 4개  (내 볼로 보기)</option><option value="25">25번 볼 · 4개  (내 볼로 보기)</option><option value="26">26번 볼 · 4개  (내 볼로 보기)</option><option value="27">27번 볼 · 4개  (내 볼로 보기)</option><option value="28">28번 볼 · 4개  (내 볼로 보기)</option><option value="29">29번 볼 · 4개  (내 볼로 보기)</option><option value="30">30번 볼 · 4개  (내 볼로 보기)</option><option value="31">31번 볼 · 4개  (내 볼로 보기)</option><option value="32">32번 볼 · 4개  (내 볼로 보기)</option><option value="33">33번 볼 · 4개  (내 볼로 보기)</option><option value="34">34번 볼 · 4개  (내 볼로 보기)</option><option value="35">35번 볼 · 4개  (내 볼로 보기)</option><option value="36">36번 볼 · 4개  (내 볼로 보기)</option><option value="37">37번 볼 · 4개  (내 볼로 보기)</option><option value="38">38번 볼 · 4개  (내 볼로 보기)</option><option value="39">39번 볼 · 4개  (내 볼로 보기)</option><option value="40">40번 볼 · 4개  (내 볼로 보기)</option><option value="41">41번 볼 · 4개  (내 볼로 보기)</option><option value="42">42번 볼 · 4개  (내 볼로 보기)</option><option value="43">43번 볼 · 4개  (내 볼로 보기)</option><option value="44">44번 볼 · 4개  (내 볼로 보기)</option><option value="45">45번 볼 · 4개  (내 볼로 보기)</option><option value="46">46번 볼 · 4개  (내 볼로 보기)</option><option value="47">47번 볼 · 4개  (내 볼로 보기)</option><option value="48">48번 볼 · 4개  (내 볼로 보기)</option><option value="49">49번 볼 · 4개  (내 볼로 보기)</option><option value="50">50번 볼 · 4개  (내 볼로 보기)</option></select>
+        <p class="hint" style="margin-top:7px">고른 번호의 볼은 그 사람 개수만큼 모두 노란 링으로 표시되고, 위 패널에 그 번호 볼들의 등수가 실시간으로 나와요. 판에서 볼을 직접 눌러 바꿀 수도 있어요.</p>
+
+        <div class="actions">
+          <button type="button" class="drop" id="dropBtn">전부 떨어뜨리기</button>
+          <button type="button" class="ghost" id="resetBtn">처음으로</button>
+        </div>
+        <p class="hint" id="setupHint" style="margin-top:10px">50번까지 각자 정한 개수만큼 총 200개의 볼이 한 번에 떨어집니다. 이름을 적으면 이름 볼로 바뀌어요.</p>
+      </section>
+
+      <section class="winner" id="winnerBox" aria-live="polite">
+        <div class="crown">1등 확정</div>
+        <div class="name" id="winnerName"></div>
+        <p>마지막까지 판에 남아 있었어요.</p>
+      </section>
+
+      <section class="card" aria-label="등수">
+        <div class="rank-head">
+          <h2 style="margin:0">등수</h2>
+          <button type="button" class="copy" id="copyBtn" disabled="">결과 복사</button>
+        </div>
+        <p class="empty" id="rankEmpty">아직 떨어진 볼이 없어요. 먼저 닿은 볼부터 아래 등수가 확정됩니다.</p>
+        <ol class="rank" id="rankList"></ol>
+      </section>
+
+      <section class="card" aria-label="진행 방식">
+        <h2>진행 방식</h2>
+        <ul class="rules">
+          <li><b>한 번에 전부</b> 떨어뜨립니다. 하나씩 굴리지 않아요.</li>
+          <li>공 번호는 <b>50번까지</b>이고, 볼 개수는 <b>사람마다 최대 4개까지 다르게</b> 정할 수 있어요. 4개인 사람도, 2개인 사람도 그대로 넣으면 되고, 0개로 두면 그 사람은 참가하지 않아요. 총 볼은 최대 200개예요.</li>
+          <li>모든 볼에 <b>번호</b>가 크게 적혀 있어요. 같은 번호 볼은 색도 같아요. <b>내 볼 번호</b>를 고르면 노란 링으로 표시되고, 판 위 패널에 내 볼의 등수 범위가 <b>실시간</b>으로 바뀝니다. 도착한 볼 번호도 순서대로 바로 알려줘요.</li>
+          <li>시작 전에 <b>맵 5종</b> 중 하나를 고를 수 있어요. 맵마다 판 모양과 장애물 배치가 다릅니다.</li>
+          <li><b>거대 맵</b>은 화면 세 개 높이예요. 못 숲·범퍼·바람개비·슬라럼 구간을 차례로 지나고, <b>카메라가 구슬이 가장 많이 몰린 쪽을 따라</b> 내려갑니다. 오른쪽 작은 막대에서 전체 위치를 볼 수 있어요.</li>
+          <li>하늘색 못, <b>노란 범퍼</b>, 바람개비·휘어진 막대·번개 막대, 각진 플리퍼가 볼을 <b>세게 튕겨 날려</b> 보내요. 범퍼에 맞으면 위로 확 솟아오릅니다.</li>
+          <li>판 양쪽 아래의 <b>순간이동 문</b>에 들어가면 사라졌다가 다음 구간 위쪽에 다시 나타나요. 문은 경기 후반에 닫힙니다.</li>
+          <li>아래쪽 <b>두 번째 게이트</b> 앞에 모였다가, V자 깔때기 끝의 더 좁은 <b>FINISH</b> 출구로 볼이 하나씩 차례로 떨어집니다.</li>
+          <li>몇 개 안 남으면 화면이 <b>확대되고 천천히</b> 보여요. 출구를 먼저 지난 볼이 꼴찌 쪽부터 확정되고, <b>마지막 볼이 1등</b>입니다.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    참고한 판:
+    <a href="https://marblerouletteshop.com/maps/f1a69524" target="_blank" rel="noopener">마블룰렛 공유 맵 ‘핀볼’</a>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var W = 480, H = 800; // 화면(캔버스) 크기. 판 전체 높이는 맵마다 다르다.
+  var WORLD_H = 800, FINISH_Y = 758, TIME_K = 1; // 거대 맵은 판이 길어 시간 흐름도 늘린다
+  var sectionLabels = [];
+  var canvas = document.getElementById("board");
+  var ctx = canvas.getContext("2d");
+  var namesEl = document.getElementById("names");
+  var numCountEl = document.getElementById("numCount");
+  var numCountNum = document.getElementById("numCountNum");
+  var countListEl = document.getElementById("countList");
+  var totalHint = document.getElementById("totalHint");
+  var dropBtn = document.getElementById("dropBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var copyBtn = document.getElementById("copyBtn");
+  var statusEl = document.getElementById("status");
+  var statusText = document.getElementById("statusText");
+  var remainNum = document.getElementById("remainNum");
+  var rankList = document.getElementById("rankList");
+  var rankEmpty = document.getElementById("rankEmpty");
+  var winnerBox = document.getElementById("winnerBox");
+  var winnerName = document.getElementById("winnerName");
+  var setupHint = document.getElementById("setupHint");
+  var commentaryText = document.getElementById("commentaryText");
+  var myBallSelect = document.getElementById("myBallSelect");
+  var myBadge = document.getElementById("myBadge");
+  var myBadgeNum = document.getElementById("myBadgeNum");
+  var myTitle = document.getElementById("myTitle");
+  var mySub = document.getElementById("mySub");
+  var myBarFill = document.getElementById("myBarFill");
+  var myRankCap = document.getElementById("myRankCap");
+  var myRankBig = document.getElementById("myRankBig");
+  var liveFeedChips = document.getElementById("liveFeedChips");
+  var myNum = 1, lastHudAt = 0; // 내 번호 (같은 번호 볼이 모두 내 볼)
+  var defaultCount = 4;  // 아직 따로 정하지 않은 사람의 기본 볼 개수
+  var customCounts = {}; // 번호별 볼 개수 (사람마다 다르게 정한 값)
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- 맵 구성: 판 모양·장애물 배치가 다른 맵 4종 ----
+  var pegs = [], bumpers = [], spinners = [], baseBars = [], gateBars = [], bars = [], flippers = [];
+  var portals = []; // 양쪽 아래 순간이동 문 -> 다음 구간 위쪽 출구
+  var PORTAL_CLOSE_TIME = 24; // buildMap에서 맵 길이에 맞춰 다시 정한다
+  var gate = {leftX:188, rightX:292, y:644, phase:0};
+  var funnel = null, wallPoints = [], wallSegments = [], wallTemplate = null;
+  var currentMap = 0, currentCalm = 1;
+  var MAP_NAMES = ["울퉁불퉁 기본판", "범퍼 대폭발", "바람개비 지옥", "지그재그 슬라럼", "거대"];
+
+  function rotateLocal(point, deg){
+    var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [point[0] * c - point[1] * s, point[0] * s + point[1] * c];
+  }
+  // 곧은 막대만 두지 않고, 끝이 꺾인 바람개비·휘어진 막대·번개 막대·십자·망치를 돌린다.
+  function makeSpinner(kind, x, y, speed, color, label){
+    var arms, hub = 10, clear = 76;
+    if (kind === "pinwheel") {
+      hub = 11; clear = 84;
+      arms = [0, 120, 240].map(function(deg){
+        return [[0,0],[30,-2],[46,-14],[54,-32]].map(function(p){ return rotateLocal(p, deg); });
+      });
+    } else if (kind === "curved") {
+      arms = [
+        [[0,0],[22,-10],[43,-8],[58,6]],
+        [[0,0],[-20,9],[-41,7],[-52,-8]]
+      ];
+    } else if (kind === "lightning") {
+      arms = [
+        [[-56,20],[-31,-4],[-7,10],[15,-13],[56,-25]],
+        [[-2,4],[8,28],[-5,50]]
+      ];
+    } else if (kind === "cross") {
+      clear = 80;
+      arms = [0, 90, 180, 270].map(function(deg){
+        return [[0,0],[36,0],[52,-14]].map(function(p){ return rotateLocal(p, deg); });
+      });
+    } else { // hammer: 긴 막대 한쪽에 망치 머리가 달려 크게 휘두른다
+      hub = 12; clear = 84;
+      arms = [
+        [[-58,0],[58,0],[58,-24]],
+        [[-58,0],[-58,18]]
+      ];
+    }
+    return {x:x, y:y, angle:0, speed:speed, omega:speed, color:color, label:label,
+            hub:hub, clear:clear, flash:0, arms:arms};
+  }
+  function pegGrid(rows, x0, x1, step){
+    var out = [];
+    for (var r = 0; r < rows.length; r++) {
+      var offset = (r % 2 === 0) ? 0 : step / 2;
+      for (var x = x0 + offset; x <= x1; x += step) out.push({x:x, y:rows[r], r:7});
+    }
+    return out;
+  }
+  function setGate(leftX, rightX){
+    // 게이트·플리퍼·깔때기는 판 맨 아래 구간에 붙는다 (거대 맵에서는 한참 아래)
+    gate = {leftX:leftX, rightX:rightX, y:WORLD_H - 156, phase:0};
+    gateBars = [
+      {x1:44,  y1:gate.y - 88, x2:leftX,  y2:gate.y, r:6},
+      {x1:436, y1:gate.y - 88, x2:rightX, y2:gate.y, r:6}
+    ];
+  }
+  function setFlippers(length){
+    flippers = [
+      {x:168, y:WORLD_H - 98, side:1,  length:length, offset:0},
+      {x:312, y:WORLD_H - 98, side:-1, length:length, offset:1.3}
+    ];
+  }
+  function topBars(){
+    return [
+      {x1:54,  y1:150, x2:150, y2:192, r:6},
+      {x1:426, y1:150, x2:330, y2:192, r:6}
+    ];
+  }
+
+  function buildMap(idx){
+    WORLD_H = 800; TIME_K = 1; sectionLabels = [];
+    if (idx === 4) {
+      // 거대 맵: 화면 세 개 높이(2400)의 커다란 판. 구간마다 장애물이 빼곡하고
+      // 카메라는 구슬이 가장 많이 몰린 쪽을 따라 내려간다.
+      WORLD_H = 2400; TIME_K = 1.5;
+      wallTemplate = function(lx, rx, gapY){
+        var seed = 987654321;
+        function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+        var pts = [[84,14],[300,8],[404,34]];
+        for (var y = 150; y < WORLD_H - 240; y += 165) pts.push([462 - rnd() * 38, y + rnd() * 40]);
+        pts.push([402, WORLD_H - 136],[rx,gapY],[rx,WORLD_H - 12],[lx,WORLD_H - 12],[lx,gapY],[78, WORLD_H - 136]);
+        var left = [];
+        for (var y2 = 150; y2 < WORLD_H - 240; y2 += 165) left.push([18 + rnd() * 38, y2 + rnd() * 40]);
+        left.reverse();
+        return pts.concat(left);
+      };
+      sectionLabels = [
+        {y:196, text:"1구간 · 못 숲"},
+        {y:566, text:"2구간 · 범퍼 지대"},
+        {y:836, text:"3구간 · 바람개비 골짜기"},
+        {y:1216, text:"4구간 · 지그재그 슬라럼"},
+        {y:1606, text:"5구간 · 대혼전"},
+        {y:1966, text:"마지막 구간 · 게이트 앞"}
+      ];
+      bumpers = [
+        {x:138, y:648, r:26}, {x:342, y:648, r:26}, {x:240, y:756, r:28},
+        {x:112, y:1010, r:21}, {x:368, y:1010, r:21},
+        {x:128, y:1690, r:25}, {x:352, y:1690, r:25}, {x:240, y:1804, r:27},
+        {x:150, y:2062, r:22}, {x:330, y:2062, r:22}
+      ];
+      pegs = pegGrid([232,288,344,400,456,512], 76, 404, 54)
+        .concat(pegGrid([876,932,1128,1184], 88, 392, 60))
+        .concat(pegGrid([1988,2044,2100], 96, 384, 56))
+        .concat([{x:240,y:592,r:7},{x:96,y:700,r:7},{x:384,y:700,r:7},
+                 {x:240,y:1560,r:7},{x:120,y:1908,r:7},{x:360,y:1908,r:7},{x:240,y:1936,r:7}]);
+      spinners = [
+        makeSpinner("pinwheel", 240, 372, 2.2, "#ff6b9a", "바람개비"),
+        makeSpinner("cross",    142, 1010, -2.2, "#63c7e8", "십자 막대"),
+        makeSpinner("curved",   338, 1010, 2.0, "#4ade80", "휘어진 막대"),
+        makeSpinner("lightning",240, 1140, 1.9, "#a78bfa", "번개 막대"),
+        makeSpinner("hammer",   142, 1818, 2.1, "#ffb03a", "망치 막대"),
+        makeSpinner("pinwheel", 338, 1818, -2.3, "#ff6b9a", "바람개비"),
+        makeSpinner("curved",   240, 2062, 2.0, "#4ade80", "휘어진 막대")
+      ];
+      baseBars = topBars().concat([
+        {x1:64,  y1:1248, x2:302, y2:1322, r:7},
+        {x1:416, y1:1356, x2:178, y2:1430, r:7},
+        {x1:64,  y1:1464, x2:302, y2:1538, r:7},
+        {x1:70,  y1:1618, x2:168, y2:1658, r:6},
+        {x1:410, y1:1618, x2:312, y2:1658, r:6}
+      ]);
+      // 순간이동 문에 들어가면 다음 구간 위쪽에 다시 나타난다 (한 구간 건너뛰기)
+      portals = [
+        {x:74, y:1086, tx:240, ty:1262}, {x:406, y:1086, tx:240, ty:1262},
+        {x:74, y:1892, tx:240, ty:1996}, {x:406, y:1892, tx:240, ty:1996}
+      ];
+      setGate(180, 300); setFlippers(56);
+    } else if (idx === 1) {
+      // 범퍼 대폭발: 둥글게 부푼 판 안에 큰 범퍼 여섯 개
+      wallTemplate = function(lx, rx, gapY){ return [
+        [110,12],[300,8],[392,44],[440,130],[452,260],[438,400],[452,520],[420,620],
+        [372,664],[rx,gapY],[rx,788],[lx,788],[lx,gapY],[108,664],[60,620],[28,520],
+        [42,400],[28,260],[40,130],[72,44]
+      ];};
+      bumpers = [
+        {x:122, y:252, r:27}, {x:358, y:252, r:27},
+        {x:240, y:362, r:31},
+        {x:112, y:472, r:25}, {x:368, y:472, r:25},
+        {x:240, y:562, r:26}
+      ];
+      pegs = pegGrid([308, 414, 520], 92, 388, 68);
+      spinners = [makeSpinner("cross", 240, 464, 2.0, "#ff6b9a", "십자 막대")];
+      baseBars = topBars();
+      portals = [{x:76, y:430, tx:240, ty:196}, {x:404, y:430, tx:240, ty:196}];
+      setGate(172, 308); setFlippers(62);
+    } else if (idx === 2) {
+      // 바람개비 지옥: 뾰족하게 꺾인 판 안에 돌아가는 막대 다섯 개
+      wallTemplate = function(lx, rx, gapY){ return [
+        [70,16],[250,6],[410,26],[446,110],[408,190],[462,300],[420,410],[464,520],
+        [428,610],[388,664],[rx,gapY],[rx,788],[lx,788],[lx,gapY],[92,664],[52,610],
+        [16,520],[60,410],[18,300],[72,190],[34,110]
+      ];};
+      bumpers = [
+        {x:72, y:372, r:19}, {x:408, y:372, r:19}, {x:240, y:592, r:21}
+      ];
+      pegs = pegGrid([306, 436, 548], 96, 384, 72).concat([
+        {x:240, y:242, r:7}, {x:142, y:372, r:7}, {x:338, y:372, r:7}, {x:240, y:502, r:7}
+      ]);
+      spinners = [
+        makeSpinner("pinwheel", 142, 242, 2.5, "#ff6b9a", "바람개비"),
+        makeSpinner("cross",    338, 242, -2.3, "#63c7e8", "십자 막대"),
+        makeSpinner("curved",   240, 372, 2.1, "#4ade80", "휘어진 막대"),
+        makeSpinner("lightning",142, 502, -2.0, "#a78bfa", "번개 막대"),
+        makeSpinner("hammer",   338, 502, 2.2, "#ffb03a", "망치 막대")
+      ];
+      baseBars = topBars();
+      portals = [{x:70, y:452, tx:240, ty:168}, {x:410, y:452, tx:240, ty:168}];
+      setGate(180, 300); setFlippers(56);
+    } else if (idx === 3) {
+      // 지그재그 슬라럼: 허리가 잘록한 판 안에서 비스듬한 경사면을 타고 튕긴다
+      wallTemplate = function(lx, rx, gapY){ return [
+        [90,14],[330,10],[420,60],[438,180],[392,300],[368,420],[404,540],[386,664],
+        [rx,gapY],[rx,788],[lx,788],[lx,gapY],[94,664],[76,540],[112,420],[88,300],
+        [42,180],[60,60]
+      ];};
+      bumpers = [
+        {x:352, y:238, r:20}, {x:128, y:328, r:20}
+      ];
+      pegs = pegGrid([182, 286, 390, 494, 552], 140, 340, 50);
+      spinners = [makeSpinner("pinwheel", 240, 468, 2.3, "#ff6b9a", "바람개비")];
+      baseBars = [
+        {x1:96,  y1:200, x2:290, y2:272, r:7},
+        {x1:384, y1:290, x2:190, y2:362, r:7},
+        {x1:96,  y1:380, x2:290, y2:452, r:7},
+        {x1:384, y1:470, x2:190, y2:542, r:7}
+      ];
+      portals = [{x:112, y:552, tx:240, ty:168}, {x:368, y:552, tx:240, ty:168}];
+      setGate(180, 300); setFlippers(56);
+    } else {
+      // 울퉁불퉁 기본판
+      wallTemplate = function(lx, rx, gapY){ return [
+        [76,14],[318,8],[402,30],[448,98],[424,184],[458,282],[434,384],
+        [462,490],[440,596],[394,664],[rx,gapY],[rx,788],[lx,788],
+        [lx,gapY],[86,664],[40,596],[18,490],[46,384],[22,282],
+        [56,184],[32,98]
+      ];};
+      bumpers = [
+        {x:118, y:336, r:23}, {x:362, y:336, r:23},
+        {x:240, y:448, r:25},
+        {x:150, y:548, r:23}, {x:330, y:548, r:23}
+      ];
+      pegs = pegGrid([196, 252, 308, 364, 420, 476, 532, 588], 76, 404, 54);
+      spinners = [
+        makeSpinner("pinwheel", 240, 238, 2.2, "#ff6b9a", "바람개비"),
+        makeSpinner("curved",   132, 462, -1.8, "#4ade80", "휘어진 막대"),
+        makeSpinner("lightning",348, 462, 1.7, "#a78bfa", "번개 막대")
+      ];
+      baseBars = topBars().concat([
+        {x1:64,  y1:384, x2:128, y2:424, r:6},
+        {x1:416, y1:384, x2:352, y2:424, r:6}
+      ]);
+      portals = [{x:72, y:548, tx:240, ty:176}, {x:408, y:548, tx:240, ty:176}];
+      setGate(180, 300); setFlippers(56);
+    }
+    bars = baseBars.concat(gateBars);
+    FINISH_Y = WORLD_H - 42;
+    PORTAL_CLOSE_TIME = 27 * TIME_K;
+    // 범퍼·회전 막대·고정 막대와 겹치거나 너무 가까운 못은 볼이 끼는 주머니를 만들므로 제거
+    pegs = pegs.filter(function(p){
+      var clearOfBumpers = bumpers.every(function(b){
+        var dx=p.x-b.x, dy=p.y-b.y;
+        return dx*dx+dy*dy > (b.r+24)*(b.r+24);
+      });
+      var clearOfSpinners = spinners.every(function(sp){
+        var dx=p.x-sp.x, dy=p.y-sp.y;
+        return dx*dx+dy*dy > sp.clear*sp.clear;
+      });
+      var clearOfBars = bars.every(function(bar){
+        var dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1;
+        var len2 = dx*dx + dy*dy;
+        var t = Math.max(0, Math.min(1, ((p.x-bar.x1)*dx + (p.y-bar.y1)*dy) / len2));
+        var cx = bar.x1 + t*dx, cy = bar.y1 + t*dy;
+        var ddx = p.x - cx, ddy = p.y - cy;
+        return ddx*ddx + ddy*ddy > 38*38;
+      });
+      return clearOfBumpers && clearOfSpinners && clearOfBars;
+    });
+  }
+
+  // 외벽 자체를 불규칙한 다각형으로 만들고, 아래쪽은 깔때기에서 좁은 출구로 이어지게 한다.
+  // 출구 폭은 볼 지름보다 살짝만 넓게 잡아 두 개가 나란히 못 지나가게 한다.
+  function buildFunnel(rad){
+    var half = rad + 8;
+    var lx = W/2 - half, rx = W/2 + half;
+    funnel = {lx: lx, rx: rx, topY: WORLD_H - 136, gapY: WORLD_H - 64};
+    wallPoints = wallTemplate(lx, rx, funnel.gapY);
+    wallSegments = wallPoints.map(function(p, i){
+      var q = wallPoints[(i + 1) % wallPoints.length];
+      return {x1:p[0], y1:p[1], x2:q[0], y2:q[1], r:5};
+    });
+    bars = baseBars.concat(gateBars);
+  }
+
+  var balls = [], finishOrder = [], running = false, finished = false;
+  var rafId = null, lastTs = 0, confetti = [];
+  var camera = {scale:1, cx:W/2, cy:H/2};
+  var lastCommentAt = 0, decisiveAnnounced = false;
+  var simTime = 0, calmAnnounced = false;
+
+  function ballRadius(n){ return n <= 16 ? 14 : n <= 36 ? 11.5 : n <= 64 ? 9.5 : n <= 100 ? 8 : n <= 144 ? 7 : 6.2; }
+  function colorFor(i, n){
+    var hue = Math.round((i * 137.508) % 360);
+    return "hsl(" + hue + ",82%,62%)";
+  }
+  // 공 번호는 50번까지, 볼 개수는 사람마다 0~4개로 다르게 정한다 (총 최대 200개).
+  // 문파앱과 연결되면 4개인 사람도, 2개인 사람도 각자 개수 그대로 들어간다.
+  // 이름 뒤에 숫자를 적어도 된다: "가온 4", "나래 2", "다온 x3", "라온,1"
+  function parseNameLine(line){
+    var m = line.match(/^(.+?)[\s,:\/]+(?:x|X|×|\*)?\s*([0-9]+)\s*개?$/);
+    if (!m) m = line.match(/^(.+?)(?:x|X|×|\*)\s*([0-9]+)\s*개?$/);
+    if (!m) return {name: line, count: null};
+    return {name: m[1].trim(), count: Math.max(0, Math.min(4, parseInt(m[2], 10)))};
+  }
+  function countFor(num, parsed){
+    if (parsed !== null && parsed !== undefined) {
+      customCounts[num] = parsed;
+      return parsed;
+    }
+    return customCounts[num] !== undefined ? customCounts[num] : defaultCount;
+  }
+  function getEntries(){
+    var lines = namesEl.value.split("\n").map(function(s){return s.trim();})
+      .filter(function(s){return s.length > 0;}).slice(0, 50);
+    if (lines.length >= 2) {
+      return {entries: lines.map(function(line, i){
+        var parsed = parseNameLine(line);
+        return {num: i + 1, name: parsed.name, count: countFor(i + 1, parsed.count)};
+      }), fromNames: true};
+    }
+    var n = Math.max(2, Math.min(50, parseInt(numCountEl.value, 10) || 50));
+    var arr = [];
+    for (var i = 1; i <= n; i++) arr.push({num: i, name: i + "번 볼", count: countFor(i, null)});
+    return {entries: arr, fromNames: false};
+  }
+  function distributionText(entries){
+    var parts = [];
+    [4, 3, 2, 1].forEach(function(k){
+      var c = entries.filter(function(e){ return e.count === k; }).length;
+      if (c > 0) parts.push(k + "개 " + c + "명");
+    });
+    var zero = entries.filter(function(e){ return e.count === 0; }).length;
+    if (zero > 0) parts.push("0개 " + zero + "명 제외");
+    return parts.join(" · ");
+  }
+  // 사람별 볼 개수 목록: 번호·이름 옆에서 − / + 로 각자 개수를 정한다
+  function renderCountList(entries){
+    countListEl.innerHTML = "";
+    entries.forEach(function(entry){
+      var row = document.createElement("div");
+      row.className = "count-item";
+      var badge = document.createElement("span");
+      badge.className = "count-badge";
+      badge.textContent = entry.num;
+      badge.style.boxShadow = "inset 0 0 0 3px " + colorFor(entry.num - 1, 50);
+      var name = document.createElement("span");
+      name.className = "count-name";
+      name.textContent = entry.name;
+      name.title = entry.name;
+      var stepper = document.createElement("span");
+      stepper.className = "stepper";
+      var minus = document.createElement("button");
+      minus.type = "button"; minus.className = "step-btn"; minus.textContent = "−";
+      minus.setAttribute("aria-label", entry.name + " 볼 개수 줄이기");
+      minus.setAttribute("data-bound", entry.count <= 0 ? "1" : "");
+      minus.disabled = entry.count <= 0;
+      minus.addEventListener("click", function(){ setPersonCount(entry.num, entry.count - 1); });
+      var val = document.createElement("span");
+      val.className = "count-val" + (entry.count === 0 ? " zero" : "");
+      val.textContent = entry.count + "개";
+      var plus = document.createElement("button");
+      plus.type = "button"; plus.className = "step-btn"; plus.textContent = "+";
+      plus.setAttribute("aria-label", entry.name + " 볼 개수 늘리기");
+      plus.setAttribute("data-bound", entry.count >= 4 ? "1" : "");
+      plus.disabled = entry.count >= 4;
+      plus.addEventListener("click", function(){ setPersonCount(entry.num, entry.count + 1); });
+      stepper.appendChild(minus); stepper.appendChild(val); stepper.appendChild(plus);
+      row.appendChild(badge); row.appendChild(name); row.appendChild(stepper);
+      countListEl.appendChild(row);
+    });
+  }
+  function lockCountControls(lock){
+    document.querySelectorAll("[data-bulk]").forEach(function(chip){ chip.disabled = lock; });
+    countListEl.querySelectorAll(".step-btn").forEach(function(btn){
+      btn.disabled = lock || btn.getAttribute("data-bound") === "1";
+    });
+  }
+  function rewriteNameLines(replacer){
+    var seen = 0;
+    namesEl.value = namesEl.value.split("\n").map(function(line){
+      if (!line.trim()) return line;
+      seen++;
+      if (seen > 50) return line;
+      return replacer(seen, parseNameLine(line.trim()).name, line);
+    }).join("\n");
+  }
+  function setPersonCount(num, count){
+    if (running) return;
+    count = Math.max(0, Math.min(4, count));
+    customCounts[num] = count;
+    if (getEntries().fromNames) {
+      // 이름 목록에도 개수가 보이게 그 줄만 "이름 개수"로 다시 적는다
+      rewriteNameLines(function(seen, name, line){
+        return seen === num ? name + " " + count : line;
+      });
+    }
+    setup();
+  }
+  function setAllCounts(count){
+    if (running) return;
+    defaultCount = count;
+    customCounts = {};
+    if (getEntries().fromNames) {
+      rewriteNameLines(function(seen, name){ return name + " " + count; });
+    }
+    setup();
+  }
+  function shuffle(a){
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function setup(){
+    var info = getEntries();
+    var n = info.entries.reduce(function(sum, e){ return sum + e.count; }, 0), rad = ballRadius(n);
+    buildMap(currentMap);
+    buildFunnel(rad);
+    // 울퉁불퉁한 판의 위쪽 대기 구역 안에 격자로 배치 (순서는 섞음)
+    // 100개를 넘으면 벌집처럼 촘촘히 채워 200개도 출발선 위에 다 들어가게 한다
+    var slots = [];
+    if (n > 100) {
+      var stepX = rad * 2 + 1.5, stepY = rad * 1.75;
+      var hCols = Math.floor(328 / stepX) + 1;
+      var startX = (W - (hCols - 1) * stepX) / 2;
+      for (var hi = 0; hi < n; hi++) {
+        var hCol = hi % hCols, hRow = Math.floor(hi / hCols);
+        slots.push({
+          x: startX + hCol * stepX + (hRow % 2 ? stepX / 4 : -stepX / 4) + (Math.random() * 2 - 1),
+          y: 52 + hRow * stepY
+        });
+      }
+    } else {
+      var slotLeft = 82, slotRight = 398, slotWidth = slotRight - slotLeft;
+      var cols = Math.max(4, Math.floor(slotWidth / (rad * 2 + 3)));
+      var slotStep = cols > 1 ? slotWidth / (cols - 1) : 0;
+      for (var i = 0; i < n; i++) {
+        var col = i % cols, row = Math.floor(i / cols);
+        slots.push({
+          x: slotLeft + col * slotStep + (Math.random() * 4 - 2),
+          y: 52 + row * (rad * 2 + 3)
+        });
+      }
+    }
+    shuffle(slots);
+    balls = [];
+    var slotIdx = 0;
+    info.entries.forEach(function(entry){
+      for (var c = 1; c <= entry.count; c++) {
+        var slot = slots[slotIdx++];
+        balls.push({
+          name: entry.name, num: entry.num, copy: c, copies: entry.count,
+          x: slot.x, y: slot.y, prevY: slot.y, vx: 0, vy: 0,
+          r: rad, color: colorFor(entry.num - 1, 50), done: false, slowTime: 0, flash: 0,
+          gatePassed: false, bestY: slot.y, progressTime: 0, nudges: 0,
+          trail: [], hitFlash: 0, portalCd: 0
+        });
+      }
+    });
+    finishOrder = []; running = false; finished = false; confetti = [];
+    camera = {scale:1, cx:W/2, cy:H/2};
+    decisiveAnnounced = false; lastCommentAt = 0;
+    simTime = 0; calmAnnounced = false;
+    spinners.forEach(function(sp){ sp.angle = Math.random() * Math.PI * 2; sp.flash = 0; });
+    gate.phase = Math.random() * Math.PI * 2;
+    commentaryText.textContent = MAP_NAMES[currentMap] + " 맵이에요. 볼들이 출발선에서 기다리고 있어요. 세게 튕길 준비하세요!";
+    winnerBox.classList.remove("show");
+    copyBtn.disabled = true;
+    dropBtn.disabled = false;
+    dropBtn.textContent = "전부 떨어뜨리기";
+    setStatus("떨어뜨릴 준비 완료", false);
+    numCountEl.disabled = info.fromNames;
+    document.querySelectorAll("[data-numcount]").forEach(function(chip){ chip.disabled = info.fromNames; });
+    numCountNum.textContent = numCountEl.value;
+    var participants = info.entries.filter(function(e){ return e.count > 0; }).length;
+    totalHint.innerHTML = "";
+    totalHint.appendChild(document.createTextNode("총 "));
+    var totalStrong = document.createElement("b");
+    totalStrong.textContent = n + "개";
+    totalHint.appendChild(totalStrong);
+    totalHint.appendChild(document.createTextNode(
+      " · 참가 " + participants + "명" +
+      (distributionText(info.entries) ? " · " + distributionText(info.entries) : "")));
+    setupHint.textContent = n === 0
+      ? "볼이 하나도 없어요. 최소 한 명은 1개 이상으로 정해주세요."
+      : info.fromNames
+        ? "이름 " + info.entries.length + "명 중 " + participants + "명이 참가하고, 각자 정한 개수만큼 총 " + n + "개의 볼이 한 번에 떨어집니다."
+        : info.entries.length + "번까지 각자 정한 개수만큼 총 " + n + "개의 볼이 한 번에 떨어집니다. 이름을 적으면 이름 볼로 바뀌어요.";
+    dropBtn.disabled = n === 0;
+    renderCountList(info.entries);
+    lockCountControls(false);
+    setMapButtons();
+    if (!balls.some(function(b){ return b.num === myNum; }) && balls.length) myNum = balls[0].num;
+    buildMySelect();
+    if (!balls.length) {
+      myBadgeNum.textContent = "-";
+      myTitle.textContent = "참가 볼 없음";
+      mySub.className = "myhud-sub";
+      mySub.textContent = "한 명 이상 볼 개수를 1개 이상으로 정해주세요.";
+      myRankCap.textContent = "지금 등수";
+      myRankBig.textContent = "대기 중";
+      myBarFill.style.width = "0%";
+    }
+    updateRemain(); renderRank(); renderLiveFeed(); updateMyHud(); draw();
+  }
+  function myBalls(){ return balls.filter(function(b){ return b.num === myNum; }); }
+  function isMine(b){ return b.num === myNum; }
+  function ballBaseName(b){
+    // 번호 볼은 "7번 볼", 이름 볼은 "7번 · 가온"으로 번호가 항상 먼저 보인다
+    return /^\d+번 볼$/.test(b.name) ? b.name : b.num + "번 · " + b.name;
+  }
+  function ballDisplayName(b){
+    // 같은 번호가 여러 개면 몇 번째 볼인지도 같이 보여준다
+    return ballBaseName(b) + (b.copies > 1 ? " (" + b.copy + "/" + b.copies + ")" : "");
+  }
+  function buildMySelect(){
+    myBallSelect.innerHTML = "";
+    myBallSelect.disabled = balls.length === 0;
+    if (!balls.length) {
+      var emptyOpt = document.createElement("option");
+      emptyOpt.textContent = "참가 볼이 없어요";
+      myBallSelect.appendChild(emptyOpt);
+      return;
+    }
+    balls.forEach(function(b){
+      if (b.copy !== 1) return; // 번호마다 한 줄씩 (같은 번호 볼은 함께 내 볼)
+      var opt = document.createElement("option");
+      opt.value = b.num;
+      opt.textContent = ballBaseName(b) + " · " + b.copies + "개  (내 볼로 보기)";
+      myBallSelect.appendChild(opt);
+    });
+    myBallSelect.value = myNum;
+  }
+  function setMyBall(num, announce){
+    var exists = balls.some(function(b){ return b.num === num; });
+    if (!exists) return;
+    myNum = num;
+    myBallSelect.value = num;
+    updateMyHud(); renderRank(); renderLiveFeed(); draw();
+    if (announce) {
+      var mine = myBalls();
+      say("내 번호는 " + num + "번이에요. 같은 번호 볼 " + mine.length + "개를 모두 노란 링으로 표시할게요.", true);
+    }
+  }
+  // 도착한 볼 번호를 최신순으로 바로 알려준다
+  function renderLiveFeed(){
+    liveFeedChips.innerHTML = "";
+    if (!finishOrder.length) {
+      var empty = document.createElement("span");
+      empty.className = "feed-empty";
+      empty.textContent = "아직 도착한 볼이 없어요";
+      liveFeedChips.appendChild(empty);
+      return;
+    }
+    finishOrder.slice(-5).reverse().forEach(function(b, idx){
+      var rank = balls.length - finishOrder.indexOf(b);
+      var chip = document.createElement("span");
+      chip.className = "feed-chip" + (idx === 0 ? " newest" : "") + (isMine(b) ? " mine" : "");
+      var strong = document.createElement("b");
+      strong.textContent = b.num + "번";
+      chip.appendChild(strong);
+      chip.appendChild(document.createTextNode(" " + rank + "등" + (isMine(b) ? " · 내 볼" : "")));
+      liveFeedChips.appendChild(chip);
+    });
+  }
+  // 내 번호 볼(최대 4개)의 등수를 실시간으로 갱신한다.
+  // 살아남은 내 볼이 m개, 전체 생존이 a개면 내 최고 등수는 1~(a-m+1)등 범위다.
+  function updateMyHud(){
+    var mine = myBalls();
+    if (!mine.length) return;
+    var first = mine[0];
+    myBadgeNum.textContent = myNum;
+    myBadge.style.borderColor = first.color;
+    myTitle.textContent = ballBaseName(first) + (mine.length > 1 ? " · " + mine.length + "개" : "");
+    var total = balls.length;
+    var alive = aliveBalls();
+    var myAlive = mine.filter(function(b){ return !b.done; });
+    var myRanks = mine.filter(function(b){ return b.done; })
+      .map(function(b){ return total - finishOrder.indexOf(b); })
+      .sort(function(x, y){ return x - y; });
+    mySub.className = "myhud-sub";
+    if (myAlive.length === 0) {
+      myRankCap.textContent = "최종 최고 등수";
+      myRankBig.textContent = myRanks[0] + "등";
+      mySub.textContent = myRanks[0] === 1
+        ? "내 볼이 마지막까지 남아 1등이에요! 내 볼 등수: " + myRanks.join("등, ") + "등"
+        : "내 볼 " + mine.length + "개 등수: " + myRanks.join("등, ") + "등";
+      mySub.classList.add(myRanks[0] <= 5 ? "good" : "danger");
+      myBarFill.style.width = "100%";
+      return;
+    }
+    if (!running && finishOrder.length === 0) {
+      myRankCap.textContent = "지금 등수";
+      myRankBig.textContent = "대기 중";
+      mySub.textContent = "전체 " + total + "개 중 내 번호 " + myNum + "번 볼 " + mine.length + "개예요.";
+      myBarFill.style.width = "0%";
+      return;
+    }
+    var a = alive.length, m = myAlive.length;
+    var worstBest = a - m + 1;
+    myRankCap.textContent = "지금 최고 등수 범위";
+    myRankBig.textContent = worstBest === 1 ? "1등 확정" : "1~" + worstBest + "등";
+    var lowestMine = myAlive.slice().sort(function(x, y){ return y.y - x.y; })[0];
+    var progress = Math.max(0, Math.min(100, lowestMine.y / FINISH_Y * 100));
+    myBarFill.style.width = progress.toFixed(1) + "%";
+    var doneText = myRanks.length ? " · 확정 등수 " + myRanks.join("등, ") + "등" : "";
+    if (a === 1) {
+      mySub.textContent = "내 볼이 마지막까지 남았어요. 천천히 내려오는 중이에요." + doneText;
+      mySub.classList.add("good");
+    } else if (m === a) {
+      mySub.textContent = "남은 볼이 전부 내 볼이에요! 1등부터 " + a + "등까지 내 차지예요." + doneText;
+      mySub.classList.add("good");
+    } else {
+      // 내 볼 중 가장 아래 볼이 전체에서 아래 몇 번째인지
+      var sorted = alive.slice().sort(function(x, y){ return y.y - x.y; });
+      var fromBottom = sorted.indexOf(lowestMine) + 1;
+      mySub.textContent = "내 볼 " + mine.length + "개 중 " + m + "개 생존 · 가장 아래 내 볼은 아래에서 " + fromBottom + "번째예요." + doneText;
+      if (fromBottom === 1 && m === 1) mySub.classList.add("danger");
+      else if (worstBest <= 5) mySub.classList.add("good");
+    }
+  }
+  var mapBtns = document.querySelectorAll(".map-btn");
+  function setMapButtons(){
+    mapBtns.forEach(function(btn){
+      var sel = parseInt(btn.getAttribute("data-map"), 10) === currentMap;
+      btn.classList.toggle("selected", sel);
+      btn.setAttribute("aria-pressed", sel ? "true" : "false");
+      btn.disabled = running;
+    });
+  }
+  mapBtns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      if (running) return;
+      currentMap = parseInt(btn.getAttribute("data-map"), 10) || 0;
+      setup();
+    });
+  });
+
+  function setStatus(text, live){
+    statusText.textContent = text;
+    statusEl.classList.toggle("live", !!live);
+  }
+  function ballLabel(b){
+    return isMine(b) ? "내 볼 " + ballDisplayName(b) : ballDisplayName(b);
+  }
+  function say(text, force){
+    var now = Date.now();
+    if (!force && now - lastCommentAt < 1100) return;
+    lastCommentAt = now;
+    commentaryText.textContent = text;
+  }
+  function aliveBalls(){ return balls.filter(function(b){return !b.done;}); }
+  function updateRemain(){ remainNum.textContent = aliveBalls().length; }
+
+  function renderRank(){
+    var n = balls.length;
+    rankList.innerHTML = "";
+    if (finishOrder.length === 0) { rankEmpty.style.display = ""; return; }
+    rankEmpty.style.display = "none";
+    // 확정된 등수: 먼저 닿은 볼 = n등, 그다음 = n-1등 ...
+    // 같은 번호 볼은 이름·색이 같으므로 등수는 도착 순서 위치로 계산한다
+    var items = [];
+    if (finished) {
+      // 전체 등수 1등부터
+      var byRank = finishOrder.slice().reverse();
+      byRank.forEach(function(b, idx){ items.push({rank: idx + 1, ball: b, pending:false}); });
+    } else {
+      // 아직 남은 볼(1등 후보)을 위에, 확정된 아래 등수를 아래에
+      aliveBalls().forEach(function(b){ items.push({rank: null, ball: b, pending:true}); });
+      finishOrder.slice().reverse().forEach(function(b){
+        items.push({rank: n - finishOrder.indexOf(b), ball: b, pending:false});
+      });
+    }
+    items.forEach(function(it){
+      var li = document.createElement("li");
+      var classes = [];
+      if (it.rank === 1) classes.push("first");
+      if (it.pending) classes.push("pending");
+      if (isMine(it.ball)) classes.push("mine");
+      li.className = classes.join(" ");
+      var no = document.createElement("span"); no.className = "no";
+      no.textContent = it.pending ? "생존 중" : it.rank + "등";
+      var ballno = document.createElement("span"); ballno.className = "ballno";
+      ballno.textContent = it.ball.num + "번";
+      ballno.style.boxShadow = "inset 0 0 0 3px " + it.ball.color;
+      var nm = document.createElement("span"); nm.className = "nm";
+      nm.textContent = /^\d+번 볼$/.test(it.ball.name)
+        ? (it.ball.copies > 1 ? it.ball.copy + "번째 볼" : "번호 볼")
+        : it.ball.name + (it.ball.copies > 1 ? " · " + it.ball.copy + "번째" : "");
+      li.appendChild(no); li.appendChild(ballno); li.appendChild(nm);
+      if (isMine(it.ball)) {
+        var tag = document.createElement("span"); tag.className = "mine-tag";
+        tag.textContent = "내 볼";
+        li.appendChild(tag);
+      }
+      rankList.appendChild(li);
+    });
+  }
+
+  // ---- 물리 ----
+  function collideCircle(b, cx, cy, cr, restitution, boost){
+    var dx = b.x - cx, dy = b.y - cy;
+    var min = b.r + cr;
+    if (dx > min || dx < -min || dy > min || dy < -min) return false; // 200개일 때 빠른 제외
+    var dist = Math.hypot(dx, dy);
+    if (dist === 0 || dist >= min) return false;
+    var nx = dx / dist, ny = dy / dist;
+    b.x = cx + nx * min; b.y = cy + ny * min;
+    var vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) {
+      // 시간이 지나 판이 차분해지면 반발도 함께 줄어 경기가 반드시 끝난다
+      var rest = restitution * (0.38 + 0.62 * currentCalm);
+      b.vx -= (1 + rest) * vn * nx;
+      b.vy -= (1 + rest) * vn * ny;
+      if (boost) { b.vx += nx * boost; b.vy += ny * boost; }
+      // 살짝 무작위성: 같은 자리 반복 방지
+      b.vx += (Math.random() - 0.5) * 26;
+    }
+    return true;
+  }
+  function collideBar(b, bar){
+    var dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1;
+    var len2 = dx*dx + dy*dy;
+    var t = Math.max(0, Math.min(1, ((b.x-bar.x1)*dx + (b.y-bar.y1)*dy) / len2));
+    var cx = bar.x1 + t*dx, cy = bar.y1 + t*dy;
+    // 벽·고정 막대도 단단하게 튕겨낸다 (밀어내는 느낌이 아니라 반동)
+    collideCircle(b, cx, cy, bar.r || 6, 0.82, 20 * currentCalm);
+  }
+  // 돌아가는 막대는 닿은 지점의 표면 속도까지 반영해 볼을 쳐낸다.
+  function collideMovingSegment(b, x1, y1, x2, y2, centerX, centerY, omega, thickness, kick){
+    var dx = x2 - x1, dy = y2 - y1;
+    var len2 = dx*dx + dy*dy;
+    var t = Math.max(0, Math.min(1, ((b.x-x1)*dx + (b.y-y1)*dy) / len2));
+    var cx = x1 + t*dx, cy = y1 + t*dy;
+    var nx = b.x - cx, ny = b.y - cy;
+    var dist = Math.hypot(nx, ny), min = b.r + thickness;
+    if (dist >= min) return 0;
+    if (dist < 0.001) {
+      var len = Math.hypot(dx, dy) || 1;
+      nx = -dy / len; ny = dx / len; dist = 1;
+    } else { nx /= dist; ny /= dist; }
+    b.x = cx + nx * min; b.y = cy + ny * min;
+    var surfVx = -omega * (cy - centerY);
+    var surfVy = omega * (cx - centerX);
+    var rvx = b.vx - surfVx, rvy = b.vy - surfVy;
+    var vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      // 돌아가는 막대는 표면 속도에 더해 법선 방향으로 확 쳐낸다
+      var rest = 0.98 * (0.38 + 0.62 * currentCalm);
+      b.vx -= (1 + rest) * vn * nx;
+      b.vy -= (1 + rest) * vn * ny;
+      var k = (kick || 0) * (0.08 + 0.92 * currentCalm);
+      b.vx += nx * k; b.vy += ny * k;
+      b.vx += (Math.random() - 0.5) * 18;
+      if (-vn > 90) b.hitFlash = 1;
+      return -vn;
+    }
+    return 0;
+  }
+  function spinnerPoint(sp, p){
+    var c = Math.cos(sp.angle), s = Math.sin(sp.angle);
+    return {x: sp.x + p[0] * c - p[1] * s, y: sp.y + p[0] * s + p[1] * c};
+  }
+  function collideSpinner(b, sp){
+    var impact = 0;
+    if (collideCircle(b, sp.x, sp.y, sp.hub, 0.98, 160 * currentCalm)) { impact = 120; b.hitFlash = 1; }
+    sp.arms.forEach(function(arm){
+      for (var i = 0; i < arm.length - 1; i++) {
+        var a = spinnerPoint(sp, arm[i]), c = spinnerPoint(sp, arm[i + 1]);
+        var hit = collideMovingSegment(b, a.x, a.y, c.x, c.y, sp.x, sp.y, sp.omega || sp.speed, 6, 150);
+        if (hit > impact) impact = hit;
+      }
+    });
+    if (impact > 50) {
+      sp.flash = 1;
+      say(ballLabel(b) + "이 " + sp.label + "에 맞아 확 튕겨 나갔어요!");
+    }
+  }
+  function gateDoorSegments(){
+    var swing = Math.sin(gate.phase);
+    var swingSpeed = Math.cos(gate.phase) * 3.0 * (0.25 + 0.75 * currentCalm);
+    var leftAngle = -0.18 + swing * 0.58;
+    var rightAngle = Math.PI + 0.18 - swing * 0.58;
+    // 후반에는 문이 경사면에 붙어 누운 채로 멈춰 볼이 걸리지 않고 빠져나가게 한다
+    var openK = running ? Math.max(0, Math.min(1, (simTime - 27 * TIME_K) / (4.5 * TIME_K))) : 0;
+    leftAngle = leftAngle + (-2.57 - leftAngle) * openK;
+    rightAngle = rightAngle + (-0.57 - rightAngle) * openK;
+    var len = 34;
+    return [
+      {
+        x1:gate.leftX, y1:gate.y,
+        x2:gate.leftX + Math.cos(leftAngle) * len,
+        y2:gate.y + Math.sin(leftAngle) * len,
+        cx:gate.leftX, cy:gate.y, omega:swingSpeed * 0.58 * (1 - openK)
+      },
+      {
+        x1:gate.rightX, y1:gate.y,
+        x2:gate.rightX + Math.cos(rightAngle) * len,
+        y2:gate.y + Math.sin(rightAngle) * len,
+        cx:gate.rightX, cy:gate.y, omega:-swingSpeed * 0.58 * (1 - openK)
+      }
+    ];
+  }
+
+  function flipperAngle(f, time){
+    var period = 1.72; // 맨 아래 플리퍼 판은 조금 빠르게 움직인다
+    var phase = ((time + f.offset) % period + period) % period;
+    var rest = f.side > 0 ? 0.5 : Math.PI - 0.5;
+    var up = f.side > 0 ? -0.8 : Math.PI + 0.8;
+    var k;
+    if (phase < 0.18) k = phase / 0.18;
+    else if (phase < 0.34) k = 1;
+    else if (phase < 0.72) k = 1 - (phase - 0.34) / 0.38;
+    else k = 0;
+    k = k * k * (3 - 2 * k);
+    return rest + (up - rest) * k;
+  }
+  function flipperSegment(f){
+    var angle = flipperAngle(f, simTime);
+    var eps = 0.01;
+    // 후반에는 플리퍼가 볼을 다시 위로 쳐올리지 않게 힘을 줄인다
+    var omega = (flipperAngle(f, simTime + eps) - flipperAngle(f, simTime - eps)) / (2 * eps)
+      * (0.12 + 0.88 * currentCalm);
+    return {
+      x1:f.x, y1:f.y,
+      x2:f.x + Math.cos(angle) * f.length,
+      y2:f.y + Math.sin(angle) * f.length,
+      cx:f.x, cy:f.y, omega:omega, angle:angle
+    };
+  }
+  function obstacleCalm(){
+    // 처음엔 과격하게 튕기다가, 오래 버티면 차분해져 경기가 끝나게 돕는다
+    if (simTime < 10.5 * TIME_K) return 1;
+    return Math.max(0.04, 1 - (simTime - 10.5 * TIME_K) / (28 * TIME_K) * 0.96);
+  }
+
+  function step(dt){
+    simTime += dt;
+    if (simTime > 10.5 * TIME_K && !calmAnnounced) {
+      calmAnnounced = true;
+      say("오래 버틴 볼들을 위해 판이 조금씩 차분해지고, 순간이동 문도 곧 닫혀요.", true);
+    }
+    var sub = 3, sdt = dt / sub;
+    for (var s = 0; s < sub; s++) {
+      var calm = obstacleCalm();
+      currentCalm = calm;
+      spinners.forEach(function(sp){
+        sp.omega = sp.speed * 1.55 * calm * (reducedMotion ? 0.72 : 1); // 바람개비는 조금 더 빠르게 돈다
+        sp.angle += sp.omega * sdt;
+      });
+      gate.phase += 3.0 * (0.25 + 0.75 * calm) * sdt;
+      var doors = gateDoorSegments();
+      var flipSegs = flippers.map(flipperSegment);
+      var gravity = 620 + Math.min(660, Math.max(0, simTime - 12 * TIME_K) * 24 / TIME_K); // 공이 천천히 떨어지게 중력을 낮춘다
+      // 후반에는 볼이 가운데 출구 쪽으로 모여 경기가 끝나게 돕는다
+      var drain = simTime > 23 * TIME_K ? Math.min(4.5, (simTime - 23 * TIME_K) * 0.32 / TIME_K) : 0;
+      var alive = aliveBalls();
+      alive.forEach(function(b){
+        b.prevY = b.y;
+        b.vy += gravity * sdt;
+        if (drain > 0) {
+          b.vx += (W/2 - b.x) * drain * sdt;
+          if (b.y < gate.y) b.vy += drain * 110 * sdt;
+        }
+        b.vx *= 0.9995; b.vy *= 0.9995;
+        var sp = Math.hypot(b.vx, b.vy), MAX = 720 * (0.42 + 0.58 * calm);
+        if (sp > MAX) { b.vx = b.vx/sp*MAX; b.vy = b.vy/sp*MAX; }
+        b.x += b.vx * sdt; b.y += b.vy * sdt;
+
+        // 울퉁불퉁한 외벽과 깔때기·출구 벽
+        wallSegments.forEach(function(bar){ collideBar(b, bar); });
+
+        var speedBeforePegs = Math.hypot(b.vx, b.vy);
+        var hitPeg = false;
+        pegs.forEach(function(p){
+          // 못도 단단하게 반동시킨다
+          if (collideCircle(b, p.x, p.y, p.r, 0.94, 45 * calm)) hitPeg = true;
+        });
+        if (hitPeg && speedBeforePegs > 240) {
+          b.hitFlash = Math.max(b.hitFlash, 0.7);
+          say(ballLabel(b) + "이 못에 세게 튕겼어요!");
+        }
+        bumpers.forEach(function(bp){
+          // 범퍼는 과격하게 쳐낸다: 맞은 방향으로 확 날아가고, 위쪽에 맞으면 위로 솟아오른다
+          if (collideCircle(b, bp.x, bp.y, bp.r, 1.18, 260 * calm)) {
+            bp.flash = 1;
+            b.hitFlash = 1;
+            var ndx = b.x - bp.x, ndy = b.y - bp.y;
+            var nd = Math.hypot(ndx, ndy) || 1;
+            ndx /= nd; ndy /= nd;
+            var outSpeed = Math.hypot(b.vx, b.vy);
+            var minOut = 460 * (0.12 + 0.88 * calm);
+            if (outSpeed < minOut) {
+              b.vx += ndx * (minOut - outSpeed) * 0.85;
+              b.vy += ndy * (minOut - outSpeed) * 0.85;
+            }
+            var minUp = -(30 + 280 * calm);
+            if (b.y < bp.y && b.vy > minUp) b.vy = minUp - Math.random() * 85 * calm;
+            say(ballLabel(b) + "이 노란 범퍼에 팅겨 확 날아갔어요!");
+          }
+        });
+        bars.forEach(function(bar){ collideBar(b, bar); });
+        spinners.forEach(function(sp){ collideSpinner(b, sp); });
+        doors.forEach(function(door){
+          var hit = collideMovingSegment(b, door.x1, door.y1, door.x2, door.y2, door.cx, door.cy, door.omega, 6, 120);
+          if (hit > 60) say(ballLabel(b) + "이 두 번째 게이트 문에 맞아 튕겨 나갔어요!");
+        });
+        flipSegs.forEach(function(seg){
+          var hit = collideMovingSegment(b, seg.x1, seg.y1, seg.x2, seg.y2, seg.cx, seg.cy, seg.omega, 7, 260);
+          if (hit > 70) say(ballLabel(b) + "이 플리퍼에 맞아 위로 확 튀어올랐어요!");
+        });
+        if (!b.gatePassed && b.prevY < gate.y && b.y >= gate.y &&
+            b.x > gate.leftX && b.x < gate.rightX) {
+          b.gatePassed = true;
+          say(ballLabel(b) + "이 두 번째 게이트를 통과했어요!");
+        }
+      });
+      // 볼끼리 충돌
+      for (var i = 0; i < alive.length; i++) {
+        for (var j = i + 1; j < alive.length; j++) {
+          var a = alive[i], c = alive[j];
+          var dx = c.x - a.x, dy = c.y - a.y;
+          var min = a.r + c.r;
+          if (dx > min || dx < -min || dy > min || dy < -min) continue; // 200개일 때 빠른 제외
+          var dist = Math.hypot(dx, dy);
+          if (dist > 0 && dist < min) {
+            var nx = dx/dist, ny = dy/dist, overlap = (min - dist) / 2;
+            a.x -= nx*overlap; a.y -= ny*overlap;
+            c.x += nx*overlap; c.y += ny*overlap;
+            var rvx = c.vx - a.vx, rvy = c.vy - a.vy;
+            var vn = rvx*nx + rvy*ny;
+            if (vn < 0) {
+              var imp = -(1 + 0.62) * vn / 2;
+              a.vx -= imp*nx; a.vy -= imp*ny;
+              c.vx += imp*nx; c.vy += imp*ny;
+            }
+          }
+        }
+      }
+    }
+    // 순간이동 문: 한쪽 아래로 내려가 문에 들어가면 다음 구간 위쪽에 다시 나타난다
+    aliveBalls().forEach(function(b){
+      if (b.portalCd > 0) b.portalCd -= dt;
+      if (simTime >= PORTAL_CLOSE_TIME || b.portalCd > 0) return;
+      for (var pi = 0; pi < portals.length; pi++) {
+        var p = portals[pi];
+        var dx = b.x - p.x, dy = b.y - p.y;
+        if (dx*dx + dy*dy < (24 + b.r * 0.35) * (24 + b.r * 0.35)) {
+          b.x = p.tx + (Math.random() * 36 - 18);
+          b.y = p.ty;
+          b.vx = b.vx * 0.35 + (Math.random() - 0.5) * 90;
+          b.vy = Math.max(b.vy * 0.4, 220);
+          b.trail = []; b.hitFlash = 1; b.portalCd = 1.6;
+          b.bestY = b.y; b.progressTime = 0; b.gatePassed = false;
+          say(ballLabel(b) + "이 순간이동 문으로 사라졌다가 다음 구간 위쪽에 나타났어요!");
+          break;
+        }
+      }
+    });
+    // 빠르게 날아갈 때 궤적을 남겨 튕기는 느낌이 눈에 보이게 한다
+    if (balls.length <= 50) {
+      aliveBalls().forEach(function(b){
+        if (Math.hypot(b.vx, b.vy) > 340) {
+          b.trail.push({x:b.x, y:b.y});
+          if (b.trail.length > 9) b.trail.shift();
+        } else if (b.trail.length) b.trail.shift();
+      });
+    }
+    // 도착 판정 + 끼임 방지
+    aliveBalls().forEach(function(b){
+      if (b.y >= FINISH_Y) {
+        b.done = true;
+        finishOrder.push(b);
+        onBallFinished(b);
+        return;
+      }
+      var sp = Math.hypot(b.vx, b.vy);
+      if (funnel && b.y > funnel.gapY && sp < 60) b.vy += 160 * dt * 10; // 출구 안에서 멈추지 않게
+      if (sp < 70 && b.y > 150) {
+        b.slowTime += dt;
+        if (b.slowTime > 0.85) {
+          var towardCenter = b.x < W/2 - 30 ? 1 : b.x > W/2 + 30 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+          if (simTime > 30 * TIME_K) {
+            // 후반에 끼인 볼은 가운데·아래쪽으로 세게 보내 반드시 빠져나오게 한다
+            b.vx = towardCenter * (300 + Math.random() * 120);
+            b.vy = 200;
+          } else {
+            b.vx += towardCenter * (85 + Math.random() * 65);
+            b.vy -= 55;
+          }
+          b.slowTime = 0;
+          say(ballLabel(b) + "이 끼인 자리에서 빠져나왔어요!");
+        }
+      } else b.slowTime = 0;
+      // 한참 아래로 못 내려가면 가운데 쪽으로 살짝 밀어 경기가 끝나게 돕는다.
+      if (b.y > b.bestY + 24) {
+        b.bestY = b.y; b.progressTime = 0;
+      } else if (b.y > 150) {
+        b.progressTime += dt;
+        if (b.progressTime > (simTime > 24 * TIME_K ? 2.0 : 5)) {
+          b.nudges++;
+          var strength = Math.min(540, 170 + b.nudges * 75);
+          b.vx += (b.x < W/2 ? 1 : -1) * strength;
+          if (simTime > 26 * TIME_K) {
+            // 오래 버틴 볼은 위로 던지지 않고 가운데·아래쪽으로 보내 경기가 끝나게 한다
+            b.vy = Math.max(b.vy, 140);
+          } else {
+            b.vy = Math.min(b.vy, -(160 + Math.min(160, b.nudges * 35)));
+          }
+          b.progressTime = 0; b.bestY = b.y;
+          say(ballLabel(b) + "이 아래쪽으로 다시 굴러가기 시작했어요!");
+        }
+      }
+    });
+  }
+
+  function onBallFinished(b){
+    updateRemain(); renderRank(); renderLiveFeed(); updateMyHud();
+    var alive = aliveBalls();
+    var rank = balls.length - finishOrder.length + 1;
+    var myAliveCount = myBalls().filter(function(x){ return !x.done; }).length;
+    if (isMine(b) && alive.length > 1) {
+      say("내 볼 " + ballDisplayName(b) + "이 도착해서 " + rank + "등으로 확정됐어요! 남은 내 볼은 " + myAliveCount + "개예요.", true);
+    } else if (myAliveCount > 0 && (alive.length === 5 || alive.length === 3)) {
+      say("내 번호 " + myNum + "번, 남은 내 볼 " + myAliveCount + "개! 전체 남은 볼은 " + alive.length + "개예요.", true);
+    }
+    if (alive.length === 1) {
+      winnerName.textContent = ballDisplayName(alive[0]) + (isMine(alive[0]) ? " · 내 볼" : "");
+      winnerBox.classList.add("show");
+      setStatus("1등 확정 — 마지막 볼이 내려오는 중", true);
+      say(ballLabel(alive[0]) + "이 마지막까지 남아 1등이에요! 천천히 내려오는 모습을 보세요.", true);
+      spawnConfetti();
+    } else if (alive.length === 0) {
+      finished = true; running = false;
+      dropBtn.disabled = false;
+      lockCountControls(false);
+      setMapButtons();
+      dropBtn.textContent = "다시 떨어뜨리기";
+      copyBtn.disabled = false;
+      setStatus("종료 — 등수가 모두 정해졌어요", false);
+      say("모든 볼이 도착했어요. 등수가 모두 정해졌습니다.", true);
+      renderRank();
+    } else {
+      setStatus(ballDisplayName(b) + " 도착 · " + rank + "등 확정", true);
+      if (alive.length <= 3 && !decisiveAnnounced) {
+        decisiveAnnounced = true;
+        say("이제 " + alive.length + "개만 남았어요. 결정적 순간이라 확대해서 천천히 보여드릴게요.", true);
+      } else {
+        say(ballLabel(b) + "이 좁은 출구를 지나 " + rank + "등으로 확정됐어요.");
+      }
+    }
+  }
+
+  function spawnConfetti(){
+    for (var i = 0; i < 90; i++) {
+      confetti.push({
+        x: Math.random() * W, y: camera.cy - H/2 - 10 - Math.random() * 160,
+        vx: (Math.random() - 0.5) * 60, vy: 90 + Math.random() * 140,
+        s: 4 + Math.random() * 5, rot: Math.random() * Math.PI,
+        color: colorFor(i, 90)
+      });
+    }
+  }
+
+  // ---- 그리기 ----
+  function boardPath(){
+    ctx.beginPath();
+    wallPoints.forEach(function(p, i){
+      if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+    });
+    ctx.closePath();
+  }
+  function drawSpinner(sp){
+    if (sp.flash > 0) sp.flash = Math.max(0, sp.flash - 0.035);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    sp.arms.forEach(function(arm){
+      var pts = arm.map(function(p){ return spinnerPoint(sp, p); });
+      ctx.beginPath();
+      pts.forEach(function(p, i){ if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.strokeStyle = sp.color; ctx.globalAlpha = 0.18 + sp.flash * 0.35; ctx.lineWidth = 21; ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineWidth = 13; ctx.stroke();
+      ctx.beginPath();
+      pts.forEach(function(p, i){ if (i === 0) ctx.moveTo(p.x, p.y - 2); else ctx.lineTo(p.x, p.y - 2); });
+      ctx.strokeStyle = "rgba(255,255,255,0.72)"; ctx.lineWidth = 3.5; ctx.stroke();
+      var tip = pts[pts.length - 1];
+      ctx.beginPath(); ctx.arc(tip.x, tip.y, 8.5, 0, Math.PI*2);
+      ctx.fillStyle = "#fff"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = sp.color; ctx.stroke();
+    });
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.hub + 3 + sp.flash * 3, 0, Math.PI*2);
+    ctx.fillStyle = "#0b111b"; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = sp.color; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI*2);
+    ctx.fillStyle = "#fff"; ctx.fill();
+  }
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#04060a"; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    // 결정적 순간에는 남은 볼과 출구를 향해 부드럽게 확대한다.
+    ctx.translate(W/2, H/2);
+    ctx.scale(camera.scale, camera.scale);
+    ctx.translate(-camera.cx, -camera.cy);
+
+    // 울퉁불퉁한 판 내부
+    var g = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    g.addColorStop(0, "#0d1622"); g.addColorStop(0.55, "#08101a"); g.addColorStop(1, "#05080e");
+    boardPath(); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); boardPath(); ctx.clip();
+    ctx.fillStyle = "rgba(155,227,255,0.07)";
+    for (var gx = 24; gx < W; gx += 32)
+      for (var gy = 24; gy < WORLD_H; gy += 32) {
+        ctx.beginPath(); ctx.arc(gx, gy, 1.4, 0, Math.PI*2); ctx.fill();
+      }
+    ctx.restore();
+    boardPath();
+    ctx.strokeStyle = "rgba(99,199,232,0.20)"; ctx.lineWidth = 12; ctx.lineJoin = "round"; ctx.stroke();
+    boardPath();
+    ctx.strokeStyle = "#9be3ff"; ctx.lineWidth = 4; ctx.stroke();
+    boardPath();
+    ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.4; ctx.stroke();
+
+    // 출발선
+    ctx.strokeStyle = "rgba(255,255,255,0.20)"; ctx.lineWidth = 2;
+    ctx.setLineDash([6,6]);
+    ctx.beginPath(); ctx.moveTo(66, 150); ctx.lineTo(414, 150); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "700 12px 'Noto Sans KR', sans-serif";
+    ctx.textAlign = "left"; ctx.fillText("출발", 68, 142);
+
+    // 거대 맵 구간 이름표: 카메라가 내려갈수록 다음 구간이 나타난다
+    sectionLabels.forEach(function(sec){
+      ctx.strokeStyle = "rgba(155,227,255,0.16)"; ctx.lineWidth = 2;
+      ctx.setLineDash([4,7]);
+      ctx.beginPath(); ctx.moveTo(52, sec.y); ctx.lineTo(428, sec.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "800 13px 'Noto Sans KR', sans-serif";
+      var tw = ctx.measureText(sec.text).width;
+      ctx.fillStyle = "rgba(5,8,12,0.82)";
+      roundRect(56, sec.y - 24, tw + 18, 20, 10); ctx.fill();
+      ctx.strokeStyle = "rgba(99,199,232,0.5)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = "#9be3ff"; ctx.textAlign = "left";
+      ctx.fillText(sec.text, 65, sec.y - 10);
+    });
+
+    // 도착선: 좁은 출구 안쪽에만
+    if (funnel) {
+      ctx.strokeStyle = "rgba(255,210,63,0.95)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(funnel.lx, FINISH_Y); ctx.lineTo(funnel.rx, FINISH_Y); ctx.stroke();
+      ctx.fillStyle = "rgba(255,210,63,0.95)";
+      ctx.textAlign = "right"; ctx.fillText("FINISH", funnel.lx - 12, WORLD_H - 18);
+      ctx.textAlign = "left"; ctx.fillText("하나씩", funnel.rx + 12, WORLD_H - 18);
+    }
+
+    // 고정 막대와 두 번째 게이트 경사면
+    ctx.lineCap = "round";
+    bars.forEach(function(bar){
+      ctx.strokeStyle = "#63c7e8"; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.moveTo(bar.x1, bar.y1); ctx.lineTo(bar.x2, bar.y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(bar.x1, bar.y1-2); ctx.lineTo(bar.x2, bar.y2-2); ctx.stroke();
+    });
+    ctx.fillStyle = "rgba(155,227,255,0.9)";
+    ctx.font = "800 12px 'Noto Sans KR', sans-serif";
+    ctx.textAlign = "left"; ctx.fillText("2차 게이트", 58, gate.y - 4);
+    // 게이트 문 두 짝이 흔들리며 통과 타이밍을 방해한다.
+    gateDoorSegments().forEach(function(door){
+      ctx.strokeStyle = "rgba(255,107,154,0.25)"; ctx.lineWidth = 19;
+      ctx.beginPath(); ctx.moveTo(door.x1, door.y1); ctx.lineTo(door.x2, door.y2); ctx.stroke();
+      ctx.strokeStyle = "#ff6b9a"; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.moveTo(door.x1, door.y1); ctx.lineTo(door.x2, door.y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(door.x1, door.y1-2); ctx.lineTo(door.x2, door.y2-2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(door.x1, door.y1, 8, 0, Math.PI*2);
+      ctx.fillStyle = "#fff"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#ff6b9a"; ctx.stroke();
+    });
+
+    // 각진 플리퍼
+    flippers.forEach(function(f){
+      var seg = flipperSegment(f);
+      var dx = Math.cos(seg.angle), dy = Math.sin(seg.angle);
+      var nx = -dy, ny = dx;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1 + nx * 9, seg.y1 + ny * 9);
+      ctx.lineTo(seg.x2 + nx * 5, seg.y2 + ny * 5);
+      ctx.lineTo(seg.x2 + dx * 11, seg.y2 + dy * 11);
+      ctx.lineTo(seg.x2 - nx * 5, seg.y2 - ny * 5);
+      ctx.lineTo(seg.x1 - nx * 9, seg.y1 - ny * 9);
+      ctx.closePath();
+      ctx.fillStyle = "#ffd23f"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff3c4"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(seg.x1, seg.y1, 8, 0, Math.PI*2);
+      ctx.fillStyle = "#0b111b"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#ffd23f"; ctx.stroke();
+    });
+
+    // 못 장애물
+    pegs.forEach(function(p){
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = "#63c7e8"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x-2, p.y-2, 2.4, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
+    });
+    // 노란 범퍼
+    bumpers.forEach(function(bp){
+      if (bp.flash > 0) bp.flash = Math.max(0, bp.flash - 0.04);
+      var rr = bp.r + (bp.flash || 0) * 4;
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, rr + 6, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(255,210,63," + (0.10 + (bp.flash||0)*0.25) + ")"; ctx.fill();
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, rr, 0, Math.PI*2);
+      ctx.fillStyle = "#ffd23f"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff3c4"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, rr * 0.45, 0, Math.PI*2);
+      ctx.fillStyle = "#e8a90c"; ctx.fill();
+    });
+    // 돌아가는 장난 막대
+    spinners.forEach(drawSpinner);
+    // 순간이동 문 (양쪽 아래 입구 -> 다음 구간 위쪽 출구)
+    var portalOpen = !running || simTime < PORTAL_CLOSE_TIME;
+    portals.forEach(function(p){
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.globalAlpha = portalOpen ? 1 : 0.3;
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(167,139,250,0.20)"; ctx.fill();
+      ctx.rotate(simTime * (portalOpen ? 2.2 : 0.4));
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI*2);
+      ctx.lineWidth = 4; ctx.strokeStyle = "#a78bfa"; ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.rotate(-simTime * (portalOpen ? 3.4 : 0.6));
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI*2);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#e9e2ff"; ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = portalOpen ? 0.95 : 0.4;
+      ctx.fillStyle = "#d9ccff";
+      ctx.font = "800 11px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(portalOpen ? "순간이동" : "문 닫힘", p.x, p.y + 40);
+      ctx.globalAlpha = 1;
+    });
+    // 순간이동 출구는 구간마다 따로 표시 (같은 출구는 한 번만)
+    var drawnExits = {};
+    portals.forEach(function(p){
+      var key = p.tx + "," + p.ty;
+      if (drawnExits[key]) return;
+      drawnExits[key] = true;
+      var ex = p.tx, ey = p.ty;
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.globalAlpha = portalOpen ? 0.9 : 0.3;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI*2);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#a78bfa"; ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(-7, -4); ctx.lineTo(7, -4); ctx.lineTo(0, 8); ctx.closePath();
+      ctx.fillStyle = "#e9e2ff"; ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = portalOpen ? 0.95 : 0.4;
+      ctx.fillStyle = "#d9ccff";
+      ctx.font = "800 11px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("다음 구간", ex, ey - 28);
+      ctx.globalAlpha = 1;
+    });
+    // 볼 궤적 (빠르게 튕겨 날아갈 때)
+    balls.forEach(function(b){
+      if (b.done || !b.trail.length) return;
+      b.trail.forEach(function(t, i){
+        var k = (i + 1) / b.trail.length;
+        ctx.globalAlpha = k * 0.28;
+        ctx.beginPath(); ctx.arc(t.x, t.y, b.r * 0.72 * k, 0, Math.PI*2);
+        ctx.fillStyle = b.color; ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    });
+    // 볼: 모든 볼에 번호를 흰 동그라미 안에 크게 적고, 내 볼은 맨 위에 그린다
+    var showLabels = balls.length <= 10;
+    // 같은 번호 볼이 여럿이면 이름표는 첫 번째 내 볼에만 붙인다 (나머지는 노란 링으로 표시)
+    var firstMineAlive = myBalls().filter(function(b){ return !b.done; })[0] || null;
+    var pulse = reducedMotion ? 0 : (Math.sin(performance.now() / 260) + 1) / 2;
+    [false, true].forEach(function(minePass){
+    balls.forEach(function(b){
+      if (b.done || isMine(b) !== minePass) return;
+      var mine = minePass;
+      if (mine) {
+        // 내 볼: 맥박처럼 커졌다 작아지는 노란 이중 링으로 멀리서도 찾게 한다
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 9 + pulse * 4, 0, Math.PI*2);
+        ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,210,63,0.95)"; ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 4.5, 0, Math.PI*2);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+      }
+      if (b.hitFlash > 0) {
+        // 세게 맞은 순간 충격 링이 퍼진다
+        ctx.globalAlpha = b.hitFlash * 0.85;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + (1 - b.hitFlash) * 30, 0, Math.PI*2);
+        ctx.lineWidth = 3; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.globalAlpha = 1;
+        b.hitFlash = Math.max(0, b.hitFlash - 0.06);
+      }
+      ctx.beginPath(); ctx.arc(b.x, b.y + 3, b.r, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+      ctx.fillStyle = b.color; ctx.fill();
+      ctx.lineWidth = mine ? 3 : 2;
+      ctx.strokeStyle = mine ? "#ffd23f" : "rgba(255,255,255,0.85)"; ctx.stroke();
+      // 번호판: 흰 동그라미 안에 검은 번호를 크게
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.7, 0, Math.PI*2);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      var numText = String(b.num);
+      var numSize = numText.length === 1 ? b.r * 1.02 : numText.length === 2 ? b.r * 0.84 : b.r * 0.82;
+      ctx.font = "900 " + (numText.length === 3 ? Math.max(5, numSize) : Math.max(8, numSize)) + "px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#141a24";
+      ctx.fillText(numText, b.x, b.y + 0.5);
+      ctx.textBaseline = "alphabetic";
+      if (mine && b === firstMineAlive) {
+        // 내 볼 이름표와 아래를 가리키는 화살표가 볼을 따라다닌다
+        var mLabel = b.copies > 1 ? "내 볼 " + b.num + "번 · " + b.copies + "개" : "내 볼 " + ballDisplayName(b);
+        ctx.font = "900 13px 'Noto Sans KR', sans-serif";
+        var mtw = ctx.measureText(mLabel).width;
+        var mlx = Math.max(10, Math.min(W - mtw - 10, b.x - mtw/2));
+        var mly = b.y - b.r - 24 - pulse * 3;
+        if (mly < 26) mly = b.y + b.r + 34;
+        ctx.fillStyle = "#ffd23f";
+        roundRect(mlx - 8, mly - 16, mtw + 16, 22, 11); ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.fillStyle = "#231a00"; ctx.textAlign = "left";
+        ctx.fillText(mLabel, mlx, mly);
+        if (mly < b.y) {
+          ctx.beginPath();
+          ctx.moveTo(b.x - 7, mly + 9); ctx.lineTo(b.x + 7, mly + 9); ctx.lineTo(b.x, mly + 19);
+          ctx.closePath(); ctx.fillStyle = "#ffd23f"; ctx.fill();
+        }
+      } else if (showLabels) {
+        var label = b.name.length > 7 ? b.name.slice(0,7) + "…" : b.name;
+        ctx.font = "700 11px 'Noto Sans KR', sans-serif";
+        var tw = ctx.measureText(label).width;
+        var lx = Math.max(12, Math.min(W - tw - 12, b.x - tw/2));
+        var ly = b.y - b.r - 8;
+        ctx.fillStyle = "rgba(5,8,12,0.78)";
+        roundRect(lx - 5, ly - 12, tw + 10, 16, 8); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+        ctx.fillText(label, lx, ly);
+      }
+    });
+    });
+    // 색종이
+    confetti.forEach(function(c){
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.fillStyle = c.color; ctx.fillRect(-c.s/2, -c.s/2, c.s, c.s*0.6);
+      ctx.restore();
+    });
+    ctx.restore();
+
+    // 내 볼이 화면 밖에 있으면 가장자리에 방향 표시를 띄운다 (거대 맵 추적용)
+    var mineAlive = myBalls().filter(function(b){ return !b.done; });
+    var mb = null;
+    if (mineAlive.length) {
+      var anyVisible = mineAlive.some(function(b){
+        var vx = W/2 + (b.x - camera.cx) * camera.scale;
+        var vy = H/2 + (b.y - camera.cy) * camera.scale;
+        return vx >= 34 && vx <= W - 34 && vy >= 34 && vy <= H - 34;
+      });
+      if (!anyVisible) {
+        mb = mineAlive.slice().sort(function(x, y){
+          return Math.abs(x.y - camera.cy) - Math.abs(y.y - camera.cy);
+        })[0];
+      }
+    }
+    if (mb) {
+      var msx = W/2 + (mb.x - camera.cx) * camera.scale;
+      var msy = H/2 + (mb.y - camera.cy) * camera.scale;
+      if (msy < 34 || msy > H - 34 || msx < 34 || msx > W - 34) {
+        var ex = Math.max(74, Math.min(W - 74, msx));
+        var ey = Math.max(30, Math.min(H - 30, msy));
+        var eLabel = "내 볼 " + mb.num + "번 " + mineAlive.length + "개 " + (msy < 34 ? "▲ 위쪽" : msy > H - 34 ? "▼ 아래쪽" : msx < 34 ? "◀ 왼쪽" : "오른쪽 ▶");
+        ctx.font = "900 14px 'Noto Sans KR', sans-serif";
+        var etw = ctx.measureText(eLabel).width;
+        ctx.fillStyle = "#ffd23f";
+        roundRect(ex - etw/2 - 11, ey - 17, etw + 22, 30, 15); ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.fillStyle = "#231a00"; ctx.textAlign = "center";
+        ctx.fillText(eLabel, ex, ey + 5);
+      }
+    }
+
+    // 거대 맵 전체 위치 막대: 지금 카메라가 어디를 보는지, 볼들이 어디쯤인지
+    if (WORLD_H > H) {
+      var mx = W - 26, my = 18, mh = H - 36;
+      ctx.fillStyle = "rgba(5,8,12,0.72)";
+      roundRect(mx - 5, my - 6, 22, mh + 12, 11); ctx.fill();
+      ctx.strokeStyle = "rgba(99,199,232,0.45)"; ctx.lineWidth = 1.2; ctx.stroke();
+      var viewH = (H / camera.scale) / WORLD_H * mh;
+      var viewY = my + (camera.cy - H / (2 * camera.scale)) / WORLD_H * mh;
+      ctx.fillStyle = "rgba(155,227,255,0.28)";
+      roundRect(mx - 2, Math.max(my, viewY), 16, Math.min(mh, viewH), 6); ctx.fill();
+      ctx.strokeStyle = "rgba(155,227,255,0.85)"; ctx.lineWidth = 1.4; ctx.stroke();
+      balls.forEach(function(b){
+        if (b.done) return;
+        var dotY = my + Math.max(0, Math.min(1, b.y / WORLD_H)) * mh;
+        if (isMine(b)) {
+          ctx.beginPath(); ctx.arc(mx + 6, dotY, 6, 0, Math.PI*2);
+          ctx.fillStyle = "#ffd23f"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(mx + 6, dotY, 2.6, 0, Math.PI*2);
+          ctx.fillStyle = b.color; ctx.fill();
+        }
+      });
+      ctx.fillStyle = "#ffd23f";
+      ctx.fillRect(mx - 2, my + FINISH_Y / WORLD_H * mh - 1.5, 16, 3);
+    }
+  }
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  function decisiveTimeScale(){
+    if (!running || finishOrder.length === 0) return 1;
+    var alive = aliveBalls().length;
+    if (alive <= 1) return 0.55;
+    if (alive === 2) return 0.68;
+    if (alive === 3) return 0.8;
+    return 1;
+  }
+  // 구슬이 가장 많이 몰린 구간(세로 560px 창)의 중심을 찾는다.
+  function densestCluster(alive){
+    var sorted = alive.slice().sort(function(a, b){ return a.y - b.y; });
+    var best = null, j = 0;
+    for (var i = 0; i < sorted.length; i++) {
+      if (j < i) j = i;
+      while (j + 1 < sorted.length && sorted[j + 1].y - sorted[i].y <= 560) j++;
+      var count = j - i + 1;
+      // 동률이면 더 아래쪽 무리를 따라가 카메라가 계속 내려가게 한다
+      if (!best || count >= best.count) best = {from:i, to:j, count:count};
+    }
+    var sumY = 0;
+    for (var k = best.from; k <= best.to; k++) sumY += sorted[k].y;
+    return sumY / best.count;
+  }
+  function updateCamera(dt){
+    var targetScale = 1, targetCx = W/2, targetCy = H/2;
+    var alive = aliveBalls();
+    if (finished) {
+      targetCy = WORLD_H - H/2; // 끝나면 도착 지점을 보여준다
+    } else if (running && alive.length > 0 && alive.length <= 3 && finishOrder.length > 0) {
+      // 결정적 순간: 남은 볼과 출구를 향해 확대
+      targetScale = alive.length === 1 ? 1.5 : alive.length === 2 ? 1.36 : 1.22;
+      var avgX = 0, avgY = 0;
+      alive.forEach(function(b){ avgX += b.x; avgY += b.y; });
+      avgX /= alive.length; avgY /= alive.length;
+      targetCx = avgX * 0.52 + W/2 * 0.48;
+      targetCy = avgY * 0.52 + (WORLD_H - 72) * 0.48;
+      var halfW = W / (2 * targetScale), halfH = H / (2 * targetScale);
+      targetCx = Math.max(halfW, Math.min(W - halfW, targetCx));
+      targetCy = Math.max(halfH, Math.min(WORLD_H - halfH, targetCy));
+    } else if (running && WORLD_H > H && alive.length > 0) {
+      // 거대 맵: 카메라가 구슬이 많은 쪽을 따라 내려간다
+      var clusterY = densestCluster(alive);
+      targetCy = Math.max(H/2, Math.min(WORLD_H - H/2, clusterY + 30));
+    }
+    var k = 1 - Math.exp(-dt * 3.4);
+    // 위로 되돌아갈 때는 천천히, 아래로 따라 내려갈 때는 빠르게
+    var ky = targetCy < camera.cy ? 1 - Math.exp(-dt * 1.1) : 1 - Math.exp(-dt * 2.6);
+    camera.scale += (targetScale - camera.scale) * k;
+    camera.cx += (targetCx - camera.cx) * k;
+    camera.cy += (targetCy - camera.cy) * ky;
+  }
+  function loop(ts){
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.033, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (running) {
+      step(dt * decisiveTimeScale());
+    } else if (!reducedMotion) {
+      // 시작 전에도 바람개비·게이트 문·플리퍼가 천천히 움직여 판이 살아 있게 보인다.
+      simTime += dt * 0.7;
+      spinners.forEach(function(sp){ sp.angle += sp.speed * dt * 0.6; });
+      gate.phase += dt * 0.8;
+    }
+    updateCamera(dt);
+    // 내 볼 등수는 경기 중에 계속 바뀌므로 짧은 간격으로 갱신한다
+    if (running && ts - lastHudAt > 130) { lastHudAt = ts; updateMyHud(); }
+    if (confetti.length) {
+      confetti.forEach(function(c){
+        c.x += c.vx * dt; c.y += c.vy * dt; c.rot += dt * 4;
+      });
+      confetti = confetti.filter(function(c){ return c.y < WORLD_H + 20; });
+    }
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+  function startLoop(){
+    if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+  }
+
+  myBallSelect.addEventListener("change", function(){
+    setMyBall(parseInt(myBallSelect.value, 10) || 1, true);
+  });
+  // 판에서 볼을 누르면 그 볼이 내 볼이 된다
+  canvas.addEventListener("click", function(ev){
+    var rect = canvas.getBoundingClientRect();
+    var sx = (ev.clientX - rect.left) / rect.width * W;
+    var sy = (ev.clientY - rect.top) / rect.height * H;
+    var wx = camera.cx + (sx - W/2) / camera.scale;
+    var wy = camera.cy + (sy - H/2) / camera.scale;
+    var best = null, bestDist = Infinity;
+    balls.forEach(function(b, i){
+      if (b.done) return;
+      var d = Math.hypot(b.x - wx, b.y - wy);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    if (best !== null && bestDist <= Math.max(balls[best].r + 16, 30)) {
+      setMyBall(balls[best].num, true);
+    }
+  });
+  dropBtn.addEventListener("click", function(){
+    if (running) return;
+    if (finished) setup();
+    // 폰에서는 버튼이 판 아래에 있어, 누르면 판 전체가 보이게 위로 올려준다
+    if (window.matchMedia("(max-width:860px)").matches) {
+      document.querySelector(".board-card").scrollIntoView({behavior:"auto", block:"start"});
+    }
+    // 출발 위치를 다시 섞어 공정하게
+    running = true;
+    simTime = 0; calmAnnounced = false; currentCalm = 1;
+    dropBtn.disabled = true;
+    lockCountControls(true);
+    setMapButtons();
+    setStatus("전부 떨어지는 중…", true);
+    updateMyHud();
+    say(currentMap === 4
+      ? "거대 맵 출발! " + balls.length + "개의 볼이 떨어졌어요. 내 번호 " + myNum + "번 볼 " + myBalls().length + "개를 노란 링으로 따라가세요."
+      : MAP_NAMES[currentMap] + " 맵에서 " + balls.length + "개의 볼이 한 번에 떨어졌어요! 내 번호는 " + myNum + "번 볼 " + myBalls().length + "개, 노란 링을 보세요.", true);
+    balls.forEach(function(b){
+      b.vx = (Math.random() - 0.5) * 110;
+      b.vy = Math.random() * 50;
+    });
+    startLoop();
+  });
+  resetBtn.addEventListener("click", function(){
+    running = false; setup();
+  });
+  namesEl.addEventListener("input", function(){ if (!running) setup(); });
+  numCountEl.addEventListener("input", function(){
+    numCountNum.textContent = numCountEl.value;
+    if (!running) setup();
+  });
+  document.querySelectorAll("[data-numcount]").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      numCountEl.value = chip.getAttribute("data-numcount");
+      numCountNum.textContent = numCountEl.value;
+      namesEl.value = "";
+      if (!running) setup();
+    });
+  });
+  document.querySelectorAll("[data-bulk]").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      setAllCounts(parseInt(chip.getAttribute("data-bulk"), 10) || 4);
+    });
+  });
+  copyBtn.addEventListener("click", function(){
+    if (!finished) return;
+    var lines = finishOrder.slice().reverse().map(function(b, i){
+      return (i + 1) + "등 " + ballDisplayName(b) + (isMine(b) ? " (내 볼)" : "");
+    });
+    var text = "핀볼 결과\n" + lines.join("\n");
+    function done(){ copyBtn.textContent = "복사됐어요"; setTimeout(function(){ copyBtn.textContent = "결과 복사"; }, 1600); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, done);
+    } else done();
+  });
+
+  // 고해상도 화면 대응
+  function fitCanvas(){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  window.addEventListener("resize", fitCanvas);
+  fitCanvas();
+  setup();
+  startLoop();
+})();
+</script>
+
+
+<script>(() => {
+  addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.composedPath().find((node) =>
+      node instanceof HTMLAnchorElement || node instanceof HTMLAreaElement);
+    if (!link || link.hasAttribute("download")) return;
+    let url;
+    try { url = new URL(link.href); } catch { return; }
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || url.origin === location.origin) return;
+    if (["", "_self", "_top", "_parent"].includes(link.target.toLowerCase())) link.target = "_blank";
+  });
+})();</script>
+<script>
+
+(function(){
+  "use strict";
+  var W = 480, H = 800; // 화면(캔버스) 크기. 판 전체 높이는 맵마다 다르다.
+  var WORLD_H = 800, FINISH_Y = 758, TIME_K = 1; // 거대 맵은 판이 길어 시간 흐름도 늘린다
+  var sectionLabels = [];
+  var canvas = document.getElementById("board");
+  var ctx = canvas.getContext("2d");
+  var namesEl = document.getElementById("names");
+  var numCountEl = document.getElementById("numCount");
+  var numCountNum = document.getElementById("numCountNum");
+  var countListEl = document.getElementById("countList");
+  var totalHint = document.getElementById("totalHint");
+  var dropBtn = document.getElementById("dropBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var copyBtn = document.getElementById("copyBtn");
+  var statusEl = document.getElementById("status");
+  var statusText = document.getElementById("statusText");
+  var remainNum = document.getElementById("remainNum");
+  var rankList = document.getElementById("rankList");
+  var rankEmpty = document.getElementById("rankEmpty");
+  var winnerBox = document.getElementById("winnerBox");
+  var winnerName = document.getElementById("winnerName");
+  var setupHint = document.getElementById("setupHint");
+  var commentaryText = document.getElementById("commentaryText");
+  var myBallSelect = document.getElementById("myBallSelect");
+  var myBadge = document.getElementById("myBadge");
+  var myBadgeNum = document.getElementById("myBadgeNum");
+  var myTitle = document.getElementById("myTitle");
+  var mySub = document.getElementById("mySub");
+  var myBarFill = document.getElementById("myBarFill");
+  var myRankCap = document.getElementById("myRankCap");
+  var myRankBig = document.getElementById("myRankBig");
+  var liveFeedChips = document.getElementById("liveFeedChips");
+  var myNum = 1, lastHudAt = 0; // 내 번호 (같은 번호 볼이 모두 내 볼)
+  var defaultCount = 4;  // 아직 따로 정하지 않은 사람의 기본 볼 개수
+  var customCounts = {}; // 번호별 볼 개수 (사람마다 다르게 정한 값)
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- 맵 구성: 판 모양·장애물 배치가 다른 맵 4종 ----
+  var pegs = [], bumpers = [], spinners = [], baseBars = [], gateBars = [], bars = [], flippers = [];
+  var portals = []; // 양쪽 아래 순간이동 문 -> 다음 구간 위쪽 출구
+  var PORTAL_CLOSE_TIME = 24; // buildMap에서 맵 길이에 맞춰 다시 정한다
+  var gate = {leftX:188, rightX:292, y:644, phase:0};
+  var funnel = null, wallPoints = [], wallSegments = [], wallTemplate = null;
+  var currentMap = 0, currentCalm = 1;
+  var MAP_NAMES = ["울퉁불퉁 기본판", "범퍼 대폭발", "바람개비 지옥", "지그재그 슬라럼", "거대"];
+
+  function rotateLocal(point, deg){
+    var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [point[0] * c - point[1] * s, point[0] * s + point[1] * c];
+  }
+  // 곧은 막대만 두지 않고, 끝이 꺾인 바람개비·휘어진 막대·번개 막대·십자·망치를 돌린다.
+  function makeSpinner(kind, x, y, speed, color, label){
+    var arms, hub = 10, clear = 76;
+    if (kind === "pinwheel") {
+      hub = 11; clear = 84;
+      arms = [0, 120, 240].map(function(deg){
+        return [[0,0],[30,-2],[46,-14],[54,-32]].map(function(p){ return rotateLocal(p, deg); });
+      });
+    } else if (kind === "curved") {
+      arms = [
+        [[0,0],[22,-10],[43,-8],[58,6]],
+        [[0,0],[-20,9],[-41,7],[-52,-8]]
+      ];
+    } else if (kind === "lightning") {
+      arms = [
+        [[-56,20],[-31,-4],[-7,10],[15,-13],[56,-25]],
+        [[-2,4],[8,28],[-5,50]]
+      ];
+    } else if (kind === "cross") {
+      clear = 80;
+      arms = [0, 90, 180, 270].map(function(deg){
+        return [[0,0],[36,0],[52,-14]].map(function(p){ return rotateLocal(p, deg); });
+      });
+    } else { // hammer: 긴 막대 한쪽에 망치 머리가 달려 크게 휘두른다
+      hub = 12; clear = 84;
+      arms = [
+        [[-58,0],[58,0],[58,-24]],
+        [[-58,0],[-58,18]]
+      ];
+    }
+    return {x:x, y:y, angle:0, speed:speed, omega:speed, color:color, label:label,
+            hub:hub, clear:clear, flash:0, arms:arms};
+  }
+  function pegGrid(rows, x0, x1, step){
+    var out = [];
+    for (var r = 0; r < rows.length; r++) {
+      var offset = (r % 2 === 0) ? 0 : step / 2;
+      for (var x = x0 + offset; x <= x1; x += step) out.push({x:x, y:rows[r], r:7});
+    }
+    return out;
+  }
+  function setGate(leftX, rightX){
+    // 게이트·플리퍼·깔때기는 판 맨 아래 구간에 붙는다 (거대 맵에서는 한참 아래)
+    gate = {leftX:leftX, rightX:rightX, y:WORLD_H - 156, phase:0};
+    gateBars = [
+      {x1:44,  y1:gate.y - 88, x2:leftX,  y2:gate.y, r:6},
+      {x1:436, y1:gate.y - 88, x2:rightX, y2:gate.y, r:6}
+    ];
+  }
+  function setFlippers(length){
+    flippers = [
+      {x:168, y:WORLD_H - 98, side:1,  length:length, offset:0},
+      {x:312, y:WORLD_H - 98, side:-1, length:length, offset:1.3}
+    ];
+  }
+  function topBars(){
+    return [
+      {x1:54,  y1:150, x2:150, y2:192, r:6},
+      {x1:426, y1:150, x2:330, y2:192, r:6}
+    ];
+  }
+
+  function buildMap(idx){
+    WORLD_H = 800; TIME_K = 1; sectionLabels = [];
+    if (idx === 4) {
+      // 거대 맵: 화면 세 개 높이(2400)의 커다란 판. 구간마다 장애물이 빼곡하고
+      // 카메라는 구슬이 가장 많이 몰린 쪽을 따라 내려간다.
+      WORLD_H = 2400; TIME_K = 1.5;
+      wallTemplate = function(lx, rx, gapY){
+        var seed = 987654321;
+        function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+        var pts = [[84,14],[300,8],[404,34]];
+        for (var y = 150; y < WORLD_H - 240; y += 165) pts.push([462 - rnd() * 38, y + rnd() * 40]);
+        pts.push([402, WORLD_H - 136],[rx,gapY],[rx,WORLD_H - 12],[lx,WORLD_H - 12],[lx,gapY],[78, WORLD_H - 136]);
+        var left = [];
+        for (var y2 = 150; y2 < WORLD_H - 240; y2 += 165) left.push([18 + rnd() * 38, y2 + rnd() * 40]);
+        left.reverse();
+        return pts.concat(left);
+      };
+      sectionLabels = [
+        {y:196, text:"1구간 · 못 숲"},
+        {y:566, text:"2구간 · 범퍼 지대"},
+        {y:836, text:"3구간 · 바람개비 골짜기"},
+        {y:1216, text:"4구간 · 지그재그 슬라럼"},
+        {y:1606, text:"5구간 · 대혼전"},
+        {y:1966, text:"마지막 구간 · 게이트 앞"}
+      ];
+      bumpers = [
+        {x:138, y:648, r:26}, {x:342, y:648, r:26}, {x:240, y:756, r:28},
+        {x:112, y:1010, r:21}, {x:368, y:1010, r:21},
+        {x:128, y:1690, r:25}, {x:352, y:1690, r:25}, {x:240, y:1804, r:27},
+        {x:150, y:2062, r:22}, {x:330, y:2062, r:22}
+      ];
+      pegs = pegGrid([232,288,344,400,456,512], 76, 404, 54)
+        .concat(pegGrid([876,932,1128,1184], 88, 392, 60))
+        .concat(pegGrid([1988,2044,2100], 96, 384, 56))
+        .concat([{x:240,y:592,r:7},{x:96,y:700,r:7},{x:384,y:700,r:7},
+                 {x:240,y:1560,r:7},{x:120,y:1908,r:7},{x:360,y:1908,r:7},{x:240,y:1936,r:7}]);
+      spinners = [
+        makeSpinner("pinwheel", 240, 372, 2.2, "#ff6b9a", "바람개비"),
+        makeSpinner("cross",    142, 1010, -2.2, "#63c7e8", "십자 막대"),
+        makeSpinner("curved",   338, 1010, 2.0, "#4ade80", "휘어진 막대"),
+        makeSpinner("lightning",240, 1140, 1.9, "#a78bfa", "번개 막대"),
+        makeSpinner("hammer",   142, 1818, 2.1, "#ffb03a", "망치 막대"),
+        makeSpinner("pinwheel", 338, 1818, -2.3, "#ff6b9a", "바람개비"),
+        makeSpinner("curved",   240, 2062, 2.0, "#4ade80", "휘어진 막대")
+      ];
+      baseBars = topBars().concat([
+        {x1:64,  y1:1248, x2:302, y2:1322, r:7},
+        {x1:416, y1:1356, x2:178, y2:1430, r:7},
+        {x1:64,  y1:1464, x2:302, y2:1538, r:7},
+        {x1:70,  y1:1618, x2:168, y2:1658, r:6},
+        {x1:410, y1:1618, x2:312, y2:1658, r:6}
+      ]);
+      // 순간이동 문에 들어가면 다음 구간 위쪽에 다시 나타난다 (한 구간 건너뛰기)
+      portals = [
+        {x:74, y:1086, tx:240, ty:1262}, {x:406, y:1086, tx:240, ty:1262},
+        {x:74, y:1892, tx:240, ty:1996}, {x:406, y:1892, tx:240, ty:1996}
+      ];
+      setGate(180, 300); setFlippers(56);
+    } else if (idx === 1) {
+      // 범퍼 대폭발: 둥글게 부푼 판 안에 큰 범퍼 여섯 개
+      wallTemplate = function(lx, rx, gapY){ return [
+        [110,12],[300,8],[392,44],[440,130],[452,260],[438,400],[452,520],[420,620],
+        [372,664],[rx,gapY],[rx,788],[lx,788],[lx,gapY],[108,664],[60,620],[28,520],
+        [42,400],[28,260],[40,130],[72,44]
+      ];};
+      bumpers = [
+        {x:122, y:252, r:27}, {x:358, y:252, r:27},
+        {x:240, y:362, r:31},
+        {x:112, y:472, r:25}, {x:368, y:472, r:25},
+        {x:240, y:562, r:26}
+      ];
+      pegs = pegGrid([308, 414, 520], 92, 388, 68);
+      spinners = [makeSpinner("cross", 240, 464, 2.0, "#ff6b9a", "십자 막대")];
+      baseBars = topBars();
+      portals = [{x:76, y:430, tx:240, ty:196}, {x:404, y:430, tx:240, ty:196}];
+      setGate(172, 308); setFlippers(62);
+    } else if (idx === 2) {
+      // 바람개비 지옥: 뾰족하게 꺾인 판 안에 돌아가는 막대 다섯 개
+      wallTemplate = function(lx, rx, gapY){ return [
+        [70,16],[250,6],[410,26],[446,110],[408,190],[462,300],[420,410],[464,520],
+        [428,610],[388,664],[rx,gapY],[rx,788],[lx,788],[lx,gapY],[92,664],[52,610],
+        [16,520],[60,410],[18,300],[72,190],[34,110]
+      ];};
+      bumpers = [
+        {x:72, y:372, r:19}, {x:408, y:372, r:19}, {x:240, y:592, r:21}
+      ];
+      pegs = pegGrid([306, 436, 548], 96, 384, 72).concat([
+        {x:240, y:242, r:7}, {x:142, y:372, r:7}, {x:338, y:372, r:7}, {x:240, y:502, r:7}
+      ]);
+      spinners = [
+        makeSpinner("pinwheel", 142, 242, 2.5, "#ff6b9a", "바람개비"),
+        makeSpinner("cross",    338, 242, -2.3, "#63c7e8", "십자 막대"),
+        makeSpinner("curved",   240, 372, 2.1, "#4ade80", "휘어진 막대"),
+        makeSpinner("lightning",142, 502, -2.0, "#a78bfa", "번개 막대"),
+        makeSpinner("hammer",   338, 502, 2.2, "#ffb03a", "망치 막대")
+      ];
+      baseBars = topBars();
+      portals = [{x:70, y:452, tx:240, ty:168}, {x:410, y:452, tx:240, ty:168}];
+      setGate(180, 300); setFlippers(56);
+    } else if (idx === 3) {
+      // 지그재그 슬라럼: 허리가 잘록한 판 안에서 비스듬한 경사면을 타고 튕긴다
+      wallTemplate = function(lx, rx, gapY){ return [
+        [90,14],[330,10],[420,60],[438,180],[392,300],[368,420],[404,540],[386,664],
+        [rx,gapY],[rx,788],[lx,788],[lx,gapY],[94,664],[76,540],[112,420],[88,300],
+        [42,180],[60,60]
+      ];};
+      bumpers = [
+        {x:352, y:238, r:20}, {x:128, y:328, r:20}
+      ];
+      pegs = pegGrid([182, 286, 390, 494, 552], 140, 340, 50);
+      spinners = [makeSpinner("pinwheel", 240, 468, 2.3, "#ff6b9a", "바람개비")];
+      baseBars = [
+        {x1:96,  y1:200, x2:290, y2:272, r:7},
+        {x1:384, y1:290, x2:190, y2:362, r:7},
+        {x1:96,  y1:380, x2:290, y2:452, r:7},
+        {x1:384, y1:470, x2:190, y2:542, r:7}
+      ];
+      portals = [{x:112, y:552, tx:240, ty:168}, {x:368, y:552, tx:240, ty:168}];
+      setGate(180, 300); setFlippers(56);
+    } else {
+      // 울퉁불퉁 기본판
+      wallTemplate = function(lx, rx, gapY){ return [
+        [76,14],[318,8],[402,30],[448,98],[424,184],[458,282],[434,384],
+        [462,490],[440,596],[394,664],[rx,gapY],[rx,788],[lx,788],
+        [lx,gapY],[86,664],[40,596],[18,490],[46,384],[22,282],
+        [56,184],[32,98]
+      ];};
+      bumpers = [
+        {x:118, y:336, r:23}, {x:362, y:336, r:23},
+        {x:240, y:448, r:25},
+        {x:150, y:548, r:23}, {x:330, y:548, r:23}
+      ];
+      pegs = pegGrid([196, 252, 308, 364, 420, 476, 532, 588], 76, 404, 54);
+      spinners = [
+        makeSpinner("pinwheel", 240, 238, 2.2, "#ff6b9a", "바람개비"),
+        makeSpinner("curved",   132, 462, -1.8, "#4ade80", "휘어진 막대"),
+        makeSpinner("lightning",348, 462, 1.7, "#a78bfa", "번개 막대")
+      ];
+      baseBars = topBars().concat([
+        {x1:64,  y1:384, x2:128, y2:424, r:6},
+        {x1:416, y1:384, x2:352, y2:424, r:6}
+      ]);
+      portals = [{x:72, y:548, tx:240, ty:176}, {x:408, y:548, tx:240, ty:176}];
+      setGate(180, 300); setFlippers(56);
+    }
+    bars = baseBars.concat(gateBars);
+    FINISH_Y = WORLD_H - 42;
+    PORTAL_CLOSE_TIME = 27 * TIME_K;
+    // 범퍼·회전 막대·고정 막대와 겹치거나 너무 가까운 못은 볼이 끼는 주머니를 만들므로 제거
+    pegs = pegs.filter(function(p){
+      var clearOfBumpers = bumpers.every(function(b){
+        var dx=p.x-b.x, dy=p.y-b.y;
+        return dx*dx+dy*dy > (b.r+24)*(b.r+24);
+      });
+      var clearOfSpinners = spinners.every(function(sp){
+        var dx=p.x-sp.x, dy=p.y-sp.y;
+        return dx*dx+dy*dy > sp.clear*sp.clear;
+      });
+      var clearOfBars = bars.every(function(bar){
+        var dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1;
+        var len2 = dx*dx + dy*dy;
+        var t = Math.max(0, Math.min(1, ((p.x-bar.x1)*dx + (p.y-bar.y1)*dy) / len2));
+        var cx = bar.x1 + t*dx, cy = bar.y1 + t*dy;
+        var ddx = p.x - cx, ddy = p.y - cy;
+        return ddx*ddx + ddy*ddy > 38*38;
+      });
+      return clearOfBumpers && clearOfSpinners && clearOfBars;
+    });
+  }
+
+  // 외벽 자체를 불규칙한 다각형으로 만들고, 아래쪽은 깔때기에서 좁은 출구로 이어지게 한다.
+  // 출구 폭은 볼 지름보다 살짝만 넓게 잡아 두 개가 나란히 못 지나가게 한다.
+  function buildFunnel(rad){
+    var half = rad + 8;
+    var lx = W/2 - half, rx = W/2 + half;
+    funnel = {lx: lx, rx: rx, topY: WORLD_H - 136, gapY: WORLD_H - 64};
+    wallPoints = wallTemplate(lx, rx, funnel.gapY);
+    wallSegments = wallPoints.map(function(p, i){
+      var q = wallPoints[(i + 1) % wallPoints.length];
+      return {x1:p[0], y1:p[1], x2:q[0], y2:q[1], r:5};
+    });
+    bars = baseBars.concat(gateBars);
+  }
+
+  var balls = [], finishOrder = [], running = false, finished = false;
+  var rafId = null, lastTs = 0, confetti = [];
+  var camera = {scale:1, cx:W/2, cy:H/2};
+  var lastCommentAt = 0, decisiveAnnounced = false;
+  var simTime = 0, calmAnnounced = false;
+
+  function ballRadius(n){ return n <= 16 ? 14 : n <= 36 ? 11.5 : n <= 64 ? 9.5 : n <= 100 ? 8 : n <= 144 ? 7 : 6.2; }
+  function colorFor(i, n){
+    var hue = Math.round((i * 137.508) % 360);
+    return "hsl(" + hue + ",82%,62%)";
+  }
+  // 공 번호는 50번까지, 볼 개수는 사람마다 0~4개로 다르게 정한다 (총 최대 200개).
+  // 문파앱과 연결되면 4개인 사람도, 2개인 사람도 각자 개수 그대로 들어간다.
+  // 이름 뒤에 숫자를 적어도 된다: "가온 4", "나래 2", "다온 x3", "라온,1"
+  function parseNameLine(line){
+    var m = line.match(/^(.+?)[\s,:\/]+(?:x|X|×|\*)?\s*([0-9]+)\s*개?$/);
+    if (!m) m = line.match(/^(.+?)(?:x|X|×|\*)\s*([0-9]+)\s*개?$/);
+    if (!m) return {name: line, count: null};
+    return {name: m[1].trim(), count: Math.max(0, Math.min(4, parseInt(m[2], 10)))};
+  }
+  function countFor(num, parsed){
+    if (parsed !== null && parsed !== undefined) {
+      customCounts[num] = parsed;
+      return parsed;
+    }
+    return customCounts[num] !== undefined ? customCounts[num] : defaultCount;
+  }
+  function getEntries(){
+    var lines = namesEl.value.split("\n").map(function(s){return s.trim();})
+      .filter(function(s){return s.length > 0;}).slice(0, 50);
+    if (lines.length >= 2) {
+      return {entries: lines.map(function(line, i){
+        var parsed = parseNameLine(line);
+        return {num: i + 1, name: parsed.name, count: countFor(i + 1, parsed.count)};
+      }), fromNames: true};
+    }
+    var n = Math.max(2, Math.min(50, parseInt(numCountEl.value, 10) || 50));
+    var arr = [];
+    for (var i = 1; i <= n; i++) arr.push({num: i, name: i + "번 볼", count: countFor(i, null)});
+    return {entries: arr, fromNames: false};
+  }
+  function distributionText(entries){
+    var parts = [];
+    [4, 3, 2, 1].forEach(function(k){
+      var c = entries.filter(function(e){ return e.count === k; }).length;
+      if (c > 0) parts.push(k + "개 " + c + "명");
+    });
+    var zero = entries.filter(function(e){ return e.count === 0; }).length;
+    if (zero > 0) parts.push("0개 " + zero + "명 제외");
+    return parts.join(" · ");
+  }
+  // 사람별 볼 개수 목록: 번호·이름 옆에서 − / + 로 각자 개수를 정한다
+  function renderCountList(entries){
+    countListEl.innerHTML = "";
+    entries.forEach(function(entry){
+      var row = document.createElement("div");
+      row.className = "count-item";
+      var badge = document.createElement("span");
+      badge.className = "count-badge";
+      badge.textContent = entry.num;
+      badge.style.boxShadow = "inset 0 0 0 3px " + colorFor(entry.num - 1, 50);
+      var name = document.createElement("span");
+      name.className = "count-name";
+      name.textContent = entry.name;
+      name.title = entry.name;
+      var stepper = document.createElement("span");
+      stepper.className = "stepper";
+      var minus = document.createElement("button");
+      minus.type = "button"; minus.className = "step-btn"; minus.textContent = "−";
+      minus.setAttribute("aria-label", entry.name + " 볼 개수 줄이기");
+      minus.setAttribute("data-bound", entry.count <= 0 ? "1" : "");
+      minus.disabled = entry.count <= 0;
+      minus.addEventListener("click", function(){ setPersonCount(entry.num, entry.count - 1); });
+      var val = document.createElement("span");
+      val.className = "count-val" + (entry.count === 0 ? " zero" : "");
+      val.textContent = entry.count + "개";
+      var plus = document.createElement("button");
+      plus.type = "button"; plus.className = "step-btn"; plus.textContent = "+";
+      plus.setAttribute("aria-label", entry.name + " 볼 개수 늘리기");
+      plus.setAttribute("data-bound", entry.count >= 4 ? "1" : "");
+      plus.disabled = entry.count >= 4;
+      plus.addEventListener("click", function(){ setPersonCount(entry.num, entry.count + 1); });
+      stepper.appendChild(minus); stepper.appendChild(val); stepper.appendChild(plus);
+      row.appendChild(badge); row.appendChild(name); row.appendChild(stepper);
+      countListEl.appendChild(row);
+    });
+  }
+  function lockCountControls(lock){
+    document.querySelectorAll("[data-bulk]").forEach(function(chip){ chip.disabled = lock; });
+    countListEl.querySelectorAll(".step-btn").forEach(function(btn){
+      btn.disabled = lock || btn.getAttribute("data-bound") === "1";
+    });
+  }
+  function rewriteNameLines(replacer){
+    var seen = 0;
+    namesEl.value = namesEl.value.split("\n").map(function(line){
+      if (!line.trim()) return line;
+      seen++;
+      if (seen > 50) return line;
+      return replacer(seen, parseNameLine(line.trim()).name, line);
+    }).join("\n");
+  }
+  function setPersonCount(num, count){
+    if (running) return;
+    count = Math.max(0, Math.min(4, count));
+    customCounts[num] = count;
+    if (getEntries().fromNames) {
+      // 이름 목록에도 개수가 보이게 그 줄만 "이름 개수"로 다시 적는다
+      rewriteNameLines(function(seen, name, line){
+        return seen === num ? name + " " + count : line;
+      });
+    }
+    setup();
+  }
+  function setAllCounts(count){
+    if (running) return;
+    defaultCount = count;
+    customCounts = {};
+    if (getEntries().fromNames) {
+      rewriteNameLines(function(seen, name){ return name + " " + count; });
+    }
+    setup();
+  }
+  function shuffle(a){
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function setup(){
+    var info = getEntries();
+    var n = info.entries.reduce(function(sum, e){ return sum + e.count; }, 0), rad = ballRadius(n);
+    buildMap(currentMap);
+    buildFunnel(rad);
+    // 울퉁불퉁한 판의 위쪽 대기 구역 안에 격자로 배치 (순서는 섞음)
+    // 100개를 넘으면 벌집처럼 촘촘히 채워 200개도 출발선 위에 다 들어가게 한다
+    var slots = [];
+    if (n > 100) {
+      var stepX = rad * 2 + 1.5, stepY = rad * 1.75;
+      var hCols = Math.floor(328 / stepX) + 1;
+      var startX = (W - (hCols - 1) * stepX) / 2;
+      for (var hi = 0; hi < n; hi++) {
+        var hCol = hi % hCols, hRow = Math.floor(hi / hCols);
+        slots.push({
+          x: startX + hCol * stepX + (hRow % 2 ? stepX / 4 : -stepX / 4) + (Math.random() * 2 - 1),
+          y: 52 + hRow * stepY
+        });
+      }
+    } else {
+      var slotLeft = 82, slotRight = 398, slotWidth = slotRight - slotLeft;
+      var cols = Math.max(4, Math.floor(slotWidth / (rad * 2 + 3)));
+      var slotStep = cols > 1 ? slotWidth / (cols - 1) : 0;
+      for (var i = 0; i < n; i++) {
+        var col = i % cols, row = Math.floor(i / cols);
+        slots.push({
+          x: slotLeft + col * slotStep + (Math.random() * 4 - 2),
+          y: 52 + row * (rad * 2 + 3)
+        });
+      }
+    }
+    shuffle(slots);
+    balls = [];
+    var slotIdx = 0;
+    info.entries.forEach(function(entry){
+      for (var c = 1; c <= entry.count; c++) {
+        var slot = slots[slotIdx++];
+        balls.push({
+          name: entry.name, num: entry.num, copy: c, copies: entry.count,
+          x: slot.x, y: slot.y, prevY: slot.y, vx: 0, vy: 0,
+          r: rad, color: colorFor(entry.num - 1, 50), done: false, slowTime: 0, flash: 0,
+          gatePassed: false, bestY: slot.y, progressTime: 0, nudges: 0,
+          trail: [], hitFlash: 0, portalCd: 0
+        });
+      }
+    });
+    finishOrder = []; running = false; finished = false; confetti = [];
+    camera = {scale:1, cx:W/2, cy:H/2};
+    decisiveAnnounced = false; lastCommentAt = 0;
+    simTime = 0; calmAnnounced = false;
+    spinners.forEach(function(sp){ sp.angle = Math.random() * Math.PI * 2; sp.flash = 0; });
+    gate.phase = Math.random() * Math.PI * 2;
+    commentaryText.textContent = MAP_NAMES[currentMap] + " 맵이에요. 볼들이 출발선에서 기다리고 있어요. 세게 튕길 준비하세요!";
+    winnerBox.classList.remove("show");
+    copyBtn.disabled = true;
+    dropBtn.disabled = false;
+    dropBtn.textContent = "전부 떨어뜨리기";
+    setStatus("떨어뜨릴 준비 완료", false);
+    numCountEl.disabled = info.fromNames;
+    document.querySelectorAll("[data-numcount]").forEach(function(chip){ chip.disabled = info.fromNames; });
+    numCountNum.textContent = numCountEl.value;
+    var participants = info.entries.filter(function(e){ return e.count > 0; }).length;
+    totalHint.innerHTML = "";
+    totalHint.appendChild(document.createTextNode("총 "));
+    var totalStrong = document.createElement("b");
+    totalStrong.textContent = n + "개";
+    totalHint.appendChild(totalStrong);
+    totalHint.appendChild(document.createTextNode(
+      " · 참가 " + participants + "명" +
+      (distributionText(info.entries) ? " · " + distributionText(info.entries) : "")));
+    setupHint.textContent = n === 0
+      ? "볼이 하나도 없어요. 최소 한 명은 1개 이상으로 정해주세요."
+      : info.fromNames
+        ? "이름 " + info.entries.length + "명 중 " + participants + "명이 참가하고, 각자 정한 개수만큼 총 " + n + "개의 볼이 한 번에 떨어집니다."
+        : info.entries.length + "번까지 각자 정한 개수만큼 총 " + n + "개의 볼이 한 번에 떨어집니다. 이름을 적으면 이름 볼로 바뀌어요.";
+    dropBtn.disabled = n === 0;
+    renderCountList(info.entries);
+    lockCountControls(false);
+    setMapButtons();
+    if (!balls.some(function(b){ return b.num === myNum; }) && balls.length) myNum = balls[0].num;
+    buildMySelect();
+    if (!balls.length) {
+      myBadgeNum.textContent = "-";
+      myTitle.textContent = "참가 볼 없음";
+      mySub.className = "myhud-sub";
+      mySub.textContent = "한 명 이상 볼 개수를 1개 이상으로 정해주세요.";
+      myRankCap.textContent = "지금 등수";
+      myRankBig.textContent = "대기 중";
+      myBarFill.style.width = "0%";
+    }
+    updateRemain(); renderRank(); renderLiveFeed(); updateMyHud(); draw();
+  }
+  function myBalls(){ return balls.filter(function(b){ return b.num === myNum; }); }
+  function isMine(b){ return b.num === myNum; }
+  function ballBaseName(b){
+    // 번호 볼은 "7번 볼", 이름 볼은 "7번 · 가온"으로 번호가 항상 먼저 보인다
+    return /^\d+번 볼$/.test(b.name) ? b.name : b.num + "번 · " + b.name;
+  }
+  function ballDisplayName(b){
+    // 같은 번호가 여러 개면 몇 번째 볼인지도 같이 보여준다
+    return ballBaseName(b) + (b.copies > 1 ? " (" + b.copy + "/" + b.copies + ")" : "");
+  }
+  function buildMySelect(){
+    myBallSelect.innerHTML = "";
+    myBallSelect.disabled = balls.length === 0;
+    if (!balls.length) {
+      var emptyOpt = document.createElement("option");
+      emptyOpt.textContent = "참가 볼이 없어요";
+      myBallSelect.appendChild(emptyOpt);
+      return;
+    }
+    balls.forEach(function(b){
+      if (b.copy !== 1) return; // 번호마다 한 줄씩 (같은 번호 볼은 함께 내 볼)
+      var opt = document.createElement("option");
+      opt.value = b.num;
+      opt.textContent = ballBaseName(b) + " · " + b.copies + "개  (내 볼로 보기)";
+      myBallSelect.appendChild(opt);
+    });
+    myBallSelect.value = myNum;
+  }
+  function setMyBall(num, announce){
+    var exists = balls.some(function(b){ return b.num === num; });
+    if (!exists) return;
+    myNum = num;
+    myBallSelect.value = num;
+    updateMyHud(); renderRank(); renderLiveFeed(); draw();
+    if (announce) {
+      var mine = myBalls();
+      say("내 번호는 " + num + "번이에요. 같은 번호 볼 " + mine.length + "개를 모두 노란 링으로 표시할게요.", true);
+    }
+  }
+  // 도착한 볼 번호를 최신순으로 바로 알려준다
+  function renderLiveFeed(){
+    liveFeedChips.innerHTML = "";
+    if (!finishOrder.length) {
+      var empty = document.createElement("span");
+      empty.className = "feed-empty";
+      empty.textContent = "아직 도착한 볼이 없어요";
+      liveFeedChips.appendChild(empty);
+      return;
+    }
+    finishOrder.slice(-5).reverse().forEach(function(b, idx){
+      var rank = balls.length - finishOrder.indexOf(b);
+      var chip = document.createElement("span");
+      chip.className = "feed-chip" + (idx === 0 ? " newest" : "") + (isMine(b) ? " mine" : "");
+      var strong = document.createElement("b");
+      strong.textContent = b.num + "번";
+      chip.appendChild(strong);
+      chip.appendChild(document.createTextNode(" " + rank + "등" + (isMine(b) ? " · 내 볼" : "")));
+      liveFeedChips.appendChild(chip);
+    });
+  }
+  // 내 번호 볼(최대 4개)의 등수를 실시간으로 갱신한다.
+  // 살아남은 내 볼이 m개, 전체 생존이 a개면 내 최고 등수는 1~(a-m+1)등 범위다.
+  function updateMyHud(){
+    var mine = myBalls();
+    if (!mine.length) return;
+    var first = mine[0];
+    myBadgeNum.textContent = myNum;
+    myBadge.style.borderColor = first.color;
+    myTitle.textContent = ballBaseName(first) + (mine.length > 1 ? " · " + mine.length + "개" : "");
+    var total = balls.length;
+    var alive = aliveBalls();
+    var myAlive = mine.filter(function(b){ return !b.done; });
+    var myRanks = mine.filter(function(b){ return b.done; })
+      .map(function(b){ return total - finishOrder.indexOf(b); })
+      .sort(function(x, y){ return x - y; });
+    mySub.className = "myhud-sub";
+    if (myAlive.length === 0) {
+      myRankCap.textContent = "최종 최고 등수";
+      myRankBig.textContent = myRanks[0] + "등";
+      mySub.textContent = myRanks[0] === 1
+        ? "내 볼이 마지막까지 남아 1등이에요! 내 볼 등수: " + myRanks.join("등, ") + "등"
+        : "내 볼 " + mine.length + "개 등수: " + myRanks.join("등, ") + "등";
+      mySub.classList.add(myRanks[0] <= 5 ? "good" : "danger");
+      myBarFill.style.width = "100%";
+      return;
+    }
+    if (!running && finishOrder.length === 0) {
+      myRankCap.textContent = "지금 등수";
+      myRankBig.textContent = "대기 중";
+      mySub.textContent = "전체 " + total + "개 중 내 번호 " + myNum + "번 볼 " + mine.length + "개예요.";
+      myBarFill.style.width = "0%";
+      return;
+    }
+    var a = alive.length, m = myAlive.length;
+    var worstBest = a - m + 1;
+    myRankCap.textContent = "지금 최고 등수 범위";
+    myRankBig.textContent = worstBest === 1 ? "1등 확정" : "1~" + worstBest + "등";
+    var lowestMine = myAlive.slice().sort(function(x, y){ return y.y - x.y; })[0];
+    var progress = Math.max(0, Math.min(100, lowestMine.y / FINISH_Y * 100));
+    myBarFill.style.width = progress.toFixed(1) + "%";
+    var doneText = myRanks.length ? " · 확정 등수 " + myRanks.join("등, ") + "등" : "";
+    if (a === 1) {
+      mySub.textContent = "내 볼이 마지막까지 남았어요. 천천히 내려오는 중이에요." + doneText;
+      mySub.classList.add("good");
+    } else if (m === a) {
+      mySub.textContent = "남은 볼이 전부 내 볼이에요! 1등부터 " + a + "등까지 내 차지예요." + doneText;
+      mySub.classList.add("good");
+    } else {
+      // 내 볼 중 가장 아래 볼이 전체에서 아래 몇 번째인지
+      var sorted = alive.slice().sort(function(x, y){ return y.y - x.y; });
+      var fromBottom = sorted.indexOf(lowestMine) + 1;
+      mySub.textContent = "내 볼 " + mine.length + "개 중 " + m + "개 생존 · 가장 아래 내 볼은 아래에서 " + fromBottom + "번째예요." + doneText;
+      if (fromBottom === 1 && m === 1) mySub.classList.add("danger");
+      else if (worstBest <= 5) mySub.classList.add("good");
+    }
+  }
+  var mapBtns = document.querySelectorAll(".map-btn");
+  function setMapButtons(){
+    mapBtns.forEach(function(btn){
+      var sel = parseInt(btn.getAttribute("data-map"), 10) === currentMap;
+      btn.classList.toggle("selected", sel);
+      btn.setAttribute("aria-pressed", sel ? "true" : "false");
+      btn.disabled = running;
+    });
+  }
+  mapBtns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      if (running) return;
+      currentMap = parseInt(btn.getAttribute("data-map"), 10) || 0;
+      setup();
+    });
+  });
+
+  function setStatus(text, live){
+    statusText.textContent = text;
+    statusEl.classList.toggle("live", !!live);
+  }
+  function ballLabel(b){
+    return isMine(b) ? "내 볼 " + ballDisplayName(b) : ballDisplayName(b);
+  }
+  function say(text, force){
+    var now = Date.now();
+    if (!force && now - lastCommentAt < 1100) return;
+    lastCommentAt = now;
+    commentaryText.textContent = text;
+  }
+  function aliveBalls(){ return balls.filter(function(b){return !b.done;}); }
+  function updateRemain(){ remainNum.textContent = aliveBalls().length; }
+
+  function renderRank(){
+    var n = balls.length;
+    rankList.innerHTML = "";
+    if (finishOrder.length === 0) { rankEmpty.style.display = ""; return; }
+    rankEmpty.style.display = "none";
+    // 확정된 등수: 먼저 닿은 볼 = n등, 그다음 = n-1등 ...
+    // 같은 번호 볼은 이름·색이 같으므로 등수는 도착 순서 위치로 계산한다
+    var items = [];
+    if (finished) {
+      // 전체 등수 1등부터
+      var byRank = finishOrder.slice().reverse();
+      byRank.forEach(function(b, idx){ items.push({rank: idx + 1, ball: b, pending:false}); });
+    } else {
+      // 아직 남은 볼(1등 후보)을 위에, 확정된 아래 등수를 아래에
+      aliveBalls().forEach(function(b){ items.push({rank: null, ball: b, pending:true}); });
+      finishOrder.slice().reverse().forEach(function(b){
+        items.push({rank: n - finishOrder.indexOf(b), ball: b, pending:false});
+      });
+    }
+    items.forEach(function(it){
+      var li = document.createElement("li");
+      var classes = [];
+      if (it.rank === 1) classes.push("first");
+      if (it.pending) classes.push("pending");
+      if (isMine(it.ball)) classes.push("mine");
+      li.className = classes.join(" ");
+      var no = document.createElement("span"); no.className = "no";
+      no.textContent = it.pending ? "생존 중" : it.rank + "등";
+      var ballno = document.createElement("span"); ballno.className = "ballno";
+      ballno.textContent = it.ball.num + "번";
+      ballno.style.boxShadow = "inset 0 0 0 3px " + it.ball.color;
+      var nm = document.createElement("span"); nm.className = "nm";
+      nm.textContent = /^\d+번 볼$/.test(it.ball.name)
+        ? (it.ball.copies > 1 ? it.ball.copy + "번째 볼" : "번호 볼")
+        : it.ball.name + (it.ball.copies > 1 ? " · " + it.ball.copy + "번째" : "");
+      li.appendChild(no); li.appendChild(ballno); li.appendChild(nm);
+      if (isMine(it.ball)) {
+        var tag = document.createElement("span"); tag.className = "mine-tag";
+        tag.textContent = "내 볼";
+        li.appendChild(tag);
+      }
+      rankList.appendChild(li);
+    });
+  }
+
+  // ---- 물리 ----
+  function collideCircle(b, cx, cy, cr, restitution, boost){
+    var dx = b.x - cx, dy = b.y - cy;
+    var min = b.r + cr;
+    if (dx > min || dx < -min || dy > min || dy < -min) return false; // 200개일 때 빠른 제외
+    var dist = Math.hypot(dx, dy);
+    if (dist === 0 || dist >= min) return false;
+    var nx = dx / dist, ny = dy / dist;
+    b.x = cx + nx * min; b.y = cy + ny * min;
+    var vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) {
+      // 시간이 지나 판이 차분해지면 반발도 함께 줄어 경기가 반드시 끝난다
+      var rest = restitution * (0.38 + 0.62 * currentCalm);
+      b.vx -= (1 + rest) * vn * nx;
+      b.vy -= (1 + rest) * vn * ny;
+      if (boost) { b.vx += nx * boost; b.vy += ny * boost; }
+      // 살짝 무작위성: 같은 자리 반복 방지
+      b.vx += (Math.random() - 0.5) * 26;
+    }
+    return true;
+  }
+  function collideBar(b, bar){
+    var dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1;
+    var len2 = dx*dx + dy*dy;
+    var t = Math.max(0, Math.min(1, ((b.x-bar.x1)*dx + (b.y-bar.y1)*dy) / len2));
+    var cx = bar.x1 + t*dx, cy = bar.y1 + t*dy;
+    // 벽·고정 막대도 단단하게 튕겨낸다 (밀어내는 느낌이 아니라 반동)
+    collideCircle(b, cx, cy, bar.r || 6, 0.82, 20 * currentCalm);
+  }
+  // 돌아가는 막대는 닿은 지점의 표면 속도까지 반영해 볼을 쳐낸다.
+  function collideMovingSegment(b, x1, y1, x2, y2, centerX, centerY, omega, thickness, kick){
+    var dx = x2 - x1, dy = y2 - y1;
+    var len2 = dx*dx + dy*dy;
+    var t = Math.max(0, Math.min(1, ((b.x-x1)*dx + (b.y-y1)*dy) / len2));
+    var cx = x1 + t*dx, cy = y1 + t*dy;
+    var nx = b.x - cx, ny = b.y - cy;
+    var dist = Math.hypot(nx, ny), min = b.r + thickness;
+    if (dist >= min) return 0;
+    if (dist < 0.001) {
+      var len = Math.hypot(dx, dy) || 1;
+      nx = -dy / len; ny = dx / len; dist = 1;
+    } else { nx /= dist; ny /= dist; }
+    b.x = cx + nx * min; b.y = cy + ny * min;
+    var surfVx = -omega * (cy - centerY);
+    var surfVy = omega * (cx - centerX);
+    var rvx = b.vx - surfVx, rvy = b.vy - surfVy;
+    var vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      // 돌아가는 막대는 표면 속도에 더해 법선 방향으로 확 쳐낸다
+      var rest = 0.98 * (0.38 + 0.62 * currentCalm);
+      b.vx -= (1 + rest) * vn * nx;
+      b.vy -= (1 + rest) * vn * ny;
+      var k = (kick || 0) * (0.08 + 0.92 * currentCalm);
+      b.vx += nx * k; b.vy += ny * k;
+      b.vx += (Math.random() - 0.5) * 18;
+      if (-vn > 90) b.hitFlash = 1;
+      return -vn;
+    }
+    return 0;
+  }
+  function spinnerPoint(sp, p){
+    var c = Math.cos(sp.angle), s = Math.sin(sp.angle);
+    return {x: sp.x + p[0] * c - p[1] * s, y: sp.y + p[0] * s + p[1] * c};
+  }
+  function collideSpinner(b, sp){
+    var impact = 0;
+    if (collideCircle(b, sp.x, sp.y, sp.hub, 0.98, 160 * currentCalm)) { impact = 120; b.hitFlash = 1; }
+    sp.arms.forEach(function(arm){
+      for (var i = 0; i < arm.length - 1; i++) {
+        var a = spinnerPoint(sp, arm[i]), c = spinnerPoint(sp, arm[i + 1]);
+        var hit = collideMovingSegment(b, a.x, a.y, c.x, c.y, sp.x, sp.y, sp.omega || sp.speed, 6, 150);
+        if (hit > impact) impact = hit;
+      }
+    });
+    if (impact > 50) {
+      sp.flash = 1;
+      say(ballLabel(b) + "이 " + sp.label + "에 맞아 확 튕겨 나갔어요!");
+    }
+  }
+  function gateDoorSegments(){
+    var swing = Math.sin(gate.phase);
+    var swingSpeed = Math.cos(gate.phase) * 3.0 * (0.25 + 0.75 * currentCalm);
+    var leftAngle = -0.18 + swing * 0.58;
+    var rightAngle = Math.PI + 0.18 - swing * 0.58;
+    // 후반에는 문이 경사면에 붙어 누운 채로 멈춰 볼이 걸리지 않고 빠져나가게 한다
+    var openK = running ? Math.max(0, Math.min(1, (simTime - 27 * TIME_K) / (4.5 * TIME_K))) : 0;
+    leftAngle = leftAngle + (-2.57 - leftAngle) * openK;
+    rightAngle = rightAngle + (-0.57 - rightAngle) * openK;
+    var len = 34;
+    return [
+      {
+        x1:gate.leftX, y1:gate.y,
+        x2:gate.leftX + Math.cos(leftAngle) * len,
+        y2:gate.y + Math.sin(leftAngle) * len,
+        cx:gate.leftX, cy:gate.y, omega:swingSpeed * 0.58 * (1 - openK)
+      },
+      {
+        x1:gate.rightX, y1:gate.y,
+        x2:gate.rightX + Math.cos(rightAngle) * len,
+        y2:gate.y + Math.sin(rightAngle) * len,
+        cx:gate.rightX, cy:gate.y, omega:-swingSpeed * 0.58 * (1 - openK)
+      }
+    ];
+  }
+
+  function flipperAngle(f, time){
+    var period = 1.72; // 맨 아래 플리퍼 판은 조금 빠르게 움직인다
+    var phase = ((time + f.offset) % period + period) % period;
+    var rest = f.side > 0 ? 0.5 : Math.PI - 0.5;
+    var up = f.side > 0 ? -0.8 : Math.PI + 0.8;
+    var k;
+    if (phase < 0.18) k = phase / 0.18;
+    else if (phase < 0.34) k = 1;
+    else if (phase < 0.72) k = 1 - (phase - 0.34) / 0.38;
+    else k = 0;
+    k = k * k * (3 - 2 * k);
+    return rest + (up - rest) * k;
+  }
+  function flipperSegment(f){
+    var angle = flipperAngle(f, simTime);
+    var eps = 0.01;
+    // 후반에는 플리퍼가 볼을 다시 위로 쳐올리지 않게 힘을 줄인다
+    var omega = (flipperAngle(f, simTime + eps) - flipperAngle(f, simTime - eps)) / (2 * eps)
+      * (0.12 + 0.88 * currentCalm);
+    return {
+      x1:f.x, y1:f.y,
+      x2:f.x + Math.cos(angle) * f.length,
+      y2:f.y + Math.sin(angle) * f.length,
+      cx:f.x, cy:f.y, omega:omega, angle:angle
+    };
+  }
+  function obstacleCalm(){
+    // 처음엔 과격하게 튕기다가, 오래 버티면 차분해져 경기가 끝나게 돕는다
+    if (simTime < 10.5 * TIME_K) return 1;
+    return Math.max(0.04, 1 - (simTime - 10.5 * TIME_K) / (28 * TIME_K) * 0.96);
+  }
+
+  function step(dt){
+    simTime += dt;
+    if (simTime > 10.5 * TIME_K && !calmAnnounced) {
+      calmAnnounced = true;
+      say("오래 버틴 볼들을 위해 판이 조금씩 차분해지고, 순간이동 문도 곧 닫혀요.", true);
+    }
+    var sub = 3, sdt = dt / sub;
+    for (var s = 0; s < sub; s++) {
+      var calm = obstacleCalm();
+      currentCalm = calm;
+      spinners.forEach(function(sp){
+        sp.omega = sp.speed * 1.55 * calm * (reducedMotion ? 0.72 : 1); // 바람개비는 조금 더 빠르게 돈다
+        sp.angle += sp.omega * sdt;
+      });
+      gate.phase += 3.0 * (0.25 + 0.75 * calm) * sdt;
+      var doors = gateDoorSegments();
+      var flipSegs = flippers.map(flipperSegment);
+      var gravity = 620 + Math.min(660, Math.max(0, simTime - 12 * TIME_K) * 24 / TIME_K); // 공이 천천히 떨어지게 중력을 낮춘다
+      // 후반에는 볼이 가운데 출구 쪽으로 모여 경기가 끝나게 돕는다
+      var drain = simTime > 23 * TIME_K ? Math.min(4.5, (simTime - 23 * TIME_K) * 0.32 / TIME_K) : 0;
+      var alive = aliveBalls();
+      alive.forEach(function(b){
+        b.prevY = b.y;
+        b.vy += gravity * sdt;
+        if (drain > 0) {
+          b.vx += (W/2 - b.x) * drain * sdt;
+          if (b.y < gate.y) b.vy += drain * 110 * sdt;
+        }
+        b.vx *= 0.9995; b.vy *= 0.9995;
+        var sp = Math.hypot(b.vx, b.vy), MAX = 720 * (0.42 + 0.58 * calm);
+        if (sp > MAX) { b.vx = b.vx/sp*MAX; b.vy = b.vy/sp*MAX; }
+        b.x += b.vx * sdt; b.y += b.vy * sdt;
+
+        // 울퉁불퉁한 외벽과 깔때기·출구 벽
+        wallSegments.forEach(function(bar){ collideBar(b, bar); });
+
+        var speedBeforePegs = Math.hypot(b.vx, b.vy);
+        var hitPeg = false;
+        pegs.forEach(function(p){
+          // 못도 단단하게 반동시킨다
+          if (collideCircle(b, p.x, p.y, p.r, 0.94, 45 * calm)) hitPeg = true;
+        });
+        if (hitPeg && speedBeforePegs > 240) {
+          b.hitFlash = Math.max(b.hitFlash, 0.7);
+          say(ballLabel(b) + "이 못에 세게 튕겼어요!");
+        }
+        bumpers.forEach(function(bp){
+          // 범퍼는 과격하게 쳐낸다: 맞은 방향으로 확 날아가고, 위쪽에 맞으면 위로 솟아오른다
+          if (collideCircle(b, bp.x, bp.y, bp.r, 1.18, 260 * calm)) {
+            bp.flash = 1;
+            b.hitFlash = 1;
+            var ndx = b.x - bp.x, ndy = b.y - bp.y;
+            var nd = Math.hypot(ndx, ndy) || 1;
+            ndx /= nd; ndy /= nd;
+            var outSpeed = Math.hypot(b.vx, b.vy);
+            var minOut = 460 * (0.12 + 0.88 * calm);
+            if (outSpeed < minOut) {
+              b.vx += ndx * (minOut - outSpeed) * 0.85;
+              b.vy += ndy * (minOut - outSpeed) * 0.85;
+            }
+            var minUp = -(30 + 280 * calm);
+            if (b.y < bp.y && b.vy > minUp) b.vy = minUp - Math.random() * 85 * calm;
+            say(ballLabel(b) + "이 노란 범퍼에 팅겨 확 날아갔어요!");
+          }
+        });
+        bars.forEach(function(bar){ collideBar(b, bar); });
+        spinners.forEach(function(sp){ collideSpinner(b, sp); });
+        doors.forEach(function(door){
+          var hit = collideMovingSegment(b, door.x1, door.y1, door.x2, door.y2, door.cx, door.cy, door.omega, 6, 120);
+          if (hit > 60) say(ballLabel(b) + "이 두 번째 게이트 문에 맞아 튕겨 나갔어요!");
+        });
+        flipSegs.forEach(function(seg){
+          var hit = collideMovingSegment(b, seg.x1, seg.y1, seg.x2, seg.y2, seg.cx, seg.cy, seg.omega, 7, 260);
+          if (hit > 70) say(ballLabel(b) + "이 플리퍼에 맞아 위로 확 튀어올랐어요!");
+        });
+        if (!b.gatePassed && b.prevY < gate.y && b.y >= gate.y &&
+            b.x > gate.leftX && b.x < gate.rightX) {
+          b.gatePassed = true;
+          say(ballLabel(b) + "이 두 번째 게이트를 통과했어요!");
+        }
+      });
+      // 볼끼리 충돌
+      for (var i = 0; i < alive.length; i++) {
+        for (var j = i + 1; j < alive.length; j++) {
+          var a = alive[i], c = alive[j];
+          var dx = c.x - a.x, dy = c.y - a.y;
+          var min = a.r + c.r;
+          if (dx > min || dx < -min || dy > min || dy < -min) continue; // 200개일 때 빠른 제외
+          var dist = Math.hypot(dx, dy);
+          if (dist > 0 && dist < min) {
+            var nx = dx/dist, ny = dy/dist, overlap = (min - dist) / 2;
+            a.x -= nx*overlap; a.y -= ny*overlap;
+            c.x += nx*overlap; c.y += ny*overlap;
+            var rvx = c.vx - a.vx, rvy = c.vy - a.vy;
+            var vn = rvx*nx + rvy*ny;
+            if (vn < 0) {
+              var imp = -(1 + 0.62) * vn / 2;
+              a.vx -= imp*nx; a.vy -= imp*ny;
+              c.vx += imp*nx; c.vy += imp*ny;
+            }
+          }
+        }
+      }
+    }
+    // 순간이동 문: 한쪽 아래로 내려가 문에 들어가면 다음 구간 위쪽에 다시 나타난다
+    aliveBalls().forEach(function(b){
+      if (b.portalCd > 0) b.portalCd -= dt;
+      if (simTime >= PORTAL_CLOSE_TIME || b.portalCd > 0) return;
+      for (var pi = 0; pi < portals.length; pi++) {
+        var p = portals[pi];
+        var dx = b.x - p.x, dy = b.y - p.y;
+        if (dx*dx + dy*dy < (24 + b.r * 0.35) * (24 + b.r * 0.35)) {
+          b.x = p.tx + (Math.random() * 36 - 18);
+          b.y = p.ty;
+          b.vx = b.vx * 0.35 + (Math.random() - 0.5) * 90;
+          b.vy = Math.max(b.vy * 0.4, 220);
+          b.trail = []; b.hitFlash = 1; b.portalCd = 1.6;
+          b.bestY = b.y; b.progressTime = 0; b.gatePassed = false;
+          say(ballLabel(b) + "이 순간이동 문으로 사라졌다가 다음 구간 위쪽에 나타났어요!");
+          break;
+        }
+      }
+    });
+    // 빠르게 날아갈 때 궤적을 남겨 튕기는 느낌이 눈에 보이게 한다
+    if (balls.length <= 50) {
+      aliveBalls().forEach(function(b){
+        if (Math.hypot(b.vx, b.vy) > 340) {
+          b.trail.push({x:b.x, y:b.y});
+          if (b.trail.length > 9) b.trail.shift();
+        } else if (b.trail.length) b.trail.shift();
+      });
+    }
+    // 도착 판정 + 끼임 방지
+    aliveBalls().forEach(function(b){
+      if (b.y >= FINISH_Y) {
+        b.done = true;
+        finishOrder.push(b);
+        onBallFinished(b);
+        return;
+      }
+      var sp = Math.hypot(b.vx, b.vy);
+      if (funnel && b.y > funnel.gapY && sp < 60) b.vy += 160 * dt * 10; // 출구 안에서 멈추지 않게
+      if (sp < 70 && b.y > 150) {
+        b.slowTime += dt;
+        if (b.slowTime > 0.85) {
+          var towardCenter = b.x < W/2 - 30 ? 1 : b.x > W/2 + 30 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+          if (simTime > 30 * TIME_K) {
+            // 후반에 끼인 볼은 가운데·아래쪽으로 세게 보내 반드시 빠져나오게 한다
+            b.vx = towardCenter * (300 + Math.random() * 120);
+            b.vy = 200;
+          } else {
+            b.vx += towardCenter * (85 + Math.random() * 65);
+            b.vy -= 55;
+          }
+          b.slowTime = 0;
+          say(ballLabel(b) + "이 끼인 자리에서 빠져나왔어요!");
+        }
+      } else b.slowTime = 0;
+      // 한참 아래로 못 내려가면 가운데 쪽으로 살짝 밀어 경기가 끝나게 돕는다.
+      if (b.y > b.bestY + 24) {
+        b.bestY = b.y; b.progressTime = 0;
+      } else if (b.y > 150) {
+        b.progressTime += dt;
+        if (b.progressTime > (simTime > 24 * TIME_K ? 2.0 : 5)) {
+          b.nudges++;
+          var strength = Math.min(540, 170 + b.nudges * 75);
+          b.vx += (b.x < W/2 ? 1 : -1) * strength;
+          if (simTime > 26 * TIME_K) {
+            // 오래 버틴 볼은 위로 던지지 않고 가운데·아래쪽으로 보내 경기가 끝나게 한다
+            b.vy = Math.max(b.vy, 140);
+          } else {
+            b.vy = Math.min(b.vy, -(160 + Math.min(160, b.nudges * 35)));
+          }
+          b.progressTime = 0; b.bestY = b.y;
+          say(ballLabel(b) + "이 아래쪽으로 다시 굴러가기 시작했어요!");
+        }
+      }
+    });
+  }
+
+  function onBallFinished(b){
+    updateRemain(); renderRank(); renderLiveFeed(); updateMyHud();
+    var alive = aliveBalls();
+    var rank = balls.length - finishOrder.length + 1;
+    var myAliveCount = myBalls().filter(function(x){ return !x.done; }).length;
+    if (isMine(b) && alive.length > 1) {
+      say("내 볼 " + ballDisplayName(b) + "이 도착해서 " + rank + "등으로 확정됐어요! 남은 내 볼은 " + myAliveCount + "개예요.", true);
+    } else if (myAliveCount > 0 && (alive.length === 5 || alive.length === 3)) {
+      say("내 번호 " + myNum + "번, 남은 내 볼 " + myAliveCount + "개! 전체 남은 볼은 " + alive.length + "개예요.", true);
+    }
+    if (alive.length === 1) {
+      winnerName.textContent = ballDisplayName(alive[0]) + (isMine(alive[0]) ? " · 내 볼" : "");
+      winnerBox.classList.add("show");
+      setStatus("1등 확정 — 마지막 볼이 내려오는 중", true);
+      say(ballLabel(alive[0]) + "이 마지막까지 남아 1등이에요! 천천히 내려오는 모습을 보세요.", true);
+      spawnConfetti();
+    } else if (alive.length === 0) {
+      finished = true; running = false;
+      dropBtn.disabled = false;
+      lockCountControls(false);
+      setMapButtons();
+      dropBtn.textContent = "다시 떨어뜨리기";
+      copyBtn.disabled = false;
+      setStatus("종료 — 등수가 모두 정해졌어요", false);
+      say("모든 볼이 도착했어요. 등수가 모두 정해졌습니다.", true);
+      renderRank();
+    } else {
+      setStatus(ballDisplayName(b) + " 도착 · " + rank + "등 확정", true);
+      if (alive.length <= 3 && !decisiveAnnounced) {
+        decisiveAnnounced = true;
+        say("이제 " + alive.length + "개만 남았어요. 결정적 순간이라 확대해서 천천히 보여드릴게요.", true);
+      } else {
+        say(ballLabel(b) + "이 좁은 출구를 지나 " + rank + "등으로 확정됐어요.");
+      }
+    }
+  }
+
+  function spawnConfetti(){
+    for (var i = 0; i < 90; i++) {
+      confetti.push({
+        x: Math.random() * W, y: camera.cy - H/2 - 10 - Math.random() * 160,
+        vx: (Math.random() - 0.5) * 60, vy: 90 + Math.random() * 140,
+        s: 4 + Math.random() * 5, rot: Math.random() * Math.PI,
+        color: colorFor(i, 90)
+      });
+    }
+  }
+
+  // ---- 그리기 ----
+  function boardPath(){
+    ctx.beginPath();
+    wallPoints.forEach(function(p, i){
+      if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+    });
+    ctx.closePath();
+  }
+  function drawSpinner(sp){
+    if (sp.flash > 0) sp.flash = Math.max(0, sp.flash - 0.035);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    sp.arms.forEach(function(arm){
+      var pts = arm.map(function(p){ return spinnerPoint(sp, p); });
+      ctx.beginPath();
+      pts.forEach(function(p, i){ if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.strokeStyle = sp.color; ctx.globalAlpha = 0.18 + sp.flash * 0.35; ctx.lineWidth = 21; ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineWidth = 13; ctx.stroke();
+      ctx.beginPath();
+      pts.forEach(function(p, i){ if (i === 0) ctx.moveTo(p.x, p.y - 2); else ctx.lineTo(p.x, p.y - 2); });
+      ctx.strokeStyle = "rgba(255,255,255,0.72)"; ctx.lineWidth = 3.5; ctx.stroke();
+      var tip = pts[pts.length - 1];
+      ctx.beginPath(); ctx.arc(tip.x, tip.y, 8.5, 0, Math.PI*2);
+      ctx.fillStyle = "#fff"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = sp.color; ctx.stroke();
+    });
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.hub + 3 + sp.flash * 3, 0, Math.PI*2);
+    ctx.fillStyle = "#0b111b"; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = sp.color; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI*2);
+    ctx.fillStyle = "#fff"; ctx.fill();
+  }
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#04060a"; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    // 결정적 순간에는 남은 볼과 출구를 향해 부드럽게 확대한다.
+    ctx.translate(W/2, H/2);
+    ctx.scale(camera.scale, camera.scale);
+    ctx.translate(-camera.cx, -camera.cy);
+
+    // 울퉁불퉁한 판 내부
+    var g = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+    g.addColorStop(0, "#0d1622"); g.addColorStop(0.55, "#08101a"); g.addColorStop(1, "#05080e");
+    boardPath(); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); boardPath(); ctx.clip();
+    ctx.fillStyle = "rgba(155,227,255,0.07)";
+    for (var gx = 24; gx < W; gx += 32)
+      for (var gy = 24; gy < WORLD_H; gy += 32) {
+        ctx.beginPath(); ctx.arc(gx, gy, 1.4, 0, Math.PI*2); ctx.fill();
+      }
+    ctx.restore();
+    boardPath();
+    ctx.strokeStyle = "rgba(99,199,232,0.20)"; ctx.lineWidth = 12; ctx.lineJoin = "round"; ctx.stroke();
+    boardPath();
+    ctx.strokeStyle = "#9be3ff"; ctx.lineWidth = 4; ctx.stroke();
+    boardPath();
+    ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.4; ctx.stroke();
+
+    // 출발선
+    ctx.strokeStyle = "rgba(255,255,255,0.20)"; ctx.lineWidth = 2;
+    ctx.setLineDash([6,6]);
+    ctx.beginPath(); ctx.moveTo(66, 150); ctx.lineTo(414, 150); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "700 12px 'Noto Sans KR', sans-serif";
+    ctx.textAlign = "left"; ctx.fillText("출발", 68, 142);
+
+    // 거대 맵 구간 이름표: 카메라가 내려갈수록 다음 구간이 나타난다
+    sectionLabels.forEach(function(sec){
+      ctx.strokeStyle = "rgba(155,227,255,0.16)"; ctx.lineWidth = 2;
+      ctx.setLineDash([4,7]);
+      ctx.beginPath(); ctx.moveTo(52, sec.y); ctx.lineTo(428, sec.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "800 13px 'Noto Sans KR', sans-serif";
+      var tw = ctx.measureText(sec.text).width;
+      ctx.fillStyle = "rgba(5,8,12,0.82)";
+      roundRect(56, sec.y - 24, tw + 18, 20, 10); ctx.fill();
+      ctx.strokeStyle = "rgba(99,199,232,0.5)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = "#9be3ff"; ctx.textAlign = "left";
+      ctx.fillText(sec.text, 65, sec.y - 10);
+    });
+
+    // 도착선: 좁은 출구 안쪽에만
+    if (funnel) {
+      ctx.strokeStyle = "rgba(255,210,63,0.95)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(funnel.lx, FINISH_Y); ctx.lineTo(funnel.rx, FINISH_Y); ctx.stroke();
+      ctx.fillStyle = "rgba(255,210,63,0.95)";
+      ctx.textAlign = "right"; ctx.fillText("FINISH", funnel.lx - 12, WORLD_H - 18);
+      ctx.textAlign = "left"; ctx.fillText("하나씩", funnel.rx + 12, WORLD_H - 18);
+    }
+
+    // 고정 막대와 두 번째 게이트 경사면
+    ctx.lineCap = "round";
+    bars.forEach(function(bar){
+      ctx.strokeStyle = "#63c7e8"; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.moveTo(bar.x1, bar.y1); ctx.lineTo(bar.x2, bar.y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(bar.x1, bar.y1-2); ctx.lineTo(bar.x2, bar.y2-2); ctx.stroke();
+    });
+    ctx.fillStyle = "rgba(155,227,255,0.9)";
+    ctx.font = "800 12px 'Noto Sans KR', sans-serif";
+    ctx.textAlign = "left"; ctx.fillText("2차 게이트", 58, gate.y - 4);
+    // 게이트 문 두 짝이 흔들리며 통과 타이밍을 방해한다.
+    gateDoorSegments().forEach(function(door){
+      ctx.strokeStyle = "rgba(255,107,154,0.25)"; ctx.lineWidth = 19;
+      ctx.beginPath(); ctx.moveTo(door.x1, door.y1); ctx.lineTo(door.x2, door.y2); ctx.stroke();
+      ctx.strokeStyle = "#ff6b9a"; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.moveTo(door.x1, door.y1); ctx.lineTo(door.x2, door.y2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(door.x1, door.y1-2); ctx.lineTo(door.x2, door.y2-2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(door.x1, door.y1, 8, 0, Math.PI*2);
+      ctx.fillStyle = "#fff"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#ff6b9a"; ctx.stroke();
+    });
+
+    // 각진 플리퍼
+    flippers.forEach(function(f){
+      var seg = flipperSegment(f);
+      var dx = Math.cos(seg.angle), dy = Math.sin(seg.angle);
+      var nx = -dy, ny = dx;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1 + nx * 9, seg.y1 + ny * 9);
+      ctx.lineTo(seg.x2 + nx * 5, seg.y2 + ny * 5);
+      ctx.lineTo(seg.x2 + dx * 11, seg.y2 + dy * 11);
+      ctx.lineTo(seg.x2 - nx * 5, seg.y2 - ny * 5);
+      ctx.lineTo(seg.x1 - nx * 9, seg.y1 - ny * 9);
+      ctx.closePath();
+      ctx.fillStyle = "#ffd23f"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff3c4"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(seg.x1, seg.y1, 8, 0, Math.PI*2);
+      ctx.fillStyle = "#0b111b"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#ffd23f"; ctx.stroke();
+    });
+
+    // 못 장애물
+    pegs.forEach(function(p){
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = "#63c7e8"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x-2, p.y-2, 2.4, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fill();
+    });
+    // 노란 범퍼
+    bumpers.forEach(function(bp){
+      if (bp.flash > 0) bp.flash = Math.max(0, bp.flash - 0.04);
+      var rr = bp.r + (bp.flash || 0) * 4;
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, rr + 6, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(255,210,63," + (0.10 + (bp.flash||0)*0.25) + ")"; ctx.fill();
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, rr, 0, Math.PI*2);
+      ctx.fillStyle = "#ffd23f"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff3c4"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, rr * 0.45, 0, Math.PI*2);
+      ctx.fillStyle = "#e8a90c"; ctx.fill();
+    });
+    // 돌아가는 장난 막대
+    spinners.forEach(drawSpinner);
+    // 순간이동 문 (양쪽 아래 입구 -> 다음 구간 위쪽 출구)
+    var portalOpen = !running || simTime < PORTAL_CLOSE_TIME;
+    portals.forEach(function(p){
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.globalAlpha = portalOpen ? 1 : 0.3;
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(167,139,250,0.20)"; ctx.fill();
+      ctx.rotate(simTime * (portalOpen ? 2.2 : 0.4));
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI*2);
+      ctx.lineWidth = 4; ctx.strokeStyle = "#a78bfa"; ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.rotate(-simTime * (portalOpen ? 3.4 : 0.6));
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI*2);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#e9e2ff"; ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = portalOpen ? 0.95 : 0.4;
+      ctx.fillStyle = "#d9ccff";
+      ctx.font = "800 11px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(portalOpen ? "순간이동" : "문 닫힘", p.x, p.y + 40);
+      ctx.globalAlpha = 1;
+    });
+    // 순간이동 출구는 구간마다 따로 표시 (같은 출구는 한 번만)
+    var drawnExits = {};
+    portals.forEach(function(p){
+      var key = p.tx + "," + p.ty;
+      if (drawnExits[key]) return;
+      drawnExits[key] = true;
+      var ex = p.tx, ey = p.ty;
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.globalAlpha = portalOpen ? 0.9 : 0.3;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI*2);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#a78bfa"; ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(-7, -4); ctx.lineTo(7, -4); ctx.lineTo(0, 8); ctx.closePath();
+      ctx.fillStyle = "#e9e2ff"; ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = portalOpen ? 0.95 : 0.4;
+      ctx.fillStyle = "#d9ccff";
+      ctx.font = "800 11px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("다음 구간", ex, ey - 28);
+      ctx.globalAlpha = 1;
+    });
+    // 볼 궤적 (빠르게 튕겨 날아갈 때)
+    balls.forEach(function(b){
+      if (b.done || !b.trail.length) return;
+      b.trail.forEach(function(t, i){
+        var k = (i + 1) / b.trail.length;
+        ctx.globalAlpha = k * 0.28;
+        ctx.beginPath(); ctx.arc(t.x, t.y, b.r * 0.72 * k, 0, Math.PI*2);
+        ctx.fillStyle = b.color; ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    });
+    // 볼: 모든 볼에 번호를 흰 동그라미 안에 크게 적고, 내 볼은 맨 위에 그린다
+    var showLabels = balls.length <= 10;
+    // 같은 번호 볼이 여럿이면 이름표는 첫 번째 내 볼에만 붙인다 (나머지는 노란 링으로 표시)
+    var firstMineAlive = myBalls().filter(function(b){ return !b.done; })[0] || null;
+    var pulse = reducedMotion ? 0 : (Math.sin(performance.now() / 260) + 1) / 2;
+    [false, true].forEach(function(minePass){
+    balls.forEach(function(b){
+      if (b.done || isMine(b) !== minePass) return;
+      var mine = minePass;
+      if (mine) {
+        // 내 볼: 맥박처럼 커졌다 작아지는 노란 이중 링으로 멀리서도 찾게 한다
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 9 + pulse * 4, 0, Math.PI*2);
+        ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(255,210,63,0.95)"; ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 4.5, 0, Math.PI*2);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+      }
+      if (b.hitFlash > 0) {
+        // 세게 맞은 순간 충격 링이 퍼진다
+        ctx.globalAlpha = b.hitFlash * 0.85;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + (1 - b.hitFlash) * 30, 0, Math.PI*2);
+        ctx.lineWidth = 3; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.globalAlpha = 1;
+        b.hitFlash = Math.max(0, b.hitFlash - 0.06);
+      }
+      ctx.beginPath(); ctx.arc(b.x, b.y + 3, b.r, 0, Math.PI*2);
+      ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+      ctx.fillStyle = b.color; ctx.fill();
+      ctx.lineWidth = mine ? 3 : 2;
+      ctx.strokeStyle = mine ? "#ffd23f" : "rgba(255,255,255,0.85)"; ctx.stroke();
+      // 번호판: 흰 동그라미 안에 검은 번호를 크게
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.7, 0, Math.PI*2);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      var numText = String(b.num);
+      var numSize = numText.length === 1 ? b.r * 1.02 : numText.length === 2 ? b.r * 0.84 : b.r * 0.82;
+      ctx.font = "900 " + (numText.length === 3 ? Math.max(5, numSize) : Math.max(8, numSize)) + "px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#141a24";
+      ctx.fillText(numText, b.x, b.y + 0.5);
+      ctx.textBaseline = "alphabetic";
+      if (mine && b === firstMineAlive) {
+        // 내 볼 이름표와 아래를 가리키는 화살표가 볼을 따라다닌다
+        var mLabel = b.copies > 1 ? "내 볼 " + b.num + "번 · " + b.copies + "개" : "내 볼 " + ballDisplayName(b);
+        ctx.font = "900 13px 'Noto Sans KR', sans-serif";
+        var mtw = ctx.measureText(mLabel).width;
+        var mlx = Math.max(10, Math.min(W - mtw - 10, b.x - mtw/2));
+        var mly = b.y - b.r - 24 - pulse * 3;
+        if (mly < 26) mly = b.y + b.r + 34;
+        ctx.fillStyle = "#ffd23f";
+        roundRect(mlx - 8, mly - 16, mtw + 16, 22, 11); ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.fillStyle = "#231a00"; ctx.textAlign = "left";
+        ctx.fillText(mLabel, mlx, mly);
+        if (mly < b.y) {
+          ctx.beginPath();
+          ctx.moveTo(b.x - 7, mly + 9); ctx.lineTo(b.x + 7, mly + 9); ctx.lineTo(b.x, mly + 19);
+          ctx.closePath(); ctx.fillStyle = "#ffd23f"; ctx.fill();
+        }
+      } else if (showLabels) {
+        var label = b.name.length > 7 ? b.name.slice(0,7) + "…" : b.name;
+        ctx.font = "700 11px 'Noto Sans KR', sans-serif";
+        var tw = ctx.measureText(label).width;
+        var lx = Math.max(12, Math.min(W - tw - 12, b.x - tw/2));
+        var ly = b.y - b.r - 8;
+        ctx.fillStyle = "rgba(5,8,12,0.78)";
+        roundRect(lx - 5, ly - 12, tw + 10, 16, 8); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+        ctx.fillText(label, lx, ly);
+      }
+    });
+    });
+    // 색종이
+    confetti.forEach(function(c){
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.fillStyle = c.color; ctx.fillRect(-c.s/2, -c.s/2, c.s, c.s*0.6);
+      ctx.restore();
+    });
+    ctx.restore();
+
+    // 내 볼이 화면 밖에 있으면 가장자리에 방향 표시를 띄운다 (거대 맵 추적용)
+    var mineAlive = myBalls().filter(function(b){ return !b.done; });
+    var mb = null;
+    if (mineAlive.length) {
+      var anyVisible = mineAlive.some(function(b){
+        var vx = W/2 + (b.x - camera.cx) * camera.scale;
+        var vy = H/2 + (b.y - camera.cy) * camera.scale;
+        return vx >= 34 && vx <= W - 34 && vy >= 34 && vy <= H - 34;
+      });
+      if (!anyVisible) {
+        mb = mineAlive.slice().sort(function(x, y){
+          return Math.abs(x.y - camera.cy) - Math.abs(y.y - camera.cy);
+        })[0];
+      }
+    }
+    if (mb) {
+      var msx = W/2 + (mb.x - camera.cx) * camera.scale;
+      var msy = H/2 + (mb.y - camera.cy) * camera.scale;
+      if (msy < 34 || msy > H - 34 || msx < 34 || msx > W - 34) {
+        var ex = Math.max(74, Math.min(W - 74, msx));
+        var ey = Math.max(30, Math.min(H - 30, msy));
+        var eLabel = "내 볼 " + mb.num + "번 " + mineAlive.length + "개 " + (msy < 34 ? "▲ 위쪽" : msy > H - 34 ? "▼ 아래쪽" : msx < 34 ? "◀ 왼쪽" : "오른쪽 ▶");
+        ctx.font = "900 14px 'Noto Sans KR', sans-serif";
+        var etw = ctx.measureText(eLabel).width;
+        ctx.fillStyle = "#ffd23f";
+        roundRect(ex - etw/2 - 11, ey - 17, etw + 22, 30, 15); ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.fillStyle = "#231a00"; ctx.textAlign = "center";
+        ctx.fillText(eLabel, ex, ey + 5);
+      }
+    }
+
+    // 거대 맵 전체 위치 막대: 지금 카메라가 어디를 보는지, 볼들이 어디쯤인지
+    if (WORLD_H > H) {
+      var mx = W - 26, my = 18, mh = H - 36;
+      ctx.fillStyle = "rgba(5,8,12,0.72)";
+      roundRect(mx - 5, my - 6, 22, mh + 12, 11); ctx.fill();
+      ctx.strokeStyle = "rgba(99,199,232,0.45)"; ctx.lineWidth = 1.2; ctx.stroke();
+      var viewH = (H / camera.scale) / WORLD_H * mh;
+      var viewY = my + (camera.cy - H / (2 * camera.scale)) / WORLD_H * mh;
+      ctx.fillStyle = "rgba(155,227,255,0.28)";
+      roundRect(mx - 2, Math.max(my, viewY), 16, Math.min(mh, viewH), 6); ctx.fill();
+      ctx.strokeStyle = "rgba(155,227,255,0.85)"; ctx.lineWidth = 1.4; ctx.stroke();
+      balls.forEach(function(b){
+        if (b.done) return;
+        var dotY = my + Math.max(0, Math.min(1, b.y / WORLD_H)) * mh;
+        if (isMine(b)) {
+          ctx.beginPath(); ctx.arc(mx + 6, dotY, 6, 0, Math.PI*2);
+          ctx.fillStyle = "#ffd23f"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(mx + 6, dotY, 2.6, 0, Math.PI*2);
+          ctx.fillStyle = b.color; ctx.fill();
+        }
+      });
+      ctx.fillStyle = "#ffd23f";
+      ctx.fillRect(mx - 2, my + FINISH_Y / WORLD_H * mh - 1.5, 16, 3);
+    }
+  }
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  function decisiveTimeScale(){
+    if (!running || finishOrder.length === 0) return 1;
+    var alive = aliveBalls().length;
+    if (alive <= 1) return 0.55;
+    if (alive === 2) return 0.68;
+    if (alive === 3) return 0.8;
+    return 1;
+  }
+  // 구슬이 가장 많이 몰린 구간(세로 560px 창)의 중심을 찾는다.
+  function densestCluster(alive){
+    var sorted = alive.slice().sort(function(a, b){ return a.y - b.y; });
+    var best = null, j = 0;
+    for (var i = 0; i < sorted.length; i++) {
+      if (j < i) j = i;
+      while (j + 1 < sorted.length && sorted[j + 1].y - sorted[i].y <= 560) j++;
+      var count = j - i + 1;
+      // 동률이면 더 아래쪽 무리를 따라가 카메라가 계속 내려가게 한다
+      if (!best || count >= best.count) best = {from:i, to:j, count:count};
+    }
+    var sumY = 0;
+    for (var k = best.from; k <= best.to; k++) sumY += sorted[k].y;
+    return sumY / best.count;
+  }
+  function updateCamera(dt){
+    var targetScale = 1, targetCx = W/2, targetCy = H/2;
+    var alive = aliveBalls();
+    if (finished) {
+      targetCy = WORLD_H - H/2; // 끝나면 도착 지점을 보여준다
+    } else if (running && alive.length > 0 && alive.length <= 3 && finishOrder.length > 0) {
+      // 결정적 순간: 남은 볼과 출구를 향해 확대
+      targetScale = alive.length === 1 ? 1.5 : alive.length === 2 ? 1.36 : 1.22;
+      var avgX = 0, avgY = 0;
+      alive.forEach(function(b){ avgX += b.x; avgY += b.y; });
+      avgX /= alive.length; avgY /= alive.length;
+      targetCx = avgX * 0.52 + W/2 * 0.48;
+      targetCy = avgY * 0.52 + (WORLD_H - 72) * 0.48;
+      var halfW = W / (2 * targetScale), halfH = H / (2 * targetScale);
+      targetCx = Math.max(halfW, Math.min(W - halfW, targetCx));
+      targetCy = Math.max(halfH, Math.min(WORLD_H - halfH, targetCy));
+    } else if (running && WORLD_H > H && alive.length > 0) {
+      // 거대 맵: 카메라가 구슬이 많은 쪽을 따라 내려간다
+      var clusterY = densestCluster(alive);
+      targetCy = Math.max(H/2, Math.min(WORLD_H - H/2, clusterY + 30));
+    }
+    var k = 1 - Math.exp(-dt * 3.4);
+    // 위로 되돌아갈 때는 천천히, 아래로 따라 내려갈 때는 빠르게
+    var ky = targetCy < camera.cy ? 1 - Math.exp(-dt * 1.1) : 1 - Math.exp(-dt * 2.6);
+    camera.scale += (targetScale - camera.scale) * k;
+    camera.cx += (targetCx - camera.cx) * k;
+    camera.cy += (targetCy - camera.cy) * ky;
+  }
+  function loop(ts){
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.033, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (running) {
+      step(dt * decisiveTimeScale());
+    } else if (!reducedMotion) {
+      // 시작 전에도 바람개비·게이트 문·플리퍼가 천천히 움직여 판이 살아 있게 보인다.
+      simTime += dt * 0.7;
+      spinners.forEach(function(sp){ sp.angle += sp.speed * dt * 0.6; });
+      gate.phase += dt * 0.8;
+    }
+    updateCamera(dt);
+    // 내 볼 등수는 경기 중에 계속 바뀌므로 짧은 간격으로 갱신한다
+    if (running && ts - lastHudAt > 130) { lastHudAt = ts; updateMyHud(); }
+    if (confetti.length) {
+      confetti.forEach(function(c){
+        c.x += c.vx * dt; c.y += c.vy * dt; c.rot += dt * 4;
+      });
+      confetti = confetti.filter(function(c){ return c.y < WORLD_H + 20; });
+    }
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+  function startLoop(){
+    if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+  }
+
+  myBallSelect.addEventListener("change", function(){
+    setMyBall(parseInt(myBallSelect.value, 10) || 1, true);
+  });
+  // 판에서 볼을 누르면 그 볼이 내 볼이 된다
+  canvas.addEventListener("click", function(ev){
+    var rect = canvas.getBoundingClientRect();
+    var sx = (ev.clientX - rect.left) / rect.width * W;
+    var sy = (ev.clientY - rect.top) / rect.height * H;
+    var wx = camera.cx + (sx - W/2) / camera.scale;
+    var wy = camera.cy + (sy - H/2) / camera.scale;
+    var best = null, bestDist = Infinity;
+    balls.forEach(function(b, i){
+      if (b.done) return;
+      var d = Math.hypot(b.x - wx, b.y - wy);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    if (best !== null && bestDist <= Math.max(balls[best].r + 16, 30)) {
+      setMyBall(balls[best].num, true);
+    }
+  });
+  dropBtn.addEventListener("click", function(){
+    if (running) return;
+    if (finished) setup();
+    // 폰에서는 버튼이 판 아래에 있어, 누르면 판 전체가 보이게 위로 올려준다
+    if (window.matchMedia("(max-width:860px)").matches) {
+      document.querySelector(".board-card").scrollIntoView({behavior:"auto", block:"start"});
+    }
+    // 출발 위치를 다시 섞어 공정하게
+    running = true;
+    simTime = 0; calmAnnounced = false; currentCalm = 1;
+    dropBtn.disabled = true;
+    lockCountControls(true);
+    setMapButtons();
+    setStatus("전부 떨어지는 중…", true);
+    updateMyHud();
+    say(currentMap === 4
+      ? "거대 맵 출발! " + balls.length + "개의 볼이 떨어졌어요. 내 번호 " + myNum + "번 볼 " + myBalls().length + "개를 노란 링으로 따라가세요."
+      : MAP_NAMES[currentMap] + " 맵에서 " + balls.length + "개의 볼이 한 번에 떨어졌어요! 내 번호는 " + myNum + "번 볼 " + myBalls().length + "개, 노란 링을 보세요.", true);
+    balls.forEach(function(b){
+      b.vx = (Math.random() - 0.5) * 110;
+      b.vy = Math.random() * 50;
+    });
+    startLoop();
+  });
+  resetBtn.addEventListener("click", function(){
+    running = false; setup();
+  });
+  namesEl.addEventListener("input", function(){ if (!running) setup(); });
+  numCountEl.addEventListener("input", function(){
+    numCountNum.textContent = numCountEl.value;
+    if (!running) setup();
+  });
+  document.querySelectorAll("[data-numcount]").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      numCountEl.value = chip.getAttribute("data-numcount");
+      numCountNum.textContent = numCountEl.value;
+      namesEl.value = "";
+      if (!running) setup();
+    });
+  });
+  document.querySelectorAll("[data-bulk]").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      setAllCounts(parseInt(chip.getAttribute("data-bulk"), 10) || 4);
+    });
+  });
+  copyBtn.addEventListener("click", function(){
+    if (!finished) return;
+    var lines = finishOrder.slice().reverse().map(function(b, i){
+      return (i + 1) + "등 " + ballDisplayName(b) + (isMine(b) ? " (내 볼)" : "");
+    });
+    var text = "핀볼 결과\n" + lines.join("\n");
+    function done(){ copyBtn.textContent = "복사됐어요"; setTimeout(function(){ copyBtn.textContent = "결과 복사"; }, 1600); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, done);
+    } else done();
+  });
+
+  // 고해상도 화면 대응
+  function fitCanvas(){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  window.addEventListener("resize", fitCanvas);
+  fitCanvas();
+  setup();
+  startLoop();
+})();
+
+</script>
+</body>
+</html>
