@@ -1053,13 +1053,14 @@
     var ev = s.ev || {};
     var n = fsNode();
     var pegs = fsPegs(), i;
+    var narrow = (window.innerWidth || 400) < 620;
     var h = '<div class="pb-fs__top"><span class="pb-fs__ttl">' + esc(ev.title || '핀볼 이벤트') + '</span>' +
       (ev.status === 'running' ? '<span class="pb-live"><i></i>라이브</span>'
         : '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>') +
-      '<span class="pb-fs__count">경품 <b id="pb-fs-drawn">0</b>/' + num(ev.prize_count) +
-      ' · 참가 <b id="pb-fs-part">0</b></span>' +
-      ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶ 다시보기</button>' : '') +
-      '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕ 작게 보기</button></div>' +
+      (narrow ? '' : '<span class="pb-fs__count">경품 <b id="pb-fs-drawn">0</b>/' + num(ev.prize_count) +
+        ' · 참가 <b id="pb-fs-part">0</b></span>') +
+      ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
+      '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
       '<div class="pb-fs__field" id="pb-fs-field"><span class="pb-fs__rail is-l"></span><span class="pb-fs__rail is-r"></span>';
     for (i = 0; i < pegs.length; i++) {
       h += '<i class="pb-fs__pin' + (pegs[i].bump ? ' is-bump' : '') + '" style="left:' + pegs[i].x + '%;top:' + pegs[i].y + '%"></i>';
