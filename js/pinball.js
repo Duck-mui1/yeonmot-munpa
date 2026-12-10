@@ -278,8 +278,8 @@
         var incoming = (data && data.steps) || [];
         applyState(data, false);
         if (incoming.length && S().view === 'event') { render(); }
-        playPendingDrop();
         if (data && data.status !== 'running') { stopPoll(); if (S().view === 'event') { render(); } }
+        playPendingDrop();
       }, function () { /* 폴링 실패는 다음 주기에 */ });
     }, POLL_MS);
   }
