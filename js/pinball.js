@@ -215,6 +215,7 @@
     return fn(id, since || 0).then(function (data) {
       applyState(data, !since);
       if (s.view === 'event') { render(); }
+      playPendingDrop();
       if (s.ev && s.ev.status === 'running') { startPoll(); } else { stopPoll(); }
     }, function (err) {
       s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.';
@@ -250,11 +251,20 @@
     for (j = 0; j < s.steps.length; j++) {
       if (s.steps[j].seq > s.lastSeq) { s.lastSeq = s.steps[j].seq; }
     }
+    /* 볼 떨어지는 장면은 새로 그린 뒤에 재생해야 화면에 남는다 (그리기 전에 쏘면 지워짐) */
+    s.pendingDrop = null;
     if (!fresh && added.length) {
-      var lastDrop = null;
-      for (i = 0; i < added.length; i++) { if (added[i].kind === 'drop') { lastDrop = added[i]; } }
-      if (lastDrop) { dropBall(lastDrop); }
+      for (i = 0; i < added.length; i++) { if (added[i].kind === 'drop') { s.pendingDrop = added[i]; } }
     }
+  }
+
+  /* 그리기가 끝난 다음에 부르는 볼 떨어뜨리기 */
+  function playPendingDrop() {
+    var s = S();
+    if (!s.pendingDrop || s.view !== 'event') { return; }
+    var step = s.pendingDrop;
+    s.pendingDrop = null;
+    dropBall(step);
   }
 
   function startPoll() {
@@ -268,6 +278,7 @@
         var incoming = (data && data.steps) || [];
         applyState(data, false);
         if (incoming.length && S().view === 'event') { render(); }
+        playPendingDrop();
         if (data && data.status !== 'running') { stopPoll(); if (S().view === 'event') { render(); } }
       }, function () { /* 폴링 실패는 다음 주기에 */ });
     }, POLL_MS);
@@ -366,7 +377,7 @@
     var h = '<li class="pb-prizes__row pb-prizes__row--' + esc(p.status) + ' pb-kind--' + esc(p.kind || 'item') + '">' +
       '<span class="pb-prizes__no">' + num(p.position) + '등</span>' +
       '<span class="pb-prizes__label"><b>' + esc(p.label) + '</b>' + extra +
-      (p.point_value ? ' <em>' + num(p.point_value) + 'P</em>' : '') +
+      (p.point_value && (p.kind || '') !== 'point' ? ' <em>' + num(p.point_value) + 'P</em>' : '') +
       '<span class="pb-prizes__kind">' + esc(kindLabel(p.kind || 'item')) + '</span>' +
       (p.note ? '<span class="pb-prizes__note">' + esc(p.note) + '</span>' : '') +
       '</span>' +
