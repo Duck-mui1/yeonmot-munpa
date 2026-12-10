@@ -867,9 +867,10 @@
       st.recSeq = (st.recSeq || 0) + 1;
       try { st.api.recAppend(st.ev.id, st.recSeq, ch.t_ms, ch.frames, pack.ball_count); } catch (e) {}
     });
-    if (!st.recDone && (pack.stopped || st.recSeq > 0)) {
+    /* v393: 마감 때는 기록을 반드시 '완료'로 마무리한다(예전엔 recDone 이 먼저 서면 완료 호출이 빠졌다) */
+    if (st.recSeq > 0) {
       st.recDone = true; st.recFlushed = true;
-      try { st.api.recFinish(st.ev.id, !!pack.complete); } catch (e) {}
+      try { st.api.recFinish(st.ev.id, !!pack.complete || !pack.stopped); } catch (e) {}
     }
   }
 
@@ -1410,6 +1411,8 @@
       if (t.hasAttribute('data-pb-closenow')) {
         if (!s.hostId) { return; }
         act(api().setStatus(s.hostId, 'closed'), function () {
+          /* v393: 마감 직후 라이브 기록을 완료 처리한다 */
+          try { if (api().recFinish) { api().recFinish(s.hostId, true); } } catch (e) {}
           s.msg = '마감했어요. 등수와 경품이 확정됐어요.';
           return refreshEvent(0);
         });
