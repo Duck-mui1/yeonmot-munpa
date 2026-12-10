@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v353';
+      var APP_BUILD_VER = 'v354';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5352,6 +5352,31 @@
     });
   }
 
+  /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 비정기적으로 여는 아이템 당첨.
+     라이브는 앱 안 화면(A안)으로 확정: 진행되는 핀볼 판이 그대로 보이고 끝나면 다시보기로 같은 기록을 재생합니다.
+     지급 스위치는 꺼진 채로 두고(화면은 당첨 기록까지만), 켜는 일은 준형 님 최종 확인 뒤에 합니다. */
+  function openPinball() {
+    if (isTrialBrowse()) { trialMiniGameNotice(); return; }
+    var P = window.YM_PINBALL;
+    if (!P) { toast('핀볼 이벤트 화면을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+    if (!isLive()) { toast('로그인하면 핀볼 이벤트를 볼 수 있어요.'); return; }
+    P.open({
+      api: {
+        list: function () { return DB.pinballList(); },
+        state: function (id, since) { return DB.pinballState(id, since); },
+        eventList: function () { return DB.pinballEventList(); },
+        members: function () { return DB.listMembers(); },
+        create: function (title, note) { return DB.pinballCreate(title, note); },
+        setStatus: function (id, status) { return DB.pinballSetStatus(id, status); },
+        prizeAdd: function (id, label, point) { return DB.pinballPrizeAdd(id, label, point); },
+        prizeRemove: function (id) { return DB.pinballPrizeRemove(id); },
+        entryAdd: function (id, memberId) { return DB.pinballEntryAdd(id, memberId); },
+        entryRemove: function (id, memberId) { return DB.pinballEntryRemove(id, memberId); },
+        drawNext: function (id) { return DB.pinballDrawNext(id); }
+      }
+    });
+  }
+
   function openGamePick(which) {
     if (isTrialBrowse()) { trialMiniGameNotice(); return; }   /* v186: 체험 모드 — 게임 화면 자체를 열지 않음 */
     if (which === 'gyeongdan') { openGyeongdan(); return; }
@@ -5361,6 +5386,7 @@
     if (which === 'duckrun') { openDuckrun(); return; }
     if (which === 'bobble') { openBobble(); return; }
     if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
+    if (which === 'pinball') { openPinball(); return; }   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 여는 아이템 당첨 */
   }
 
   function bindGameMenu() {
@@ -5498,7 +5524,7 @@
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
