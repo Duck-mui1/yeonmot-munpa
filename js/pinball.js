@@ -461,21 +461,104 @@
       h += '<li class="pb-lanes__empty">아직 참가 볼이 없어요</li>';
     } else {
       var noMap = entryNoMap();
+      var perNo = {};   /* 같은 번호(사람)가 몇 개인지 */
+      s.entries.forEach(function (en) { var k = noMap[en.entry_id]; perNo[k] = (perNo[k] || 0) + 1; });
+      var seenNo = {};
       s.entries.forEach(function (en, i) {
         var no = noMap[en.entry_id] || (i + 1);
         var cls = 'pb-lane';
         if (en.status === 'out') { cls += ' is-out'; }
         if (en.rank) { cls += ' is-won'; }
         if (en.mine) { cls += ' is-mine'; }
+        var cnt = perNo[no] || 1;
+        var showCnt = cnt > 1 && !seenNo[no];
+        seenNo[no] = true;
         h += '<li class="' + cls + '" data-mid="' + esc(en.member_key) + '" data-ball="' + esc(en.ball || '') + '">' +
           '<span class="pb-lane__no">' + (en.rank ? ('👑' + en.rank) : no) + '</span>' +
           '<span class="pb-lane__name">' + esc(en.nickname) + '</span>' +
+          (showCnt ? '<span class="pb-lane__cnt">×' + cnt + '</span>' : '') +
           (en.status === 'out' ? '<span class="pb-lane__out">떨어짐</span>' : '') +
           '</li>';
       });
     }
     h += '</ul></div>';
     return h;
+  }
+
+  /* 12/10 준형 님 — 오즈가 준 링크 페이지의 판으로 교체. 번호·이름표·내 볼 강조·도착 순서는 그 판 위에 얹는다. */
+  function boardCanvasHtml() {
+    return '<div class="pb-board2"><canvas id="pb-canvas" aria-label="핀볼 판"></canvas></div>';
+  }
+
+  function arriveHtml() {
+    var s = S();
+    var list = s.boardArrived || [];
+    var h = '<div class="pb-arrive"><h4 class="pb-h4 pb-h4--tight">실시간 도착</h4>';
+    if (!list.length) {
+      h += '<p class="pb-empty pb-empty--small" id="pb-arrive-empty">아직 도착한 볼이 없어요</p>';
+    } else {
+      h += '<ol class="pb-arrive__list" id="pb-arrive-list">';
+      list.forEach(function (row, i) {
+        h += '<li><span class="pb-arrive__no">' + num(i + 1) + '</span>' +
+          '<b>' + num(row.no) + '번</b> ' + esc(row.name) + '</li>';
+      });
+      h += '</ol>';
+    }
+    return h + '</div>';
+  }
+
+  function stopBoard() {
+    var s = S();
+    if (s.board && s.board.stop) { s.board.stop(); }
+    s.board = null;
+  }
+
+  function mountBoard() {
+    var s = S();
+    if (!window.YM_PINBOARD) { return; }
+    var cv = document.getElementById('pb-canvas');
+    if (!cv) { return; }
+    var ev = s.ev || {};
+    var noMap = entryNoMap();
+    var balls = (s.entries || []).map(function (en) {
+      return { id: en.entry_id, no: noMap[en.entry_id] || 0, name: en.nickname || '', mine: !!en.mine };
+    });
+    if (!balls.length) { return; }
+    /* 서버가 정한 탈락(도착) 순서: drop 단계의 볼(티켓) → 참가 볼 */
+    var byBall = {};
+    (s.entries || []).forEach(function (en) { if (en.ball) { byBall[en.ball] = en.entry_id; } });
+    var order = [];
+    (s.steps || []).forEach(function (st) {
+      if (st.kind !== 'drop') { return; }
+      var ball = st.payload && st.payload.ball;
+      var id = ball ? byBall[ball] : null;
+      if (id && order.indexOf(id) < 0) { order.push(id); }
+    });
+    stopBoard();
+    s.boardArrived = [];
+    s.board = window.YM_PINBOARD.create(cv, { seed: ev.seed_hash || ev.id || 'yeonmot', balls: balls, order: order });
+    s.board.onArrive = function (ball, idx) {
+      s.boardArrived = (s.boardArrived || []).concat([{ no: ball.no, name: ball.name }]);
+      var wrap = document.getElementById('pb-arrive-list');
+      var empty = document.getElementById('pb-arrive-empty');
+      if (empty && empty.parentNode) { empty.parentNode.removeChild(empty); }
+      if (!wrap) {
+        var host = document.querySelector('.pb-arrive');
+        if (host) {
+          var ol = document.createElement('ol');
+          ol.className = 'pb-arrive__list';
+          ol.id = 'pb-arrive-list';
+          host.appendChild(ol);
+          wrap = ol;
+        }
+      }
+      if (wrap) {
+        var li = document.createElement('li');
+        li.innerHTML = '<span class="pb-arrive__no">' + num(idx) + '</span><b>' + num(ball.no) + '번</b> ' + esc(ball.name);
+        wrap.appendChild(li);
+      }
+    };
+    s.board.start();
   }
 
   function stepsHtml() {
@@ -553,7 +636,8 @@
         ? '🏆 ' + ranked.map(function (en) { return en.rank + '등 ' + esc(en.nickname); }).join(' · ')
         : (ev.status === 'running' ? '운영진이 볼을 떨어뜨리고 있어요' : '아직 뽑기 전이에요')) + '</div>';
     h += myBallsHtml();
-    h += boardHtml();
+    h += boardCanvasHtml();
+    h += arriveHtml();
     h += '<h4 class="pb-h4">경품</h4>' + prizesHtml(false);
     h += '<h4 class="pb-h4">진행 기록</h4>' + stepsHtml();
     if (ev.status === 'closed' && ev.seed) {
@@ -642,10 +726,11 @@
     var editable = s.ev && (s.ev.status === 'draft' || s.ev.status === 'open');
     var byName = {};
     s.entries.forEach(function (en) { byName[en.nickname] = (byName[en.nickname] || 0) + 1; });
+    var noMap = entryNoMap();
     var h = '<ul class="pb-entries">';
     s.entries.forEach(function (en) {
-      h += '<li class="pb-entries__row"><span>' + esc(en.nickname) +
-        (byName[en.nickname] > 1 ? ' <em>(' + byName[en.nickname] + '자리)</em>' : '') + '</span>' +
+      h += '<li class="pb-entries__row"><span><b>' + num(noMap[en.entry_id] || 0) + '번</b> ' + esc(en.nickname) +
+        (byName[en.nickname] > 1 ? ' <em>(' + byName[en.nickname] + '개)</em>' : '') + '</span>' +
         '<span class="pb-entries__st">' + (en.rank ? ('👑' + en.rank + '등') : (en.status === 'out' ? '떨어짐' : '대기')) + '</span>' +
         (editable ? '<button type="button" class="pb-x" data-pb-entry-del="' + esc(en.entry_id) + '" aria-label="빼기">×</button>' : '') +
         '</li>';
@@ -779,12 +864,19 @@
         '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' ? '' : ' disabled') + '>마감</button>' +
         '</div>';
       if (ev.status === 'draft' || ev.status === 'open') {
+        var seenM = {}, people = 0;
+        s.entries.forEach(function (en) { var k = en.member_key || en.entry_id; if (!seenM[k]) { seenM[k] = true; people += 1; } });
+        var fullBalls = s.entries.length >= 200;
+        var fullPeople = people >= 50;
         h += '<div class="pb-foot pb-foot--tight">' +
-          '<button type="button" class="btn btn--primary btn--small" data-pb-sync="1">볼 가진 사람 자동 포함</button>' +
-          '<span class="pb-note">참가 볼 ' + num(s.entries.length) + '개</span>' +
+          '<button type="button" class="btn btn--primary btn--small" data-pb-sync="1"' + (fullBalls || fullPeople ? ' disabled' : '') + '>볼 가진 사람 자동 포함</button>' +
+          '<span class="pb-note">참가 볼 ' + num(s.entries.length) + '개 · ' + num(people) + '명 (최대 200개 · 50명)</span>' +
           '</div>';
         h += '<div class="pb-form pb-form--row"><select id="pb-member">' + memberOptions() + '</select>' +
-          '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1">볼 하나 넣기</button></div>';
+          '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1"' + (fullBalls ? ' disabled' : '') + '>볼 하나 넣기</button></div>';
+        if (fullBalls || fullPeople) {
+          h += '<p class="pb-note pb-note--warn">' + (fullBalls ? '참가 볼이 200개를 채웠어요.' : '번호가 50명을 채웠어요.') + ' 더 넣으려면 하나를 빼 주세요.</p>';
+        }
       }
       h += '<h4 class="pb-h4">경품</h4>' + prizesHtml(true);
       if (ev.status === 'draft' || ev.status === 'open') { h += prizeFormHtml(); }
@@ -827,6 +919,7 @@
     if (!body) { return; }
     body.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
     bind();
+    if (s.view === 'event' && !s.fsOpen) { mountBoard(); } else { stopBoard(); }
   }
 
   /* ---------------- 동작 ---------------- */
@@ -1092,11 +1185,7 @@
         ' · 참가 <b id="pb-fs-part">0</b></span>') +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
-      '<div class="pb-fs__field" id="pb-fs-field"><span class="pb-fs__rail is-l"></span><span class="pb-fs__rail is-r"></span>';
-    for (i = 0; i < pegs.length; i++) {
-      h += '<i class="pb-fs__pin' + (pegs[i].bump ? ' is-bump' : '') + '" style="left:' + pegs[i].x + '%;top:' + pegs[i].y + '%"></i>';
-    }
-    h += '<div class="pb-fs__lanes" id="pb-fs-lanes"></div></div>' +
+      '<div class="pb-fs__field" id="pb-fs-field"><canvas id="pb-fs-canvas" aria-label="핀볼 판"></canvas></div>' +
       '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
       '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>';
     n.innerHTML = h;
@@ -1106,8 +1195,8 @@
   function fsPaint() {
     var s = S();
     var lanes = document.getElementById('pb-fs-lanes');
-    if (!lanes) { return; }
     var ents = s.entries || [];
+    if (!lanes) { fsFootPaint(ents); return; }
     var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
     var cols = ents.length > 8 ? 5 : (ents.length > 4 ? 4 : Math.max(2, ents.length || 4));
     lanes.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0,1fr))';
@@ -1155,6 +1244,57 @@
     }
   }
 
+  function fsFootPaint(ents) {
+    var s = S();
+    var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
+    var partEl = document.getElementById('pb-fs-part');
+    if (partEl) { partEl.textContent = num(ents.length); }
+    var drawnEl = document.getElementById('pb-fs-drawn');
+    if (drawnEl) {
+      drawnEl.textContent = reveal ? num((s.prizes || []).filter(function (p) { return p.status === 'drawn'; }).length) : '0';
+    }
+    var res = document.getElementById('pb-fs-result');
+    if (res && reveal) {
+      var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
+      res.innerHTML = won.length
+        ? ('🏆 ' + won.map(function (e) { return e.rank + '등 ' + esc(e.nickname); }).join(' · '))
+        : '결과를 준비하고 있어요';
+    }
+  }
+
+  function mountFsBoard() {
+    var s = S();
+    if (!window.YM_PINBOARD) { return; }
+    var cv = document.getElementById('pb-fs-canvas');
+    if (!cv) { return; }
+    var ev = s.ev || {};
+    var noMap = entryNoMap();
+    var balls = (s.entries || []).map(function (en) {
+      return { id: en.entry_id, no: noMap[en.entry_id] || 0, name: en.nickname || '', mine: !!en.mine };
+    });
+    if (!balls.length) { return; }
+    var byBall = {};
+    (s.entries || []).forEach(function (en) { if (en.ball) { byBall[en.ball] = en.entry_id; } });
+    var order = [];
+    (s.steps || []).forEach(function (st) {
+      if (st.kind !== 'drop') { return; }
+      var ball = st.payload && st.payload.ball;
+      var id = ball ? byBall[ball] : null;
+      if (id && order.indexOf(id) < 0) { order.push(id); }
+    });
+    if (s.fsBoard && s.fsBoard.stop) { s.fsBoard.stop(); }
+    s.fsBoard = window.YM_PINBOARD.create(cv, { seed: (ev.seed_hash || ev.id || 'yeonmot') + ':fs', balls: balls, order: order });
+    s.fsBoard.onArrive = function (ball, idx) {
+      var res = document.getElementById('pb-fs-result');
+      if (res) { res.textContent = '도착 ' + num(idx) + ' · ' + num(ball.no) + '번 ' + ball.name; }
+    };
+    s.fsBoard.onDone = function () {
+      var res = document.getElementById('pb-fs-result');
+      if (res) { res.textContent = '마지막까지 남은 볼이 1등이에요'; }
+    };
+    s.fsBoard.start();
+  }
+
   function openFs() {
     var s = S();
     if (!s.ev) { return; }
@@ -1164,10 +1304,9 @@
     fsNode().hidden = false;
     document.body.classList.add('pb-fs-open');
     fsPaint();
+    window.setTimeout(function () { if (S().fsOpen) { mountFsBoard(); } }, 60);
     if (s.ev.status === 'running') {
       startPoll();
-    } else if (s.ev.status === 'closed' && s.steps && s.steps.length) {
-      window.setTimeout(function () { if (S().fsOpen) { fsReplay(); } }, 80);
     }
   }
 
@@ -1182,6 +1321,7 @@
   function closeFs() {
     var s = S();
     s.fsOpen = false;
+    if (s.fsBoard && s.fsBoard.stop) { s.fsBoard.stop(); s.fsBoard = null; }
     stopFsAnim();
     document.body.classList.remove('pb-fs-open');
     var n = document.getElementById(FS_ID);
