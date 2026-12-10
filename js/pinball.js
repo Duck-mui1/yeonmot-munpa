@@ -1,25 +1,29 @@
 /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 비정기적으로 여는 아이템 당첨 이벤트.
- *  확정 사항: 라이브는 앱 안 화면(A안). 유튜브 없음. 진행되는 핀볼 판이 그대로 보이고,
- *  끝나면 같은 기록을 다시보기로 다시 재생한다. 라이브 시청 + 다시보기가 필수 사양.
- *  이미 가진 아이템이 걸리면 그 아이템 상점가 100%를 포인트로 지급한다(규칙 6번) — 화면에 안내만 하고,
- *  지급 스위치(pinball_settings.payout_enabled)는 꺼진 채로 둔다. 지금은 당첨 기록까지만 남는다.
- *  서버: supabase/mig-pinball-01-schema-2026-12-10.sql · mig-pinball-02-viewer-2026-12-10.sql */
+ *  회의실 확정 사항을 그대로 옮겼습니다.
+ *   · 라이브는 앱 안 화면(A안). 유튜브 없음. 끝나면 같은 기록을 다시보기로 재생.
+ *   · 볼 가격 3,000P, 1인 최대 3개 구매. 그 주 콘텐츠 4종 전부 참석하면 무료 볼 1개 + 참여 포인트 1,000P.
+ *   · 볼 1개 = 참가 자리 1개. 볼 가진 사람은 이벤트가 열릴 때 자동 참가.
+ *   · 순위는 탈락 서바이벌 — 볼이 하나씩 떨어져 마지막까지 남은 볼이 1등, 그 다음이 2등 … 5등까지.
+ *   · 경품은 두 종류: 앱 아이템 교환권(자동 지급) / 도깨비의세계 내부 아이템(운영진이 직접 전달하고 체크).
+ *   · 지급 스위치(pinball_settings.payout_enabled)가 꺼져 있으면 기록만 남고 지급은 실행되지 않습니다.
+ *  서버: supabase/mig-pinball-01-schema · 02-viewer · 03-balls */
 (function () {
   'use strict';
 
   var SHEET_ID = 'pb-sheet';
-  var POLL_MS = 2500;    /* 라이브: 서버 기록을 2.5초마다 이어 받는다 */
-  var STEP_MS = 1500;    /* 다시보기: 기록 한 칸씩 재생하는 간격 */
+  var POLL_MS = 2500;
+  var STEP_MS = 1300;
   var st = null;
 
   function S() {
     if (!st) {
       st = {
         api: null, view: 'list', list: [], payout: false, events: [],
-        ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
+        myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0 },
+        buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
         timer: null, replayTimer: null, replaying: false, busy: false, msg: '',
-        hostId: null, members: null,
-        form: { title: '', note: '', prize: '', point: '', member: '' }
+        hostId: null, members: null, shop: null, weekly: null,
+        form: { title: '', note: '', kind: 'item', itemId: '', label: '', point: '', qty: 1, note2: '', member: '' }
       };
     }
     return st;
@@ -32,6 +36,8 @@
   }
   function num(n) { return Number(n || 0).toLocaleString('ko-KR'); }
   function stLabel(s) { return ({ draft: '준비 중', open: '참가자 모집', running: '진행 중', closed: '마감' })[s] || s || ''; }
+  function kindLabel(k) { return ({ item: '🎟 앱 아이템 교환권', point: '💰 포인트', internal: '🧧 도깨비의세계 아이템' })[k] || k; }
+  function kindShort(k) { return ({ item: '앱 아이템', point: '포인트', internal: '게임 아이템' })[k] || k; }
   function hhmm(iso) {
     var t = Date.parse(iso);
     if (isNaN(t)) { return ''; }
@@ -44,6 +50,7 @@
     if (res && Array.isArray(res.members)) { return res.members; }
     return [];
   }
+  function api() { return S().api || {}; }
 
   /* ---------------- 껍데기 ---------------- */
   function ensureSheet() {
@@ -69,7 +76,6 @@
     s.view = 'list';
     s.msg = '';
     ensureSheet().hidden = false;
-    if (typeof opts.onOpen === 'function') { opts.onOpen(); }
     render();
     return loadList();
   }
@@ -83,14 +89,24 @@
     if (node) { node.hidden = true; }
   }
 
-  function api() { return S().api || {}; }
   function fail(err) {
     S().busy = false;
     S().msg = (err && err.message) ? err.message : '잠시 뒤 다시 시도해 주세요.';
     render();
   }
+  function act(promise, after) {
+    var s = S();
+    if (s.busy) { return; }
+    s.busy = true; s.msg = '';
+    render();
+    return promise.then(function (res) {
+      s.busy = false;
+      if (typeof after === 'function') { return after(res); }
+      render();
+    }, fail);
+  }
 
-  /* ---------------- 목록 ---------------- */
+  /* ---------------- 목록 + 내 볼 ---------------- */
   function loadList() {
     var s = S();
     var fn = api().list;
@@ -98,7 +114,11 @@
     return fn().then(function (res) {
       s.list = listOf(res);
       s.payout = !!(res && res.payout_enabled);
+      if (res && res.my_balls != null) { s.myBalls.unused = Number(res.my_balls) || 0; }
+      if (res && res.ball_price) { s.myBalls.price = Number(res.ball_price); }
+      if (res && res.ball_max) { s.myBalls.max = Number(res.ball_max); }
       if (s.view === 'list') { render(); }
+      return loadMyBalls();
     }, function (err) {
       s.list = [];
       s.msg = (err && err.message) || '목록을 불러오지 못했어요.';
@@ -106,6 +126,72 @@
     });
   }
 
+  function loadMyBalls() {
+    var s = S();
+    var fn = api().myBalls;
+    if (typeof fn !== 'function') { return Promise.resolve(); }
+    return fn().then(function (res) {
+      if (res && typeof res === 'object') {
+        s.myBalls = {
+          unused: Number(res.unused) || 0, bought: Number(res.bought) || 0,
+          free: Number(res.free) || 0, max: Number(res.max) || 3,
+          price: Number(res.price) || 3000, balance: Number(res.balance) || 0
+        };
+        if (s.view === 'list') { render(); }
+      }
+    }, function () { /* 볼 정보 실패는 조용히 */ });
+  }
+
+  var RULES = '<div class="pb-rules">' +
+    '<span class="pb-rules__line">🔴 <b>라이브</b>로 진행 상황이 그대로 보여요 · 누구나 볼 수 있고, 끝난 뒤 <b>다시보기</b>로 같은 화면을 다시 볼 수 있어요</span>' +
+    '<span class="pb-rules__line">⚪ 볼 <b>1개 = 자리 1개</b>. 볼이 하나씩 떨어져 나가고 <b>마지막까지 남은 볼이 1등</b>, 그 다음이 2등 … 5등까지예요</span>' +
+    '<span class="pb-rules__line">🎁 경품은 <b>앱 아이템 교환권</b> 또는 <b>도깨비의세계 아이템</b>이에요. 이미 가진 아이템이 걸리면 그 아이템 <b>상점가 100%를 포인트</b>로 받아요</span>' +
+    '<span class="pb-rules__line">📜 뽑기 한 번 한 번이 서버에 순서대로 남고, 끝나면 추첨 시드가 공개돼요</span>' +
+    '</div>';
+
+  function ballsHtml() {
+    var s = S();
+    var b = s.myBalls;
+    var canBuy = Math.max(0, b.max - b.bought);
+    var h = '<div class="pb-balls">' +
+      '<div class="pb-balls__top"><b>내 볼 ' + num(b.unused) + '개</b>' +
+      '<span class="pb-balls__sub">살 수 있는 볼 ' + num(canBuy) + '개 · 1개 ' + num(b.price) + 'P · 보유 ' + num(b.balance) + 'P</span></div>' +
+      '<div class="pb-balls__row">';
+    if (canBuy > 0) {
+      h += '<select id="pb-buy-count" class="pb-select">';
+      for (var i = 1; i <= canBuy; i++) { h += '<option value="' + i + '">' + i + '개</option>'; }
+      h += '</select><button type="button" class="btn btn--primary btn--small" data-pb-buy="1">볼 사기</button>';
+    } else {
+      h += '<span class="pb-balls__full">볼은 최대 ' + num(b.max) + '개까지 살 수 있어요</span>';
+    }
+    h += '</div>' +
+      '<p class="pb-balls__note">그 주 콘텐츠 4종을 전부 참석하면 무료 볼 1개와 참여 포인트 1,000P를 받아요 (수요일 주간보고 정리 때)</p>' +
+      '</div>';
+    return h;
+  }
+
+  function listHtml() {
+    var s = S();
+    var h = RULES + ballsHtml();
+    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
+    if (!s.list.length) {
+      h += '<div class="pb-empty">지금 열린 핀볼 이벤트가 없어요<br><span>운영진이 이벤트를 열면 여기에 보여요</span></div>';
+    } else {
+      h += '<ul class="pb-events">';
+      s.list.forEach(function (ev) {
+        h += '<li class="pb-events__row"><button type="button" class="pb-events__btn" data-pb-open="' + esc(ev.id) + '">' +
+          '<span class="pb-events__top"><b>' + esc(ev.title) + '</b><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span></span>' +
+          '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가 볼 ' + num(ev.participants) + '개' +
+          (ev.me_entered ? ' · 나도 참가' : '') + '</span></button></li>';
+      });
+      h += '</ul>';
+    }
+    h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-staff="1">🛠 운영진 화면</button>' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-reload="1">새로고침</button></div>';
+    return h;
+  }
+
+  /* ---------------- 이벤트(라이브 · 다시보기) ---------------- */
   function openEvent(id) {
     var s = S();
     s.view = 'event';
@@ -140,9 +226,15 @@
     s.pendingId = data.id;
     s.prizes = Array.isArray(data.prizes) ? data.prizes : [];
     s.entries = Array.isArray(data.entries) ? data.entries : [];
+    if (data.my_balls && typeof data.my_balls === 'object') {
+      s.myBalls.unused = Number(data.my_balls.unused) || 0;
+      s.myBalls.inEvent = Number(data.my_balls.in_event) || 0;
+      s.myBalls.max = Number(data.my_balls.max) || s.myBalls.max;
+      s.myBalls.price = Number(data.my_balls.price) || s.myBalls.price;
+      s.myBalls.balance = Number(data.my_balls.balance) || 0;
+    }
     var incoming = Array.isArray(data.steps) ? data.steps : [];
     if (fresh) { s.steps = []; }
-    /* 같은 순번은 한 번만 — 서버가 since_seq 를 무시하고 같은 기록을 다시 보내도 중복되지 않게 */
     var have = {}, added = [], i, j;
     for (j = 0; j < s.steps.length; j++) { have[s.steps[j].seq] = true; }
     for (i = 0; i < incoming.length; i++) {
@@ -155,13 +247,9 @@
       if (s.steps[j].seq > s.lastSeq) { s.lastSeq = s.steps[j].seq; }
     }
     if (!fresh && added.length) {
-      var last = added[added.length - 1];
-      if (last.kind === 'winner') { dropBall(last); }
-    }
-    if (fresh && s.steps.length && !s.replaying) {
-      var w = null;
-      for (var k = s.steps.length - 1; k >= 0; k--) { if (s.steps[k].kind === 'winner') { w = s.steps[k]; break; } }
-      if (w) { window.setTimeout(function () { dropBall(w); }, 60); }
+      var lastDrop = null;
+      for (i = 0; i < added.length; i++) { if (added[i].kind === 'drop') { lastDrop = added[i]; } }
+      if (lastDrop) { dropBall(lastDrop); }
     }
   }
 
@@ -177,7 +265,7 @@
         applyState(data, false);
         if (incoming.length && S().view === 'event') { render(); }
         if (data && data.status !== 'running') { stopPoll(); if (S().view === 'event') { render(); } }
-      }, function () { /* 폴링 실패는 조용히 넘어가고 다음 주기에 다시 */ });
+      }, function () { /* 폴링 실패는 다음 주기에 */ });
     }, POLL_MS);
   }
   function stopPoll() {
@@ -185,17 +273,16 @@
     if (s.timer) { window.clearInterval(s.timer); s.timer = null; }
   }
 
-  /* ---------------- 핀볼 판 ---------------- */
+  /* 볼 하나가 떨어지는 장면 */
   function dropBall(step) {
     var board = document.getElementById('pb-board');
     var ball = document.getElementById('pb-ball');
     if (!board || !ball || !step) { return; }
-    var lanes = board.querySelectorAll('.pb-lane');
-    var lane = null;
-    for (var i = 0; i < lanes.length; i++) {
-      if (lanes[i].getAttribute('data-mid') === step.member_id) { lane = lanes[i]; break; }
-    }
+    var ballId = (step.payload && step.payload.ball) || '';
+    var lane = board.querySelector('[data-ball="' + ballId + '"]');
+    if (!lane && step.member_id) { lane = board.querySelector('[data-mid="' + step.member_id + '"]'); }
     if (!lane) { return; }
+    var lanes = board.querySelectorAll('.pb-lane');
     for (var j = 0; j < lanes.length; j++) { lanes[j].classList.remove('is-hit'); }
     var x = lane.offsetLeft + lane.offsetWidth / 2 - ball.offsetWidth / 2;
     var y = lane.offsetTop + lane.offsetHeight / 2 - ball.offsetHeight / 2;
@@ -204,22 +291,138 @@
     ball.style.top = '2px';
     ball.classList.remove('is-idle');
     void ball.offsetWidth;
-    ball.style.transition = 'left .8s cubic-bezier(.35,.05,.5,1), top .8s cubic-bezier(.35,.05,.5,1)';
+    ball.style.transition = 'left .7s cubic-bezier(.35,.05,.5,1), top .7s cubic-bezier(.35,.05,.5,1)';
     ball.style.left = Math.max(0, x) + 'px';
     ball.style.top = Math.max(0, y) + 'px';
     window.setTimeout(function () {
       lane.classList.add('is-hit');
+      lane.classList.add('is-out');
       if (lane.scrollIntoView) { try { lane.scrollIntoView({ block: 'nearest' }); } catch (e) { /* 무시 */ } }
-    }, 820);
+    }, 720);
   }
 
-  function latestWinner() {
+  function rankMap() {
     var s = S();
-    for (var i = s.steps.length - 1; i >= 0; i--) { if (s.steps[i].kind === 'winner') { return s.steps[i]; } }
-    return null;
+    var map = {};
+    s.entries.forEach(function (en) { if (en.rank) { map[en.entry_id] = en.rank; } });
+    return map;
   }
 
-  /* ---------------- 다시보기 ---------------- */
+  function boardHtml() {
+    var s = S();
+    var h = '<div class="pb-board" id="pb-board"><div class="pb-ball is-idle" id="pb-ball"></div><ul class="pb-lanes">';
+    if (!s.entries.length) {
+      h += '<li class="pb-lanes__empty">아직 참가 볼이 없어요</li>';
+    } else {
+      var byName = {};
+      s.entries.forEach(function (en) { byName[en.nickname] = (byName[en.nickname] || 0) + 1; });
+      var seen = {};
+      s.entries.forEach(function (en, i) {
+        var no = 1;
+        if (byName[en.nickname] > 1) { seen[en.nickname] = (seen[en.nickname] || 0) + 1; no = seen[en.nickname]; }
+        var cls = 'pb-lane';
+        if (en.status === 'out') { cls += ' is-out'; }
+        if (en.rank) { cls += ' is-won'; }
+        h += '<li class="' + cls + '" data-mid="' + esc(en.member_id) + '" data-ball="' + esc(en.ball || '') + '">' +
+          '<span class="pb-lane__no">' + (en.rank ? ('👑' + en.rank) : (i + 1)) + '</span>' +
+          '<span class="pb-lane__name">' + esc(en.nickname) + (byName[en.nickname] > 1 ? ' <em>' + no + '번 볼</em>' : '') + '</span>' +
+          (en.status === 'out' ? '<span class="pb-lane__out">떨어짐</span>' : '') +
+          '</li>';
+      });
+    }
+    h += '</ul></div>';
+    return h;
+  }
+
+  function stepsHtml() {
+    var s = S();
+    if (!s.steps.length) { return '<p class="pb-empty pb-empty--small">아직 진행 기록이 없어요</p>'; }
+    var h = '<ol class="pb-steps">';
+    s.steps.forEach(function (step) {
+      var line;
+      if (step.kind === 'drop') { line = '⚪ 볼 떨어짐 · <b>' + esc(step.nickname || '') + '</b>'; }
+      else if (step.kind === 'winner') {
+        var rk = (step.payload && step.payload.rank) || '';
+        line = '🏆 ' + (rk ? rk + '등 · ' : '') + '<b>' + esc(step.prize || '경품') + '</b> → <b>' + esc(step.nickname || '') + '</b>';
+      }
+      else if (step.kind === 'skip') { line = '⏭ ' + esc(step.prize || '경품') + ' · 볼이 모자라 건너뜀'; }
+      else if (step.kind === 'open') { line = '▶ 이벤트 시작'; }
+      else if (step.kind === 'close') { line = '⏹ 이벤트 마감'; }
+      else { line = '· ' + esc(step.kind); }
+      h += '<li class="pb-steps__row"><span class="pb-steps__seq">' + num(step.seq) + '</span>' + line +
+        '<span class="pb-steps__t">' + esc(hhmm(step.created_at)) + '</span></li>';
+    });
+    h += '</ol>';
+    return h;
+  }
+
+  function prizeLine(p, withHandover) {
+    var state = p.status === 'drawn' ? (p.awarded_nickname || '당첨') : (p.status === 'skipped' ? '건너뜀' : '대기');
+    var extra = '';
+    if (p.qty && Number(p.qty) > 1) { extra += ' ×' + num(p.qty); }
+    var h = '<li class="pb-prizes__row pb-prizes__row--' + esc(p.status) + ' pb-kind--' + esc(p.kind || 'item') + '">' +
+      '<span class="pb-prizes__no">' + num(p.position) + '</span>' +
+      '<span class="pb-prizes__label"><b>' + esc(p.label) + '</b>' + extra +
+      (p.point_value ? ' <em>' + num(p.point_value) + 'P</em>' : '') +
+      '<span class="pb-prizes__kind">' + esc(kindLabel(p.kind || 'item')) + '</span>' +
+      (p.note ? '<span class="pb-prizes__note">' + esc(p.note) + '</span>' : '') +
+      '</span>' +
+      '<span class="pb-prizes__state">' + esc(state) + '</span>';
+    if (withHandover && p.kind === 'internal' && p.status === 'drawn') {
+      h += '<button type="button" class="btn btn--ghost btn--small" data-pb-handover="' + esc(p.id) + '">' +
+        (p.handed_over_at ? '전달 완료 ✓' : '전달 체크') + '</button>';
+    }
+    h += '</li>';
+    return h;
+  }
+
+  function prizesHtml(withHandover) {
+    var s = S();
+    if (!s.prizes.length) { return '<p class="pb-empty pb-empty--small">등록된 경품이 없어요</p>'; }
+    var h = '<ul class="pb-prizes">';
+    s.prizes.forEach(function (p) { h += prizeLine(p, withHandover); });
+    h += '</ul>';
+    return h;
+  }
+
+  function latestRanked() {
+    var s = S();
+    var won = s.entries.filter(function (en) { return en.rank; });
+    won.sort(function (a, b) { return a.rank - b.rank; });
+    return won;
+  }
+
+  function eventHtml() {
+    var s = S();
+    if (!s.ev) { return '<p class="pb-msg">불러오는 중이에요…</p>'; }
+    var ev = s.ev;
+    var ranked = latestRanked();
+    var drawn = (ev.prizes || []).filter(function (p) { return p.status === 'drawn'; }).length;
+    var h = '<div class="pb-evhead"><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span>' +
+      (ev.status === 'running' && !s.replaying ? '<span class="pb-live">🔴 라이브</span>' : '') +
+      (s.replaying ? '<span class="pb-live pb-live--replay" id="pb-replay-note">다시보기</span>' : '') +
+      '<span class="pb-evhead__count">경품 ' + num(drawn) + '/' + num(ev.prize_count) + ' · 참가 볼 ' + num((ev.entries || []).length) + '개</span></div>';
+    h += RULES;
+    if (ev.note) { h += '<p class="pb-note">' + esc(ev.note) + '</p>'; }
+    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
+    h += '<div class="pb-result' + (ranked.length ? '' : ' is-empty') + '">' +
+      (ranked.length
+        ? '🏆 ' + ranked.map(function (en) { return en.rank + '등 ' + esc(en.nickname); }).join(' · ')
+        : (ev.status === 'running' ? '운영진이 볼을 떨어뜨리고 있어요' : '아직 뽑기 전이에요')) + '</div>';
+    h += boardHtml();
+    h += '<h4 class="pb-h4">경품</h4>' + prizesHtml(false);
+    h += '<h4 class="pb-h4">진행 기록</h4>' + stepsHtml();
+    if (ev.status === 'closed' && ev.seed) {
+      h += '<p class="pb-note">추첨 시드 공개 · <code>' + esc(ev.seed) + '</code></p>';
+    }
+    h += '<div class="pb-foot">' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 목록</button>' +
+      (s.steps.length ? '<button type="button" class="btn btn--primary btn--small" data-pb-replay="1">▶ 다시보기</button>' : '') +
+      (ev.is_staff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-host="1">🛠 운영진 화면</button>' : '') +
+      '</div>';
+    return h;
+  }
+
   function replay() {
     var s = S();
     if (!s.steps.length) { return; }
@@ -240,206 +443,17 @@
       var step = S().steps[i++];
       var box = document.getElementById('pb-replay-note');
       if (box) { box.textContent = '다시보기 ' + i + ' / ' + S().steps.length; }
-      if (step.kind === 'winner') { dropBall(step); }
+      if (step.kind === 'drop') {
+        var lane = document.querySelector('#pb-board [data-ball="' + ((step.payload && step.payload.ball) || '') + '"]');
+        if (lane) { lane.classList.add('is-out'); }
+        dropBall(step);
+      }
       S().replayTimer = window.setTimeout(tick, STEP_MS);
     };
     tick();
   }
 
-  /* ---------------- 화면 ---------------- */
-  function render() {
-    var s = S();
-    var node = document.getElementById(SHEET_ID);
-    if (!node) { return; }
-    var title = document.getElementById('pb-title');
-    if (title) {
-      title.textContent = s.view === 'host' ? '🛠 핀볼 운영진 화면'
-        : (s.view === 'event' && s.ev ? '🎯 ' + s.ev.title : '🎯 핀볼 이벤트');
-    }
-    var body = document.getElementById('pb-body');
-    if (!body) { return; }
-    body.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
-    bind();
-  }
-
-  var RULES = '<div class="pb-rules">' +
-    '<span class="pb-rules__line">🔴 <b>라이브</b>로 진행 상황이 그대로 보여요 · 끝난 뒤 <b>다시보기</b>로 같은 화면을 다시 볼 수 있어요</span>' +
-    '<span class="pb-rules__line">🎁 이미 가진 아이템이 걸리면 그 아이템 <b>상점가 100%를 포인트</b>로 받아요</span>' +
-    '<span class="pb-rules__line">📜 뽑기 한 번 한 번이 서버에 순서대로 남고, 끝나면 추첨 시드가 공개돼요</span>' +
-    '</div>';
-
-  function listHtml() {
-    var s = S();
-    var h = RULES;
-    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
-    if (!s.list.length) {
-      h += '<div class="pb-empty">지금 열린 핀볼 이벤트가 없어요<br><span>운영진이 이벤트를 열면 여기에 보여요</span></div>';
-    } else {
-      h += '<ul class="pb-events">';
-      s.list.forEach(function (ev) {
-        h += '<li class="pb-events__row"><button type="button" class="pb-events__btn" data-pb-open="' + esc(ev.id) + '">' +
-          '<span class="pb-events__top"><b>' + esc(ev.title) + '</b><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span></span>' +
-          '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가자 ' + num(ev.participants) + '명' +
-          (ev.me_entered ? ' · 나도 참가' : '') + '</span></button></li>';
-      });
-      h += '</ul>';
-    }
-    h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-staff="1">🛠 운영진 화면</button>' +
-      '<button type="button" class="btn btn--ghost btn--small" data-pb-reload="1">새로고침</button></div>';
-    return h;
-  }
-
-  function boardHtml() {
-    var s = S();
-    var h = '<div class="pb-board" id="pb-board"><div class="pb-ball is-idle" id="pb-ball"></div><ul class="pb-lanes">';
-    if (!s.entries.length) {
-      h += '<li class="pb-lanes__empty">아직 참가자가 없어요</li>';
-    } else {
-      s.entries.forEach(function (en, i) {
-        h += '<li class="pb-lane' + (en.status === 'won' ? ' is-won' : '') + '" data-mid="' + esc(en.member_id) + '">' +
-          '<span class="pb-lane__no">' + (i + 1) + '</span>' +
-          '<span class="pb-lane__name">' + esc(en.nickname) + '</span></li>';
-      });
-    }
-    h += '</ul></div>';
-    return h;
-  }
-
-  function stepsHtml() {
-    var s = S();
-    if (!s.steps.length) { return '<p class="pb-empty pb-empty--small">아직 뽑기 기록이 없어요</p>'; }
-    var h = '<ol class="pb-steps">';
-    s.steps.forEach(function (step) {
-      var line;
-      if (step.kind === 'winner') { line = '🎯 <b>' + esc(step.prize || '경품') + '</b> → <b>' + esc(step.nickname || '') + '</b>'; }
-      else if (step.kind === 'skip') { line = '⏭ ' + esc(step.prize || '경품') + ' · 참가자 없음'; }
-      else if (step.kind === 'open') { line = '▶ 이벤트 시작'; }
-      else if (step.kind === 'close') { line = '⏹ 이벤트 마감'; }
-      else { line = '· ' + esc(step.kind); }
-      h += '<li class="pb-steps__row"><span class="pb-steps__seq">' + num(step.seq) + '</span>' + line +
-        '<span class="pb-steps__t">' + esc(hhmm(step.created_at)) + '</span></li>';
-    });
-    h += '</ol>';
-    return h;
-  }
-
-  function prizesHtml() {
-    var s = S();
-    if (!s.prizes.length) { return '<p class="pb-empty pb-empty--small">등록된 경품이 없어요</p>'; }
-    var h = '<ul class="pb-prizes">';
-    s.prizes.forEach(function (p) {
-      var state = p.status === 'drawn' ? '당첨' : (p.status === 'skipped' ? '건너뜀' : '대기');
-      h += '<li class="pb-prizes__row pb-prizes__row--' + esc(p.status) + '">' +
-        '<span class="pb-prizes__no">' + num(p.position) + '</span>' +
-        '<span class="pb-prizes__label">' + esc(p.label) + (p.point_value ? ' <em>' + num(p.point_value) + 'P</em>' : '') + '</span>' +
-        '<span class="pb-prizes__state">' + state + '</span></li>';
-    });
-    h += '</ul>';
-    return h;
-  }
-
-  function eventHtml() {
-    var s = S();
-    if (!s.ev) {
-      return '<p class="pb-msg">불러오는 중이에요…</p>';
-    }
-    var ev = s.ev;
-    var w = latestWinner();
-    var drawn = (ev.prizes || []).filter(function (p) { return p.status === 'drawn'; }).length;
-    var h = '<div class="pb-evhead"><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span>' +
-      (ev.status === 'running' && !s.replaying ? '<span class="pb-live">🔴 라이브</span>' : '') +
-      (s.replaying ? '<span class="pb-live pb-live--replay" id="pb-replay-note">다시보기</span>' : '') +
-      '<span class="pb-evhead__count">경품 ' + num(drawn) + '/' + num(ev.prize_count) + ' · 참가자 ' + num((ev.entries || []).length) + '명</span></div>';
-    h += RULES;
-    if (ev.note) { h += '<p class="pb-note">' + esc(ev.note) + '</p>'; }
-    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
-    h += '<div class="pb-result' + (w ? '' : ' is-empty') + '">' +
-      (w ? '🎉 <b>' + esc(w.prize || '경품') + '</b> · <b>' + esc(w.nickname || '') + '</b>'
-        : (ev.status === 'running' ? '운영진이 다음 뽑기를 준비하고 있어요' : '아직 뽑기 전이에요')) + '</div>';
-    h += boardHtml();
-    h += '<h4 class="pb-h4">뽑기 기록</h4>' + stepsHtml();
-    h += '<h4 class="pb-h4">경품</h4>' + prizesHtml();
-    if (ev.status === 'closed' && ev.seed) {
-      h += '<p class="pb-note">추첨 시드 공개 · <code>' + esc(ev.seed) + '</code></p>';
-    }
-    h += '<div class="pb-foot">' +
-      '<button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 목록</button>' +
-      (s.steps.length ? '<button type="button" class="btn btn--primary btn--small" data-pb-replay="1">▶ 다시보기</button>' : '') +
-      (ev.is_staff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-host="1">🛠 운영진 화면</button>' : '') +
-      '</div>';
-    return h;
-  }
-
-  function hostHtml() {
-    var s = S();
-    var h = '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · 지금은 당첨 기록까지만 남겨요</p>';
-    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
-    h += '<h4 class="pb-h4">이벤트</h4>';
-    if (!s.events.length) {
-      h += '<p class="pb-empty pb-empty--small">아직 만든 이벤트가 없어요</p>';
-    } else {
-      h += '<ul class="pb-events">';
-      s.events.forEach(function (ev) {
-        h += '<li class="pb-events__row"><button type="button" class="pb-events__btn' + (s.hostId === ev.id ? ' is-on' : '') + '" data-pb-pick="' + esc(ev.id) + '">' +
-          '<span class="pb-events__top"><b>' + esc(ev.title) + '</b><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span></span>' +
-          '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가자 ' + num(ev.participants) + '명</span></button></li>';
-      });
-      h += '</ul>';
-    }
-    h += '<div class="pb-form"><input type="text" id="pb-new-title" maxlength="40" placeholder="이벤트 이름 (예: 12월 아이템 당첨)" value="' + esc(s.form.title) + '">' +
-      '<input type="text" id="pb-new-note" maxlength="120" placeholder="안내 문구 (선택)" value="' + esc(s.form.note) + '">' +
-      '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">새 이벤트 만들기</button></div>';
-
-    var ev = s.ev;
-    if (s.hostId && ev) {
-      h += '<h4 class="pb-h4">' + esc(ev.title) + ' · 진행</h4>';
-      h += '<div class="pb-foot pb-foot--tight">' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="open"' + (ev.status === 'draft' ? '' : ' disabled') + '>참가자 모집</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="running"' + (ev.status === 'open' ? '' : ' disabled') + '>진행 시작</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' ? '' : ' disabled') + '>마감</button>' +
-        '</div>';
-      h += '<div class="pb-form pb-form--row"><input type="text" id="pb-prize-label" maxlength="40" placeholder="경품 이름 (아이템 또는 포인트)" value="' + esc(s.form.prize) + '">' +
-        '<input type="number" id="pb-prize-point" min="0" step="100" placeholder="포인트 값" value="' + esc(s.form.point) + '">' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-prize-add="1">경품 추가</button></div>';
-      h += prizesHtml();
-      h += '<div class="pb-form pb-form--row"><select id="pb-member">' + memberOptions() + '</select>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1">참가자 추가</button></div>';
-      h += entriesHtml();
-      h += '<div class="pb-foot">' +
-        '<button type="button" class="btn btn--primary btn--small" data-pb-draw="1"' + (ev.status === 'running' ? '' : ' disabled') + '>다음 뽑기</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-view="1">참가자 화면 보기</button>' +
-        '</div>';
-      h += '<h4 class="pb-h4">뽑기 기록</h4>' + stepsHtml();
-    }
-    h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 참가자 화면</button></div>';
-    return h;
-  }
-
-  function entriesHtml() {
-    var s = S();
-    if (!s.entries.length) { return '<p class="pb-empty pb-empty--small">참가자가 없어요</p>'; }
-    var editable = s.ev && (s.ev.status === 'draft' || s.ev.status === 'open');
-    var h = '<ul class="pb-entries">';
-    s.entries.forEach(function (en) {
-      h += '<li class="pb-entries__row"><span>' + esc(en.nickname) + '</span>' +
-        '<span class="pb-entries__st">' + (en.status === 'won' ? '당첨' : (en.status === 'out' ? '제외' : '대기')) + '</span>' +
-        (editable ? '<button type="button" class="pb-x" data-pb-entry-del="' + esc(en.member_id) + '" aria-label="빼기">×</button>' : '') +
-        '</li>';
-    });
-    h += '</ul>';
-    return h;
-  }
-
-  function memberOptions() {
-    var s = S();
-    var out = '<option value="">참가자 고르기</option>';
-    (s.members || []).forEach(function (m) {
-      out += '<option value="' + esc(m.id) + '">' + esc(m.nickname || '') + '</option>';
-    });
-    return out;
-  }
-
-  /* ---------------- 운영진 동작 ---------------- */
+  /* ---------------- 운영진 화면 ---------------- */
   function loadHost() {
     var s = S();
     s.view = 'host';
@@ -455,6 +469,9 @@
     if (!s.members && typeof api().members === 'function') {
       jobs.push(api().members().then(function (res) { s.members = listOf(res); }, function () { s.members = []; }));
     }
+    if (!s.shop && typeof api().shopItems === 'function') {
+      jobs.push(api().shopItems().then(function (res) { s.shop = listOf(res); }, function () { s.shop = []; }));
+    }
     return Promise.all(jobs).then(function () { render(); });
   }
 
@@ -469,18 +486,166 @@
       function (err) { s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.'; render(); });
   }
 
-  function act(promise, after) {
+  function hostEntriesHtml() {
     var s = S();
-    if (s.busy) { return; }
-    s.busy = true; s.msg = '';
-    render();
-    return promise.then(function (res) {
-      s.busy = false;
-      if (typeof after === 'function') { return after(res); }
-      render();
-    }, fail);
+    if (!s.entries.length) { return '<p class="pb-empty pb-empty--small">참가 볼이 없어요. 볼을 가진 문파원이 있으면 [볼 가진 사람 자동 포함]을 눌러 주세요</p>'; }
+    var editable = s.ev && (s.ev.status === 'draft' || s.ev.status === 'open');
+    var byName = {};
+    s.entries.forEach(function (en) { byName[en.nickname] = (byName[en.nickname] || 0) + 1; });
+    var h = '<ul class="pb-entries">';
+    s.entries.forEach(function (en) {
+      h += '<li class="pb-entries__row"><span>' + esc(en.nickname) +
+        (byName[en.nickname] > 1 ? ' <em>(' + byName[en.nickname] + '자리)</em>' : '') + '</span>' +
+        '<span class="pb-entries__st">' + (en.rank ? ('👑' + en.rank + '등') : (en.status === 'out' ? '떨어짐' : '대기')) + '</span>' +
+        (editable ? '<button type="button" class="pb-x" data-pb-entry-del="' + esc(en.entry_id) + '" aria-label="빼기">×</button>' : '') +
+        '</li>';
+    });
+    h += '</ul>';
+    return h;
   }
 
+  function memberOptions() {
+    var s = S();
+    var out = '<option value="">볼을 넣을 문파원 고르기</option>';
+    (s.members || []).forEach(function (m) {
+      out += '<option value="' + esc(m.id) + '">' + esc(m.nickname || '') + '</option>';
+    });
+    return out;
+  }
+
+  function prizeFormHtml() {
+    var s = S();
+    var kind = s.form.kind || 'item';
+    var h = '<div class="pb-form pb-form--prize">' +
+      '<select id="pb-kind" class="pb-select">' +
+      '<option value="item"' + (kind === 'item' ? ' selected' : '') + '>앱 아이템 교환권</option>' +
+      '<option value="internal"' + (kind === 'internal' ? ' selected' : '') + '>도깨비의세계 아이템</option>' +
+      '<option value="point"' + (kind === 'point' ? ' selected' : '') + '>포인트</option>' +
+      '</select>';
+    if (kind === 'item') {
+      h += '<select id="pb-item" class="pb-select">' + itemOptions(s.form.itemId) + '</select>';
+    } else if (kind === 'internal') {
+      h += '<input type="text" id="pb-label" maxlength="40" placeholder="아이템 이름 (예: 도깨비의세계 비급서)" value="' + esc(s.form.label) + '">';
+    } else {
+      h += '<input type="number" id="pb-point" min="1" step="100" placeholder="포인트 값" value="' + esc(s.form.point) + '">';
+    }
+    h += '<div class="pb-form__row">' +
+      '<input type="number" id="pb-qty" min="1" max="99" placeholder="수량" value="' + esc(s.form.qty || 1) + '">' +
+      '<input type="text" id="pb-prize-note" maxlength="120" placeholder="설명 (선택)" value="' + esc(s.form.note2) + '">' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-prize-add="1">경품 추가</button>' +
+      '</div></div>';
+    return h;
+  }
+
+  function itemOptions(selected) {
+    var s = S();
+    var out = '<option value="">상점 아이템 고르기</option>';
+    (s.shop || []).forEach(function (it) {
+      var id = it.id || '';
+      out += '<option value="' + esc(id) + '"' + (id === selected ? ' selected' : '') + '>' +
+        esc(it.name || id) + ' · ' + num(it.price) + 'P</option>';
+    });
+    return out;
+  }
+
+  function weeklyHtml() {
+    var s = S();
+    var w = s.weekly;
+    var h = '<h4 class="pb-h4">주간 정산 (콘텐츠 4종 전부 참석)</h4>';
+    if (!w) {
+      h += '<p class="pb-empty pb-empty--small">미리보기를 눌러 이번 정산 대상과 지급액을 확인해 주세요</p>' +
+        '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--ghost btn--small" data-pb-weekly-preview="1">정산 미리보기</button></div>';
+      return h;
+    }
+    var done = (w.members || []).filter(function (m) { return m.has_ball && m.has_points; }).length;
+    h += '<p class="pb-note">대상 ' + num(w.count) + '명 · 이미 받음 ' + num(done) + '명 · 볼 ' + num(w.weekly_ball) + '개 + ' + num(w.weekly_point) + 'P</p>';
+    h += '<p class="pb-note">집계 회차: ' + (w.runs || []).map(function (r) { return esc(r.content_key) + ' (' + esc(r.period_start) + '~' + esc(r.period_end) + ')'; }).join(' · ') + '</p>';
+    h += '<div class="pb-foot pb-foot--tight">' +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-weekly-grant="1"' + (s.payout ? '' : ' disabled') + '>정산 지급 실행</button>' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-weekly-preview="1">다시 계산</button>' +
+      '</div>';
+    if (!s.payout) { h += '<p class="pb-note pb-note--warn">지급 스위치가 꺼져 있어요. 켜진 뒤에 지급할 수 있어요.</p>'; }
+    return h;
+  }
+
+  function hostHtml() {
+    var s = S();
+    var h = '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
+      (s.payout ? '당첨 즉시 지급이 실행돼요' : '지금은 당첨 기록까지만 남겨요') + '</p>';
+    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
+    h += '<h4 class="pb-h4">이벤트</h4>';
+    if (!s.events.length) {
+      h += '<p class="pb-empty pb-empty--small">아직 만든 이벤트가 없어요</p>';
+    } else {
+      h += '<ul class="pb-events">';
+      s.events.forEach(function (ev) {
+        h += '<li class="pb-events__row"><button type="button" class="pb-events__btn' + (s.hostId === ev.id ? ' is-on' : '') + '" data-pb-pick="' + esc(ev.id) + '">' +
+          '<span class="pb-events__top"><b>' + esc(ev.title) + '</b><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span></span>' +
+          '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가 볼 ' + num(ev.participants) + '개</span></button></li>';
+      });
+      h += '</ul>';
+    }
+    h += '<div class="pb-form"><input type="text" id="pb-new-title" maxlength="40" placeholder="이벤트 이름 (예: 12월 아이템 당첨)" value="' + esc(s.form.title) + '">' +
+      '<input type="text" id="pb-new-note" maxlength="120" placeholder="안내 문구 (선택)" value="' + esc(s.form.note) + '">' +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">새 이벤트 만들기</button></div>';
+
+    var ev = s.ev;
+    if (s.hostId && ev) {
+      h += '<h4 class="pb-h4">' + esc(ev.title) + ' · 진행</h4>';
+      h += '<div class="pb-foot pb-foot--tight">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="open"' + (ev.status === 'draft' ? '' : ' disabled') + '>참가자 모집</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="running"' + (ev.status === 'open' ? '' : ' disabled') + '>진행 시작</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' ? '' : ' disabled') + '>마감</button>' +
+        '</div>';
+      if (ev.status === 'draft' || ev.status === 'open') {
+        h += '<div class="pb-foot pb-foot--tight">' +
+          '<button type="button" class="btn btn--primary btn--small" data-pb-sync="1">볼 가진 사람 자동 포함</button>' +
+          '<span class="pb-note">참가 볼 ' + num(s.entries.length) + '개</span>' +
+          '</div>';
+        h += '<div class="pb-form pb-form--row"><select id="pb-member">' + memberOptions() + '</select>' +
+          '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1">볼 하나 넣기</button></div>';
+      }
+      h += '<h4 class="pb-h4">경품</h4>' + prizesHtml(true);
+      if (ev.status === 'draft' || ev.status === 'open') { h += prizeFormHtml(); }
+      h += '<h4 class="pb-h4">참가 볼</h4>' + hostEntriesHtml();
+      h += '<div class="pb-foot">' +
+        '<button type="button" class="btn btn--primary btn--small" data-pb-drop="1"' + (ev.status === 'running' ? '' : ' disabled') + '>볼 하나 떨어뜨리기</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-draw-all="1"' + (ev.status === 'running' ? '' : ' disabled') + '>끝까지 진행</button>' +
+        '</div>';
+      if (!s.payout) {
+        h += '<p class="pb-note pb-note--warn">지급 스위치가 꺼져 있어 당첨은 기록만 남아요. 켜면 아래 [밀린 지급 처리]로 한 번에 지급할 수 있어요.</p>';
+      }
+      h += '<div class="pb-foot pb-foot--tight">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-payout="1"' + (s.payout ? '' : ' disabled') + '>밀린 지급 처리</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-view="1">참가자 화면 보기</button>' +
+        '</div>';
+      h += '<h4 class="pb-h4">진행 기록</h4>' + stepsHtml();
+      h += weeklyHtml();
+      h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-cancel="1"' +
+        (s.payout && ev.status !== 'closed' ? '' : ' disabled') + '>이벤트 취소 (원칙적으로 쓰지 않아요)</button></div>';
+    } else {
+      h += weeklyHtml();
+    }
+    h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 참가자 화면</button></div>';
+    return h;
+  }
+
+  function render() {
+    var s = S();
+    var node = document.getElementById(SHEET_ID);
+    if (!node) { return; }
+    var title = document.getElementById('pb-title');
+    if (title) {
+      title.textContent = s.view === 'host' ? '🛠 핀볼 운영진 화면'
+        : (s.view === 'event' && s.ev ? '🎯 ' + s.ev.title : '🎯 핀볼 이벤트');
+    }
+    var body = document.getElementById('pb-body');
+    if (!body) { return; }
+    body.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
+    bind();
+  }
+
+  /* ---------------- 동작 ---------------- */
   function bind() {
     var body = document.getElementById('pb-body');
     if (!body) { return; }
@@ -489,16 +654,31 @@
       if (!t || !t.id) { return; }
       if (t.id === 'pb-new-title') { S().form.title = t.value; }
       else if (t.id === 'pb-new-note') { S().form.note = t.value; }
-      else if (t.id === 'pb-prize-label') { S().form.prize = t.value; }
-      else if (t.id === 'pb-prize-point') { S().form.point = t.value; }
+      else if (t.id === 'pb-kind') { S().form.kind = t.value; render(); }
+      else if (t.id === 'pb-item') { S().form.itemId = t.value; }
+      else if (t.id === 'pb-label') { S().form.label = t.value; }
+      else if (t.id === 'pb-point') { S().form.point = t.value; }
+      else if (t.id === 'pb-qty') { S().form.qty = t.value; }
+      else if (t.id === 'pb-prize-note') { S().form.note2 = t.value; }
       else if (t.id === 'pb-member') { S().form.member = t.value; }
+      else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-prize-add],[data-pb-entry-add],[data-pb-entry-del],[data-pb-draw],[data-pb-view]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view]') : null;
       if (!t) { return; }
       var s = S();
+      if (t.hasAttribute('data-pb-buy')) {
+        var n = Number((document.getElementById('pb-buy-count') || {}).value || s.buyCount || 1);
+        var price = n * (s.myBalls.price || 3000);
+        if (!window.confirm('볼 ' + n + '개를 ' + num(price) + 'P로 살까요?')) { return; }
+        act(api().buyBalls(n), function (res) {
+          s.msg = '볼 ' + n + '개를 샀어요 · 남은 포인트 ' + num((res && res.balance) || 0) + 'P';
+          return loadList().then(loadMyBalls).then(function () { render(); });
+        });
+        return;
+      }
       if (t.hasAttribute('data-pb-open')) { openEvent(t.getAttribute('data-pb-open')); return; }
-      if (t.hasAttribute('data-pb-back')) { stopPoll(); s.view = 'list'; s.ev = null; s.msg = ''; render(); loadList(); return; }
+      if (t.hasAttribute('data-pb-back')) { stopPoll(); s.view = 'list'; s.ev = null; s.msg = ''; s.weekly = null; render(); loadList(); return; }
       if (t.hasAttribute('data-pb-replay')) { replay(); return; }
       if (t.hasAttribute('data-pb-reload')) { loadList(); return; }
       if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { loadHost(); return; }
@@ -507,8 +687,10 @@
       if (t.hasAttribute('data-pb-create')) {
         var title = String(s.form.title || '').trim();
         if (!title) { s.msg = '이벤트 이름을 적어 주세요.'; render(); return; }
-        act(api().create(title, s.form.note || ''), function () {
+        act(api().create(title, s.form.note || ''), function (res) {
           s.form.title = ''; s.form.note = '';
+          var added = (res && res.auto_entries) || 0;
+          s.msg = added ? ('이벤트를 만들고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '이벤트를 만들었어요. 볼 가진 사람이 없어 참가자는 비어 있어요';
           return loadHost();
         });
         return;
@@ -516,24 +698,61 @@
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { return; }
-        act(api().setStatus(s.hostId, next), function () {
+        act(api().setStatus(s.hostId, next), function (res) {
+          var added = (res && res.auto_entries) || 0;
+          if (added) { s.msg = '볼 가진 사람 ' + added + '명을 자동으로 넣었어요'; }
           return loadHost().then(function () { return pickHost(s.hostId); });
         });
         return;
       }
-      if (t.hasAttribute('data-pb-prize-add')) {
-        var label = String(s.form.prize || '').trim();
-        if (!s.hostId || !label) { s.msg = '경품 이름을 적어 주세요.'; render(); return; }
-        act(api().prizeAdd(s.hostId, label, s.form.point), function () {
-          s.form.prize = ''; s.form.point = '';
+      if (t.hasAttribute('data-pb-sync')) {
+        if (!s.hostId) { return; }
+        act(api().entriesSync(s.hostId), function (res) {
+          s.msg = '볼 가진 사람 ' + num((res && res.added) || 0) + '명을 넣었어요';
           return pickHost(s.hostId).then(function () { return loadHost(); });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-prize-add')) {
+        if (!s.hostId) { return; }
+        var kind = s.form.kind || 'item';
+        var prize = { kind: kind, qty: Number(s.form.qty) || 1, note: s.form.note2 || '' };
+        if (kind === 'item') {
+          prize.itemId = s.form.itemId || '';
+          if (!prize.itemId) { s.msg = '상점 아이템을 골라 주세요.'; render(); return; }
+        } else if (kind === 'point') {
+          prize.point = Number(s.form.point) || 0;
+          if (!prize.point) { s.msg = '포인트 값을 적어 주세요.'; render(); return; }
+        } else {
+          prize.label = String(s.form.label || '').trim();
+          if (!prize.label) { s.msg = '도깨비의세계 아이템 이름을 적어 주세요.'; render(); return; }
+        }
+        act(api().prizeAdd(s.hostId, prize), function () {
+          s.form.itemId = ''; s.form.label = ''; s.form.point = ''; s.form.qty = 1; s.form.note2 = '';
+          return pickHost(s.hostId).then(function () { return loadHost(); });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-prize-del')) {
+        act(api().prizeRemove(t.getAttribute('data-pb-prize-del')), function () {
+          return pickHost(s.hostId).then(function () { return loadHost(); });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-handover')) {
+        var pid = t.getAttribute('data-pb-handover');
+        var cur = (s.prizes || []).filter(function (p) { return p.id === pid; })[0];
+        var done = !(cur && cur.handed_over_at);
+        act(api().prizeHandover(pid, done), function () {
+          s.msg = done ? '전달 완료로 표시했어요' : '전달 체크를 풀었어요';
+          return pickHost(s.hostId);
         });
         return;
       }
       if (t.hasAttribute('data-pb-entry-add')) {
         var sel = document.getElementById('pb-member');
         var mid = s.form.member || (sel && sel.value);
-        if (!s.hostId || !mid) { s.msg = '참가자를 골라 주세요.'; render(); return; }
+        if (!s.hostId || !mid) { s.msg = '문파원을 골라 주세요.'; render(); return; }
         act(api().entryAdd(s.hostId, mid), function () {
           s.form.member = '';
           return pickHost(s.hostId).then(function () { return loadHost(); });
@@ -541,22 +760,59 @@
         return;
       }
       if (t.hasAttribute('data-pb-entry-del')) {
-        if (!s.hostId) { return; }
-        act(api().entryRemove(s.hostId, t.getAttribute('data-pb-entry-del')), function () {
+        act(api().entryRemoveOne(t.getAttribute('data-pb-entry-del')), function () {
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;
       }
-      if (t.hasAttribute('data-pb-draw')) {
+      if (t.hasAttribute('data-pb-drop') || t.hasAttribute('data-pb-draw-all')) {
+        var all = t.hasAttribute('data-pb-draw-all');
         if (!s.hostId) { return; }
-        act(api().drawNext(s.hostId), function (res) {
-          return pickHost(s.hostId).then(function () {
-            return loadHost().then(function () {
-              var w = res && (res.nickname || res.winner_nickname);
-              if (w) { s.msg = '뽑기 완료 · ' + w; }
-              render();
-            });
-          });
+        if (all && !window.confirm('남은 볼이 하나가 될 때까지 한 번에 진행할까요? (기록은 한 개씩 남아요)')) { return; }
+        act(api().drawNext(s.hostId, all), function (res) {
+          var n = (res && res.dropped_count) || 0;
+          s.msg = res && res.finished ? ('경기가 끝났어요 · 볼 ' + n + '개가 떨어졌어요') : ('볼 ' + n + '개가 떨어졌어요');
+          return pickHost(s.hostId).then(function () { return loadHost(); });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-payout')) {
+        if (!s.hostId) { return; }
+        act(api().payoutPending(s.hostId), function (res) {
+          s.msg = '밀린 지급 ' + num((res && res.count) || 0) + '건을 처리했어요';
+          return pickHost(s.hostId).then(function () { return loadHost(); });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-weekly-preview')) {
+        act(api().weeklyPreview(), function (res) {
+          s.weekly = res || null;
+          s.msg = res ? ('정산 대상 ' + num(res.count) + '명') : '';
+          render();
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-weekly-grant')) {
+        if (!window.confirm('주간 정산을 지급할까요? (볼과 포인트가 바로 들어가요)')) { return; }
+        act(api().weeklyGrant(), function (res) {
+          if (res && res.ok === false) {
+            s.msg = res.message || '지급 스위치가 꺼져 있어요.';
+          } else {
+            s.msg = '정산 완료 · ' + num((res && res.members) || 0) + '명 · 볼 ' + num((res && res.balls_granted) || 0) +
+              '개 · 포인트 ' + num((res && res.points_granted) || 0) + '건';
+          }
+          s.weekly = null;
+          render();
+          return loadHost();
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-cancel')) {
+        if (!s.hostId) { return; }
+        if (!window.confirm('이벤트를 취소할까요? 산 볼은 포인트로 돌려주고 기록은 마감으로 남아요.')) { return; }
+        act(api().cancel(s.hostId, '운영진 취소'), function (res) {
+          s.msg = '취소 완료 · 환불 ' + num((res && res.refunded) || 0) + 'P';
+          return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;
       }
