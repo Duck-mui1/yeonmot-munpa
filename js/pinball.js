@@ -284,7 +284,7 @@
     if (!board || !ball || !step) { return; }
     var ballId = (step.payload && step.payload.ball) || '';
     var lane = board.querySelector('[data-ball="' + ballId + '"]');
-    if (!lane && step.member_id) { lane = board.querySelector('[data-mid="' + step.member_id + '"]'); }
+    if (!lane && step.member_key) { lane = board.querySelector('[data-mid="' + step.member_key + '"]'); }
     if (!lane) { return; }
     var lanes = board.querySelectorAll('.pb-lane');
     for (var j = 0; j < lanes.length; j++) { lanes[j].classList.remove('is-hit'); }
@@ -327,7 +327,7 @@
         var cls = 'pb-lane';
         if (en.status === 'out') { cls += ' is-out'; }
         if (en.rank) { cls += ' is-won'; }
-        h += '<li class="' + cls + '" data-mid="' + esc(en.member_id) + '" data-ball="' + esc(en.ball || '') + '">' +
+        h += '<li class="' + cls + '" data-mid="' + esc(en.member_key) + '" data-ball="' + esc(en.ball || '') + '">' +
           '<span class="pb-lane__no">' + (en.rank ? ('👑' + en.rank) : (i + 1)) + '</span>' +
           '<span class="pb-lane__name">' + esc(en.nickname) + (byName[en.nickname] > 1 ? ' <em>' + no + '번 볼</em>' : '') + '</span>' +
           (en.status === 'out' ? '<span class="pb-lane__out">떨어짐</span>' : '') +
