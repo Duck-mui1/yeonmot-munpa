@@ -7371,6 +7371,8 @@ body.is-trial #game-menu { display: none !important; }
 .pb-lane.is-out { opacity: .45; text-decoration: line-through; }
 .pb-lane.is-mine { border-color: rgba(120, 200, 255, .55); background: rgba(40, 90, 130, .35); color: #dff0ff; }
 .pb-lane.is-mine .pb-lane__no { color: #9fd8ff; }
+.pb-lane__cnt { flex: none; font-size: 9px; font-weight: 800; color: var(--gold-soft); background: rgba(217, 184, 120, .16);
+  border-radius: 999px; padding: 1px 4px; }
 .pb-my { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 10px 0 -2px;
   padding: 6px 10px; border-radius: 10px; font-size: 11.5px; color: var(--muted);
   border: 1px dashed rgba(120, 200, 255, .35); background: rgba(24, 44, 62, .5); }
@@ -7504,3 +7506,17 @@ body.pb-fs-open { overflow: hidden; }
   border: 1px dashed rgba(147, 183, 174, .28); background: rgba(6, 38, 38, .45); }
 .pb-test > summary { font-size: 11px; color: var(--muted); cursor: pointer; }
 .pb-test[open] > summary { margin-bottom: 7px; color: var(--ink-dim); }
+
+/* v375 — 오즈 판(캔버스) */
+.pb-board2 { margin: 10px 0 4px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(127, 226, 205, .22); background: #01100f; }
+.pb-board2 canvas { display: block; width: 100%; }
+.pb-arrive { margin-top: 6px; }
+.pb-h4--tight { margin: 8px 0 4px; }
+.pb-arrive__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pb-arrive__list li { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-dim);
+  background: rgba(6, 38, 38, .6); border: 1px solid rgba(127, 226, 205, .16); border-radius: 8px; padding: 4px 8px; }
+.pb-arrive__no { flex: none; width: 16px; text-align: center; font-size: 9.5px; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; }
+.pb-arrive__list b { color: #dff0ff; }
+
+.pb-fs__field { overflow: hidden; }
+.pb-fs__field canvas { display: block; width: 100%; height: auto; }
