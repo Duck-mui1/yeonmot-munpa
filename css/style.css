@@ -7340,3 +7340,27 @@ body.is-trial #game-menu { display: none !important; }
 .pb .btn:disabled { opacity: .38; }
 .pb-foot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
 .pb-foot--tight { margin-top: 6px; }
+
+/* 🎯 핀볼 3단계 (v355) — 볼 구매 · 경품 두 종류 · 탈락 표시 */
+.pb-balls { border: 1px solid rgba(147, 183, 174, .22); border-radius: 12px; padding: 10px 11px; margin: 0 0 10px;
+  background: rgba(19, 42, 38, .55); }
+.pb-balls__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pb-balls__top b { font-size: 13px; color: #ffeec8; }
+.pb-balls__sub { font-size: 10.5px; color: var(--muted); }
+.pb-balls__row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.pb-balls__full { font-size: 11px; color: var(--muted); }
+.pb-balls__note { margin: 8px 0 0; font-size: 10.5px; line-height: 1.45; color: rgba(147, 183, 174, .85); }
+.pb-select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 12px;
+  border: 1px solid rgba(147, 183, 174, .28); background: rgba(9, 24, 21, .8); color: #eaf3ef; }
+.pb-form--prize { border: 1px dashed rgba(147, 183, 174, .25); border-radius: 12px; padding: 8px; }
+.pb-form__row { display: grid; grid-template-columns: 74px 1fr auto; gap: 6px; align-items: center; }
+.pb-prizes__label { display: flex; flex-direction: column; gap: 1px; }
+.pb-prizes__kind { font-size: 9.5px; color: rgba(147, 183, 174, .9); }
+.pb-prizes__note { font-size: 9.5px; color: var(--muted); }
+.pb-prizes__row--drawn .pb-prizes__kind { color: var(--gold-soft); }
+.pb-kind--internal .pb-prizes__label b { color: #ffd9b0; }
+.pb-lane__out { margin-left: auto; font-size: 9px; color: rgba(224, 138, 122, .95); }
+.pb-lane.is-out { opacity: .45; text-decoration: line-through; }
+.pb-lane.is-out.is-hit { opacity: .8; }
+.pb-note--warn { color: #f0b8a8; }
+.pb-entries__row em { font-style: normal; font-size: 10px; color: var(--muted); }

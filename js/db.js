@@ -763,7 +763,9 @@
     },
 
     /* --- 🎯 핀볼 이벤트 (12/10 준형 님: 비정기 아이템 당첨, 앱 안 라이브 화면) ---
-     *  서버: supabase/mig-pinball-01-schema · 02-viewer. 지급 스위치가 꺼져 있으면 당첨 기록만 남습니다. */
+     *  서버: supabase/mig-pinball-01-schema · 02-viewer · 03-balls.
+     *  볼 1개 = 참가 자리 1개. 볼이 하나씩 떨어지는 탈락 서바이벌로 1~5등.
+     *  지급은 스위치(pinball_settings.payout_enabled)가 켜져 있을 때만 서버가 실행합니다. */
     pinballList: function () {
       return withToken(function (t) { return rpc('pinball_public_list', { p_token: t }); });
     },
@@ -779,6 +781,14 @@
     pinballEventList: function () {
       return withToken(function (t) { return rpc('pinball_event_list', { p_token: t }); });
     },
+    pinballMyBalls: function () {
+      return withToken(function (t) { return rpc('pinball_my_balls', { p_token: t }); });
+    },
+    pinballBallBuy: function (count) {
+      return withToken(function (t) {
+        return rpc('pinball_ball_buy', { p_token: t, p_count: Math.max(1, Math.floor(Number(count) || 1)) });
+      });
+    },
     pinballCreate: function (title, note) {
       return withToken(function (t) {
         return rpc('pinball_event_create', {
@@ -791,16 +801,31 @@
         return rpc('pinball_event_set_status', { p_token: t, p_event_id: eventId, p_status: status });
       });
     },
-    pinballPrizeAdd: function (eventId, label, pointValue) {
+    pinballPrizeAdd: function (eventId, prize) {
+      var p = prize || {};
       return withToken(function (t) {
         return rpc('pinball_prize_add', {
-          p_token: t, p_event_id: eventId, p_label: String(label || ''),
-          p_point_value: Math.max(0, Math.floor(Number(pointValue) || 0))
+          p_token: t,
+          p_event_id: eventId,
+          p_kind: String(p.kind || 'item'),
+          p_item_id: p.itemId ? String(p.itemId) : null,
+          p_label: String(p.label || ''),
+          p_point_value: Math.max(0, Math.floor(Number(p.point) || 0)),
+          p_qty: Math.max(1, Math.floor(Number(p.qty) || 1)),
+          p_note: String(p.note || '')
         });
       });
     },
     pinballPrizeRemove: function (prizeId) {
       return withToken(function (t) { return rpc('pinball_prize_remove', { p_token: t, p_prize_id: prizeId }); });
+    },
+    pinballPrizeHandover: function (prizeId, done) {
+      return withToken(function (t) {
+        return rpc('pinball_prize_handover', { p_token: t, p_prize_id: prizeId, p_done: !!done });
+      });
+    },
+    pinballEntriesSync: function (eventId) {
+      return withToken(function (t) { return rpc('pinball_entries_sync', { p_token: t, p_event_id: eventId }); });
     },
     pinballEntryAdd: function (eventId, memberId) {
       return withToken(function (t) {
@@ -812,8 +837,29 @@
         return rpc('pinball_entry_remove', { p_token: t, p_event_id: eventId, p_member_id: memberId });
       });
     },
-    pinballDrawNext: function (eventId) {
-      return withToken(function (t) { return rpc('pinball_draw_next', { p_token: t, p_event_id: eventId }); });
+    pinballEntryRemoveOne: function (entryId) {
+      return withToken(function (t) {
+        return rpc('pinball_entry_remove_one', { p_token: t, p_entry_id: entryId });
+      });
+    },
+    pinballDrawNext: function (eventId, all) {
+      return withToken(function (t) {
+        return rpc('pinball_draw_next', { p_token: t, p_event_id: eventId, p_all: !!all });
+      });
+    },
+    pinballPayoutPending: function (eventId) {
+      return withToken(function (t) { return rpc('pinball_payout_pending', { p_token: t, p_event_id: eventId }); });
+    },
+    pinballWeeklyPreview: function () {
+      return withToken(function (t) { return rpc('pinball_weekly_preview', { p_token: t }); });
+    },
+    pinballWeeklyGrant: function () {
+      return withToken(function (t) { return rpc('pinball_weekly_grant', { p_token: t }); });
+    },
+    pinballCancel: function (eventId, note) {
+      return withToken(function (t) {
+        return rpc('pinball_event_cancel', { p_token: t, p_event_id: eventId, p_note: String(note || '') });
+      });
     },
 
     /* --- ⚔️ 도술 계산기 · 문파 공유 조합 ---

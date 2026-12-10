@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v354';
+      var APP_BUILD_VER = 'v355';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5366,15 +5366,26 @@
         state: function (id, since) { return DB.pinballState(id, since); },
         eventList: function () { return DB.pinballEventList(); },
         members: function () { return DB.listMembers(); },
+        shopItems: function () { return DB.myhome.shopItems(); },
+        myBalls: function () { return DB.pinballMyBalls(); },
+        buyBalls: function (n) { return DB.pinballBallBuy(n); },
         create: function (title, note) { return DB.pinballCreate(title, note); },
         setStatus: function (id, status) { return DB.pinballSetStatus(id, status); },
-        prizeAdd: function (id, label, point) { return DB.pinballPrizeAdd(id, label, point); },
+        prizeAdd: function (id, prize) { return DB.pinballPrizeAdd(id, prize); },
         prizeRemove: function (id) { return DB.pinballPrizeRemove(id); },
+        prizeHandover: function (id, done) { return DB.pinballPrizeHandover(id, done); },
+        entriesSync: function (id) { return DB.pinballEntriesSync(id); },
         entryAdd: function (id, memberId) { return DB.pinballEntryAdd(id, memberId); },
         entryRemove: function (id, memberId) { return DB.pinballEntryRemove(id, memberId); },
-        drawNext: function (id) { return DB.pinballDrawNext(id); }
+        entryRemoveOne: function (id) { return DB.pinballEntryRemoveOne(id); },
+        drawNext: function (id, all) { return DB.pinballDrawNext(id, all); },
+        payoutPending: function (id) { return DB.pinballPayoutPending(id); },
+        weeklyPreview: function () { return DB.pinballWeeklyPreview(); },
+        weeklyGrant: function () { return DB.pinballWeeklyGrant(); },
+        cancel: function (id, note) { return DB.pinballCancel(id, note); }
       }
     });
+
   }
 
   function openGamePick(which) {
