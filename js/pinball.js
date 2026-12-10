@@ -265,7 +265,7 @@
     s.pendingId = id;
     s.ev = null; s.steps = []; s.prizes = []; s.entries = []; s.lastSeq = 0;
     s.replaying = false; s.replayed = false; s.msg = ''; s.recNote = '';
-    stopRecUpload(); s.recSeq = 0; s.recDone = false;
+    stopRecUpload(); s.recSeq = 0; s.recDone = false; s.recFlushed = false;
     render();
     return refreshEvent(0);
   }
@@ -844,6 +844,26 @@
     if (s.recTimer) { window.clearInterval(s.recTimer); s.recTimer = null; }
   }
 
+  /* 마감·화면 전환 때 남은 기록을 한 번 더 올린다(마지막 5초가 빠지지 않게) */
+  function flushRec() {
+    var st = S();
+    if (st.recFlushed || !st.ev || !st.api || !st.api.recAppend) { return; }
+    var fr = document.getElementById('pb-oz-frame');
+    var w = fr && fr.contentWindow;
+    if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
+    var pack = null;
+    try { pack = w.YM_OZ_PAGE.takeRecording(); } catch (e) { return; }
+    if (!pack) { return; }
+    (pack.chunks || []).forEach(function (ch) {
+      st.recSeq = (st.recSeq || 0) + 1;
+      try { st.api.recAppend(st.ev.id, st.recSeq, ch.t_ms, ch.frames, pack.ball_count); } catch (e) {}
+    });
+    if (!st.recDone && (pack.stopped || st.recSeq > 0)) {
+      st.recDone = true; st.recFlushed = true;
+      try { st.api.recFinish(st.ev.id, !!pack.complete); } catch (e) {}
+    }
+  }
+
   /* 기록이 없거나 끊겼을 때: 등수만으로 재생하고 그 사실을 화면에 남긴다 */
   function fallbackReplay(win, board, order, note) {
     S().recNote = note || '라이브 화면 기록이 없어 등수로만 재생했어요.';
@@ -1200,6 +1220,7 @@
     if (s.view === 'event' && s.ev && s.ev.status === 'running' && canOperate()) {
       startRecUpload();
     } else if (s.view !== 'event' || !s.ev || s.ev.status !== 'running') {
+      if (s.recTimer) { flushRec(); }
       stopRecUpload();
     }
     bind();
