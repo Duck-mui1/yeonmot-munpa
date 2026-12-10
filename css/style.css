@@ -7527,3 +7527,5 @@ body.pb-fs-open { overflow: hidden; }
 .pb-sim-overlay__note { font-size: 11px; color: #9fb0c3; }
 .pb-sim-overlay__x { margin-left: auto; width: 34px; height: 34px; flex: none; border: 0; border-radius: 8px; background: #263143; color: #f2f6fb; font-size: 19px; line-height: 1; cursor: pointer; }
 .pb-sim-overlay__frame { flex: 1 1 auto; width: 100%; border: 0; background: #07090d; }
+.pb-my__no { color: var(--gold-soft, #ffd76a); }
+.pb-my__sep { opacity: .5; margin: 0 6px; }
