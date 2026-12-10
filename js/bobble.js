@@ -1340,7 +1340,7 @@
     html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
       '<span class="gd-sheet__line">처음 다섯 자리는 버틴 턴 수로 정해져요</span>' +
       '<span class="gd-sheet__line">다 찬 뒤에는 도전에서 이기면 그 자리를 가져가고 아래가 한 칸씩 밀려요</span>' +
-      '<span class="gd-sheet__line">밀려난 순위는 10위까지 보여요</span>' +
+      '<span class="gd-sheet__line">밀려난 순위는 10위까지 보여요 · 1~10위 어느 자리든 골라 도전할 수 있어요</span>' +
       '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요 · 저장 9개면 한 줄이 채워져요</span></p>' +
       '<div class="gd-rank__empty"><button type="button" class="btn btn--ghost btn--small" data-hof-game="battle">🏅 지난 주 순위 · 명예의 전당</button></div>';   /* 12/9 준형 님 — 배틀 명예의 전당 */
 
@@ -1363,10 +1363,8 @@
           '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
           (row.def_win != null ? '<span class="gd-rank__wl">' + fmt(row.def_win) + '승 ' + fmt(row.def_lose || 0) + '패</span>' : '') +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
-          /* v350 — 자리(1~5위)만 도전 대상. 6~10위는 밀려난 순위라 표시만 */
-          (canChal && (row.rank || (i + 1)) <= 5
-            ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>'
-            : ((row.rank || (i + 1)) > 5 ? '<span class="gd-rank__wl">밀려남</span>' : '')) +
+          /* v352 — 1~10위 어느 줄이든 도전 대상 (준형 님 16:04) */
+          (canChal ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
           '</li>';
       });
       html += '</ol>';
