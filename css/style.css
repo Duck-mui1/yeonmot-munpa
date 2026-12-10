@@ -7404,3 +7404,93 @@ body.is-trial #game-menu { display: none !important; }
 .gm-page__head--event { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(147, 183, 174, .18); }
 .gm-page__head--event .gm-page__title { font-size: 13px; }
 .gm-card--event { border-color: rgba(217, 184, 120, .32); background: rgba(35, 30, 18, .35); }
+
+/* ================= 🎯 핀볼 큰 화면 (전체 화면 볼 판) ================= */
+body.pb-fs-open { overflow: hidden; }
+
+.pb-fs { position: fixed; inset: 0; z-index: 900; display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto; gap: 0;
+  background: radial-gradient(120% 80% at 50% 0%, #0a3a3a 0%, #04191c 46%, #01100e 100%);
+  color: var(--ink); font-family: var(--sans); }
+.pb-fs[hidden] { display: none; }
+
+.pb-fs__top { display: flex; align-items: center; gap: 8px; padding: 7px 14px;
+  border-bottom: 1px solid rgba(240, 217, 165, .16); background: rgba(2, 18, 15, .55); }
+.pb-fs__ttl { flex: 1 1 auto; min-width: 0; font-family: var(--serif); font-size: 18px; font-weight: 700;
+  letter-spacing: .02em; color: var(--gold-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-fs__count { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pb-fs__count b { color: #fff; font-variant-numeric: tabular-nums; }
+.pb-fs__mini { flex: none; padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  border: 1px solid rgba(127, 209, 189, .34); background: rgba(46, 139, 122, .18); color: var(--ink-dim); cursor: pointer; }
+.pb-fs__mini:active { transform: scale(.97); }
+.pb-fs .pb-live { flex: none; font-size: 11.5px; padding: 3px 8px; white-space: nowrap; }
+.pb-fs .pb-badge { flex: none; font-size: 11.5px; padding: 3px 8px; white-space: nowrap; }
+
+.pb-fs__field { position: relative; overflow: hidden; margin: 0 10px;
+  border-radius: 16px; border: 1px solid rgba(127, 209, 189, .22);
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(46, 139, 122, .18), transparent 70%),
+    linear-gradient(180deg, rgba(3, 26, 28, .9), rgba(1, 14, 16, .96)); }
+.pb-fs__rail { position: absolute; top: 0; bottom: 0; width: 4px; border-radius: 4px;
+  background: linear-gradient(180deg, rgba(127, 209, 189, .55), rgba(127, 209, 189, .12)); }
+.pb-fs__rail.is-l { left: 2px; }
+.pb-fs__rail.is-r { right: 2px; }
+
+.pb-fs__pin { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #eafff7, #6fd6bd 42%, #1d7d6c 100%);
+  box-shadow: 0 0 10px rgba(127, 209, 189, .7), 0 0 22px rgba(46, 139, 122, .35);
+  transition: transform .16s ease-out, box-shadow .16s ease-out; }
+.pb-fs__pin.is-bump { width: 60px; height: 34px; margin: -17px 0 0 -30px; border-radius: 999px;
+  background: radial-gradient(circle at 34% 26%, #fff6d9, #f0c96a 46%, #a5762a 100%);
+  box-shadow: 0 0 16px rgba(240, 217, 165, .8), 0 0 34px rgba(217, 184, 120, .4); }
+.pb-fs__pin.is-hit { transform: scale(1.35); box-shadow: 0 0 22px #fff, 0 0 44px rgba(127, 209, 189, .9); }
+
+.pb-fs__ball { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform;
+  box-shadow: inset -3px -4px 8px rgba(0, 0, 0, .4), inset 3px 3px 7px rgba(255, 255, 255, .55),
+    0 0 14px rgba(255, 255, 255, .35); }
+.pb-fs__tag { position: absolute; left: calc(100% + 5px); top: 50%; transform: translateY(-50%);
+  padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #02120f;
+  background: rgba(234, 246, 241, .92); box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+  white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+
+.pb-fs__lanes { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 5px;
+  padding: 6px 8px 8px; background: linear-gradient(180deg, transparent, rgba(1, 14, 16, .92) 26%); }
+.pb-fs__lane { display: grid; place-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px;
+  border: 1px solid rgba(127, 209, 189, .2); background: rgba(6, 38, 38, .72); min-width: 0; }
+.pb-fs__lane b { font-size: 12px; font-weight: 700; color: var(--ink); max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-fs__lane small { font-size: 10px; color: var(--muted); }
+.pb-fs__lane.is-out { border-color: rgba(242, 162, 185, .3); background: rgba(52, 20, 28, .55); }
+.pb-fs__lane.is-out small { color: #f2a2b9; }
+.pb-fs__lane.is-hit { animation: pbLaneHit .5s ease-out; }
+.pb-fs__lane.is-won { border-color: rgba(240, 217, 165, .62); background: rgba(74, 56, 20, .6);
+  box-shadow: 0 0 16px rgba(240, 217, 165, .3); }
+.pb-fs__lane.is-won b { color: var(--gold-soft); }
+.pb-fs__lane.is-won small { color: var(--gold-soft); }
+@keyframes pbLaneHit { 0% { transform: scale(1); } 32% { transform: scale(1.06); } 100% { transform: scale(1); } }
+
+.pb-fs__foot { display: flex; align-items: center; gap: 10px; padding: 7px 14px 9px; flex-wrap: nowrap; overflow: hidden;
+  border-top: 1px solid rgba(240, 217, 165, .14); background: rgba(2, 18, 15, .55); }
+.pb-fs__result { flex: 0 1 auto; min-width: 0; font-family: var(--serif); font-size: 19px; font-weight: 700;
+  color: var(--gold-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-fs__prizes { display: flex; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.pb-fs__prizes::-webkit-scrollbar { display: none; }
+.pb-fs__prize { flex: none; display: grid; gap: 1px; padding: 4px 9px; border-radius: 9px; font-size: 10.5px;
+  border: 1px solid rgba(127, 209, 189, .18); background: rgba(6, 38, 38, .6); color: var(--muted); min-width: 88px; }
+.pb-fs__prize b { font-size: 11.5px; color: var(--ink-dim); }
+.pb-fs__prize.is-on { border-color: rgba(240, 217, 165, .5); background: rgba(74, 56, 20, .5); color: var(--gold-soft); }
+.pb-fs__prize.is-on b { color: var(--gold-soft); }
+
+@media (max-width: 620px) {
+  .pb-fs__top { padding: 8px 10px; gap: 7px; }
+  .pb-fs__ttl { font-size: 15px; }
+  .pb-fs__count { font-size: 11px; }
+  .pb-fs__result { font-size: 16px; }
+  .pb-fs__prizes { margin-left: 0; }
+}
+
+/* 테스트 도구 접기 */
+.pb-test { margin: 8px 0 4px; padding: 7px 10px; border-radius: 10px;
+  border: 1px dashed rgba(147, 183, 174, .28); background: rgba(6, 38, 38, .45); }
+.pb-test > summary { font-size: 11px; color: var(--muted); cursor: pointer; }
+.pb-test[open] > summary { margin-bottom: 7px; color: var(--ink-dim); }
