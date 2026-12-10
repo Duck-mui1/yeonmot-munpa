@@ -7386,9 +7386,9 @@ body.is-trial #game-menu { display: none !important; }
 
 .pb-form__row--add { grid-template-columns: 1fr auto; }
 .pb-form__row--prize { grid-template-columns: 1fr auto; }
-.pb-qty { display: flex; align-items: center; gap: 6px; }
-.pb-qty__label { flex: none; font-size: 11.5px; font-weight: 700; color: rgba(147, 183, 174, .9); white-space: nowrap; }
-.pb-qty input[type="number"] { width: 72px; }
+.pb-pos { display: flex; align-items: center; gap: 6px; }
+.pb-pos__label { flex: none; font-size: 11.5px; font-weight: 700; color: rgba(147, 183, 174, .9); white-space: nowrap; }
+.pb-pos select { width: 92px; }
 .pb-form__hint { margin: -2px 0 4px; font-size: 11px; line-height: 1.5; color: rgba(147, 183, 174, .85); }
 .pb-form__hint b { color: var(--gold-soft); }
 

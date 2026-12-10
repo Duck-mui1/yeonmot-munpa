@@ -23,7 +23,7 @@
         buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
         timer: null, replayTimer: null, replaying: false, busy: false, msg: '',
         hostId: null, members: null, shop: null, weekly: null, internal: null, isStaff: false,
-        form: { title: '', note: '', kind: 'item', itemId: '', point: '', qty: 1, member: '', search: '', newInternal: '' }
+        form: { title: '', note: '', kind: 'item', itemId: '', point: '', pos: 1, member: '', search: '', newInternal: '' }
       };
     }
     return st;
@@ -363,7 +363,6 @@
   function prizeLine(p, withHandover) {
     var state = p.status === 'drawn' ? (p.awarded_nickname || '당첨') : (p.status === 'skipped' ? '건너뜀' : '대기');
     var extra = '';
-    if (p.qty && Number(p.qty) > 1) { extra += ' ×' + num(p.qty); }
     var h = '<li class="pb-prizes__row pb-prizes__row--' + esc(p.status) + ' pb-kind--' + esc(p.kind || 'item') + '">' +
       '<span class="pb-prizes__no">' + num(p.position) + '등</span>' +
       '<span class="pb-prizes__label"><b>' + esc(p.label) + '</b>' + extra +
@@ -531,15 +530,17 @@
     if (kind === 'item') { h += shopPickHtml(); }
     else if (kind === 'internal') { h += internalPickHtml(); }
     else { h += '<input type="number" id="pb-point" min="1" step="100" placeholder="포인트 값" value="' + esc(s.form.point) + '">'; }
-    var nextRank = (s.prizes ? s.prizes.length : 0) + 1;
+    var curPos = Number(s.form.pos) || 1;
+    var posSel = '<select id="pb-pos" aria-label="등수 고르기">';
+    for (var r = 1; r <= 5; r++) {
+      posSel += '<option value="' + r + '"' + (r === curPos ? ' selected' : '') + '>' + r + '등</option>';
+    }
+    posSel += '</select>';
     h += '<div class="pb-form__row pb-form__row--prize">' +
-      '<label class="pb-qty"><span class="pb-qty__label">수량</span>' +
-      '<input type="number" id="pb-qty" min="1" max="99" placeholder="수량" value="' + esc(s.form.qty || 1) + '"></label>' +
+      '<label class="pb-pos"><span class="pb-pos__label">등수</span>' + posSel + '</label>' +
       '<button type="button" class="btn btn--primary btn--small" data-pb-prize-add="1">경품 넣기</button>' +
       '</div>' +
-      '<p class="pb-form__hint">' + (nextRank <= 5
-        ? ('넣으면 <b>' + nextRank + '등</b> 경품이 돼요 — 등수는 넣은 순서대로 자동으로 붙어요')
-        : '경품은 1~5등까지, 5개까지만 넣을 수 있어요') + '</p>' +
+      '<p class="pb-form__hint">등수마다 당첨자는 <b>한 명</b>이에요. 같은 등수에 경품을 여러 개 넣으면 그 한 명이 모두 받아요.</p>' +
       '</div>';
     return h;
   }
@@ -695,7 +696,7 @@
       else if (t.id === 'pb-search') { S().form.search = t.value; render(); }
       else if (t.id === 'pb-internal-new') { S().form.newInternal = t.value; }
       else if (t.id === 'pb-point') { S().form.point = t.value; }
-      else if (t.id === 'pb-qty') { S().form.qty = t.value; }
+      else if (t.id === 'pb-pos') { S().form.pos = Number(t.value) || 1; }
       else if (t.id === 'pb-member') { S().form.member = t.value; }
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
@@ -786,7 +787,7 @@
       if (t.hasAttribute('data-pb-prize-add')) {
         if (!s.hostId) { return; }
         var kind = s.form.kind || 'item';
-        var prize = { kind: kind, qty: Number(s.form.qty) || 1 };
+        var prize = { kind: kind, position: Number(s.form.pos) || 1 };
         if (kind === 'point') {
           prize.point = Number(s.form.point) || 0;
           if (!prize.point) { s.msg = '포인트 값을 적어 주세요.'; render(); return; }
@@ -798,7 +799,7 @@
           }
         }
         act(api().prizeAdd(s.hostId, prize), function () {
-          s.form.itemId = ''; s.form.point = ''; s.form.qty = 1; s.form.search = '';
+          s.form.itemId = ''; s.form.point = ''; s.form.search = '';
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;

@@ -804,13 +804,13 @@
     pinballPrizeAdd: function (eventId, prize) {
       var p = prize || {};
       return withToken(function (t) {
-        return rpc('pinball_prize_add_v2', {
+        return rpc('pinball_prize_add_v3', {
           p_token: t,
           p_event_id: eventId,
+          p_position: Math.min(5, Math.max(1, Math.floor(Number(p.position) || 1))),
           p_kind: String(p.kind || 'item'),
           p_item_id: p.itemId ? String(p.itemId) : null,
           p_point_value: Math.max(0, Math.floor(Number(p.point) || 0)),
-          p_qty: Math.max(1, Math.floor(Number(p.qty) || 1)),
           p_note: String(p.note || '')
         });
       });
