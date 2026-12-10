@@ -1889,7 +1889,7 @@
       html += '<li class="gd-rank__row' + (mine ? ' is-mine' : '') + '">' +
         '<span class="gd-rank__no">' + (row.rank || '-') + '</span>' +
         '<span class="gd-rank__avatar gd-rank__avatar--initial">' + escapeHtml(String(row.nickname || '?').slice(0, 1)) + '</span>' +
-        '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b>' +
+        '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + ' <span class="gd-rank__guest">(게스트)</span></b>' +
         '<span class="gd-rank__role">체험' + (combo > 0 ? ' · 최대 ' + combo + ' COMBO' : '') + '</span></span>' +
         '<span class="gd-rank__score">' + fmtNum(row.score) + '</span>' +
         '</li>';

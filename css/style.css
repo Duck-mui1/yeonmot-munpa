@@ -7223,3 +7223,6 @@ body.is-trial #game-menu { display: none !important; }
 .wkrank[hidden] { display: none; }
 .wkrank__box { width: min(420px, 100%); max-height: min(78vh, 640px); overflow-y: auto; scrollbar-width: none; padding: 14px 12px 16px; border-radius: 22px; border: 1px solid rgba(233, 199, 140, .3); background: linear-gradient(180deg, #161f38, #2c2119 72%, #402a1c); }
 .wkrank__box::-webkit-scrollbar { display: none; }
+
+/* (게스트) 표기 — 게스트 랭킹에서 닉네임 뒤 작은 회색 글씨 (혜민 님 결정, 뮤즈 중계 12/10) */
+.gd-rank__guest { font-weight: 400; font-size: 9.5px; color: rgba(226, 205, 170, .62); }
