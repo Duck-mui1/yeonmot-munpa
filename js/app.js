@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v366';
+      var APP_BUILD_VER = 'v367';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1430,6 +1430,10 @@
     if (tab === 'dosul') { renderDosul(); }
     if (tab === 'myhome') { renderMyhome(); }
     if (tab === 'admin') { renderAdminPage(); }
+    if (tab === 'games' && window.YM_PINBALL) {
+      if (window.YM_PINBALL.setApi) { window.YM_PINBALL.setApi(pinballApi()); }
+      if (window.YM_PINBALL.gate) { window.YM_PINBALL.gate(); }
+    }
     if (!silent) {
       if (tab === 'home') { renderHome(); }
       if (tab === 'contents') { renderHome(); }
@@ -5360,8 +5364,17 @@
     var P = window.YM_PINBALL;
     if (!P) { toast('핀볼 이벤트 화면을 불러오지 못했어요. 새로고침해 주세요.'); return; }
     if (!isLive()) { toast('로그인하면 핀볼 이벤트를 볼 수 있어요.'); return; }
-    P.open({
-      api: {
+    P.open({ api: pinballApi() });
+
+  }
+
+  /* 핀볼 화면이 쓰는 서버 연결 묶음 — 미니게임 화면을 열 때 입구 노출 판단에도 같이 씁니다 */
+  function pinballApi() {
+    return {
+        isStaff: function () {
+          var r = myRole();
+          return r === 'admin' || r === 'officer' || r === 'ai_admin';
+        },
         list: function () { return DB.pinballList(); },
         state: function (id, since) { return DB.pinballState(id, since); },
         eventList: function () { return DB.pinballEventList(); },
@@ -5386,9 +5399,7 @@
         weeklyPreview: function () { return DB.pinballWeeklyPreview(); },
         weeklyGrant: function () { return DB.pinballWeeklyGrant(); },
         cancel: function (id, note) { return DB.pinballCancel(id, note); }
-      }
-    });
-
+    };
   }
 
   function openGamePick(which) {

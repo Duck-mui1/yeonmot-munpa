@@ -72,15 +72,49 @@
     return node;
   }
 
+  /* 🚪 문파원 접근 잠금 (12/10 19:30 준형 님) — 확인 전까지 운영진만.
+     서버 스위치(private.pinball_settings.member_access)가 켜지면 문파원에게도 열립니다. */
+  var gateOpen = null;   /* null = 아직 모름, true = 문파원에게 열림 */
+  function staffNow() {
+    try { return !!(api().isStaff && api().isStaff()); } catch (e) { return false; }
+  }
+  function applyEntry(show) {
+    var n = document.getElementById('pb-entry');
+    if (n) { n.hidden = !show; }
+  }
+  function gate(force) {
+    if (staffNow()) { applyEntry(true); return Promise.resolve(true); }
+    if (!force && gateOpen === true) { applyEntry(true); return Promise.resolve(true); }
+    var fn = api().list;
+    if (typeof fn !== 'function') { applyEntry(false); return Promise.resolve(false); }
+    return fn().then(function (res) {
+      gateOpen = !!(res && res.member_access);
+      applyEntry(gateOpen);
+      return gateOpen;
+    }, function () { gateOpen = false; applyEntry(false); return false; });
+  }
+  function openNow() {
+    var s = S();
+    ensureSheet().hidden = false;
+    render();
+    return loadList();
+  }
+
   function open(opts) {
     opts = opts || {};
     var s = S();
     s.api = opts.api || s.api;
     s.view = 'list';
     s.msg = '';
-    ensureSheet().hidden = false;
-    render();
-    return loadList();
+    if (staffNow()) { return openNow(); }
+    var fn = api().list;
+    if (typeof fn !== 'function') { return openNow(); }
+    return fn().then(function (res) {
+      gateOpen = !!(res && res.member_access);
+      applyEntry(gateOpen);
+      if (!gateOpen) { return false; }   /* 잠금 중 — 문파원에게는 화면을 열지 않음 */
+      return openNow();
+    }, function () { gateOpen = false; applyEntry(false); return false; });
   }
 
   function close() {
@@ -951,6 +985,8 @@
 
   window.YM_PINBALL = {
     open: open,
+    setApi: function (a) { S().api = a || S().api; },
+    gate: gate,
     close: close,
     isOpen: function () { var n = document.getElementById(SHEET_ID); return !!(n && !n.hidden); }
   };
