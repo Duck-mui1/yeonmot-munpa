@@ -665,18 +665,16 @@
           }
         }
       }
-      /* 12/9 준형 님 규칙 변경(22:04) — 공격이 없는 턴에만: 저장이 9 이상이면 9개마다 한 줄씩만 기록으로 쌓고
-         남은 저장은 그대로 이월(예: 14 → 한 줄 9 + 저장 5, 18 → 두 줄 18 + 저장 0). 공격(상쇄) 턴에는 쌓지 않고 이월.
-         내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 (12/9 준형 님) */
+      /* 12/10 준형 님(22:33, 오즈 전달) — 개수 기준: 공격이 없는 턴에 저장이 9개 이상이면 모인 개수 전부를 기록으로 쌓는다
+         (예: 저장 14 → 14 기록 + 저장 0, 저장 18 → 18 기록 + 저장 0). 12/9 22:04의 '9개마다 한 줄' 규칙은 폐기.
+         공격(상쇄) 턴에는 쌓지 않고 다음 턴으로 넘김. 내 저장 투입은 내 판에 떨어지지 않고 기록으로만 남김 — 나중에 내 기록에 도전하는 사람이 맞음 */
       if (!atkThisTurn && S.battle.saved >= BATTLE_INJECT_AT) {
-        var ownRows = Math.floor(S.battle.saved / BATTLE_INJECT_AT);
-        var ownCount = ownRows * BATTLE_INJECT_AT;
-        S.battle.saved -= ownCount;
+        var ownCount = S.battle.saved;
+        S.battle.saved = 0;
         S.battle.ownShots.push({ turn: S.shots, count: ownCount });
-        S.battle.banked = (S.battle.banked || 0) + ownCount;   // 기록된 줄은 다음 수비측 공격 방어에도 쓰임
+        S.battle.banked = (S.battle.banked || 0) + ownCount;   // 기록으로 쌓인 만큼은 다음 수비측 공격 방어에도 쓰임
         S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2,
-                        text: '저장 ' + ownCount + '개가 기록에 쌓여요!' +
-                              (S.battle.saved > 0 ? ' (저장 ' + S.battle.saved + ' 남음)' : '') });
+                        text: '저장 ' + ownCount + '개가 기록에 쌓여요!' });
       }
       paintCombo();   // 기록·상쇄 뒤 저장/기록분 표시 갱신
     }
