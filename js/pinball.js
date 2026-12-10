@@ -22,6 +22,7 @@
         myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0 },
         buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
         timer: null, replayTimer: null, replaying: false, busy: false, msg: '',
+        fsOpen: false, fsReveal: false, pendingDrops: [],
         hostId: null, members: null, shop: null, weekly: null, internal: null, isStaff: false,
         form: { title: '', note: '', kind: 'item', itemId: '', point: '', pos: 1, member: '', search: '', newInternal: '' }
       };
@@ -250,6 +251,8 @@
       applyState(data, !since);
       if (s.view === 'event') { render(); }
       playPendingDrop();
+      fsPlayPending();
+      if (s.fsOpen) { fsPaint(); }
       if (s.ev && s.ev.status === 'running') { startPoll(); } else { stopPoll(); }
     }, function (err) {
       s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.';
@@ -287,9 +290,21 @@
     }
     /* 볼 떨어지는 장면은 새로 그린 뒤에 재생해야 화면에 남는다 (그리기 전에 쏘면 지워짐) */
     s.pendingDrop = null;
+    s.pendingDrops = [];
     if (!fresh && added.length) {
-      for (i = 0; i < added.length; i++) { if (added[i].kind === 'drop') { s.pendingDrop = added[i]; } }
+      for (i = 0; i < added.length; i++) {
+        if (added[i].kind === 'drop') { s.pendingDrop = added[i]; s.pendingDrops.push(added[i]); }
+      }
     }
+  }
+
+  /* 큰 화면: 한 번에 떨어지는 볼들을 함께 재생 */
+  function fsPlayPending() {
+    var s = S();
+    if (!s.fsOpen || !s.pendingDrops || !s.pendingDrops.length) { return; }
+    var batch = s.pendingDrops.slice();
+    s.pendingDrops = [];
+    fsDrop(batch);
   }
 
   /* 그리기가 끝난 다음에 부르는 볼 떨어뜨리기 */
@@ -314,6 +329,8 @@
         if (incoming.length && S().view === 'event') { render(); }
         if (data && data.status !== 'running') { stopPoll(); if (S().view === 'event') { render(); } }
         playPendingDrop();
+        fsPlayPending();
+        if (S().fsOpen) { fsPaint(); }
       }, function () { /* 폴링 실패는 다음 주기에 */ });
     }, POLL_MS);
   }
@@ -513,7 +530,8 @@
     }
     h += '<div class="pb-foot">' +
       '<button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 목록</button>' +
-      (s.steps.length ? '<button type="button" class="btn btn--primary btn--small" data-pb-replay="1">▶ 다시보기</button>' : '') +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-fs="1">🔍 크게 보기</button>' +
+      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1">▶ 다시보기</button>' : '') +
       (ev.is_staff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-host="1">🛠 운영진 화면</button>' : '') +
       '</div>';
     return h;
@@ -741,9 +759,12 @@
       if (ev.status === 'draft' || ev.status === 'open') { h += prizeFormHtml(); }
       h += '<h4 class="pb-h4">참가 볼</h4>' + hostEntriesHtml();
       h += '<div class="pb-foot">' +
-        '<button type="button" class="btn btn--primary btn--small" data-pb-drop="1"' + (ev.status === 'running' ? '' : ' disabled') + '>볼 하나 떨어뜨리기</button>' +
+        '</div>' +
+        '<details class="pb-test"><summary>테스트 도구 (한 개씩 떨어뜨리기)</summary>' +
+        '<div class="pb-foot pb-foot--tight">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-drop="1"' + (ev.status === 'running' ? '' : ' disabled') + '>볼 하나 떨어뜨리기</button>' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-draw-all="1"' + (ev.status === 'running' ? '' : ' disabled') + '>끝까지 진행</button>' +
-        '</div>';
+        '</div></details>';
       if (!s.payout) {
         h += '<p class="pb-note pb-note--warn">지급 스위치가 꺼져 있어 당첨은 기록만 남아요. 켜면 아래 [밀린 지급 처리]로 한 번에 지급할 수 있어요.</p>';
       }
@@ -794,7 +815,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view],[data-pb-fs]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -809,6 +830,7 @@
       }
       if (t.hasAttribute('data-pb-open')) { openEvent(t.getAttribute('data-pb-open')); return; }
       if (t.hasAttribute('data-pb-back')) { stopPoll(); s.view = 'list'; s.ev = null; s.msg = ''; s.weekly = null; render(); loadList(); return; }
+      if (t.hasAttribute('data-pb-fs')) { openFs(); return; }
       if (t.hasAttribute('data-pb-replay')) { replay(); return; }
       if (t.hasAttribute('data-pb-reload')) { loadList(); return; }
       if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { loadHost(); return; }
@@ -828,6 +850,14 @@
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { return; }
+        if (next === 'running') {
+          act(api().setStatus(s.hostId, next), function () {
+            return api().drawNext(s.hostId, true).then(function () {
+              return loadHost().then(function () { return pickHost(s.hostId); });
+            });
+          });
+          return;
+        }
         act(api().setStatus(s.hostId, next), function (res) {
           var added = (res && res.auto_entries) || 0;
           if (added) { s.msg = '볼 가진 사람 ' + added + '명을 자동으로 넣었어요'; }
@@ -981,6 +1011,262 @@
         return;
       }
     };
+  }
+
+  /* ---------------- 큰 화면 (전체 화면 볼 판) ---------------- */
+  var FS_ID = 'pb-fs';
+  var fsRaf = null, fsBalls = [], fsFrame = 0;
+  var FS_ROWS = [{ y: 7, n: 6 }, { y: 17, n: 7 }, { y: 27, n: 6 }, { y: 37, n: 7 },
+                 { y: 47, n: 6 }, { y: 57, n: 7 }, { y: 67, n: 6 }, { y: 77, n: 7 }];
+  var FS_BUMPS = [[14, 12], [62, 22], [32, 42], [74, 52], [48, 72]];
+
+  function fsPegs() {
+    var out = [], r, i;
+    for (r = 0; r < FS_ROWS.length; r++) {
+      for (i = 0; i < FS_ROWS[r].n; i++) {
+        out.push({ x: (i + 0.5) / FS_ROWS[r].n * 100 + (r % 2 ? 4 : -4), y: FS_ROWS[r].y, bump: false });
+      }
+    }
+    for (i = 0; i < FS_BUMPS.length; i++) { out.push({ x: FS_BUMPS[i][0], y: FS_BUMPS[i][1], bump: true }); }
+    return out;
+  }
+
+  function fsNode() {
+    var n = document.getElementById(FS_ID);
+    if (n) { return n; }
+    n = document.createElement('div');
+    n.id = FS_ID;
+    n.className = 'pb-fs';
+    n.hidden = true;
+    document.body.appendChild(n);
+    n.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) { return; }
+      if (t.closest('[data-pb-fs-close]')) { closeFs(); return; }
+      if (t.closest('[data-pb-fs-replay]')) { fsReplay(); }
+    });
+    return n;
+  }
+
+  function fsShell() {
+    var s = S();
+    var ev = s.ev || {};
+    var n = fsNode();
+    var pegs = fsPegs(), i;
+    var h = '<div class="pb-fs__top"><span class="pb-fs__ttl">' + esc(ev.title || '핀볼 이벤트') + '</span>' +
+      (ev.status === 'running' ? '<span class="pb-live"><i></i>라이브</span>'
+        : '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>') +
+      '<span class="pb-fs__count">경품 <b id="pb-fs-drawn">0</b>/' + num(ev.prize_count) +
+      ' · 참가 <b id="pb-fs-part">0</b></span>' +
+      ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶ 다시보기</button>' : '') +
+      '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕ 작게 보기</button></div>' +
+      '<div class="pb-fs__field" id="pb-fs-field"><span class="pb-fs__rail is-l"></span><span class="pb-fs__rail is-r"></span>';
+    for (i = 0; i < pegs.length; i++) {
+      h += '<i class="pb-fs__pin' + (pegs[i].bump ? ' is-bump' : '') + '" style="left:' + pegs[i].x + '%;top:' + pegs[i].y + '%"></i>';
+    }
+    h += '<div class="pb-fs__lanes" id="pb-fs-lanes"></div></div>' +
+      '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
+      '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>';
+    n.innerHTML = h;
+    return n;
+  }
+
+  function fsPaint() {
+    var s = S();
+    var lanes = document.getElementById('pb-fs-lanes');
+    if (!lanes) { return; }
+    var ents = s.entries || [];
+    var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
+    var cols = ents.length > 8 ? 5 : (ents.length > 4 ? 4 : Math.max(2, ents.length || 4));
+    lanes.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0,1fr))';
+    var h = '', i;
+    for (i = 0; i < ents.length; i++) {
+      var en = ents[i];
+      var cls = 'pb-fs__lane';
+      if (en.status === 'out') { cls += ' is-out'; }
+      if (reveal && en.rank) { cls += ' is-won'; }
+      h += '<div class="' + cls + '" data-lane="' + esc(en.ball || en.member_key) + '">' +
+        '<b>' + (reveal && en.rank ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
+        '<small>' + (reveal && en.rank ? '당첨' : (en.status === 'out' ? '떨어짐' : '남은 볼')) + '</small></div>';
+    }
+    lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
+    var partEl = document.getElementById('pb-fs-part');
+    if (partEl) { partEl.textContent = num(ents.length); }
+    var drawnEl = document.getElementById('pb-fs-drawn');
+    if (drawnEl) {
+      drawnEl.textContent = reveal ? num((s.prizes || []).filter(function (p) { return p.status === 'drawn'; }).length) : '0';
+    }
+    var res = document.getElementById('pb-fs-result');
+    if (res) {
+      if (reveal) {
+        var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
+        res.innerHTML = won.length
+          ? ('🏆 ' + won.map(function (e) { return e.rank + '등 ' + esc(e.nickname); }).join(' · '))
+          : '결과를 준비하고 있어요';
+      } else {
+        res.textContent = (s.ev && s.ev.status === 'running') ? '볼이 떨어지는 중이에요 · 결과는 마지막에 공개' : '아직 시작 전이에요';
+      }
+    }
+    var pz = document.getElementById('pb-fs-prizes');
+    if (pz) {
+      var ph = '';
+      (s.prizes || []).forEach(function (p) {
+        var on = reveal && p.status === 'drawn';
+        ph += '<div class="pb-fs__prize' + (on ? ' is-on' : '') + '"><b>' + num(p.position) + '등' +
+          (on && p.awarded_nickname ? ' · ' + esc(p.awarded_nickname) : '') + '</b>' +
+          (reveal ? esc(p.label || '') : '결과 공개 전') + '</div>';
+      });
+      pz.innerHTML = ph;
+    }
+  }
+
+  function openFs() {
+    var s = S();
+    if (!s.ev) { return; }
+    s.fsOpen = true;
+    s.fsReveal = (s.ev.status === 'closed' && !(s.pendingDrops && s.pendingDrops.length));
+    fsShell();
+    fsNode().hidden = false;
+    document.body.classList.add('pb-fs-open');
+    fsPaint();
+    if (s.ev.status === 'running') {
+      startPoll();
+    } else if (s.ev.status === 'closed' && s.steps && s.steps.length) {
+      window.setTimeout(function () { if (S().fsOpen) { fsReplay(); } }, 80);
+    }
+  }
+
+  /* 다시보기: 기록에 남은 볼들을 한꺼번에 다시 떨어뜨린다 */
+  function fsReplay() {
+    var s = S();
+    var steps = (s.steps || []).filter(function (x) { return x.kind === 'drop'; });
+    if (!steps.length) { return; }
+    fsDrop(steps);
+  }
+
+  function closeFs() {
+    var s = S();
+    s.fsOpen = false;
+    stopFsAnim();
+    document.body.classList.remove('pb-fs-open');
+    var n = document.getElementById(FS_ID);
+    if (n) { n.hidden = true; }
+  }
+
+  function stopFsAnim() {
+    if (fsRaf) { window.cancelAnimationFrame(fsRaf); fsRaf = null; }
+    fsBalls = [];
+  }
+
+  function fsRand(seed) {
+    var x = (seed || 1) * 16807 % 2147483647;
+    return function () { x = x * 16807 % 2147483647; return (x - 1) / 2147483646; };
+  }
+
+  /* 볼 여러 개가 한꺼번에 떨어져 장애물에 부딪히며 내려온다 */
+  function fsDrop(steps) {
+    var s = S();
+    var field = document.getElementById('pb-fs-field');
+    var lanesEl = document.getElementById('pb-fs-lanes');
+    if (!field || !lanesEl || !steps || !steps.length) { return; }
+    stopFsAnim();
+    s.fsReveal = false;
+    fsPaint();
+    var W = field.clientWidth;
+    var H = field.clientHeight;
+    var floorY = H - lanesEl.offsetHeight - 6;
+    var pinNodes = field.querySelectorAll('.pb-fs__pin');
+    var pegs = [], i;
+    for (i = 0; i < pinNodes.length; i++) {
+      var pw = pinNodes[i].offsetWidth, ph = pinNodes[i].offsetHeight;
+      pegs.push({ x: pinNodes[i].offsetLeft + pw / 2, y: pinNodes[i].offsetTop + ph / 2,
+        r: Math.max(4, Math.min(pw, ph) / 2), bump: pinNodes[i].className.indexOf('is-bump') >= 0,
+        el: pinNodes[i] });
+    }
+    var dia = Math.max(20, Math.min(58, Math.round(W * 0.045)));
+    var br = dia / 2;
+    var laneEls = lanesEl.children;
+    var balls = [];
+    for (i = 0; i < steps.length; i++) {
+      var st = steps[i];
+      var laneNode = null, q;
+      for (q = 0; q < laneEls.length; q++) {
+        var key = (st.payload && st.payload.ball) || st.member_key;
+        if (laneEls[q].getAttribute && laneEls[q].getAttribute('data-lane') === key) { laneNode = laneEls[q]; break; }
+      }
+      var tx = laneNode ? (laneNode.offsetLeft + laneNode.offsetWidth / 2) : W / 2;
+      var rnd = fsRand((st.seq || 1) * 7919 + i * 13);
+      var el = document.createElement('div');
+      el.className = 'pb-fs__ball';
+      el.style.width = dia + 'px';
+      el.style.height = dia + 'px';
+      el.style.background = 'hsl(' + ((i * 47 + 188) % 360) + ' 88% 62%)';
+      el.innerHTML = '<span class="pb-fs__tag">' + esc(st.nickname || '') + '</span>';
+      el.style.setProperty('--tag-gap', (dia / 2 + 6) + 'px');
+      field.appendChild(el);
+      balls.push({ el: el, r: br, x: W / 2 + (i - (steps.length - 1) / 2) * (dia + 4), y: -dia - i * (dia + 12),
+        vx: (rnd() - 0.5) * 2.2, vy: 0, tx: tx, rnd: rnd, land: false,
+        gate: i * 18, lane: laneNode });
+    }
+    fsBalls = balls;
+    fsFrame = 0;
+    function step() {
+      fsFrame++;
+      var forceEnd = fsFrame > 600;
+      var alive = 0, b, k;
+      for (b = 0; b < fsBalls.length; b++) {
+        var B = fsBalls[b];
+        if (B.land) { continue; }
+        alive++;
+        B.vy = Math.min(4.8, B.vy + 0.055);
+        B.vx += (B.tx - B.x) * 0.0019;
+        B.vx *= 0.994;
+        B.x += B.vx;
+        B.y += B.vy;
+        for (k = 0; k < pegs.length; k++) {
+          var P = pegs[k];
+          var dx = B.x - P.x, dy = B.y - P.y;
+          var d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+          var minD = P.r + B.r;
+          if (d < minD) {
+            var nx = dx / d, ny = dy / d;
+            B.x = P.x + nx * minD;
+            B.y = P.y + ny * minD;
+            var kick = P.bump ? 2.2 : 1.25;
+            B.vx = nx * (kick + B.rnd() * 0.9);
+            B.vy = Math.max(0.9, Math.abs(B.vy) * (P.bump ? 0.8 : 0.6));
+            if (P.el && P.el.classList) {
+              P.el.classList.add('is-hit');
+              window.setTimeout((function (n) { return function () { n.classList.remove('is-hit'); }; })(P.el), 260);
+            }
+          }
+        }
+        if (B.x < B.r + 4) { B.x = B.r + 4; B.vx = Math.abs(B.vx) * 0.7; }
+        if (B.x > W - B.r - 4) { B.x = W - B.r - 4; B.vx = -Math.abs(B.vx) * 0.7; }
+        if (B.y >= floorY) {
+          if (fsFrame >= B.gate || forceEnd) { B.y = floorY; B.land = true; }
+          else { B.y = floorY - 2; B.vy = 0; }
+        }
+        B.el.style.transform = 'translate(' + (B.x - B.r) + 'px,' + (B.y - B.r) + 'px)';
+      }
+      if (alive > 0) {
+        fsRaf = window.requestAnimationFrame(step);
+      } else {
+        fsRaf = null;
+        for (var z = 0; z < fsBalls.length; z++) {
+          if (fsBalls[z].lane && fsBalls[z].lane.classList) { fsBalls[z].lane.classList.add('is-hit'); }
+        }
+        window.setTimeout(function () {
+          for (var y = 0; y < fsBalls.length; y++) {
+            if (fsBalls[y].el && fsBalls[y].el.parentNode) { fsBalls[y].el.parentNode.removeChild(fsBalls[y].el); }
+          }
+          fsBalls = [];
+          S().fsReveal = true;
+          fsPaint();
+        }, 700);
+      }
+    }
+    fsRaf = window.requestAnimationFrame(step);
   }
 
   window.YM_PINBALL = {
