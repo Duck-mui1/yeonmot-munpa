@@ -131,5 +131,5 @@ begin
 
   return jsonb_build_object('tier', v_tier, 'item_id', v_item, 'points', v_pts, 'refunded', v_refund,
     'remaining', v_left, 'round', v_round.id);
-end $function$
+end $function$;
 commit;
