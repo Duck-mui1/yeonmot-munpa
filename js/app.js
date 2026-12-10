@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v360';
+      var APP_BUILD_VER = 'v361';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -2488,7 +2488,7 @@
     var admin = isAdmin();
     var html = '<header class="screen__head">' +
       '<p class="kicker">도술공유</p>' +
-      '<h2 class="screen__title">연못에 남긴 장면들</h2>' +
+      '<h2 class="screen__title">연못에 남긴 도술들</h2>' +
       '<p class="screen__sub">스크린샷과 추억을 함께 모아두는 곳이에요</p>' +
       '</header>';
 
