@@ -522,6 +522,12 @@
 
   /* 12/10 준형 님 — 오즈가 준 링크 페이지의 판으로 교체. 번호·이름표·내 볼 강조·도착 순서는 그 판 위에 얹는다. */
   function boardCanvasHtml() {
+    /* 12/11 준형 님 — 문파원 화면은 오즈 페이지를 보기 전용(mode=member)으로 그대로 넣는다.
+       운영진은 기존 캔버스 판을 그대로 쓴다. */
+    if (!staffNow()) {
+      return '<div class="pb-board2 pb-board2--oz"><iframe id="pb-oz-frame" class="pb-oz-frame" ' +
+        'src="./oz/pinball.html?mode=member" title="핀볼 판" loading="lazy"></iframe></div>';
+    }
     return '<div class="pb-board2"><canvas id="pb-canvas" aria-label="핀볼 판"></canvas></div>';
   }
 
@@ -548,8 +554,32 @@
     s.board = null;
   }
 
+  /* 문파원 화면: 오즈 페이지(같은 출처 iframe)에 번호·이름·볼 개수와 내 번호를 넣는다 */
+  function mountOzFrame() {
+    var s = S();
+    var fr = document.getElementById('pb-oz-frame');
+    if (!fr) { return; }
+    var push = function () {
+      try {
+        var w = fr.contentWindow;
+        if (!w || !w.YM_OZ_PAGE) { return false; }
+        var noMap = entryNoMap(), byNo = {}, order = [];
+        (s.entries || []).forEach(function (en) {
+          var no = noMap[en.entry_id] || 0;
+          if (!no) { return; }
+          if (!byNo[no]) { byNo[no] = { num: no, name: en.nickname || '', count: 0 }; order.push(no); }
+          byNo[no].count += 1;
+        });
+        w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
+        return true;
+      } catch (e) { return false; }
+    };
+    if (!push()) { fr.addEventListener('load', function () { push(); }); }
+  }
+
   function mountBoard() {
     var s = S();
+    if (!staffNow()) { mountOzFrame(); return; }
     if (!window.YM_PINBOARD) { return; }
     var cv = document.getElementById('pb-canvas');
     if (!cv) { return; }

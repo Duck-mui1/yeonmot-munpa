@@ -61,6 +61,7 @@
     guideOpen: false,
     absences: [],
     members: [],
+    pnoMap: {},
     album: [],
     albumImages: {},
     chat: [],
@@ -657,6 +658,12 @@
     };
   }
 
+  /** 내 핀볼 번호(1~50). 없으면 null. */
+  function myPno() {
+    var id = myId();
+    return (id && S.pnoMap && S.pnoMap[id]) || null;
+  }
+
   function mapMember(m, fromAdmin) {
     var role = m.member_role || m.role || 'member';
     var online = isOnline(m.last_seen_at);
@@ -676,6 +683,7 @@
       wave_today: !!m.wave_today,
       joined_at: m.joined_at,
       avatar: m.avatar || null,
+      pno: (S.pnoMap && S.pnoMap[m.id]) || null,
       me: m.id === myId()
     };
   }
@@ -752,6 +760,9 @@
         wave: { today_done: data.me.today_wave, streak: data.me.streak, total: data.me.total_waves }
       };
       return Promise.all([
+        (DB.pinballNumbers ? DB.pinballNumbers() : Promise.resolve(null)).then(function (map) {
+          S.pnoMap = map || {};
+        }, function () { S.pnoMap = {}; }),
         DB.listMembers().then(function (rows) {
           S.members = (rows || []).map(function (m) { return mapMember(m, false); });
         }, function () { S.members = []; }),
@@ -840,7 +851,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v377';
+      var APP_BUILD_VER = 'v378';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -3132,8 +3143,13 @@
      ============================================================ */
   function refreshMembers() {
     if (!isLive()) { renderMembers(); return; }
-    var job = isAdmin() ? loadAdminMembers() : DB.listMembers().then(function (rows) {
-      S.members = (rows || []).map(function (m) { return mapMember(m, false); });
+    var numbers = (DB.pinballNumbers ? DB.pinballNumbers() : Promise.resolve(null)).then(function (map) {
+      if (map) { S.pnoMap = map; }
+    }, function () {});
+    var job = numbers.then(function () {
+      return isAdmin() ? loadAdminMembers() : DB.listMembers().then(function (rows) {
+        S.members = (rows || []).map(function (m) { return mapMember(m, false); });
+      });
     });
     job.then(renderMembers).catch(function (err) {
       toast(errorMessage(err));
@@ -3233,8 +3249,11 @@
       }
 
       html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '">' +
+        '<span class="member__face">' +
         avatarSpan('member__avatar', m.nickname, m.avatar,
           '<span class="status status--' + statusClass + '"></span>') +
+        '<span class="member__no"' + (m.pno ? '' : ' hidden') + '>' + (m.pno ? m.pno + '번' : '') + '</span>' +
+        '</span>' +
         '<div class="member__info">' +
         '<div class="member__name"><span>' + esc(m.nickname) + '</span>' +
         (m.me ? '<span class="member__me-tag">나</span>' : '') +
@@ -4604,7 +4623,8 @@
       '<div><div class="profile__name"><strong>' + esc(name) + '</strong>' +
       '<span class="role ' + roleClass + '">' + esc(roleLabel) + '</span></div>' +
       '<p class="profile__now" id="avatar-now">' + (presetNow ? '연못 그림 · ' + esc(ART.avatarLabel[presetNow] || presetNow) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
-      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="sep">·</span><span>' + esc(sinceText) + '부터</span></p>' +
+      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="sep">·</span><span>' + esc(sinceText) + '부터</span>' +
+      (myPno() ? '<span class="sep">·</span><span class="profile__no">핀볼 번호 ' + myPno() + '번</span>' : '') + '</p>' +
       '</div>' +
       '<button type="button" class="btn btn--ghost btn--small avatar-card__edit" id="avatar-edit" aria-expanded="' + (AVATAR_OPEN ? 'true' : 'false') + '" aria-controls="avatar-body">' + (AVATAR_OPEN ? '접기' : '프로필 수정') + '</button></div>' +
       '<div class="avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +

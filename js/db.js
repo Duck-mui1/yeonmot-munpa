@@ -781,6 +781,10 @@
     pinballEventList: function () {
       return withToken(function (t) { return rpc('pinball_event_list', { p_token: t }); });
     },
+    /** 문파원 번호(1~50) — 목록·내정보에 보여 주기 위한 읽기 전용. 번호는 바꾸지 않습니다. */
+    pinballNumbers: function () {
+      return withToken(function (t) { return rpc('pinball_numbers', { p_token: t }); });
+    },
     pinballMyBalls: function () {
       return withToken(function (t) { return rpc('pinball_my_balls', { p_token: t }); });
     },
