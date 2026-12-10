@@ -1356,11 +1356,11 @@
       var me = opts.nickname ? String(opts.nickname).toLowerCase() : '';
       board.forEach(function (row, i) {
         var mine = me && String(row.nickname || '').toLowerCase() === me;
+        if ((row.rank || (i + 1)) === 6) { html += '<li class="gd-rank__sep">— 밀려난 순위 —</li>'; }   /* v351 — 5위와 6위 사이 구분선(줄 바깥으로) */
         html += '<li class="gd-rank__row' + (mine ? ' is-mine' : '') + '">' +
           '<span class="gd-rank__no">' + (row.rank || (i + 1)) + '</span>' +
           rankAvatarMarkup(row.nickname, row.avatar) +
           '<span class="gd-rank__who"><b>' + escapeHtml(row.nickname || '') + '</b></span>' +
-          ((row.rank || (i + 1)) === 6 ? '<li class="gd-rank__sep">— 밀려난 순위 —</li>' : '') +
           (row.def_win != null ? '<span class="gd-rank__wl">' + fmt(row.def_win) + '승 ' + fmt(row.def_lose || 0) + '패</span>' : '') +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
           /* v350 — 자리(1~5위)만 도전 대상. 6~10위는 밀려난 순위라 표시만 */
