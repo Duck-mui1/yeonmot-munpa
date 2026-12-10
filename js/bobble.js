@@ -675,7 +675,7 @@
         S.battle.ownShots.push({ turn: S.shots, count: ownCount });
         S.battle.banked = (S.battle.banked || 0) + ownCount;   // 기록된 줄은 다음 수비측 공격 방어에도 쓰임
         S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2,
-                        text: '저장 ' + ownCount + '개, ' + (ownRows > 1 ? ownRows + '줄' : '한 줄') + '로 기록에 쌓여요!' +
+                        text: '저장 ' + ownCount + '개가 기록에 쌓여요!' +
                               (S.battle.saved > 0 ? ' (저장 ' + S.battle.saved + ' 남음)' : '') });
       }
       paintCombo();   // 기록·상쇄 뒤 저장/기록분 표시 갱신
@@ -1343,7 +1343,8 @@
       '<span class="gd-sheet__line">처음 다섯 자리는 버틴 턴 수로 정해져요</span>' +
       '<span class="gd-sheet__line">위 자리에 도전해 이기면 그 자리를 가져가고 아래가 한 칸씩 밀려요</span>' +
       '<span class="gd-sheet__line">아래 자리 도전은 이겨도 자리 그대로 · 1~10위 모두 도전할 수 있어요</span>' +
-      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요 · 저장 9개면 한 줄이 채워져요</span></p>' +
+      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요</span>' +
+      '<span class="gd-sheet__line">저장 9개 이상이면 기록으로 쌓여요</span></p>' +
       '<div class="gd-rank__empty"><button type="button" class="btn btn--ghost btn--small" data-hof-game="battle">🏅 지난 주 순위 · 명예의 전당</button></div>';   /* 12/9 준형 님 — 배틀 명예의 전당 */
 
     if (d.my_active_run && d.my_active_run.run_id) {
