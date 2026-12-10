@@ -833,9 +833,9 @@
         return rpc('pinball_event_reopen_copy', { p_token: t, p_event_id: eventId });
       });
     },
-    pinballEventDelete: function (eventId, note) {
+    pinballEventDelete: function (eventId, note, force) {
       return withToken(function (t) {
-        return rpc('pinball_event_delete', { p_token: t, p_event_id: eventId, p_note: note || null });
+        return rpc('pinball_event_delete', { p_token: t, p_event_id: eventId, p_note: note || null, p_force: !!force });
       });
     },
     pinballPrizeAdd: function (eventId, prize) {

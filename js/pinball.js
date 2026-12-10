@@ -1446,15 +1446,28 @@
         if (!s.hostId) { return; }
         var delTarget = s.hostId;
         act(api().deleteInfo(delTarget).then(function (info) {
-          if (!info || !info.can_delete) { throw new Error((info && info.reason) || '이 방은 지울 수 없어요.'); }
-          var ask = info.records > 0
-            ? '이 방을 지우면 기록 ' + num(info.records) + '건(참가 ' + num(info.entries) + ' · 진행 ' + num(info.steps) + ' · 경품 ' + num(info.prizes) + ')이 함께 지워집니다. 지울까요?'
-            : '이 방을 지울까요?';
+          var force = false;
+          if (!info || (!info.can_delete && !info.can_force)) {
+            throw new Error((info && (info.force_reason || info.reason)) || '이 방은 지울 수 없어요.');
+          }
+          var ask;
+          if (!info.can_delete && info.can_force) {
+            /* 당첨 기록은 있지만 포인트 지급이 없는 테스트 이벤트 — 백업하고 지울 수 있다 */
+            force = true;
+            ask = '이 방에는 당첨 기록 ' + num(info.drawn) + '건이 있지만 포인트 지급은 없어요.\n' +
+                  '지우면 참가 ' + num(info.entries) + ' · 진행 ' + num(info.steps) + ' · 경품 ' + num(info.prizes) +
+                  ' 기록이 백업 표에 남고 화면에서는 사라집니다. 지울까요?';
+          } else {
+            ask = info.records > 0
+              ? '이 방을 지우면 기록 ' + num(info.records) + '건(참가 ' + num(info.entries) + ' · 진행 ' + num(info.steps) + ' · 경품 ' + num(info.prizes) + ')이 함께 지워집니다. 지울까요?'
+              : '이 방을 지울까요?';
+          }
           if (!window.confirm(ask)) { return { skipped: true }; }
-          return api().remove(delTarget, '운영진 삭제');
+          return api().remove(delTarget, force ? '운영진 삭제(테스트)' : '운영진 삭제', force);
         }), function (res) {
           if (res && res.skipped) { return; }
-          s.msg = '삭제 완료 · 참가 ' + num((res && res.entries) || 0) + ' · 기록 ' + num((res && res.steps) || 0) + '건 정리했어요';
+          s.msg = '삭제 완료 · 참가 ' + num((res && res.entries) || 0) + ' · 기록 ' + num((res && res.steps) || 0) + '건 정리했어요' +
+            (res && res.forced ? ' (백업 표에 남겼어요)' : '');
           s.hostId = null; s.ev = null;
           return loadHost();
         });
