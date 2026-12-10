@@ -288,7 +288,7 @@
     if (s.timer) { window.clearInterval(s.timer); s.timer = null; }
   }
 
-  /* 볼 하나가 떨어지는 장면 */
+  /* 볼 하나가 떨어지는 장면 — 장애물에 부딪히며 튕겨 내려온다 */
   function dropBall(step) {
     var board = document.getElementById('pb-board');
     var ball = document.getElementById('pb-ball');
@@ -299,21 +299,53 @@
     if (!lane) { return; }
     var lanes = board.querySelectorAll('.pb-lane');
     for (var j = 0; j < lanes.length; j++) { lanes[j].classList.remove('is-hit'); }
-    var x = lane.offsetLeft + lane.offsetWidth / 2 - ball.offsetWidth / 2;
-    var y = lane.offsetTop + lane.offsetHeight / 2 - ball.offsetHeight / 2;
+    var pegs = board.querySelectorAll('.pb-peg');
+    for (j = 0; j < pegs.length; j++) { pegs[j].classList.remove('is-hit'); }
+
+    var w = board.clientWidth;
+    var startX = w / 2 - ball.offsetWidth / 2;
+    var startY = 2;
+    var tx = lane.offsetLeft + lane.offsetWidth / 2 - ball.offsetWidth / 2;
+    var ty = lane.offsetTop + lane.offsetHeight / 2 - ball.offsetHeight / 2;
+
+    var N = 9, kf = [], i;
+    for (i = 0; i <= N; i++) {
+      var p = i / N;
+      var y = startY + (ty - startY) * p;
+      var x = startX + (tx - startX) * p;
+      if (i > 0 && i < N) {
+        var swing = (i % 2 ? 1 : -1) * (26 + (i * 11) % 18);
+        x = Math.max(0, Math.min(w - ball.offsetWidth, x + swing));
+        if (i === 3 || i === 6) { y = Math.max(6, y - 11); }
+      }
+      kf.push({ left: x + 'px', top: y + 'px', offset: p });
+    }
+    var DUR = 1250;
+    for (i = 1; i < N; i++) {
+      (function (idx) {
+        var px = parseFloat(kf[idx].left), py = parseFloat(kf[idx].top);
+        var best = null, bd = 1e9;
+        for (var q = 0; q < pegs.length; q++) {
+          var d = Math.abs(pegs[q].offsetLeft - px - 7) + Math.abs(pegs[q].offsetTop - py - 7);
+          if (d < bd) { bd = d; best = pegs[q]; }
+        }
+        if (!best || bd > 46) { return; }
+        window.setTimeout(function () { best.classList.add('is-hit'); }, 40 + (idx / N) * DUR);
+      })(i);
+    }
+
     ball.style.transition = 'none';
-    ball.style.left = (board.clientWidth / 2 - ball.offsetWidth / 2) + 'px';
-    ball.style.top = '2px';
     ball.classList.remove('is-idle');
-    void ball.offsetWidth;
-    ball.style.transition = 'left .7s cubic-bezier(.35,.05,.5,1), top .7s cubic-bezier(.35,.05,.5,1)';
-    ball.style.left = Math.max(0, x) + 'px';
-    ball.style.top = Math.max(0, y) + 'px';
+    if (typeof ball.animate === 'function') {
+      try { ball.animate(kf, { duration: DUR, easing: 'linear', fill: 'forwards' }); } catch (e) { /* 무시 */ }
+    }
     window.setTimeout(function () {
+      ball.style.left = kf[N].left;
+      ball.style.top = kf[N].top;
       lane.classList.add('is-hit');
       lane.classList.add('is-out');
       if (lane.scrollIntoView) { try { lane.scrollIntoView({ block: 'nearest' }); } catch (e) { /* 무시 */ } }
-    }, 720);
+    }, DUR);
   }
 
   function rankMap() {
@@ -323,9 +355,25 @@
     return map;
   }
 
+  /* 장애물·범퍼 판 (핀볼식). 위치는 항상 같게 고정한다. */
+  var PEGS = [
+    { l: 14, t: 10, k: 0 }, { l: 38, t: 6, k: 0 }, { l: 62, t: 12, k: 0 }, { l: 86, t: 7, k: 0 },
+    { l: 24, t: 32, k: 0 }, { l: 50, t: 28, k: 1 }, { l: 76, t: 34, k: 0 },
+    { l: 12, t: 56, k: 0 }, { l: 36, t: 52, k: 0 }, { l: 64, t: 58, k: 0 }, { l: 88, t: 52, k: 0 },
+    { l: 28, t: 78, k: 0 }, { l: 50, t: 82, k: 1 }, { l: 72, t: 76, k: 0 }
+  ];
+  function pegsHtml() {
+    var h = '<div class="pb-pegs" aria-hidden="true">';
+    for (var i = 0; i < PEGS.length; i++) {
+      h += '<i class="pb-peg' + (PEGS[i].k ? ' pb-peg--bump' : '') + '" style="left:' + PEGS[i].l + '%;top:' + PEGS[i].t + '%"></i>';
+    }
+    return h + '</div>';
+  }
+
   function boardHtml() {
     var s = S();
-    var h = '<div class="pb-board" id="pb-board"><div class="pb-ball is-idle" id="pb-ball"></div><ul class="pb-lanes">';
+    var h = '<div class="pb-board" id="pb-board">' + pegsHtml() +
+      '<div class="pb-ball is-idle" id="pb-ball"></div><ul class="pb-lanes">';
     if (!s.entries.length) {
       h += '<li class="pb-lanes__empty">아직 참가 볼이 없어요</li>';
     } else {
