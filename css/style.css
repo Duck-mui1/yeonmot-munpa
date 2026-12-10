@@ -7520,3 +7520,10 @@ body.pb-fs-open { overflow: hidden; }
 
 .pb-fs__field { overflow: hidden; }
 .pb-fs__field canvas { display: block; width: 100%; height: auto; }
+
+/* 🧪 핀볼 시뮬레이션 (12/10 23:49 준형 님) — 오즈가 만든 판 페이지를 그대로 여는 전체 화면 */
+.pb-sim-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: #07090d; }
+.pb-sim-overlay__bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #10141c; border-bottom: 1px solid #263143; color: #f2f6fb; font-size: 13px; }
+.pb-sim-overlay__note { font-size: 11px; color: #9fb0c3; }
+.pb-sim-overlay__x { margin-left: auto; width: 34px; height: 34px; flex: none; border: 0; border-radius: 8px; background: #263143; color: #f2f6fb; font-size: 19px; line-height: 1; cursor: pointer; }
+.pb-sim-overlay__frame { flex: 1 1 auto; width: 100%; border: 0; background: #07090d; }
