@@ -96,7 +96,7 @@
       api.excuseList(w).then(function (list) { e.set = {}; (list || []).forEach(function (x) { e.set[x.key + '|' + x.member_id] = true; }); draw(); }, function () { e.loaded = false; });
     }
     function toggleRosterExcuse(w, key, id) {
-      if (!api.excuseSet || opts.readOnly || !w || !key || !id) { return; }
+      if (!api.excuseSet || !w || !key || !id) { return; }
       var e = exW(w), k = key + '|' + id, on = !e.set[k];
       e.set[k] = on; draw();
       api.excuseSet(w, key, id, on).then(function () { /* 저장됨 */ }, function () { e.set[k] = !on; st.wr.msg = '사전 불참 표시를 저장하지 못했어요.'; draw(); });
@@ -113,7 +113,7 @@
     }
     function draw() {
       var d = st.data, h = '';
-      h += '<div class="adm"><header class="adm__head"><h2>🛡️ 운영진 전용 관리</h2><span class="adm__badge">' + (opts.readOnly ? 'AI관리자 · 읽기 전용' : '운영진 전용') + '</span></header>';
+      h += '<div class="adm"><header class="adm__head"><h2>🛡️ 운영진 전용 관리</h2><span class="adm__badge">' + (opts.aiAdmin ? 'AI관리자' : '운영진 전용') + '</span></header>';
       if (!d) { root.innerHTML = h + '<p class="adm__note">' + (st.msg || '불러오는 중이에요…') + '</p></div>'; return; }
       var nick = {}; d.members.forEach(function (m) { nick[m.id] = m.nickname; });
       var weeks = {}, ws;
@@ -201,7 +201,7 @@
       var aiHtml = '';
       if (api.aiList) {
         var hh = h; h = '';
-        h += '<section class="adm__card"><h3>AI관리자</h3><p class="adm__note">읽기 전용 확인용 계정이에요. 문파원 수·랭킹·포인트에는 들어가지 않아요.</p>';
+        h += '<section class="adm__card"><h3>AI관리자</h3><p class="adm__note">운영진과 같은 운영 기능을 쓸 수 있는 확인용 계정이에요. 문파원 수·랭킹·포인트에는 들어가지 않고, 하는 일은 감사 로그에 계정 이름으로 남아요.</p>';
         if (!(st.ai || []).length) { h += '<p class="adm__note">없어요</p>'; }
         (st.ai || []).forEach(function (x) {
           h += '<p class="adm__note"><b>' + esc(x.nickname) + '</b>' + (x.label ? ' (' + esc(x.label) + ')' : '') + ' <span class="adm__badge">AI관리자</span> · 마지막 접속 ' + (x.last_seen_at ? esc(new Date(x.last_seen_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })) : '기록 없음') + '</p>';
@@ -210,7 +210,7 @@
         aiHtml = h; h = hh;
       }
       var ovHtml = '';
-      if (api.overlaps && !opts.readOnly) {
+      if (api.overlaps) {
         ovHtml = '<section class="adm__card"><h3>접속 겹침 참고</h3><p class="adm__note">같은 와이파이·같은 기기를 쓰는 가족·친구도 겹쳐 보일 수 있어요. 참고만 하고, 이것만으로 중복 가입이라고 단정하지 마세요. 접속 정보는 되돌릴 수 없는 값으로만 저장하고 화면에는 겹침 여부만 보여요.</p>';
         if (st.ov === null || st.ov === undefined) { ovHtml += '<p class="adm__note">불러오는 중이에요…</p>'; }
         else if (!st.ov.length) { ovHtml += '<p class="adm__note">겹치는 계정이 아직 없어요. (기록은 이 기능이 켜진 뒤 가입·로그인부터 쌓여요.)</p>'; }
@@ -220,7 +220,7 @@
         ovHtml += '</section>';
       }
       var g = st.grant;
-      if (!opts.readOnly) {
+      if (!opts.aiAdmin) {
       h += '<section class="adm__card"><h3><b>2</b> 개별 포인트 수동 지급</h3>' +
         '<p class="adm__note">자동 지급 규칙과 별개의 예외 지급이에요. 원장에는 "운영진 수동 지급"으로 따로 남아요. 1회 최대 ' + MAXP.toLocaleString() + 'P.</p>' +
         '<label class="adm__lbl">회원 선택</label><select id="adm-gm"><option value="">회원을 선택하세요</option>' +
@@ -262,9 +262,9 @@
         h += '</section>';
       }
       } else {
-        h += '<section class="adm__card"><h3>읽기 전용</h3><p class="adm__note">AI관리자 계정은 화면을 보기만 할 수 있어요. 포인트 지급과 이름 변경은 막혀 있어요.</p></section>' + (api.eventList ? '<section class="adm__card"><h3>이벤트 복권 지급 내역</h3>' + evHistoryHtml(st.ev.list) + '</section>' : '') + '<section>';
+        h += '<section class="adm__card"><h3>포인트·복권 지급</h3><p class="adm__note">포인트 지급과 이벤트 복권 지급 화면은 AI관리자에게 열리지 않아요. 나머지 운영 기능은 운영진과 똑같이 쓸 수 있고, 하는 일은 감사 로그에 계정 이름으로 남아요.</p></section>' + (api.eventList ? '<section class="adm__card"><h3>이벤트 복권 지급 내역</h3>' + evHistoryHtml(st.ev.list) + '</section>' : '') + '<section>';
       }
-      if (api.renameLog && !opts.readOnly) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
+      if (api.renameLog) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section>' + ovHtml + aiHtml + '</div>';
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
@@ -316,7 +316,7 @@
       var from = new Date(Date.now() - 30 * 86400000);
       api.grants(10).then(function (x) { st.grants = x; });
       if (api.aiList) { api.aiList().then(function (x) { st.ai = x || []; draw(); }, function () {}); }
-      if (api.overlaps && !opts.readOnly) { api.overlaps().then(function (x) { st.ov = x || []; draw(); }, function () { st.ov = []; draw(); }); }
+      if (api.overlaps) { api.overlaps().then(function (x) { st.ov = x || []; draw(); }, function () { st.ov = []; draw(); }); }
       if (api.eventList) { api.eventList(5).then(function (x) { st.ev.list = x || []; }, function () {}); }
       return api.overview(ymd(from), opts.today || ymd(new Date())).then(function (data) { st.data = data; st.busy = false; loadChecked(); draw(); })
         .catch(function () { st.msg = '불러오지 못했어요.'; st.busy = false; draw(); });
