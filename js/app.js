@@ -852,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v390';
+      var APP_BUILD_VER = 'v391';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5399,11 +5399,11 @@
           var r = myRole();
           return r === 'admin' || r === 'officer' || r === 'ai_admin';
         },
-        /* 운영진 조작(진행 시작·마감·경품·삭제 등)은 서버가 admin·officer만 받는다.
-           ai_admin은 화면만 볼 수 있어서, 누를 수 있는 것처럼 보이면 안 된다. */
+        /* v391 (준형님 지시 12/11 02:29): AI오리1·2·3에도 운영진 권한.
+           핀볼 서버 함수는 이미 ai_admin을 staff로 받으므로(v_is_staff) 화면도 같이 연다. */
         canOperate: function () {
           var r = myRole();
-          return r === 'admin' || r === 'officer';
+          return r === 'admin' || r === 'officer' || r === 'ai_admin';
         },
         list: function () { return DB.pinballList(); },
         state: function (id, since) { return DB.pinballState(id, since); },
