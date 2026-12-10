@@ -7364,3 +7364,24 @@ body.is-trial #game-menu { display: none !important; }
 .pb-lane.is-out.is-hit { opacity: .8; }
 .pb-note--warn { color: #f0b8a8; }
 .pb-entries__row em { font-style: normal; font-size: 10px; color: var(--muted); }
+
+/* 🎁 경품 넣기: 버튼 3개 + 목록에서 고르기 (v356) */
+.pb-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.pb-kind { padding: 7px 4px; border-radius: 10px; font-size: 10.5px; font-weight: 700; line-height: 1.25;
+  color: rgba(147, 183, 174, .95); border: 1px solid rgba(147, 183, 174, .28);
+  background: rgba(9, 24, 21, .7); cursor: pointer; }
+.pb-kind.is-on { color: #10231f; border-color: transparent;
+  background: linear-gradient(180deg, #cfe9df, #9fd3c2); }
+.pb-pick { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto;
+  border: 1px solid rgba(147, 183, 174, .2); border-radius: 10px; background: rgba(9, 24, 21, .5); }
+.pb-pick li + li { border-top: 1px solid rgba(147, 183, 174, .12); }
+.pb-pick__empty { padding: 12px 10px; font-size: 10.5px; color: var(--muted); text-align: center; }
+.pb-pick__li { display: flex; align-items: center; gap: 4px; }
+.pb-pick__btn { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between;
+  gap: 6px; padding: 8px 10px; border: 0; background: transparent; text-align: left; cursor: pointer;
+  font-size: 11.5px; color: #e7f1ed; }
+.pb-pick__btn.is-on { background: rgba(217, 184, 120, .16); color: #ffeec8; }
+.pb-pick__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-pick__meta { flex: none; font-size: 10px; color: var(--muted); }
+
+.pb-form__row--add { grid-template-columns: 1fr auto; }

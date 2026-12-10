@@ -22,8 +22,8 @@
         myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0 },
         buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
         timer: null, replayTimer: null, replaying: false, busy: false, msg: '',
-        hostId: null, members: null, shop: null, weekly: null,
-        form: { title: '', note: '', kind: 'item', itemId: '', label: '', point: '', qty: 1, note2: '', member: '' }
+        hostId: null, members: null, shop: null, weekly: null, internal: null,
+        form: { title: '', note: '', kind: 'item', itemId: '', point: '', qty: 1, member: '', search: '', newInternal: '' }
       };
     }
     return st;
@@ -472,6 +472,11 @@
     if (!s.shop && typeof api().shopItems === 'function') {
       jobs.push(api().shopItems().then(function (res) { s.shop = listOf(res); }, function () { s.shop = []; }));
     }
+    if (!s.internal && typeof api().internalItems === 'function') {
+      jobs.push(api().internalItems().then(function (res) {
+        s.internal = listOf(res);
+      }, function () { s.internal = []; }));
+    }
     return Promise.all(jobs).then(function () { render(); });
   }
 
@@ -516,36 +521,59 @@
   function prizeFormHtml() {
     var s = S();
     var kind = s.form.kind || 'item';
-    var h = '<div class="pb-form pb-form--prize">' +
-      '<select id="pb-kind" class="pb-select">' +
-      '<option value="item"' + (kind === 'item' ? ' selected' : '') + '>앱 아이템 교환권</option>' +
-      '<option value="internal"' + (kind === 'internal' ? ' selected' : '') + '>도깨비의세계 아이템</option>' +
-      '<option value="point"' + (kind === 'point' ? ' selected' : '') + '>포인트</option>' +
-      '</select>';
-    if (kind === 'item') {
-      h += '<select id="pb-item" class="pb-select">' + itemOptions(s.form.itemId) + '</select>';
-    } else if (kind === 'internal') {
-      h += '<input type="text" id="pb-label" maxlength="40" placeholder="아이템 이름 (예: 도깨비의세계 비급서)" value="' + esc(s.form.label) + '">';
-    } else {
-      h += '<input type="number" id="pb-point" min="1" step="100" placeholder="포인트 값" value="' + esc(s.form.point) + '">';
-    }
+    var h = '<div class="pb-form pb-form--prize">';
+    h += '<div class="pb-kinds">' + kindBtn('item', '🎟 문파앱 아이템', kind) +
+      kindBtn('internal', '🧧 도깨비의세계 아이템', kind) + kindBtn('point', '💰 포인트', kind) + '</div>';
+    if (kind === 'item') { h += shopPickHtml(); }
+    else if (kind === 'internal') { h += internalPickHtml(); }
+    else { h += '<input type="number" id="pb-point" min="1" step="100" placeholder="포인트 값" value="' + esc(s.form.point) + '">'; }
     h += '<div class="pb-form__row">' +
       '<input type="number" id="pb-qty" min="1" max="99" placeholder="수량" value="' + esc(s.form.qty || 1) + '">' +
-      '<input type="text" id="pb-prize-note" maxlength="120" placeholder="설명 (선택)" value="' + esc(s.form.note2) + '">' +
-      '<button type="button" class="btn btn--ghost btn--small" data-pb-prize-add="1">경품 추가</button>' +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-prize-add="1">경품 넣기</button>' +
       '</div></div>';
     return h;
   }
 
-  function itemOptions(selected) {
+  function kindBtn(k, label, cur) {
+    return '<button type="button" class="pb-kind' + (k === cur ? ' is-on' : '') + '" data-pb-kind="' + k + '">' + label + '</button>';
+  }
+
+  function shopPickHtml() {
     var s = S();
-    var out = '<option value="">상점 아이템 고르기</option>';
-    (s.shop || []).forEach(function (it) {
-      var id = it.id || '';
-      out += '<option value="' + esc(id) + '"' + (id === selected ? ' selected' : '') + '>' +
-        esc(it.name || id) + ' · ' + num(it.price) + 'P</option>';
+    var q = String(s.form.search || '').trim().toLowerCase();
+    var rows = (s.shop || []).filter(function (it) {
+      return !q || String(it.name || '').toLowerCase().indexOf(q) >= 0;
     });
-    return out;
+    var h = '<input type="text" id="pb-search" maxlength="20" placeholder="상점 아이템 검색" value="' + esc(s.form.search) + '">' +
+      '<ul class="pb-pick">';
+    if (!rows.length) { h += '<li class="pb-pick__empty">찾는 아이템이 없어요</li>'; }
+    rows.forEach(function (it) {
+      var on = String(it.id) === String(s.form.itemId);
+      h += '<li><button type="button" class="pb-pick__btn' + (on ? ' is-on' : '') + '" data-pb-pick-item="' + esc(it.id) + '">' +
+        '<span class="pb-pick__name">' + esc(it.name || it.id) + '</span>' +
+        '<span class="pb-pick__meta">' + num(it.price) + 'P</span></button></li>';
+    });
+    h += '</ul>';
+    return h;
+  }
+
+  function internalPickHtml() {
+    var s = S();
+    var rows = s.internal || [];
+    var h = '<ul class="pb-pick">';
+    if (!rows.length) {
+      h += '<li class="pb-pick__empty">아직 목록이 비어 있어요. 아래에서 아이템을 먼저 추가해 주세요.</li>';
+    }
+    rows.forEach(function (it) {
+      var on = String(it.id) === String(s.form.itemId);
+      h += '<li class="pb-pick__li"><button type="button" class="pb-pick__btn' + (on ? ' is-on' : '') + '" data-pb-pick-item="' + esc(it.id) + '">' +
+        '<span class="pb-pick__name">' + esc(it.name) + '</span></button>' +
+        '<button type="button" class="pb-x" data-pb-internal-del="' + esc(it.id) + '" aria-label="목록에서 빼기">×</button></li>';
+    });
+    h += '</ul>';
+    h += '<div class="pb-form__row pb-form__row--add"><input type="text" id="pb-internal-new" maxlength="40" placeholder="도깨비의세계 아이템 이름" value="' + esc(s.form.newInternal) + '">' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-internal-add="1">목록에 추가</button></div>';
+    return h;
   }
 
   function weeklyHtml() {
@@ -654,17 +682,15 @@
       if (!t || !t.id) { return; }
       if (t.id === 'pb-new-title') { S().form.title = t.value; }
       else if (t.id === 'pb-new-note') { S().form.note = t.value; }
-      else if (t.id === 'pb-kind') { S().form.kind = t.value; render(); }
-      else if (t.id === 'pb-item') { S().form.itemId = t.value; }
-      else if (t.id === 'pb-label') { S().form.label = t.value; }
+      else if (t.id === 'pb-search') { S().form.search = t.value; render(); }
+      else if (t.id === 'pb-internal-new') { S().form.newInternal = t.value; }
       else if (t.id === 'pb-point') { S().form.point = t.value; }
       else if (t.id === 'pb-qty') { S().form.qty = t.value; }
-      else if (t.id === 'pb-prize-note') { S().form.note2 = t.value; }
       else if (t.id === 'pb-member') { S().form.member = t.value; }
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -713,22 +739,56 @@
         });
         return;
       }
+      if (t.hasAttribute('data-pb-kind')) {
+        s.form.kind = t.getAttribute('data-pb-kind');
+        s.form.itemId = ''; s.form.point = ''; s.msg = '';
+        render();
+        return;
+      }
+      if (t.hasAttribute('data-pb-pick-item')) {
+        s.form.itemId = t.getAttribute('data-pb-pick-item');
+        s.msg = '';
+        render();
+        return;
+      }
+      if (t.hasAttribute('data-pb-internal-add')) {
+        var iname = String(s.form.newInternal || '').trim();
+        if (!iname) { s.msg = '아이템 이름을 적어 주세요.'; render(); return; }
+        act(api().internalItemAdd(iname), function () {
+          s.form.newInternal = '';
+          s.internal = null;
+          s.msg = '목록에 추가했어요.';
+          return loadHost();
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-internal-del')) {
+        var delId = t.getAttribute('data-pb-internal-del');
+        if (!window.confirm('목록에서 뺄까요? 이미 넣은 경품에는 영향이 없어요.')) { return; }
+        act(api().internalItemDelete(delId), function () {
+          if (String(s.form.itemId) === String(delId)) { s.form.itemId = ''; }
+          s.internal = null;
+          s.msg = '목록에서 뺐어요.';
+          return loadHost();
+        });
+        return;
+      }
       if (t.hasAttribute('data-pb-prize-add')) {
         if (!s.hostId) { return; }
         var kind = s.form.kind || 'item';
-        var prize = { kind: kind, qty: Number(s.form.qty) || 1, note: s.form.note2 || '' };
-        if (kind === 'item') {
-          prize.itemId = s.form.itemId || '';
-          if (!prize.itemId) { s.msg = '상점 아이템을 골라 주세요.'; render(); return; }
-        } else if (kind === 'point') {
+        var prize = { kind: kind, qty: Number(s.form.qty) || 1 };
+        if (kind === 'point') {
           prize.point = Number(s.form.point) || 0;
           if (!prize.point) { s.msg = '포인트 값을 적어 주세요.'; render(); return; }
         } else {
-          prize.label = String(s.form.label || '').trim();
-          if (!prize.label) { s.msg = '도깨비의세계 아이템 이름을 적어 주세요.'; render(); return; }
+          prize.itemId = s.form.itemId || '';
+          if (!prize.itemId) {
+            s.msg = kind === 'item' ? '상점 아이템을 목록에서 골라 주세요.' : '도깨비의세계 아이템을 목록에서 골라 주세요.';
+            render(); return;
+          }
         }
         act(api().prizeAdd(s.hostId, prize), function () {
-          s.form.itemId = ''; s.form.label = ''; s.form.point = ''; s.form.qty = 1; s.form.note2 = '';
+          s.form.itemId = ''; s.form.point = ''; s.form.qty = 1; s.form.search = '';
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;
