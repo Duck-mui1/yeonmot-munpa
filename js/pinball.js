@@ -350,7 +350,7 @@
         line = '🏆 ' + (rk ? rk + '등 · ' : '') + '<b>' + esc(step.prize || '경품') + '</b> → <b>' + esc(step.nickname || '') + '</b>';
       }
       else if (step.kind === 'skip') { line = '⏭ ' + esc(step.prize || '경품') + ' · 볼이 모자라 건너뜀'; }
-      else if (step.kind === 'open') { line = '▶ 이벤트 시작'; }
+      else if (step.kind === 'open') { line = '▶ 이벤트 열림'; }
       else if (step.kind === 'close') { line = '⏹ 이벤트 마감'; }
       else { line = '· ' + esc(step.kind); }
       h += '<li class="pb-steps__row"><span class="pb-steps__seq">' + num(step.seq) + '</span>' + line +
