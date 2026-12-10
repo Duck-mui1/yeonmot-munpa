@@ -852,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v389';
+      var APP_BUILD_VER = 'v390';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5431,7 +5431,7 @@
         cancel: function (id, note) { return DB.pinballCancel(id, note); },
         deleteInfo: function (id) { return DB.pinballEventDeleteInfo(id); },
         reopenCopy: function (id) { return DB.pinballEventReopenCopy(id); },
-        remove: function (id, note) { return DB.pinballEventDelete(id, note); },
+        remove: function (id, note, force) { return DB.pinballEventDelete(id, note, force); },
         recAppend: function (id, chunk, tMs, frames, ballCount) { return DB.pinballRecAppend(id, chunk, tMs, frames, ballCount); },
         recFinish: function (id, complete) { return DB.pinballRecFinish(id, complete); },
         recording: function (id) { return DB.pinballRecording(id); }
