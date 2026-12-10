@@ -265,6 +265,7 @@
     s.pendingId = id;
     s.ev = null; s.steps = []; s.prizes = []; s.entries = []; s.lastSeq = 0;
     s.replaying = false; s.replayed = false; s.msg = ''; s.recNote = '';
+    if (canOperate()) { s.hostId = id; }   /* v392: 라이브 화면에서 바로 조작하려면 필요 */
     stopRecUpload(); s.recSeq = 0; s.recDone = false; s.recFlushed = false;
     render();
     return refreshEvent(0);
@@ -780,6 +781,14 @@
       (ev.status === 'running' && !s.replaying ? '<span class="pb-live">🔴 라이브</span>' : '') +
       (s.replaying ? '<span class="pb-live pb-live--replay" id="pb-replay-note">다시보기</span>' : '') +
       '<span class="pb-evhead__count">경품 ' + num(drawn) + '/' + num(ev.prize_count) + ' · 참가 볼 ' + num((ev.entries || []).length) + '개</span></div>';
+    /* v392: 라이브 화면을 보면서 그 자리에서 볼을 떨어뜨리고 마감할 수 있게 운영진 조작 줄을 둔다 */
+    if (ev.status === 'running' && canOperate()) {
+      var leftBalls = (ev.entries || []).filter(function (en) { return en.status !== 'out'; }).length;
+      h += '<div class="pb-foot pb-foot--tight pb-opbar">' +
+        '<button type="button" class="btn btn--primary btn--small" data-pb-dropnow="1">볼 떨어뜨리기</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-closenow="1">마감 (등수 확정)</button>' +
+        '<span class="pb-note">남은 볼 ' + num(leftBalls) + '개</span></div>';
+    }
     h += RULES;
     if (ev.note) { h += '<p class="pb-note">' + esc(ev.note) + '</p>'; }
     if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
@@ -1244,7 +1253,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-fs],[data-pb-sim]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1281,10 +1290,10 @@
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
         if (next === 'running') {
+          /* v392 (준형님 지시 2:34): 시작만 한다. 볼은 운영진이 라이브 화면에서 [볼 떨어뜨리기]로 떨어뜨린다. */
           act(api().setStatus(s.hostId, next), function () {
-            return api().drawNext(s.hostId, true).then(function () {
-              return loadHost().then(function () { return pickHost(s.hostId); });
-            });
+            s.msg = '시작했어요. [참가자 화면 보기]에서 라이브 화면을 띄우고 [볼 떨어뜨리기]를 눌러 주세요.';
+            return loadHost().then(function () { return pickHost(s.hostId); });
           });
           return;
         }
@@ -1386,6 +1395,23 @@
       if (t.hasAttribute('data-pb-entry-del')) {
         act(api().entryRemoveOne(t.getAttribute('data-pb-entry-del')), function () {
           return pickHost(s.hostId).then(function () { return loadHost(); });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-dropnow')) {
+        if (!s.hostId) { return; }
+        act(api().drawNext(s.hostId, true), function (res) {
+          var n = (res && res.dropped_count) || 0;
+          s.msg = '볼 ' + n + '개를 떨어뜨렸어요. 다 내려온 뒤 [마감]을 누르면 등수와 경품이 확정돼요.';
+          return refreshEvent(0);
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-closenow')) {
+        if (!s.hostId) { return; }
+        act(api().setStatus(s.hostId, 'closed'), function () {
+          s.msg = '마감했어요. 등수와 경품이 확정됐어요.';
+          return refreshEvent(0);
         });
         return;
       }
