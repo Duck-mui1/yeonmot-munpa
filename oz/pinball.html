@@ -618,6 +618,13 @@ footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
     return customCounts[num] !== undefined ? customCounts[num] : defaultCount;
   }
   function getEntries(){
+    // 12/11 준형 님 — 문파원 개인 고정 번호(1~50). 앱이 넣어 준 명단이 있으면 그 번호를 그대로 쓴다.
+    if (window.__YM_ROSTER && window.__YM_ROSTER.length) {
+      var injected = window.__YM_ROSTER.map(function(r){
+        return {num: Number(r.num), name: String(r.name || ''), count: Math.max(0, Math.min(4, Number(r.count) || 0))};
+      }).filter(function(r){ return r.num > 0 && r.count > 0; });
+      return {entries: injected, fromNames: false};
+    }
     var lines = namesEl.value.split("\n").map(function(s){return s.trim();})
       .filter(function(s){return s.length > 0;}).slice(0, 50);
     if (lines.length >= 2) {
@@ -1900,6 +1907,29 @@ footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
     draw();
   }
   window.addEventListener("resize", fitCanvas);
+  /* 12/11 준형 님 — 문파원 화면은 맨 위 설명·맵·등수·진행 방식만 보여 준다.
+     ?mode=member 로 열면 운영진 조작(명단 입력·볼 개수·맵 선택·떨어뜨리기·리셋·복사)을 감춘다. */
+  var memberMode = location.search.indexOf('mode=member') >= 0;
+  if (memberMode) {
+    var st = document.createElement('style');
+    st.textContent = '.panel{display:none !important}.layout{display:block !important}' +
+      '#dropBtn,#resetBtn,#copyBtn,#names,#countList,#myBallSelect,.map-list{display:none !important}';
+    document.head.appendChild(st);
+    var ml = document.getElementById('mapLabel');
+    if (ml) { ml.classList.add('is-locked'); }
+  }
+  /* 앱(같은 출처 iframe)이 명단·내 번호를 넣고 다시 그린다 */
+  window.YM_OZ_PAGE = {
+    memberMode: memberMode,
+    setRoster: function (list, myNo) {
+      window.__YM_ROSTER = Array.isArray(list) ? list : [];
+      setup();
+      if (myNo) { setMyBall(Number(myNo), false); }
+      renderCountList(getEntries().entries);
+      renderRank(); renderLiveFeed(); updateMyHud(); updateRemain();
+    },
+    setMyNo: function (no) { if (no) { setMyBall(Number(no), false); updateMyHud(); } }
+  };
   fitCanvas();
   setup();
   startLoop();
