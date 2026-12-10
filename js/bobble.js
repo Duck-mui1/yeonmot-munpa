@@ -1133,6 +1133,8 @@
       var br = S.battleResult;
       if (br) {
         if (br.result === 'win') { return '⚔️ <b>도전 성공!</b> 생존 <b>' + fmt(S.shots) + '</b>턴으로 순위표에 올랐어요'; }
+        /* v353 — 12/10 준형 님: 아래 자리에 도전해 이기면 자리는 그대로 */
+        if (br.result === 'win_keep') { return '⚔️ <b>도전 성공!</b> 이미 위 자리라 순위는 그대로예요 · 생존 <b>' + fmt(S.shots) + '</b>턴'; }
         if (br.result === 'lose') { return '아쉽게 졌어요 · 생존 <b>' + fmt(S.shots) + '</b>턴 · 상대 기록 ' + fmt(br.target_turns || 0) + '턴'; }
         if (br.result === 'registered') { return '🎉 <b>등록 완료!</b> 생존 <b>' + fmt(S.shots) + '</b>턴'; }
         return '생존 ' + fmt(S.shots) + '턴 · 이번엔 순위에 오르지 못했어요';
@@ -1339,8 +1341,8 @@
     var canChal = (d.challenge_open !== false);
     html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
       '<span class="gd-sheet__line">처음 다섯 자리는 버틴 턴 수로 정해져요</span>' +
-      '<span class="gd-sheet__line">다 찬 뒤에는 도전에서 이기면 그 자리를 가져가고 아래가 한 칸씩 밀려요</span>' +
-      '<span class="gd-sheet__line">밀려난 순위는 10위까지 보여요 · 1~10위 어느 자리든 골라 도전할 수 있어요</span>' +
+      '<span class="gd-sheet__line">위 자리에 도전해 이기면 그 자리를 가져가고 아래가 한 칸씩 밀려요</span>' +
+      '<span class="gd-sheet__line">아래 자리 도전은 이겨도 자리 그대로 · 1~10위 모두 도전할 수 있어요</span>' +
       '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요 · 저장 9개면 한 줄이 채워져요</span></p>' +
       '<div class="gd-rank__empty"><button type="button" class="btn btn--ghost btn--small" data-hof-game="battle">🏅 지난 주 순위 · 명예의 전당</button></div>';   /* 12/9 준형 님 — 배틀 명예의 전당 */
 
@@ -1364,7 +1366,8 @@
           (row.def_win != null ? '<span class="gd-rank__wl">' + fmt(row.def_win) + '승 ' + fmt(row.def_lose || 0) + '패</span>' : '') +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
           /* v352 — 1~10위 어느 줄이든 도전 대상 (준형 님 16:04) */
-          (canChal ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
+          /* v353 — 내 기록 줄에는 도전 버튼을 두지 않는다(내 기록에 도전해도 자리는 그대로) */
+          (canChal && !mine ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
           '</li>';
       });
       html += '</ol>';
