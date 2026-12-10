@@ -840,7 +840,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v359';
+      var APP_BUILD_VER = 'v360';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1365,7 +1365,7 @@
     var D = window.YM_DOSUL_UI;
     if (!D) {
       var body = $('#dosul-body');
-      if (body) { body.innerHTML = '<p class="ds-empty">도술 계산기를 불러오지 못했어요. 새로고침해 주세요.</p>'; }
+      if (body) { body.innerHTML = '<p class="ds-empty">계산기를 불러오지 못했어요. 새로고침해 주세요.</p>'; }
       return;
     }
     D.mount({
@@ -2102,9 +2102,9 @@
 
     html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
       (isLive()
-        ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 앨범 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
+        ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 도술공유 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
           '<p>이름 · 전화번호 · 이메일은 받지 않아요. 닉네임과 PIN 만 쓰고, PIN 은 되돌릴 수 없는 암호로만 저장돼요. 중복 가입 확인용으로 복원 불가능한 접속 식별값만 저장하며 실제 IP는 보관하지 않아요.</p>'
-        : '<p>연못을 위한 작은 커뮤니티 앱의 체험 모드예요. 공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 앨범 · 대화는 예시로 채워져 있습니다.</p>' +
+        : '<p>연못을 위한 작은 커뮤니티 앱의 체험 모드예요. 공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 도술공유 · 대화는 예시로 채워져 있습니다.</p>' +
           '<p>입력한 닉네임과 기록은 이 기기에만 저장돼요.</p>') +
       '</div></section>';
 
@@ -2487,13 +2487,13 @@
   function renderAlbum() {
     var admin = isAdmin();
     var html = '<header class="screen__head">' +
-      '<p class="kicker">문파앨범</p>' +
+      '<p class="kicker">도술공유</p>' +
       '<h2 class="screen__title">연못에 남긴 장면들</h2>' +
       '<p class="screen__sub">스크린샷과 추억을 함께 모아두는 곳이에요</p>' +
       '</header>';
 
     if (!isLive()) {
-      html += '<div class="filters" role="group" aria-label="앨범 분류">';
+      html += '<div class="filters" role="group" aria-label="도술공유 분류">';
       Object.keys(CATEGORY).forEach(function (name) {
         html += '<button type="button" class="chip' + (S.category === name ? ' is-active' : '') +
           '" data-category="' + esc(name) + '" aria-pressed="' + (S.category === name) + '">' + esc(name) + '</button>';
@@ -2509,7 +2509,7 @@
 
     html += '<div class="gallery">';
     if (!S.ready) {
-      html += '<div class="empty" style="grid-column:1/-1">앨범을 불러오는 중이에요…</div>';
+      html += '<div class="empty" style="grid-column:1/-1">도술공유를 불러오는 중이에요…</div>';
     } else if (!items.length) {
       html += '<div class="empty" style="grid-column:1/-1">아직 이곳에 남긴 장면이 없어요.</div>';
     }
@@ -2937,7 +2937,7 @@
     var html = '<div class="lightbox">' +
       '<div class="lightbox__art">' + art + '</div>' +
       modalTitle(heading) +
-      '<p class="lightbox__meta">' + esc(item.author) + ' · ' + relDayLabel(item.created_at) + ' · 문파앨범</p>' +
+      '<p class="lightbox__meta">' + esc(item.author) + ' · ' + relDayLabel(item.created_at) + ' · 도술공유</p>' +
       (item.caption ? '<p class="lightbox__caption">' + esc(item.caption) + '</p>' : '') +
       '<div class="lightbox__actions">' +
       '<button type="button" class="like-btn" id="like-btn" aria-pressed="' + item.liked + '">' +
@@ -4556,7 +4556,7 @@
 
       var s = payload.summary;
       toast('백업 파일을 저장했어요 (공지 ' + fmtNum(s.notices) + '건 · 문파컨텐츠 ' + fmtNum(s.events) +
-        '건 · 앨범 ' + fmtNum(s.album) + '장 · 채팅 ' + fmtNum(s.chat) + '줄)');
+        '건 · 도술공유 ' + fmtNum(s.album) + '장 · 채팅 ' + fmtNum(s.chat) + '줄)');
       if (result.note) { window.setTimeout(function () { toast(result.note); }, 3000); }
     }).catch(function (err) {
       toast('백업 파일을 만들지 못했어요. ' + errorMessage(err));
@@ -4654,7 +4654,7 @@
         '<div class="row"><span class="row__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 19c0-3 2.5-4.6 5.5-4.6S15 16 15 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M18 8v6M15 11h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>' +
         '<span class="row__text"><span class="row__label">지금 문파원 ' + fmtNum(S.clan ? S.clan.member_count : 0) + '명</span>' +
         '<span class="row__desc">문파원 탭에서 직위 · 내보내기 · 차단을 할 수 있어요</span></span></div>' +
-        backupRowHtml('공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 앨범 · 채팅 · 문파 설정을 한 파일로') +
+        backupRowHtml('공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 도술공유 · 채팅 · 문파 설정을 한 파일로') +
         '</div>';
     } else if (guest) {
       /* 체험 모드 — 같은 버튼을 예시 데이터로 눌러 볼 수 있습니다 (서버로 가지 않아요) */
@@ -5651,7 +5651,7 @@
      🔗 외부 체험 링크 (게스트 · ?guest=TOKEN)
      ------------------------------------------------------------
      · 링크를 연 사람에게는 문파 화면을 아예 그리지 않습니다.
-       (로그인·공지·채팅·앨범·문파원·문파 랭킹·초대 코드 모두 보이지 않고, 서버로도 묻지 않습니다)
+       (로그인·공지·채팅·도술공유·문파원·문파 랭킹·초대 코드 모두 보이지 않고, 서버로도 묻지 않습니다)
      · 미니게임 4종과 '게스트 전용 랭킹'만 보여 줍니다.
      · 유효기간이 지나도 하던 놀이를 강제로 끊지 않습니다 — 타이머 글자만 '체험 시간이 끝났어요'로
        바뀌고, 새로 열거나 새로고침하면 그때 만료 안내가 뜹니다.
@@ -5900,7 +5900,7 @@
       '<p class="guest__nick-hint">이 이름으로 <b>게스트 전용 랭킹</b>에 올라요 · 연못 문파 랭킹과는 따로 쌓여요</p>' +
       '</div>' +
       '<div class="guest__games">' + guestGameCardsHtml(guest.game) + '</div>' +
-      '<p class="guest__note">연못 문파의 공지·채팅·앨범·문파원·문파 랭킹은 보이지 않아요. 놀이 기록은 이 기기에만 임시로 남습니다.</p>' +
+      '<p class="guest__note">연못 문파의 공지·채팅·도술공유·문파원·문파 랭킹은 보이지 않아요. 놀이 기록은 이 기기에만 임시로 남습니다.</p>' +
       '</div>';
 
     var input = $('#guest-nick');
@@ -6039,7 +6039,7 @@
     return '<div class="menu-card guest-links" id="guest-links-card">' +
       '<h3 class="menu-card__title">🔗 외부 체험 링크</h3>' +
       '<div class="guest-links__body">' +
-      '<p class="guest-links__lead">문파원이 아닌 분께 <b>미니게임만</b> 보여 주는 기간제한 링크예요. 공지·채팅·앨범·문파원·문파 랭킹은 링크로도 보이지 않아요.</p>' +
+      '<p class="guest-links__lead">문파원이 아닌 분께 <b>미니게임만</b> 보여 주는 기간제한 링크예요. 공지·채팅·도술공유·문파원·문파 랭킹은 링크로도 보이지 않아요.</p>' +
       '<div class="guest-links__field"><span class="guest-links__label">게임</span>' +
       '<div class="guest-links__chips" id="gl-games" role="group" aria-label="체험할 게임">' + gameChips + '</div></div>' +
       '<div class="guest-links__field"><span class="guest-links__label">기간</span>' +
