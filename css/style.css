@@ -7369,6 +7369,16 @@ body.is-trial #game-menu { display: none !important; }
 .pb-kind--internal .pb-prizes__label b { color: #ffd9b0; }
 .pb-lane__out { margin-left: auto; font-size: 9px; color: rgba(224, 138, 122, .95); }
 .pb-lane.is-out { opacity: .45; text-decoration: line-through; }
+.pb-lane.is-mine { border-color: rgba(120, 200, 255, .55); background: rgba(40, 90, 130, .35); color: #dff0ff; }
+.pb-lane.is-mine .pb-lane__no { color: #9fd8ff; }
+.pb-my { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 10px 0 -2px;
+  padding: 6px 10px; border-radius: 10px; font-size: 11.5px; color: var(--muted);
+  border: 1px dashed rgba(120, 200, 255, .35); background: rgba(24, 44, 62, .5); }
+.pb-my b { color: #9fd8ff; font-size: 12px; }
+.pb-fs__lane.is-mine { border-color: rgba(120, 200, 255, .7); background: rgba(30, 70, 105, .75); }
+.pb-fs__lane.is-mine b { color: #dff0ff; }
+.pb-fs__no { position: absolute; top: 2px; left: 5px; font-size: 9.5px; font-weight: 800; color: var(--gold-soft); font-variant-numeric: tabular-nums; line-height: 1; }
+.pb-fs__lane.is-mine .pb-fs__no { color: #9fd8ff; }
 .pb-lane.is-out.is-hit { opacity: .8; }
 .pb-note--warn { color: #f0b8a8; }
 .pb-entries__row em { font-style: normal; font-size: 10px; color: var(--muted); }
@@ -7455,7 +7465,7 @@ body.pb-fs-open { overflow: hidden; }
 
 .pb-fs__lanes { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 5px; max-width: 1040px; margin: 0 auto;
   padding: 6px 8px 8px; background: linear-gradient(180deg, transparent, rgba(1, 14, 16, .92) 26%); }
-.pb-fs__lane { display: grid; place-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px;
+.pb-fs__lane { position: relative; display: grid; place-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px;
   border: 1px solid rgba(127, 209, 189, .2); background: rgba(6, 38, 38, .72); min-width: 0; }
 .pb-fs__lane b { font-size: 12px; font-weight: 700; color: var(--ink); max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
