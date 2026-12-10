@@ -445,14 +445,24 @@
   }
 
   /* 12/10 준형 님 — 번호는 참가 신청 순서대로. 한 사람이 볼을 여러 개 가지면 같은 번호를 쓴다 */
+  /* 12/11 준형 님 — 번호는 이벤트 신청 순서가 아니라 문파원 개인에게 붙은 고정 번호(1~50).
+     서버(pinball_state entries[].no)가 내려준 값을 쓰고, 없으면 예전처럼 신청 순서로 채운다. */
   function entryNoMap() {
     var s = S(), map = {}, byMember = {}, next = 0;
     s.entries.forEach(function (en) {
       var key = en.member_key || en.entry_id;
       if (!(key in byMember)) { next += 1; byMember[key] = next; }
-      map[en.entry_id] = byMember[key];
+      map[en.entry_id] = en.no ? Number(en.no) : byMember[key];
     });
     return map;
+  }
+
+  /* 내 고정 번호 — 서버 my_no(문파원 개인 번호) 우선, 없으면 내 볼의 번호에서 */
+  function myNo() {
+    var s = S();
+    if (s.ev && s.ev.my_no) { return Number(s.ev.my_no); }
+    var mine = (s.entries || []).filter(function (en) { return en.mine; })[0];
+    return mine && mine.no ? Number(mine.no) : 0;
   }
 
   /* 12/10 준형 님 — 판 위 패널: 내 볼이 몇 개이고 몇 개 남았는지, 공개 뒤에는 당첨 등수 범위 */
@@ -473,7 +483,9 @@
         ? num(ranks[0]) + '등'
         : num(ranks[0]) + '~' + num(ranks[ranks.length - 1]) + '등');
     }
-    return '<div class="pb-my"><b>내 볼 ' + num(mine.length) + '개</b><span>' + tail + '</span></div>';
+    var no = myNo();
+    return '<div class="pb-my">' + (no ? '<b class="pb-my__no">내 번호 ' + num(no) + '번</b><span class="pb-my__sep">·</span>' : '') +
+      '<b>내 볼 ' + num(mine.length) + '개</b><span>' + tail + '</span></div>';
   }
 
   function boardHtml() {
