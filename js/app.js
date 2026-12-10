@@ -762,10 +762,11 @@
       return Promise.all([
         (DB.pinballNumbers ? DB.pinballNumbers() : Promise.resolve(null)).then(function (map) {
           S.pnoMap = map || {};
-        }, function () { S.pnoMap = {}; }),
-        DB.listMembers().then(function (rows) {
-          S.members = (rows || []).map(function (m) { return mapMember(m, false); });
-        }, function () { S.members = []; }),
+        }, function () { S.pnoMap = {}; }).then(function () {
+          return DB.listMembers().then(function (rows) {
+            S.members = (rows || []).map(function (m) { return mapMember(m, false); });
+          }, function () { S.members = []; });
+        }),
         DB.listNotices().then(function (rows) {
           S.noticeRows = rows || [];
         }, function () { S.noticeRows = []; }),
@@ -851,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v378';
+      var APP_BUILD_VER = 'v379';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -3159,6 +3160,9 @@
 
   function renderMembers() {
     var admin = isAdmin();
+    if (S.pnoMap) {
+      S.members.forEach(function (m) { if (!m.pno && S.pnoMap[m.id]) { m.pno = S.pnoMap[m.id]; } });
+    }
     var all = S.members.slice();
     var online = all.filter(function (m) { return m.online; }).length;
     var activeCount = all.filter(function (m) { return m.status === 'active'; }).length;
