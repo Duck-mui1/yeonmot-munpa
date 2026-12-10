@@ -1931,6 +1931,49 @@ body.appmode .board-top { padding: 6px 10px; }
       renderRank(); renderLiveFeed(); updateMyHud(); updateRemain();
     },
     setMyNo: function (no) { if (no) { setMyBall(Number(no), false); updateMyHud(); } },
+    /* 앱이 기록해 둔 결과대로 다시보기 — 그 등수 순서대로 볼을 하나씩 내려보낸다.
+       order: [{num: 4, rank: 1}, {num: 1, rank: 2}] 처럼 들어온다(등수가 좋은 볼이 마지막에 도착). */
+    replayOrder: function (order) {
+      try {
+        if (running) { return false; }
+        setup();
+        running = false;
+        finishOrder = [];
+        var list = (Array.isArray(order) ? order.slice() : []).filter(function (x) { return x && x.num; });
+        if (!list.length) { return false; }
+        /* 아래 등수부터 내려보내야 '먼저 닿을수록 아래 등수' 규칙과 맞는다 */
+        list.sort(function (a, b) {
+          var ra = a.rank ? Number(a.rank) : 999, rb = b.rank ? Number(b.rank) : 999;
+          return rb - ra;
+        });
+        setStatus('다시보기', true);
+        var i = 0;
+        var stepNext = function () {
+          if (i >= list.length) { finished = true; running = false; setStatus('다시보기 끝', false); return; }
+          var item = list[i++];
+          var b = null;
+          for (var k = 0; k < balls.length; k++) {
+            if (balls[k].num === Number(item.num) && !balls[k].done) { b = balls[k]; break; }
+          }
+          if (!b) { window.setTimeout(stepNext, 120); return; }
+          var fromY = b.y, t0 = performance.now();
+          var anim = function (now) {
+            var pr = Math.min(1, (now - t0) / 900);
+            b.prevY = b.y;
+            b.y = fromY + (FINISH_Y - fromY) * pr;
+            b.x = W / 2 + Math.sin(pr * Math.PI * 2) * 28;
+            if (pr < 1) { requestAnimationFrame(anim); return; }
+            b.done = true;
+            finishOrder.push(b);
+            onBallFinished(b);
+            window.setTimeout(stepNext, 350);
+          };
+          requestAnimationFrame(anim);
+        };
+        window.setTimeout(stepNext, 250);
+        return true;
+      } catch (e) { return false; }
+    },
     /* 앱이 알려 주는 이벤트 상태 — 판 위 상태 줄만 바꾼다(예시 문구가 남지 않게) */
     setAppState: function (state) {
       var st = String((state && state.status) || '');
