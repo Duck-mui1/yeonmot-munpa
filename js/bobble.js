@@ -1338,7 +1338,8 @@
     /* 12/9 준형 님 — 도전은 명단 5명이 차서부터(명단원은 그 전이라도 가능). 서버 구 버전(값 없음)이면 지금처럼 열어 둠 */
     var canChal = (d.challenge_open !== false);
     html += '<p class="gd-sheet__note gd-sheet__note--reset"><span class="gd-sheet__line">🔄 <b>매주 월요일 0시</b>에 초기화돼요</span>' +
-      '<span class="gd-sheet__line">오래 버틴 턴 수로 1~5위가 정해져요</span>' +
+      '<span class="gd-sheet__line">처음 다섯 자리는 버틴 턴 수로 정해져요</span>' +
+      '<span class="gd-sheet__line">다 찬 뒤에는 도전에서 이기면 그 자리를 가져가요</span>' +
       '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요 · 저장 9개면 한 줄이 채워져요</span></p>' +
       '<div class="gd-rank__empty"><button type="button" class="btn btn--ghost btn--small" data-hof-game="battle">🏅 지난 주 순위 · 명예의 전당</button></div>';   /* 12/9 준형 님 — 배틀 명예의 전당 */
 
