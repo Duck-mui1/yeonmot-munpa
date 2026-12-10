@@ -7426,7 +7426,7 @@ body.pb-fs-open { overflow: hidden; }
 .pb-fs .pb-live { flex: none; font-size: 11.5px; padding: 3px 8px; white-space: nowrap; }
 .pb-fs .pb-badge { flex: none; font-size: 11.5px; padding: 3px 8px; white-space: nowrap; }
 
-.pb-fs__field { position: relative; overflow: hidden; margin: 0 10px;
+.pb-fs__field { position: relative; overflow: hidden; margin: 0 auto; width: min(100% - 20px, 1040px);
   border-radius: 16px; border: 1px solid rgba(127, 209, 189, .22);
   background:
     radial-gradient(90% 60% at 50% 0%, rgba(46, 139, 122, .18), transparent 70%),
@@ -7453,7 +7453,7 @@ body.pb-fs-open { overflow: hidden; }
   background: rgba(234, 246, 241, .92); box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
   white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 
-.pb-fs__lanes { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 5px;
+.pb-fs__lanes { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 5px; max-width: 1040px; margin: 0 auto;
   padding: 6px 8px 8px; background: linear-gradient(180deg, transparent, rgba(1, 14, 16, .92) 26%); }
 .pb-fs__lane { display: grid; place-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px;
   border: 1px solid rgba(127, 209, 189, .2); background: rgba(6, 38, 38, .72); min-width: 0; }
