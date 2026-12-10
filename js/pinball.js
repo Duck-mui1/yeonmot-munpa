@@ -564,6 +564,8 @@
       try {
         var w = fr.contentWindow;
         if (!w || !w.YM_OZ_PAGE) { return false; }
+        /* 판이 이미 떨어지는 중이면 명단을 다시 넣지 않는다 (처음부터 다시 시작하면 안 됨) */
+        if (w.YM_OZ_PAGE.isRunning && w.YM_OZ_PAGE.isRunning()) { return true; }
         var noMap = entryNoMap(), byNo = {}, order = [];
         (s.entries || []).forEach(function (en) {
           var no = noMap[en.entry_id] || 0;
@@ -571,17 +573,48 @@
           if (!byNo[no]) { byNo[no] = { num: no, name: en.nickname || '', count: 0 }; order.push(no); }
           byNo[no].count += 1;
         });
-        w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
+        var list = order.map(function (n) { return byNo[n]; });
+        var key = JSON.stringify(list);
+        if (key !== fr.getAttribute('data-roster')) {
+          fr.setAttribute('data-roster', key);
+          w.YM_OZ_PAGE.setRoster(list, myNo());
+        } else if (myNo()) {
+          w.YM_OZ_PAGE.setMyNo(myNo());
+        }
+        if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
         return true;
       } catch (e) { return false; }
     };
     if (!push()) { fr.addEventListener('load', function () { push(); }); }
   }
 
+  /* 오즈 판을 이벤트 화면의 판 자리 위에 겹쳐 놓는다 */
+  function placeOzFrame(body, fr) {
+    var slot = body.querySelector('.pb-board2--oz');
+    if (!slot) { return; }
+    if (!fr) {
+      fr = document.createElement('iframe');
+      fr.id = 'pb-oz-frame';
+      fr.className = 'pb-oz-frame pb-oz-frame--float';
+      fr.title = '핀볼 판';
+      body.appendChild(fr);
+    } else if (fr.parentNode !== body) {
+      body.appendChild(fr);
+    }
+    var want = staffNow() ? './oz/pinball.html?mode=staff' : './oz/pinball.html?mode=member';
+    if (fr.getAttribute('data-mode') !== want) { fr.setAttribute('data-mode', want); fr.src = want; }
+    fr.style.top = slot.offsetTop + 'px';
+    fr.style.left = slot.offsetLeft + 'px';
+    fr.style.width = slot.offsetWidth + 'px';
+    fr.style.height = slot.offsetHeight + 'px';
+    mountOzFrame();
+  }
+
   function mountOzFrame() {
     var s = S();
     var fr = document.getElementById('pb-oz-frame');
     if (!fr) { return; }
+
     var push = function () {
       try {
         var w = fr.contentWindow;
@@ -594,6 +627,7 @@
           byNo[no].count += 1;
         });
         w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
+        if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
         return true;
       } catch (e) { return false; }
     };
@@ -602,8 +636,7 @@
 
   function mountBoard() {
     var s = S();
-    if (!staffNow()) { mountOzFrame(); return; }
-    if (!window.YM_PINBOARD) { return; }
+    mountOzFrame(); return;
     var cv = document.getElementById('pb-canvas');
     if (!cv) { return; }
     var ev = s.ev || {};
@@ -1009,7 +1042,12 @@
     }
     var body = document.getElementById('pb-body');
     if (!body) { return; }
+    /* 판(오즈 페이지)은 body 안에서 다시 그리지 않는다 — 새로 그리면 페이지가 매번 다시 열려 판이 꺼진다.
+       판은 body에 붙여 두고, 그릴 때마다 새 자리(slot) 위에 겹쳐 놓는다. */
+    var keepFrame = document.getElementById('pb-oz-frame');
+    if (keepFrame && s.view !== 'event') { keepFrame.remove(); keepFrame = null; }
     body.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
+    if (s.view === 'event') { placeOzFrame(body, keepFrame); }
     bind();
     if (s.view === 'event' && !s.fsOpen) { mountBoard(); } else { stopBoard(); }
   }
@@ -1278,9 +1316,8 @@
         ' · 참가 <b id="pb-fs-part">0</b></span>') +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
-      '<div class="pb-fs__field" id="pb-fs-field">' + (staffNow()
-        ? '<canvas id="pb-fs-canvas" aria-label="핀볼 판"></canvas>'
-        : '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="./oz/pinball.html?mode=member" title="핀볼 판"></iframe>') + '</div>' +
+      '<div class="pb-fs__field" id="pb-fs-field">' +
+      '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="./oz/pinball.html?' + (staffNow() ? 'mode=staff' : 'mode=member') + '" title="핀볼 판"></iframe></div>' +
       '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
       '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>';
     n.innerHTML = h;
@@ -1359,7 +1396,7 @@
 
   function mountFsBoard() {
     var s = S();
-    if (!staffNow()) { mountFsOz(); return; }
+    mountFsOz(); return;
     if (!window.YM_PINBOARD) { return; }
     var cv = document.getElementById('pb-fs-canvas');
     if (!cv) { return; }

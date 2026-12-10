@@ -1904,13 +1904,24 @@ footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
   window.YM_OZ_PAGE = {
     memberMode: memberMode,
     setRoster: function (list, myNo) {
-      window.__YM_ROSTER = Array.isArray(list) ? list : [];
+      var next = Array.isArray(list) ? list : [];
+      var key = JSON.stringify(next);
+      /* 같은 명단이 다시 오면 판을 다시 세우지 않는다 (떨어지는 중에 처음부터 다시 시작하면 안 됨) */
+      if (key === window.__YM_ROSTER_KEY) {
+        if (myNo) { setMyBall(Number(myNo), false); }
+        return;
+      }
+      window.__YM_ROSTER_KEY = key;
+      window.__YM_ROSTER = next;
       setup();
       if (myNo) { setMyBall(Number(myNo), false); }
       renderCountList(getEntries().entries);
       renderRank(); renderLiveFeed(); updateMyHud(); updateRemain();
     },
-    setMyNo: function (no) { if (no) { setMyBall(Number(no), false); updateMyHud(); } }
+    setMyNo: function (no) { if (no) { setMyBall(Number(no), false); updateMyHud(); } },
+    /* 앱이 서버 진행에 맞춰 부른다: 전부 떨어뜨리기 / 상태 확인 */
+    dropAll: function () { try { if (!running) { dropBtn.click(); } return true; } catch (e) { return false; } },
+    isRunning: function () { return !!running; }
   };
   fitCanvas();
   setup();
