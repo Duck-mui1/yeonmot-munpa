@@ -79,6 +79,10 @@
   function staffNow() {
     try { return !!(api().isStaff && api().isStaff()); } catch (e) { return false; }
   }
+  /* 서버가 운영진 조작을 받아 주는 계정인지(admin·officer). ai_admin은 화면만 볼 수 있다. */
+  function canOperate() {
+    try { return !!(api().canOperate && api().canOperate()); } catch (e) { return false; }
+  }
   function applyEntry(show) {
     var n = document.getElementById('pb-entry');
     if (n) { n.hidden = !show; }
@@ -524,6 +528,13 @@
   function boardCanvasHtml() {
     /* 12/11 준형 님 — 문파원 화면은 오즈 페이지를 보기 전용(mode=member)으로 그대로 넣는다.
        운영진은 기존 캔버스 판을 그대로 쓴다. */
+    var s = S();
+    var ev = s.ev || {};
+    var started = ev.status === 'running' || ev.status === 'closed';
+    if (!started && !(s.entries || []).length) {
+      return '<div class="pb-board2 pb-board2--empty"><p class="pb-empty pb-empty--small">' +
+        '아직 참가자가 없어요<br><span>볼을 가진 문파원이 참가하면 판이 열려요</span></p></div>';
+    }
     var mode = staffNow() ? 'staff' : 'member';
     return '<div class="pb-board2 pb-board2--oz"><iframe id="pb-oz-frame" class="pb-oz-frame" ' +
       'src="./oz/pinball.html?mode=' + mode + '" data-mode="' + mode + '" title="핀볼 판" loading="lazy"></iframe></div>';
@@ -957,6 +968,9 @@
     var s = S();
     var h = '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
       (s.payout ? '당첨 즉시 지급이 실행돼요' : '지금은 당첨 기록까지만 남겨요') + '</p>';
+    if (!canOperate()) {
+      h += '<p class="pb-note pb-note--warn">이 계정은 보기만 돼요. 진행·삭제는 운영진(관리·부관리) 계정으로 해 주세요.</p>';
+    }
     if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
     h += '<h4 class="pb-h4">이벤트</h4>';
     if (!s.events.length) {
@@ -1021,7 +1035,8 @@
       h += '<h4 class="pb-h4">진행 기록</h4>' + stepsHtml();
       h += weeklyHtml();
       h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-cancel="1"' +
-        (s.payout && ev.status !== 'closed' ? '' : ' disabled') + '>이벤트 취소 (원칙적으로 쓰지 않아요)</button></div>';
+        (s.payout && ev.status !== 'closed' ? '' : ' disabled') + '>이벤트 취소 (원칙적으로 쓰지 않아요)</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-delete="1">이벤트·방 삭제</button></div>';
     } else {
       h += weeklyHtml();
     }
@@ -1045,6 +1060,13 @@
     var keepFrame = document.getElementById('pb-oz-frame');
     if (keepFrame && s.view !== 'event') { keepFrame.remove(); keepFrame = null; }
     body.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
+    if (s.view === 'host' && !canOperate()) {
+      Array.prototype.forEach.call(body.querySelectorAll(
+        '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
+        '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
+        '[data-pb-cancel],[data-pb-delete],[data-pb-create],[data-pb-weekly-grant]'
+      ), function (b) { b.disabled = true; });
+    }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
     bind();
     if (s.view === 'event' && !s.fsOpen) { mountBoard(); } else { stopBoard(); }
@@ -1067,7 +1089,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-view],[data-pb-fs],[data-pb-sim]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-view],[data-pb-fs],[data-pb-sim]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1102,7 +1124,7 @@
       if (t.hasAttribute('data-pb-sim')) { openSim(); return; }
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
-        if (!s.hostId) { return; }
+        if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
         if (next === 'running') {
           act(api().setStatus(s.hostId, next), function () {
             return api().drawNext(s.hostId, true).then(function () {
@@ -1250,6 +1272,24 @@
           }
           s.weekly = null;
           render();
+          return loadHost();
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-delete')) {
+        if (!s.hostId) { return; }
+        var delTarget = s.hostId;
+        act(api().deleteInfo(delTarget).then(function (info) {
+          if (!info || !info.can_delete) { throw new Error((info && info.reason) || '이 방은 지울 수 없어요.'); }
+          var ask = info.records > 0
+            ? '이 방을 지우면 기록 ' + num(info.records) + '건(참가 ' + num(info.entries) + ' · 진행 ' + num(info.steps) + ' · 경품 ' + num(info.prizes) + ')이 함께 지워집니다. 지울까요?'
+            : '이 방을 지울까요?';
+          if (!window.confirm(ask)) { return { skipped: true }; }
+          return api().remove(delTarget, '운영진 삭제');
+        }), function (res) {
+          if (res && res.skipped) { return; }
+          s.msg = '삭제 완료 · 참가 ' + num((res && res.entries) || 0) + ' · 기록 ' + num((res && res.steps) || 0) + '건 정리했어요';
+          s.hostId = null; s.ev = null;
           return loadHost();
         });
         return;
