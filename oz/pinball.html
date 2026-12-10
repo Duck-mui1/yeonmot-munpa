@@ -603,6 +603,11 @@ body.appmode .board-top { padding: 6px 10px; }
   }
 
   var balls = [], finishOrder = [], running = false, finished = false;
+  var replayMode = false, replayQueue = [], replayDone = false;
+  /* 라이브 화면 기록(다시보기 원본) — 운영진 [진행] 화면에서만 돈다 */
+  var playbackMode = false, recActive = false, recStart = 0, recLast = 0;
+  var recFrames = [], recChunks = [], recCount = 0, recStopped = false;
+  var REC_FPS = 20, REC_CHUNK = 100, REC_MAX = 3600;
   var rafId = null, lastTs = 0, confetti = [];
   var camera = {scale:1, cx:W/2, cy:H/2};
   var lastCommentAt = 0, decisiveAnnounced = false;
@@ -780,13 +785,15 @@ body.appmode .board-top { padding: 6px 10px; }
         balls.push({
           name: entry.name, num: entry.num, copy: c, copies: entry.count,
           x: slot.x, y: slot.y, prevY: slot.y, vx: 0, vy: 0,
-          r: rad, color: colorFor(entry.num - 1, 50), done: false, slowTime: 0, flash: 0,
+          r: rad, color: colorFor(entry.num - 1, 50), done: false, held: false, slowTime: 0, flash: 0,
           gatePassed: false, bestY: slot.y, progressTime: 0, nudges: 0,
           trail: [], hitFlash: 0, portalCd: 0
         });
       }
     });
     finishOrder = []; running = false; finished = false; confetti = [];
+    replayMode = false; replayQueue = []; replayDone = false;
+    playbackMode = false; recActive = false; recFrames = []; recChunks = []; recCount = 0; recStopped = false;
     camera = {scale:1, cx:W/2, cy:H/2};
     decisiveAnnounced = false; lastCommentAt = 0;
     simTime = 0; calmAnnounced = false;
@@ -978,8 +985,10 @@ body.appmode .board-top { padding: 6px 10px; }
     lastCommentAt = now;
     commentaryText.textContent = text;
   }
-  function aliveBalls(){ return balls.filter(function(b){return !b.done;}); }
-  function updateRemain(){ remainNum.textContent = aliveBalls().length; }
+  /* held = 다시보기에서 아직 출발선에 세워 둔 볼. 물리·등수 계산에서는 빼고, 남은 볼 표시에는 넣는다 */
+  function aliveBalls(){ return balls.filter(function(b){return !b.done && !b.held;}); }
+  function pendingBalls(){ return balls.filter(function(b){return !b.done;}); }
+  function updateRemain(){ remainNum.textContent = pendingBalls().length; }
 
   function renderRank(){
     var n = balls.length;
@@ -995,7 +1004,7 @@ body.appmode .board-top { padding: 6px 10px; }
       byRank.forEach(function(b, idx){ items.push({rank: idx + 1, ball: b, pending:false}); });
     } else {
       // 아직 남은 볼(1등 후보)을 위에, 확정된 아래 등수를 아래에
-      aliveBalls().forEach(function(b){ items.push({rank: null, ball: b, pending:true}); });
+      pendingBalls().forEach(function(b){ items.push({rank: null, ball: b, pending:true}); });
       finishOrder.slice().reverse().forEach(function(b){
         items.push({rank: n - finishOrder.indexOf(b), ball: b, pending:false});
       });
@@ -1164,6 +1173,7 @@ body.appmode .board-top { padding: 6px 10px; }
   }
 
   function step(dt){
+    if (playbackMode) { return; }
     simTime += dt;
     if (simTime > 10.5 * TIME_K && !calmAnnounced) {
       calmAnnounced = true;
@@ -1347,6 +1357,13 @@ body.appmode .board-top { padding: 6px 10px; }
     updateRemain(); renderRank(); renderLiveFeed(); updateMyHud();
     var alive = aliveBalls();
     var rank = balls.length - finishOrder.length + 1;
+    /* 다시보기: 실제 물리로 한 볼씩 내려오는 중 — 등수만 알리고 다음 볼을 푼다 */
+    if (replayMode) {
+      setStatus(ballDisplayName(b) + ' 도착 · ' + rank + '등 확정', true);
+      say('다시보기 — ' + ballLabel(b) + ' ' + rank + '등으로 도착', true);
+      window.setTimeout(replayAdvance, 900);
+      return;
+    }
     var myAliveCount = myBalls().filter(function(x){ return !x.done; }).length;
     if (isMine(b) && alive.length > 1) {
       say("내 볼 " + ballDisplayName(b) + "이 도착해서 " + rank + "등으로 확정됐어요! 남은 내 볼은 " + myAliveCount + "개예요.", true);
@@ -1354,19 +1371,24 @@ body.appmode .board-top { padding: 6px 10px; }
       say("내 번호 " + myNum + "번, 남은 내 볼 " + myAliveCount + "개! 전체 남은 볼은 " + alive.length + "개예요.", true);
     }
     if (alive.length === 1) {
-      winnerName.textContent = ballDisplayName(alive[0]) + (isMine(alive[0]) ? " · 내 볼" : "");
-      winnerBox.classList.add("show");
-      setStatus("1등 확정 — 마지막 볼이 내려오는 중", true);
-      say(ballLabel(alive[0]) + "이 마지막까지 남아 1등이에요! 천천히 내려오는 모습을 보세요.", true);
-      spawnConfetti();
+      setStatus("마지막 볼이 내려오는 중", true);
+      say(ballLabel(alive[0]) + "이 마지막까지 남았어요. 이 볼이 도착하면 1등이 확정돼요.", true);
     } else if (alive.length === 0) {
+      /* 1등 확정은 마지막 볼이 실제로 FINISH에 닿은 뒤에 알린다 */
+      var first = finishOrder[finishOrder.length - 1];
+      if (first) {
+        winnerName.textContent = ballDisplayName(first) + (isMine(first) ? " · 내 볼" : "");
+        winnerBox.classList.add("show");
+      }
+      spawnConfetti();
+      setStatus("1등 확정", true);
       finished = true; running = false;
       dropBtn.disabled = false;
       lockCountControls(false);
       setMapButtons();
       dropBtn.textContent = "다시 떨어뜨리기";
       copyBtn.disabled = false;
-      setStatus("종료 — 등수가 모두 정해졌어요", false);
+      if (recActive) { recSample(performance.now()); recStop(true); }
       say("모든 볼이 도착했어요. 등수가 모두 정해졌습니다.", true);
       renderRank();
     } else {
@@ -1800,6 +1822,7 @@ body.appmode .board-top { padding: 6px 10px; }
       spinners.forEach(function(sp){ sp.angle += sp.speed * dt * 0.6; });
       gate.phase += dt * 0.8;
     }
+    if (running && recActive && !replayMode && !playbackMode) { recSample(ts); }
     updateCamera(dt);
     // 내 볼 등수는 경기 중에 계속 바뀌므로 짧은 간격으로 갱신한다
     if (running && ts - lastHudAt > 130) { lastHudAt = ts; updateMyHud(); }
@@ -1846,6 +1869,7 @@ body.appmode .board-top { padding: 6px 10px; }
     // 출발 위치를 다시 섞어 공정하게
     running = true;
     simTime = 0; calmAnnounced = false; currentCalm = 1;
+    recStartRecording();
     dropBtn.disabled = true;
     lockCountControls(true);
     setMapButtons();
@@ -1913,6 +1937,102 @@ body.appmode .board-top { padding: 6px 10px; }
     if (ml) { ml.classList.add('is-locked'); }
   }
   /* 앱(같은 출처 iframe)이 명단·내 번호를 넣고 다시 그린다 */
+  /* ---------------- 라이브 화면 기록 ---------------- */
+  function recStartRecording(){
+    recActive = true; recStopped = false; playbackMode = false;
+    recStart = performance.now(); recLast = 0;
+    recFrames = []; recChunks = []; recCount = 0;
+  }
+  function recSample(now){
+    if (!recActive || recCount >= REC_MAX) { return; }
+    if (now - recLast < (1000 / REC_FPS) - 2) { return; }
+    recLast = now;
+    var t = Math.max(0, Math.round(now - recStart));
+    var arr = [];
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i];
+      arr.push(i, Math.round(b.x), Math.round(b.y), b.done ? 1 : 0);
+    }
+    recFrames.push([t, arr]);
+    recCount += 1;
+    if (recFrames.length >= REC_CHUNK) { recFlush(); }
+  }
+  function recFlush(){
+    if (!recFrames.length) { return; }
+    recChunks.push({ t_ms: recFrames[0][0], frames: recFrames.slice() });
+    recFrames = [];
+  }
+  function recStop(complete){
+    if (!recActive) { return; }
+    recSample(performance.now());
+    recFlush();
+    recActive = false; recStopped = true;
+    recComplete = !!complete;
+  }
+  var recComplete = false;
+
+  /* ---------------- 다시보기: 저장된 좌표 그대로 재생 ---------------- */
+  function applyRecordedFrame(fa, fb, pr){
+    if (!fa) { return; }
+    var n = Math.floor(fa.length / 4);
+    for (var k = 0; k < n; k++) {
+      var idx = fa[k * 4], x = fa[k * 4 + 1], y = fa[k * 4 + 2], dn = fa[k * 4 + 3];
+      var b = balls[idx];
+      if (!b) { continue; }
+      var x2 = x, y2 = y;
+      if (fb && fb.length === fa.length) {
+        x2 = x + (fb[k * 4 + 1] - x) * pr;
+        y2 = y + (fb[k * 4 + 2] - y) * pr;
+      }
+      b.prevY = b.y; b.x = x2; b.y = y2;
+      if (!b.done && (dn === 1 || (fb && fb[k * 4 + 3] === 1))) {
+        b.done = true;
+        finishOrder.push(b);
+        renderRank(); updateRemain();
+      }
+    }
+  }
+
+  /* ---------------- 다시보기: 실제 물리로 한 볼씩 ---------------- */
+  /* 기록된 등수를 그대로 보여주려면 도착 순서를 정해야 하므로, 아래 등수 볼부터 하나씩 풀어
+     판의 장애물과 실제로 부딪히며 내려오게 한다(가짜 애니메이션 아님). */
+  function replayAdvance(){
+    if (!replayMode) { return; }
+    if (!replayQueue.length) { replayFinish(); return; }
+    var item = replayQueue.shift();
+    var b = null;
+    for (var k = 0; k < balls.length; k++) {
+      if (balls[k].num === Number(item.num) && !balls[k].done) { b = balls[k]; break; }
+    }
+    if (!b) { window.setTimeout(replayAdvance, 200); return; }
+    b.held = false;
+    b.vx = (Math.random() - 0.5) * 110;
+    b.vy = Math.random() * 50;
+    b.bestY = b.y; b.progressTime = 0; b.slowTime = 0; b.nudges = 0;
+    setStatus('다시보기 · ' + (item.rank ? item.rank + '등 볼 내려오는 중' : '볼 내려오는 중'), true);
+    say('다시보기 — ' + ballLabel(b) + '이 판을 타고 내려옵니다', true);
+    updateRemain(); renderRank();
+  }
+
+  function replayFinish(){
+    replayMode = false; replayDone = true;
+    finished = true; running = false;
+    var first = finishOrder[finishOrder.length - 1];
+    if (first) {
+      winnerName.textContent = ballDisplayName(first) + (isMine(first) ? " · 내 볼" : "");
+      winnerBox.classList.add("show");
+    }
+    dropBtn.disabled = false;
+    lockCountControls(false);
+    dropBtn.textContent = "다시 떨어뜨리기";
+    copyBtn.disabled = false;
+    spawnConfetti();
+    setStatus('1등 확정', true);
+    say('다시보기 끝 — 기록된 등수 그대로 도착했어요.', true);
+    renderRank(); updateRemain(); renderLiveFeed(); updateMyHud();
+    window.setTimeout(function () { if (!running) { setStatus('다시보기 끝', false); } }, 1600);
+  }
+
   window.YM_OZ_PAGE = {
     memberMode: memberMode,
     setRoster: function (list, myNo) {
@@ -1937,8 +2057,6 @@ body.appmode .board-top { padding: 6px 10px; }
       try {
         if (running) { return false; }
         setup();
-        running = false;
-        finishOrder = [];
         var list = (Array.isArray(order) ? order.slice() : []).filter(function (x) { return x && x.num; });
         if (!list.length) { return false; }
         /* 아래 등수부터 내려보내야 '먼저 닿을수록 아래 등수' 규칙과 맞는다 */
@@ -1946,31 +2064,67 @@ body.appmode .board-top { padding: 6px 10px; }
           var ra = a.rank ? Number(a.rank) : 999, rb = b.rank ? Number(b.rank) : 999;
           return rb - ra;
         });
+        replayMode = true; replayDone = false; replayQueue = list.slice();
+        running = true; simTime = 0; calmAnnounced = false; currentCalm = 1;
+        finished = false; finishOrder = [];
+        dropBtn.disabled = true;
+        lockCountControls(true);
+        balls.forEach(function (b) { b.held = true; });
         setStatus('다시보기', true);
-        var i = 0;
-        var stepNext = function () {
-          if (i >= list.length) { finished = true; running = false; setStatus('다시보기 끝', false); return; }
-          var item = list[i++];
-          var b = null;
-          for (var k = 0; k < balls.length; k++) {
-            if (balls[k].num === Number(item.num) && !balls[k].done) { b = balls[k]; break; }
+        say('다시보기 — 기록에 남은 순서대로 볼이 내려옵니다.', true);
+        updateRemain(); renderRank();
+        startLoop();
+        window.setTimeout(replayAdvance, 400);
+        return true;
+      } catch (e) { return false; }
+    },
+    replayState: function () {
+      return { playing: !!replayMode || !!playbackMode, done: !!replayDone, remaining: replayQueue ? replayQueue.length : 0 };
+    },
+    /* 앱이 5초마다 가져간다: 새 묶음 + 아직 안 보낸 프레임 수 + 기록 중 여부 */
+    takeRecording: function () {
+      var out = recChunks; recChunks = [];
+      return { fps: REC_FPS, ball_count: balls.length, chunks: out,
+               active: !!recActive, pending: recFrames.length,
+               complete: !!recComplete, stopped: !!recStopped, frames: recCount };
+    },
+    /* 저장된 좌표를 그대로 재생한다(장애물 충돌 포함, 라이브와 같은 속도) */
+    replayFrames: function (rec) {
+      try {
+        if (running) { return false; }
+        setup();
+        var tl = [];
+        ((rec && rec.chunks) || []).forEach(function (ch) {
+          (ch.frames || []).forEach(function (f) { if (f && f.length === 2) { tl.push(f); } });
+        });
+        if (!tl.length) { return false; }
+        tl.sort(function (a, b) { return a[0] - b[0]; });
+        playbackMode = true; replayMode = true; replayDone = false; replayQueue = [];
+        running = true; finished = false; finishOrder = []; confetti = [];
+        balls.forEach(function (b) { b.done = false; b.held = false; });
+        dropBtn.disabled = true;
+        lockCountControls(true);
+        setStatus('다시보기', true);
+        say('다시보기 — 그날 판 화면을 그대로 재생합니다.', true);
+        updateRemain(); renderRank();
+        startLoop();
+        var t0 = performance.now(), idx = 0;
+        var play = function (now) {
+          var el = now - t0;
+          while (idx + 1 < tl.length && tl[idx + 1][0] <= el) { idx += 1; }
+          var a = tl[idx], b2 = tl[Math.min(idx + 1, tl.length - 1)];
+          var span = Math.max(1, b2[0] - a[0]);
+          var pr = Math.min(1, Math.max(0, (el - a[0]) / span));
+          applyRecordedFrame(a[1], b2[1], pr);
+          if (el >= tl[tl.length - 1][0]) {
+            applyRecordedFrame(tl[tl.length - 1][1], null, 1);
+            playbackMode = false;
+            replayFinish();
+            return;
           }
-          if (!b) { window.setTimeout(stepNext, 120); return; }
-          var fromY = b.y, t0 = performance.now();
-          var anim = function (now) {
-            var pr = Math.min(1, (now - t0) / 900);
-            b.prevY = b.y;
-            b.y = fromY + (FINISH_Y - fromY) * pr;
-            b.x = W / 2 + Math.sin(pr * Math.PI * 2) * 28;
-            if (pr < 1) { requestAnimationFrame(anim); return; }
-            b.done = true;
-            finishOrder.push(b);
-            onBallFinished(b);
-            window.setTimeout(stepNext, 350);
-          };
-          requestAnimationFrame(anim);
+          requestAnimationFrame(play);
         };
-        window.setTimeout(stepNext, 250);
+        requestAnimationFrame(play);
         return true;
       } catch (e) { return false; }
     },
