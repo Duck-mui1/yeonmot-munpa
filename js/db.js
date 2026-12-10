@@ -804,16 +804,28 @@
     pinballPrizeAdd: function (eventId, prize) {
       var p = prize || {};
       return withToken(function (t) {
-        return rpc('pinball_prize_add', {
+        return rpc('pinball_prize_add_v2', {
           p_token: t,
           p_event_id: eventId,
           p_kind: String(p.kind || 'item'),
           p_item_id: p.itemId ? String(p.itemId) : null,
-          p_label: String(p.label || ''),
           p_point_value: Math.max(0, Math.floor(Number(p.point) || 0)),
           p_qty: Math.max(1, Math.floor(Number(p.qty) || 1)),
           p_note: String(p.note || '')
         });
+      });
+    },
+    pinballInternalItems: function () {
+      return withToken(function (t) { return rpc('pinball_internal_items', { p_token: t }); });
+    },
+    pinballInternalItemAdd: function (name) {
+      return withToken(function (t) {
+        return rpc('pinball_internal_item_add', { p_token: t, p_name: String(name || '') });
+      });
+    },
+    pinballInternalItemDelete: function (itemId) {
+      return withToken(function (t) {
+        return rpc('pinball_internal_item_delete', { p_token: t, p_id: itemId });
       });
     },
     pinballPrizeRemove: function (prizeId) {
