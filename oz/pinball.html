@@ -1637,25 +1637,7 @@ footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
       ctx.fillStyle = "#141a24";
       ctx.fillText(numText, b.x, b.y + 0.5);
       ctx.textBaseline = "alphabetic";
-      if (mine && b === firstMineAlive) {
-        // 내 볼 이름표와 아래를 가리키는 화살표가 볼을 따라다닌다
-        var mLabel = b.copies > 1 ? "내 볼 " + b.num + "번 · " + b.copies + "개" : "내 볼 " + ballDisplayName(b);
-        ctx.font = "900 13px 'Noto Sans KR', sans-serif";
-        var mtw = ctx.measureText(mLabel).width;
-        var mlx = Math.max(10, Math.min(W - mtw - 10, b.x - mtw/2));
-        var mly = b.y - b.r - 24 - pulse * 3;
-        if (mly < 26) mly = b.y + b.r + 34;
-        ctx.fillStyle = "#ffd23f";
-        roundRect(mlx - 8, mly - 16, mtw + 16, 22, 11); ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
-        ctx.fillStyle = "#231a00"; ctx.textAlign = "left";
-        ctx.fillText(mLabel, mlx, mly);
-        if (mly < b.y) {
-          ctx.beginPath();
-          ctx.moveTo(b.x - 7, mly + 9); ctx.lineTo(b.x + 7, mly + 9); ctx.lineTo(b.x, mly + 19);
-          ctx.closePath(); ctx.fillStyle = "#ffd23f"; ctx.fill();
-        }
-      } else if (showLabels) {
+      if (showLabels) {
         var label = b.name.length > 7 ? b.name.slice(0,7) + "…" : b.name;
         ctx.font = "700 11px 'Noto Sans KR', sans-serif";
         var tw = ctx.measureText(label).width;
