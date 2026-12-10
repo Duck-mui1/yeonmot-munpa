@@ -7531,7 +7531,7 @@ body.pb-fs-open { overflow: hidden; }
 .pb-my__sep { opacity: .5; margin: 0 6px; }
 
 /* 12/11 준형 님 — 문파원 화면의 핀볼 판: 오즈 페이지를 보기 전용으로 그대로 넣는다 */
-.pb-board2--oz { padding: 0; background: transparent; }
+.pb-board2--oz { padding: 0; background: transparent; position: relative; aspect-ratio: 3 / 5; min-height: 320px; }
 .pb-board2--empty { display: flex; align-items: center; justify-content: center; min-height: 200px; background: #071b18; }
 .pb-board2--empty .pb-empty { margin: 0; }
 .pb-oz-frame { display: block; width: 100%; height: 640px; border: 0; border-radius: 14px; background: #07090d; }

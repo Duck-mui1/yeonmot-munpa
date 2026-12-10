@@ -167,6 +167,18 @@ footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
   * { scroll-behavior: auto !important; }
 }
 
+
+/* 앱 안에서 열릴 때(오즈 판을 그대로 쓰는 이벤트 화면): 예시·설정 화면은 감추고 판만 보여 준다.
+   명단·번호·볼 개수·상태는 앱이 넣어 준 값만 쓴다. */
+body.appmode .wrap { max-width: none; padding: 0; margin: 0; }
+body.appmode header { display: none; }
+body.appmode .panel { display: none; }
+body.appmode .live-panel { display: none; }
+body.appmode .myhud { display: none; }
+body.appmode .below-panel { display: none; }
+body.appmode .layout { display: block; }
+body.appmode .board-card { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+body.appmode .board-top { padding: 6px 10px; }
 </style>
 </head>
 
@@ -1919,10 +1931,27 @@ footer a { color: var(--sky2); padding: 6px 0px; display: inline-block; }
       renderRank(); renderLiveFeed(); updateMyHud(); updateRemain();
     },
     setMyNo: function (no) { if (no) { setMyBall(Number(no), false); updateMyHud(); } },
+    /* 앱이 알려 주는 이벤트 상태 — 판 위 상태 줄만 바꾼다(예시 문구가 남지 않게) */
+    setAppState: function (state) {
+      var st = String((state && state.status) || '');
+      var t = document.getElementById('statusText');
+      if (!t) { return false; }
+      if (st === 'running') { t.textContent = '볼이 내려가는 중'; }
+      else if (st === 'closed') { t.textContent = '마감'; }
+      else if (st === 'open') { t.textContent = '출발선에서 기다리는 중'; }
+      else { t.textContent = '대기'; }
+      var box = document.querySelector('.status');
+      if (box) { box.setAttribute('data-app-state', st); }
+      return true;
+    },
     /* 앱이 서버 진행에 맞춰 부른다: 전부 떨어뜨리기 / 상태 확인 */
     dropAll: function () { try { if (!running) { dropBtn.click(); } return true; } catch (e) { return false; } },
     isRunning: function () { return !!running; }
   };
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('mode')) { document.body.classList.add('appmode'); }
+  } catch (e) {}
   fitCanvas();
   setup();
   startLoop();

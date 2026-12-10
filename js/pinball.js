@@ -535,17 +535,20 @@
       return '<div class="pb-board2 pb-board2--empty"><p class="pb-empty pb-empty--small">' +
         '아직 참가자가 없어요<br><span>볼을 가진 문파원이 참가하면 판이 열려요</span></p></div>';
     }
-    var mode = staffNow() ? 'staff' : 'member';
-    return '<div class="pb-board2 pb-board2--oz"><iframe id="pb-oz-frame" class="pb-oz-frame" ' +
-      'src="./oz/pinball.html?mode=' + mode + '" data-mode="' + mode + '" title="핀볼 판" loading="lazy"></iframe></div>';
+    /* 판 자리만 만들어 둔다. iframe은 placeOzFrame이 body에 한 번만 붙여서 재사용한다
+       (자리마다 iframe을 새로 만들면 같은 id가 둘이 되어 명단이 엉뚱한 판에 들어간다). */
+    return '<div class="pb-board2 pb-board2--oz"></div>';
   }
 
   function arriveHtml() {
     var s = S();
     var list = s.boardArrived || [];
-    var h = '<div class="pb-arrive"><h4 class="pb-h4 pb-h4--tight">실시간 도착</h4>';
+    var closed = (s.ev || {}).status === 'closed';
+    /* 마감된 이벤트에서는 '실시간/아직 도착한 볼이 없어요' 같은 진행 중 문구를 쓰지 않는다 */
+    var h = '<div class="pb-arrive"><h4 class="pb-h4 pb-h4--tight">' + (closed ? '도착 순서' : '실시간 도착') + '</h4>';
     if (!list.length) {
-      h += '<p class="pb-empty pb-empty--small" id="pb-arrive-empty">아직 도착한 볼이 없어요</p>';
+      h += '<p class="pb-empty pb-empty--small" id="pb-arrive-empty">' +
+        (closed ? '마감된 이벤트예요' : '아직 도착한 볼이 없어요') + '</p>';
     } else {
       h += '<ol class="pb-arrive__list" id="pb-arrive-list">';
       list.forEach(function (row, i) {
@@ -590,11 +593,19 @@
         } else if (myNo()) {
           w.YM_OZ_PAGE.setMyNo(myNo());
         }
+        if (w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
         if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
         return true;
       } catch (e) { return false; }
     };
-    if (!push()) { fr.addEventListener('load', function () { push(); }); }
+    var tries = 0;
+    var kick = function () {
+      if (push()) { return; }
+      tries += 1;
+      if (tries < 30) { window.setTimeout(kick, 400); }
+    };
+    fr.addEventListener('load', kick);
+    kick();
   }
 
   /* 오즈 판을 이벤트 화면의 판 자리 위에 겹쳐 놓는다 */
@@ -636,11 +647,20 @@
           byNo[no].count += 1;
         });
         w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
+        if (w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
         if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
         return true;
       } catch (e) { return false; }
     };
-    if (!push()) { fr.addEventListener('load', function () { push(); }); }
+    /* 판 페이지가 늦게 뜨면 명단이 안 들어가 예시(200볼)가 그대로 보인다 — 될 때까지 몇 번 더 넣는다 */
+    var tries = 0;
+    var kick = function () {
+      if (push()) { return; }
+      tries += 1;
+      if (tries < 30) { window.setTimeout(kick, 400); }
+    };
+    fr.addEventListener('load', kick);
+    kick();
   }
 
   function mountBoard() {
@@ -1036,7 +1056,9 @@
       h += weeklyHtml();
       h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-cancel="1"' +
         (s.payout && ev.status !== 'closed' ? '' : ' disabled') + '>이벤트 취소 (원칙적으로 쓰지 않아요)</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-delete="1">이벤트·방 삭제</button></div>';
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-delete="1">이벤트·방 삭제</button>' +
+        (ev.status === 'closed' ? '<button type="button" class="btn btn--primary btn--small" data-pb-reopen="1">🔁 같은 설정으로 새 판 열기</button>' : '') +
+        '</div>';
     } else {
       h += weeklyHtml();
     }
@@ -1064,7 +1086,7 @@
       Array.prototype.forEach.call(body.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
         '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
-        '[data-pb-cancel],[data-pb-delete],[data-pb-create],[data-pb-weekly-grant]'
+        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant]'
       ), function (b) { b.disabled = true; });
     }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
@@ -1089,7 +1111,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-view],[data-pb-fs],[data-pb-sim]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-fs],[data-pb-sim]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1273,6 +1295,17 @@
           s.weekly = null;
           render();
           return loadHost();
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-reopen')) {
+        if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
+        if (!window.confirm('같은 경품과 참가 볼로 새 판을 엽니다. 지난 판 기록은 그대로 남아 다시보기로 볼 수 있어요. 열까요?')) { return; }
+        act(api().reopenCopy(s.hostId), function (res) {
+          s.msg = '새 판을 열었어요 · 경품 ' + num((res && res.prizes) || 0) + ' · 참가 볼 ' + num((res && res.entries) || 0) + '개';
+          var newId = res && res.id;
+          s.hostId = null; s.ev = null;
+          return loadHost().then(function () { if (newId) { return pickHost(newId); } });
         });
         return;
       }
