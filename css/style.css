@@ -7408,7 +7408,7 @@ body.is-trial #game-menu { display: none !important; }
 /* ================= 🎯 핀볼 큰 화면 (전체 화면 볼 판) ================= */
 body.pb-fs-open { overflow: hidden; }
 
-.pb-fs { position: fixed; inset: 0; z-index: 900; display: grid;
+.pb-fs { position: fixed; inset: 0; z-index: 3000; display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto; gap: 0;
   background: radial-gradient(120% 80% at 50% 0%, #0a3a3a 0%, #04191c 46%, #01100e 100%);
   color: var(--ink); font-family: var(--sans); }
