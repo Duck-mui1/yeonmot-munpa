@@ -555,6 +555,29 @@
   }
 
   /* 문파원 화면: 오즈 페이지(같은 출처 iframe)에 번호·이름·볼 개수와 내 번호를 넣는다 */
+  /* 크게 보기 — 문파원 시점: 오즈 페이지를 전체 화면으로 띄우고 명단만 넘긴다 */
+  function mountFsOz() {
+    var s = S();
+    var fr = document.getElementById('pb-fs-oz');
+    if (!fr) { return; }
+    var push = function () {
+      try {
+        var w = fr.contentWindow;
+        if (!w || !w.YM_OZ_PAGE) { return false; }
+        var noMap = entryNoMap(), byNo = {}, order = [];
+        (s.entries || []).forEach(function (en) {
+          var no = noMap[en.entry_id] || 0;
+          if (!no) { return; }
+          if (!byNo[no]) { byNo[no] = { num: no, name: en.nickname || '', count: 0 }; order.push(no); }
+          byNo[no].count += 1;
+        });
+        w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
+        return true;
+      } catch (e) { return false; }
+    };
+    if (!push()) { fr.addEventListener('load', function () { push(); }); }
+  }
+
   function mountOzFrame() {
     var s = S();
     var fr = document.getElementById('pb-oz-frame');
@@ -1255,7 +1278,9 @@
         ' · 참가 <b id="pb-fs-part">0</b></span>') +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
-      '<div class="pb-fs__field" id="pb-fs-field"><canvas id="pb-fs-canvas" aria-label="핀볼 판"></canvas></div>' +
+      '<div class="pb-fs__field" id="pb-fs-field">' + (staffNow()
+        ? '<canvas id="pb-fs-canvas" aria-label="핀볼 판"></canvas>'
+        : '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="./oz/pinball.html?mode=member" title="핀볼 판"></iframe>') + '</div>' +
       '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
       '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>';
     n.innerHTML = h;
@@ -1334,6 +1359,7 @@
 
   function mountFsBoard() {
     var s = S();
+    if (!staffNow()) { mountFsOz(); return; }
     if (!window.YM_PINBOARD) { return; }
     var cv = document.getElementById('pb-fs-canvas');
     if (!cv) { return; }

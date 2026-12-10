@@ -7554,3 +7554,6 @@ body.pb-fs-open { overflow: hidden; }
 }
 .member__no[hidden] { display: none; }
 .profile__no { color: var(--muted); }
+
+/* 크게 보기 — 문파원 시점은 오즈 페이지를 그대로 채운다 (12/11) */
+.pb-fs__oz { width: 100%; height: 100%; border: 0; display: block; border-radius: 18px; }
