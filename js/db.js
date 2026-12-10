@@ -762,6 +762,60 @@
       });
     },
 
+    /* --- 🎯 핀볼 이벤트 (12/10 준형 님: 비정기 아이템 당첨, 앱 안 라이브 화면) ---
+     *  서버: supabase/mig-pinball-01-schema · 02-viewer. 지급 스위치가 꺼져 있으면 당첨 기록만 남습니다. */
+    pinballList: function () {
+      return withToken(function (t) { return rpc('pinball_public_list', { p_token: t }); });
+    },
+    pinballState: function (eventId, sinceSeq) {
+      return withToken(function (t) {
+        return rpc('pinball_state', {
+          p_token: t,
+          p_event_id: eventId,
+          p_since_seq: Math.max(0, Math.floor(Number(sinceSeq) || 0))
+        });
+      });
+    },
+    pinballEventList: function () {
+      return withToken(function (t) { return rpc('pinball_event_list', { p_token: t }); });
+    },
+    pinballCreate: function (title, note) {
+      return withToken(function (t) {
+        return rpc('pinball_event_create', {
+          p_token: t, p_title: String(title || ''), p_live_mode: 'app', p_note: String(note || '')
+        });
+      });
+    },
+    pinballSetStatus: function (eventId, status) {
+      return withToken(function (t) {
+        return rpc('pinball_event_set_status', { p_token: t, p_event_id: eventId, p_status: status });
+      });
+    },
+    pinballPrizeAdd: function (eventId, label, pointValue) {
+      return withToken(function (t) {
+        return rpc('pinball_prize_add', {
+          p_token: t, p_event_id: eventId, p_label: String(label || ''),
+          p_point_value: Math.max(0, Math.floor(Number(pointValue) || 0))
+        });
+      });
+    },
+    pinballPrizeRemove: function (prizeId) {
+      return withToken(function (t) { return rpc('pinball_prize_remove', { p_token: t, p_prize_id: prizeId }); });
+    },
+    pinballEntryAdd: function (eventId, memberId) {
+      return withToken(function (t) {
+        return rpc('pinball_entry_add', { p_token: t, p_event_id: eventId, p_member_id: memberId });
+      });
+    },
+    pinballEntryRemove: function (eventId, memberId) {
+      return withToken(function (t) {
+        return rpc('pinball_entry_remove', { p_token: t, p_event_id: eventId, p_member_id: memberId });
+      });
+    },
+    pinballDrawNext: function (eventId) {
+      return withToken(function (t) { return rpc('pinball_draw_next', { p_token: t, p_event_id: eventId }); });
+    },
+
     /* --- ⚔️ 도술 계산기 · 문파 공유 조합 ---
      *  마이그레이션(supabase/migration-dosul.sql) 전에는 PGRST202 가 올라옵니다.
      *  화면은 그때 이 기기(localStorage)에만 저장하고 '아직 준비되지 않았어요' 라고 알려 줍니다.
