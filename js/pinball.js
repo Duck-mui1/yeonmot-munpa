@@ -1427,7 +1427,12 @@
   function hostHtml() {
     var s = S();
     if (s.staffView === 'create') { return createRoomHtml(); }
-    var h = '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
+    /* v454: 방 화면은 목록을 닫고 새 화면으로 연다(접힌 게 펴지는 느낌 제거) */
+    var roomOnly = (s.staffView === 'room' && !!s.hostId);
+    var h = roomOnly
+      ? '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--ghost btn--small" data-pb-roomback="1">← 목록으로</button><span class="pb-note">방 설정</span></div>'
+      : '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
+    if (!roomOnly) {
     h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
       (s.payout ? '당첨 즉시 지급이 실행돼요' : '지금은 당첨 기록까지만 남겨요') + '</p>';
     /* 실험 기간 무제한 — 지정한 문파원만 개수 제한·포인트 차감 없이 볼을 넣는다(스위치로 끄면 원래 규칙) */
@@ -1470,6 +1475,7 @@
     /* v453: 만들기는 별도 화면으로 — 목록에는 들어가는 버튼만 */
     h += '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-newroom="1">＋ 방 만들기</button></div>';
 
+    }
     var ev = s.ev;
     if (s.hostId && ev) {
       h += '<p class="pb-note">지금 고른 방: <b>' + esc(ev.title) + '</b> · ' + esc(stLabel(ev.status)) + '</p>';
@@ -1677,7 +1683,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-roomback],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1713,7 +1719,8 @@
       if (t.hasAttribute('data-pb-reload')) { loadList(); return; }
       if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { s.staffView = 'list'; loadHost(); return; }
       if (t.hasAttribute('data-pb-view')) { s.view = 'event'; s.replaying = false; render(); if (s.ev && s.ev.status === 'running') { startPoll(); } return; }
-      if (t.hasAttribute('data-pb-pick')) { pickHost(t.getAttribute('data-pb-pick')); return; }
+      if (t.hasAttribute('data-pb-pick')) { s.staffView = 'room'; pickHost(t.getAttribute('data-pb-pick')); return; }
+      if (t.hasAttribute('data-pb-roomback')) { s.staffView = 'list'; s.hostId = null; render(); return; }
       if (t.hasAttribute('data-pb-newroom')) {
         S().staffView = 'create';
         S().msg = '';
