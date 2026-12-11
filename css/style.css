@@ -7355,6 +7355,7 @@ body.is-trial #game-menu { display: none !important; }
 .pb .btn:disabled { opacity: .38; }
 .pb-foot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
 .pb-foot--tight { margin-top: 6px; }
+.pb-note--small { font-size: 11.5px; line-height: 1.5; }
 
 /* 🎯 핀볼 3단계 (v355) — 볼 구매 · 경품 두 종류 · 탈락 표시 */
 .pb-balls { border: 1px solid rgba(147, 183, 174, .22); border-radius: 12px; padding: 10px 11px; margin: 0 0 10px;
