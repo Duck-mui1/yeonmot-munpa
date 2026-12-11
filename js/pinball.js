@@ -52,6 +52,17 @@
     return [];
   }
   function api() { return S().api || {}; }
+  /* 판 파일(oz/pinball.html)은 브라우저 캐시에 오래 남는다. 배포할 때마다 앱 버전을 주소에 붙여
+     새 판 코드를 받게 한다(v399). 화면 위 버전 표시(topbar-ver)를 그대로 쓴다. */
+  function ozVer() {
+    var el = document.getElementById('topbar-ver');
+    var t = el && el.textContent ? String(el.textContent).trim() : '';
+    return /^v\d+$/.test(t) ? t : '';
+  }
+  function ozUrl(mode) {
+    var v = ozVer();
+    return './oz/pinball.html' + (mode ? ('?mode=' + mode) : '?') + (v ? ((mode ? '&' : '') + 'v=' + v) : '');
+  }
 
   /* ---------------- 껍데기 ---------------- */
   function ensureSheet() {
@@ -134,7 +145,7 @@
     node.innerHTML = '<div class="pb-sim-overlay__bar"><b>🧪 핀볼 시뮬레이션</b>' +
       '<span class="pb-sim-overlay__note">기록에 남지 않아요 · 포인트·지급 없음</span>' +
       '<button type="button" class="pb-sim-overlay__x" data-pb-sim-close="1" aria-label="닫기">×</button></div>' +
-      '<iframe class="pb-sim-overlay__frame" src="./oz/pinball.html" title="핀볼 시뮬레이션"></iframe>';
+      '<iframe class="pb-sim-overlay__frame" src="' + ozUrl('') + '" title="핀볼 시뮬레이션"></iframe>';
     document.body.appendChild(node);
     node.addEventListener('click', function (e) {
       if (e.target && e.target.closest && e.target.closest('[data-pb-sim-close]')) { closeSim(); }
@@ -624,7 +635,7 @@
     } else if (fr.parentNode !== body) {
       body.appendChild(fr);
     }
-    var want = staffNow() ? './oz/pinball.html?mode=staff' : './oz/pinball.html?mode=member';
+    var want = staffNow() ? ozUrl('staff') : ozUrl('member');
     if (fr.getAttribute('data-mode') !== want) { fr.setAttribute('data-mode', want); fr.src = want; }
     fr.style.top = slot.offsetTop + 'px';
     fr.style.left = slot.offsetLeft + 'px';
@@ -1640,7 +1651,7 @@
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
       '<div class="pb-fs__field" id="pb-fs-field">' +
-      '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="./oz/pinball.html?' + (staffNow() ? 'mode=staff' : 'mode=member') + '" title="핀볼 판"></iframe></div>' +
+      '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="' + (staffNow() ? ozUrl('staff') : ozUrl('member')) + '" title="핀볼 판"></iframe></div>' +
       '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
       '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>';
     n.innerHTML = h;
