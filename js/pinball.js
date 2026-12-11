@@ -1280,7 +1280,11 @@
     render();
     var fn = api().state;
     if (typeof fn !== 'function') { return Promise.resolve(); }
-    return fn(id, 0).then(function (data) { applyState(data, true); render(); },
+    return fn(id, 0).then(function (data) {
+      applyState(data, true); render();
+      /* v472: 운영진 화면(설정)에서도 상태를 계속 확인한다 — 예약 시작이 화면에 바로 보이도록 */
+      startPoll();
+    },
       function (err) { s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.'; render(); });
   }
 
