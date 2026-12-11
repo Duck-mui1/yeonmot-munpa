@@ -7389,6 +7389,7 @@ body.is-trial #game-menu { display: none !important; }
   border-radius: 4px; padding: 0 1px; color: var(--ink); background: rgba(255, 255, 255, .08);
   font-variant-numeric: tabular-nums; overflow: hidden; }
 .pb-fs__br.is-top { color: #1a1408; background: linear-gradient(180deg, #ffe6ad, #d9b878); }
+.pb-fs__br.is-hidden { color: rgba(159, 176, 195, .55); background: rgba(255, 255, 255, .04); }
 .pb-lane.is-out.is-hit { opacity: .8; }
 .pb-note--warn { color: #f0b8a8; }
 .pb-entries__row em { font-style: normal; font-size: 10px; color: var(--muted); }
