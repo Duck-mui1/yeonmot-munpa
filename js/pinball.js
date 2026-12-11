@@ -277,7 +277,8 @@
         s.myBalls = {
           unused: Number(res.unused) || 0, bought: Number(res.bought) || 0,
           free: Number(res.free) || 0, max: Number(res.max) || 3,
-          price: Number(res.price) || 3000, balance: Number(res.balance) || 0
+          price: Number(res.price) || 3000, balance: Number(res.balance) || 0,
+          unlimited: !!res.unlimited
         };
         if (s.view === 'list') { render(); }
       }
@@ -1932,7 +1933,7 @@
     var h = '<div class="pb-fs__top"><span class="pb-fs__ttl">' + esc(ev.title || '핀볼 이벤트') + '</span>' +
       (ev.status === 'running' ? '<span class="pb-live"><i></i>라이브</span>'
         : '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>') +
-      '<span class="pb-fs__count">남은 볼 <b id="pb-fs-left">0</b>' +
+      '<span class="pb-fs__count">' + (ev.status === 'closed' ? '마감' : '남은 볼 <b id="pb-fs-left">0</b>') +
         (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>') + '</span>' +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">' + (staffNow() ? '⚙' + (narrow ? '' : ' 설정') : '✕' + (narrow ? '' : ' 작게 보기')) + '</button></div>' +
@@ -1969,7 +1970,7 @@
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
     var leftEl = document.getElementById('pb-fs-left');
-    if (leftEl) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
+    if (leftEl && !(s.ev && s.ev.status === 'closed')) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
     var res = document.getElementById('pb-fs-result');
     if (res) {
       if (reveal) {
@@ -2000,7 +2001,7 @@
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
     var leftEl = document.getElementById('pb-fs-left');
-    if (leftEl) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
+    if (leftEl && !(s.ev && s.ev.status === 'closed')) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
     var res = document.getElementById('pb-fs-result');
     if (res && reveal) {
       var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
