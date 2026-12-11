@@ -999,7 +999,18 @@ body.appmode .board-top { padding: 6px 10px; }
     // 확정된 등수: 먼저 닿은 볼 = n등, 그다음 = n-1등 ...
     // 같은 번호 볼은 이름·색이 같으므로 등수는 도착 순서 위치로 계산한다
     var items = [];
-    if (finished) {
+    if (recordedReplayOrder && recordedReplayOrder.length) {
+      /* v433: 다시보기 등수는 서버에 확정 저장된 값만 쓴다(재계산 금지) */
+      var byNum = {};
+      balls.forEach(function (b) { byNum[b.num] = b; });
+      recordedReplayOrder.slice().sort(function (a, b) {
+        return (Number(a.rank) || 999) - (Number(b.rank) || 999);
+      }).forEach(function (it) {
+        var bb = byNum[Number(it.num)];
+        if (!bb) { return; }
+        items.push({ rank: it.rank ? Number(it.rank) : null, ball: bb, pending: !it.rank });
+      });
+    } else if (finished) {
       // 전체 등수 1등부터
       var byRank = finishOrder.slice().reverse();
       byRank.forEach(function(b, idx){ items.push({rank: idx + 1, ball: b, pending:false}); });
@@ -1812,15 +1823,26 @@ body.appmode .board-top { padding: 6px 10px; }
     camera.cy += (targetCy - camera.cy) * ky;
   }
   function loop(ts){
+    lastTickAt = performance.now();
     if (!lastTs) lastTs = ts;
     var dt = Math.min(0.033, (ts - lastTs) / 1000);
     lastTs = ts;
     if (running) {
       if (!playbackMode) {
         step(dt * decisiveTimeScale());
+      } else if (playbackNoObs) {
+        /* v433: 옛 판(장애물 값이 기록되지 않은 기록)도 다시보기에서 장애물이 움직여야 한다.
+           기록값이 없으니 실시간과 같은 공식으로 움직인다. 볼은 기록대로 그린다. */
+        simTime += dt;
+        var calmFb = obstacleCalm();
+        currentCalm = calmFb;
+        spinners.forEach(function(sp){
+          sp.omega = sp.speed * 1.55 * calmFb * (reducedMotion ? 0.72 : 1);
+          sp.angle += sp.omega * dt;
+        });
+        gate.phase += 3.0 * (0.25 + 0.75 * calmFb) * dt;
       }
-      /* v431: 다시보기 중에는 장애물을 계산하지 않는다 — 기록된 값을 그대로 그린다(applyRecordedObstacles).
-         기록에 장애물 값이 없는 옛 판은 그대로 정지 화면이 된다. */
+      /* 장애물 값이 기록된 판은 applyRecordedObstacles 가 그 값을 그대로 넣는다(계산하지 않음). */
     } else {
       // 시작 전에도 바람개비·게이트 문·플리퍼가 천천히 움직여 판이 살아 있게 보인다.
       // 동작 줄이기(prefers-reduced-motion) 설정이어도 판은 움직인다 — 장애물이 멈추면 판이 아니게 된다(v427). 느리게만.
@@ -1842,9 +1864,19 @@ body.appmode .board-top { padding: 6px 10px; }
     draw();
     rafId = requestAnimationFrame(loop);
   }
+  var lastTickAt = 0;
   function startLoop(){
     if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
   }
+  /* v433: 애니메이션 루프가 어떤 이유로 멈춰도 스스로 되살린다 — 판이 얼어붙은 채 결과가 나오면 안 된다.
+     (화면이 보이는 중인데 2초 넘게 프레임이 없으면 다시 건다. 숨은 탭은 브라우저가 멈춘 것이라 건드리지 않는다.) */
+  window.setInterval(function () {
+    if (document.visibilityState !== 'visible') { return; }
+    if (!running && !replayMode) { return; }
+    if (lastTickAt && performance.now() - lastTickAt > 2000) {
+      rafId = null; lastTs = 0; startLoop();
+    }
+  }, 1000);
 
   myBallSelect.addEventListener("change", function(){
     setMyBall(parseInt(myBallSelect.value, 10) || 1, true);
@@ -2032,6 +2064,7 @@ body.appmode .board-top { padding: 6px 10px; }
   /* 기록된 등수를 그대로 보여주려면 도착 순서를 정해야 하므로, 아래 등수 볼부터 하나씩 풀어
      판의 장애물과 실제로 부딪히며 내려오게 한다(가짜 애니메이션 아님). */
   var recordedReplayOrder = null;   /* 등수로 다시보기할 때의 서버 기록 등수 */
+  var playbackNoObs = false;        /* 기록에 장애물 값이 없는 옛 판 — 공식으로 움직여 재생(v433) */
 
   function replayAdvance(){
     if (!replayMode) { return; }
@@ -2176,8 +2209,10 @@ body.appmode .board-top { padding: 6px 10px; }
         dropBtn.disabled = true;
         lockCountControls(true);
         setStatus('다시보기', true);
+        playbackNoObs = !hasObs;
+        recordedReplayOrder = null;   /* 화면 기록 재생에서는 도착 순서가 곧 결과 — 서버 등수로 덮지 않는다 */
         say(hasObs ? '다시보기 — 그날 판 화면을 그대로 재생합니다.'
-                   : '이 판은 장애물 움직임 기록이 없어 정지 화면으로 재생합니다.', true);
+                   : '다시보기 — 이 판은 장애물 값이 기록되지 않아 같은 속도로 다시 움직여 재생합니다.', true);
         updateRemain(); renderRank();
         startLoop();
         var myToken = ++playbackToken;
