@@ -747,37 +747,38 @@ body.appmode .board-top { padding: 6px 10px; }
     return a;
   }
 
+  /* v439 준형 님 — 대기 줄이 서로 가리지 않게: 볼 지름 + 간격으로 칸·줄을 정하고,
+     자리가 모자라면 볼을 조금씩 줄여 200개도 전부 읽히게 둔다. */
+  function waitingLayout(n, rad){
+    var L = 74, R = 406, T = 44, B = 210;
+    var width = R - L, height = B - T, gap = n > 120 ? 2.5 : 4, r = rad, cols = 1, rows = 1;
+    for (var k = 0; k < 90; k++) {
+      var cell = 2 * r + gap;
+      cols = Math.max(1, Math.floor((width + gap) / cell));
+      rows = Math.ceil(n / cols);
+      if ((rows - 1) * cell + 2 * r <= height || r <= 4.0) { break; }
+      r = Math.max(4.0, r - 0.15);
+    }
+    var cell2 = 2 * r + gap;
+    var usedH = (rows - 1) * cell2 + 2 * r;
+    var startX = L + (width - (cols - 1) * cell2) / 2;
+    var startY = T + Math.max(0, (height - usedH) / 2) + r;
+    var slots = [];
+    for (var i = 0; i < n; i++) {
+      slots.push({ x: startX + (i % cols) * cell2, y: startY + Math.floor(i / cols) * cell2 });
+    }
+    return { slots: slots, rad: r, cols: cols, rows: rows };
+  }
+
   function setup(){
     var info = getEntries();
-    var n = info.entries.reduce(function(sum, e){ return sum + e.count; }, 0), rad = ballRadius(n);
+    var n = info.entries.reduce(function(sum, e){ return sum + e.count; }, 0);
+    var lay = waitingLayout(n, ballRadius(n));
+    var rad = lay.rad;
     buildMap(currentMap);
     buildFunnel(rad);
-    // 울퉁불퉁한 판의 위쪽 대기 구역 안에 격자로 배치 (순서는 섞음)
-    // 100개를 넘으면 벌집처럼 촘촘히 채워 200개도 출발선 위에 다 들어가게 한다
-    var slots = [];
-    if (n > 100) {
-      var stepX = rad * 2 + 1.5, stepY = rad * 1.75;
-      var hCols = Math.floor(328 / stepX) + 1;
-      var startX = (W - (hCols - 1) * stepX) / 2;
-      for (var hi = 0; hi < n; hi++) {
-        var hCol = hi % hCols, hRow = Math.floor(hi / hCols);
-        slots.push({
-          x: startX + hCol * stepX + (hRow % 2 ? stepX / 4 : -stepX / 4) + (Math.random() * 2 - 1),
-          y: 52 + hRow * stepY
-        });
-      }
-    } else {
-      var slotLeft = 82, slotRight = 398, slotWidth = slotRight - slotLeft;
-      var cols = Math.max(4, Math.floor(slotWidth / (rad * 2 + 3)));
-      var slotStep = cols > 1 ? slotWidth / (cols - 1) : 0;
-      for (var i = 0; i < n; i++) {
-        var col = i % cols, row = Math.floor(i / cols);
-        slots.push({
-          x: slotLeft + col * slotStep + (Math.random() * 4 - 2),
-          y: 52 + row * (rad * 2 + 3)
-        });
-      }
-    }
+    /* 대기 줄: 서로 겹치지 않는 격자(순서는 섞음) */
+    var slots = lay.slots;
     shuffle(slots);
     balls = [];
     var slotIdx = 0;

@@ -338,6 +338,11 @@
     return h;
   }
 
+  /* v439: 마감은 즉시, 등수는 서버가 뒤에서 계산한다 — 계산이 끝날 때까지 '등수 계산 중' */
+  function ranksPending(ev) {
+    return !!(ev && ev.status === 'closed' && (ev.ranks_state === 'pending' || ev.ranks_state === 'none'));
+  }
+
   /* ---------------- 이벤트(라이브 · 다시보기) ---------------- */
   function openEvent(id) {
     var s = S();
@@ -368,7 +373,7 @@
       playPendingDrop();
       fsPlayPending();
       if (s.fsOpen) { fsPaint(); }
-      if (s.ev && s.ev.status === 'running') { startPoll(); } else { stopPoll(); }
+      if (s.ev && (s.ev.status === 'running' || ranksPending(s.ev))) { startPoll(); } else { stopPoll(); }
     }, function (err) {
       s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.';
       if (s.view === 'event') { render(); }
@@ -443,7 +448,7 @@
         var incoming = (data && data.steps) || [];
         applyState(data, false);
         if (incoming.length && S().view === 'event') { render(); }
-        if (data && data.status !== 'running') { stopPoll(); if (S().view === 'event') { render(); } }
+        if (data && data.status !== 'running' && !ranksPending(data)) { stopPoll(); if (S().view === 'event') { render(); } }
         playPendingDrop();
         fsPlayPending();
         if (S().fsOpen) { fsPaint(); }
@@ -1835,7 +1840,7 @@
         s.recFlushed = false;
         try { flushRec(); } catch (e) {}
         act(api().setStatus(s.hostId, 'closed'), function () {
-          s.msg = '마감했어요. 등수와 경품이 확정됐어요.';
+          s.msg = '마감했어요. 등수는 서버가 기록으로 계산하고 있어요 — 끝나면 화면에 채워져요.';
           return refreshEvent(0);
         });
         return;
@@ -2000,7 +2005,7 @@
       '<span class="pb-fs__count">' + (ev.status === 'closed'
           ? '참가 <b id="pb-fs-part">0</b>개'
           : '남은 볼 <b id="pb-fs-left">0</b>' + (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>')) + '</span>' +
-      ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
+      ((s.steps && s.steps.length && !ranksPending(ev)) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       (staffNow() ? '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">⚙' + (narrow ? '' : ' 설정') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini pb-fs__mini--x" data-pb-fs-exit="1" aria-label="나가기">✕' + (narrow ? '' : ' 나가기') + '</button></div>' +
       '<div class="pb-fs__field" id="pb-fs-field">' +
@@ -2071,7 +2076,8 @@
     if (res) {
       if (reveal) {
         var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
-        res.innerHTML = won.length ? fsWinners(won) : '결과를 준비하고 있어요';
+        res.innerHTML = won.length ? fsWinners(won)
+          : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
       } else {
         res.textContent = (s.ev && s.ev.status === 'running') ? '볼이 떨어지는 중이에요 · 결과는 마지막에 공개' : '아직 시작 전이에요';
       }
@@ -2083,7 +2089,7 @@
       (s.prizes || []).forEach(function (p) {
         var on = reveal && p.status === 'drawn';
         var pname = on && p.awarded_nickname ? (' · ' + esc(p.awarded_nickname))
-          : (reveal && p.status === 'skipped' ? ' · 지급 대상 없음' : '');
+          : (reveal && p.status === 'skipped' && !ranksPending(s.ev) ? ' · 지급 대상 없음' : '');
         ph += '<div class="pb-fs__prize' + (on ? ' is-on' : '') + '"><b>' + num(p.position) + '등' + pname + '</b>' +
           (reveal ? esc(p.label || '') : '결과 공개 전') + '</div>';
       });
@@ -2101,7 +2107,8 @@
     var res = document.getElementById('pb-fs-result');
     if (res && reveal) {
       var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
-      res.innerHTML = won.length ? fsWinners(won) : '결과를 준비하고 있어요';
+      res.innerHTML = won.length ? fsWinners(won)
+        : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
     }
   }
 
