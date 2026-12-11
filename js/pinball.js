@@ -478,6 +478,23 @@
     dropBall(step);
   }
 
+  /* v473: 예약 시작으로 상태가 '진행 중'으로 바뀌면 판도 실제로 떨어뜨린다.
+     예전에는 판이 새로 붙을 때만 자동 낙하를 걸어서, 화면을 켜 둔 채 예약 시작되면
+     판이 멈춰 있었고 기록도 시작되지 않았다(맵3·5 확인 중 발견). */
+  function autoDropIfRunning() {
+    var s = S();
+    if (!s.ev || s.ev.status !== 'running' || s.replaying) { return; }
+    if (s.autoDropped === s.ev.id) { return; }
+    var fr = document.getElementById('pb-fs-oz') || document.getElementById('pb-oz-frame');
+    var w = fr && fr.contentWindow;
+    if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.dropAll) { return; }
+    try {
+      if (w.YM_OZ_PAGE.isRunning && w.YM_OZ_PAGE.isRunning()) { s.autoDropped = s.ev.id; return; }
+      s.autoDropped = s.ev.id;
+      w.YM_OZ_PAGE.dropAll();
+    } catch (e) { /* 판이 아직 준비 안 됐으면 다음 주기에 다시 */ }
+  }
+
   function startPoll() {
     var s = S();
     if (s.timer || s.replaying) { return; }
@@ -497,6 +514,7 @@
         }
         if ((incoming.length || flipped) && S().view === 'event') { render(); }
         if (flipped && S().view === 'host') { render(); }
+        autoDropIfRunning();
         if (after === 'closed' && !ranksPending(S().ev)) { stopPoll(); if (S().view === 'event') { render(); } }
         playPendingDrop();
         fsPlayPending();
