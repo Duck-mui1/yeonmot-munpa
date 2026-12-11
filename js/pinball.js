@@ -807,7 +807,7 @@
     h += '<div class="pb-foot">' +
       '<button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 목록</button>' +
       '<button type="button" class="btn btn--primary btn--small" data-pb-fs="1">🔍 크게 보기</button>' +
-      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1">▶ 다시보기</button>' : '') +
+      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1"' + (s.replaying ? ' disabled' : '') + '>▶ 다시보기</button>' : '') +
       (ev.is_staff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-host="1">🛠 운영진 화면</button>' : '') +
       '</div>';
     return h;

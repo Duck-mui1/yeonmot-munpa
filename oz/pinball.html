@@ -606,6 +606,7 @@ body.appmode .board-top { padding: 6px 10px; }
   var replayMode = false, replayQueue = [], replayDone = false;
   /* 라이브 화면 기록(다시보기 원본) — 운영진 [진행] 화면에서만 돈다 */
   var playbackMode = false, recActive = false, recStart = 0, recLast = 0;
+  var playbackToken = 0;   /* 다시보기를 새로 시작하면 예전 재생 루프를 조용히 멈춘다 */
   var recFrames = [], recChunks = [], recCount = 0, recStopped = false;
   var REC_FPS = 20, REC_CHUNK = 100, REC_MAX = 3600;
   var rafId = null, lastTs = 0, confetti = [];
@@ -2091,7 +2092,9 @@ body.appmode .board-top { padding: 6px 10px; }
     /* 저장된 좌표를 그대로 재생한다(장애물 충돌 포함, 라이브와 같은 속도) */
     replayFrames: function (rec) {
       try {
-        if (running) { return false; }
+        /* 라이브가 아직 돌고 있거나 앞선 다시보기가 재생 중이어도 기록 재생을 새로 시작한다.
+           예전에는 running이면 false를 돌려줘 '기록을 재생하지 못해 등수로 재생했어요'가 났다
+           (마감 직후 다시 누르거나, 라이브를 보던 화면에서 다시보기를 누를 때). */
         setup();
         var tl = [];
         ((rec && rec.chunks) || []).forEach(function (ch) {
@@ -2108,8 +2111,10 @@ body.appmode .board-top { padding: 6px 10px; }
         say('다시보기 — 그날 판 화면을 그대로 재생합니다.', true);
         updateRemain(); renderRank();
         startLoop();
+        var myToken = ++playbackToken;
         var t0 = performance.now(), idx = 0;
         var play = function (now) {
+          if (myToken !== playbackToken) { return; }   /* 새 재생이 시작됐으면 이 루프는 멈춘다 */
           var el = now - t0;
           while (idx + 1 < tl.length && tl[idx + 1][0] <= el) { idx += 1; }
           var a = tl[idx], b2 = tl[Math.min(idx + 1, tl.length - 1)];
