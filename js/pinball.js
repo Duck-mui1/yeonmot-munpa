@@ -2139,6 +2139,14 @@
     s.fsWatch = window.setInterval(function () {
       if (!S().fsOpen) { window.clearInterval(S().fsWatch); S().fsWatch = null; return; }
       fsLiveBadge();
+      /* v441: 다시보기 뒤처럼 폴링이 멈춰 있어도, 등수 계산 중이면 스스로 다시 본다 */
+      if (S().ev && ranksPending(S().ev)) {
+        var board = document.getElementById('pb-fs-oz');
+        var playing = false;
+        try { playing = !!(board && board.contentWindow && board.contentWindow.YM_OZ_PAGE && board.contentWindow.YM_OZ_PAGE.replayState && board.contentWindow.YM_OZ_PAGE.replayState().playing); } catch (e) { playing = false; }
+        if (!playing) { S().replaying = false; }
+        if (!S().timer) { startPoll(); }
+      }
     }, 1000);
     fsLiveBadge();
   }
