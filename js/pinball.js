@@ -994,7 +994,8 @@
     /* 판 화면이 아직 준비되지 않았으면 곧바로 단계 재생으로 떨어뜨리지 않고 잠깐 기다린다.
        (예전에는 방금 연 화면에서 다시보기를 누르면 판이 뜨기 전이라 화면 기록을 못 쓰고
         볼 하나씩 내려가는 단계 재생으로 조용히 넘어갔다.) */
-    waitForBoard(function (board, win) { startReplay(board, win); }, function () { startReplay(null, null, true); });
+    waitForBoard(function (b2, w2) { startReplay(b2, w2); }, function () { startReplay(board, win, true); });
+    if (board && board.replayFrames) { startReplay(board, win); return; }
 
     function startReplay(board, win, waitedOut) {
       if (board && board.replayFrames && s.api && s.api.recording) {
