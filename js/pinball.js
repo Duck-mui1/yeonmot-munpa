@@ -1403,8 +1403,29 @@
     return d.getUTCHours() + '시 ' + d.getUTCMinutes() + '분';
   }
 
+  /* v453 준형 님 — 목록 화면과 방 만들기 화면을 따로 나눈다(같은 창에서 헷갈린다는 지적) */
+  function createRoomHtml() {
+    var s = S();
+    var h = '<div class="pb-foot pb-foot--tight">' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-create-cancel="1">← 목록으로</button>' +
+      '<span class="pb-note">방 만들기</span></div>';
+    h += '<h4 class="pb-h4">방 만들기</h4>';
+    h += '<div class="pb-form">' +
+      '<input type="text" id="pb-new-title" maxlength="40" placeholder="방 제목 (예: 12월 아이템 당첨)" value="' + esc(s.form.title) + '">' +
+      '<input type="text" id="pb-new-note" maxlength="120" placeholder="방 내용 · 참가자에게 보일 안내 (선택)" value="' + esc(s.form.note) + '">' +
+      '<input type="datetime-local" id="pb-new-start" value="' + esc(s.form.start || '') + '">' +
+      '</div>';
+    h += '<p class="pb-note">방을 만들면 볼 가진 사람이 자동으로 들어와요. 시작 시간은 비워 두고 목록에서 정해도 돼요.</p>';
+    h += '<div class="pb-foot pb-foot--tight">' +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">만들기</button>' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-create-cancel="1">취소</button></div>';
+    if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
+    return h;
+  }
+
   function hostHtml() {
     var s = S();
+    if (s.staffView === 'create') { return createRoomHtml(); }
     var h = '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
     h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
       (s.payout ? '당첨 즉시 지급이 실행돼요' : '지금은 당첨 기록까지만 남겨요') + '</p>';
@@ -1422,7 +1443,7 @@
       h += '<p class="pb-note pb-note--warn">이 계정은 보기만 돼요. 진행·삭제는 운영진(관리·부관리) 계정으로 해 주세요.</p>';
     }
     if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
-    h += '<h4 class="pb-h4">이벤트</h4>';
+    h += '<h4 class="pb-h4">핀볼 목록</h4>';
     if (!s.events.length) {
       h += '<p class="pb-empty pb-empty--small">아직 만든 이벤트가 없어요</p>';
     } else {
@@ -1436,12 +1457,8 @@
       h += '</ul>';
     }
 
-    h += '<h4 class="pb-h4">1. 시작 알리기 (방 만들기)</h4>';
-    h += '<div class="pb-form"><input type="text" id="pb-new-title" maxlength="40" placeholder="방 제목 (예: 12월 아이템 당첨)" value="' + esc(s.form.title) + '">' +
-      '<input type="text" id="pb-new-note" maxlength="120" placeholder="방 내용 · 참가자에게 보일 안내 (선택)" value="' + esc(s.form.note) + '">' +
-      '<input type="datetime-local" id="pb-new-start" value="' + esc(s.form.start || '') + '">' +
-      '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">방 만들기</button></div>';
-    h += '<p class="pb-note">방을 만들면 볼 가진 사람이 자동으로 들어와요. 시작 시간은 비워 두고 4번에서 정해도 돼요.</p>';
+    /* v453: 만들기는 별도 화면으로 — 목록에는 들어가는 버튼만 */
+    h += '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-newroom="1">＋ 방 만들기</button></div>';
 
     var ev = s.ev;
     if (s.hostId && ev) {
@@ -1650,7 +1667,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1684,9 +1701,21 @@
       }
       if (t.hasAttribute('data-pb-replay')) { replay(); return; }
       if (t.hasAttribute('data-pb-reload')) { loadList(); return; }
-      if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { loadHost(); return; }
+      if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { s.staffView = 'list'; loadHost(); return; }
       if (t.hasAttribute('data-pb-view')) { s.view = 'event'; s.replaying = false; render(); if (s.ev && s.ev.status === 'running') { startPoll(); } return; }
       if (t.hasAttribute('data-pb-pick')) { pickHost(t.getAttribute('data-pb-pick')); return; }
+      if (t.hasAttribute('data-pb-newroom')) {
+        S().staffView = 'create';
+        S().msg = '';
+        render();
+        return;
+      }
+      if (t.hasAttribute('data-pb-create-cancel')) {
+        S().staffView = 'list';
+        S().msg = '';
+        render();
+        return;
+      }
       if (t.hasAttribute('data-pb-create')) {
         var title = String(s.form.title || '').trim();
         if (!title) { s.msg = '이벤트 이름을 적어 주세요.'; render(); return; }
@@ -1702,6 +1731,7 @@
           return chain.then(function () {
             var note = (added ? ('방을 열고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '방을 열었어요. 볼 가진 사람이 없어 참가자는 비어 있어요') +
               (startIso ? (' · 시작 ' + stampFull(startIso)) : '');
+            S().staffView = 'list';   /* v453: 만들면 목록 화면으로 돌아온다 */
             if (!newId) { S().msg = note; return loadHost(); }
             return loadHost().then(function () {
               return pickHost(newId).then(function () { S().msg = note; render(); });
