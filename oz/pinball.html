@@ -2333,7 +2333,9 @@ body.appmode .board-top { padding: 6px 10px; }
       return { playing: !!replayMode || !!playbackMode, done: !!replayDone, remaining: replayQueue ? replayQueue.length : 0 };
     },
     /* 앱이 5초마다 가져간다: 새 묶음 + 아직 안 보낸 프레임 수 + 기록 중 여부 */
-    takeRecording: function () {
+    takeRecording: function (flush) {
+      /* v463: 앱이 "지금 남은 좌표까지 올려 달라"고 할 때(마감·화면 전환) 남은 프레임을 먼저 묶는다 */
+      if (flush) { try { recFlush(); } catch (e) {} }
       var out = recChunks; recChunks = [];
       return { fps: (liveFps() || REC_FPS), ball_count: balls.length, chunks: out,
                active: !!recActive, pending: recFrames.length,
