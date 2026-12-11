@@ -1036,7 +1036,8 @@
     var w = fr && fr.contentWindow;
     if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
     var pack = null;
-    try { pack = w.YM_OZ_PAGE.takeRecording(); } catch (e) { return; }
+    /* v463: 마감·화면 전환 때는 남은 좌표까지 강제로 묶어 올린다(짧은 판에서 기록이 통째로 사라지던 문제) */
+    try { pack = w.YM_OZ_PAGE.takeRecording(true); } catch (e) { return; }
     if (!pack) { return; }
     (pack.chunks || []).forEach(function (ch) {
       st.recSeq = (st.recSeq || 0) + 1;
