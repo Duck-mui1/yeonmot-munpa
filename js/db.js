@@ -801,6 +801,11 @@
         return rpc('pinball_event_set_map', { p_token: t, p_event_id: eventId, p_map: mapIdx });
       });
     },
+    pinballEventSetReady: function (eventId, ready) {
+      return withToken(function (t) {
+        return rpc('pinball_event_set_ready', { p_token: t, p_event_id: eventId, p_ready: !!ready });
+      });
+    },
     pinballEventSetStart: function (eventId, iso) {
       return withToken(function (t) {
         return rpc('pinball_event_set_start', { p_token: t, p_event_id: eventId, p_starts_at: iso });
