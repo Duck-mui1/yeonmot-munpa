@@ -7262,6 +7262,7 @@ body.is-trial #game-menu { display: none !important; }
 .pb-events__btn.is-on { border-color: rgba(240, 217, 165, .5); background: rgba(240, 217, 165, .1); }
 .pb-events__top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .pb-events__top b { font-size: 13px; }
+.pb-events__warn { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: #ffc9a8; }
 .pb-events__meta { font-size: 10.5px; color: var(--muted); }
 
 .pb-empty { margin: 14px 0; padding: 18px 10px; text-align: center; font-size: 12px; line-height: 1.6;
