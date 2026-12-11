@@ -1683,9 +1683,11 @@
     }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
     if (s.view === 'host') { mountMapPreview(); }
-    if (s.view === 'event' && s.ev && s.ev.status === 'running' && canOperate()) {
+    /* v464: 기록 올리기는 화면 종류와 상관없이 '진행 중인 판'이면 시작한다
+       (설정 화면·미리보기에서 진행하는 경우 기록이 통째로 비던 문제) */
+    if (s.ev && s.ev.status === 'running' && canOperate()) {
       startRecUpload();
-    } else if (s.view !== 'event' || !s.ev || s.ev.status !== 'running') {
+    } else if (!s.ev || s.ev.status !== 'running') {
       if (s.recTimer) { flushRec(); }
       stopRecUpload();
     }
