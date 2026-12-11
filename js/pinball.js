@@ -98,6 +98,17 @@
     fr.style.height = slot.offsetHeight + 'px';
     applyMapPreview(false);
   }
+  /* 6번 화면에 넣을 명단 — 실제 진행 때와 같은 참가 볼(사람별 번호·개수) */
+  function previewRoster() {
+    var s = S(), noMap = entryNoMap(), byNo = {}, order = [];
+    (s.entries || []).forEach(function (en) {
+      var no = noMap[en.entry_id] || 0;
+      if (!no) { return; }
+      if (!byNo[no]) { byNo[no] = { num: no, name: en.nickname || '', count: 0 }; order.push(no); }
+      byNo[no].count += 1;
+    });
+    return order.map(function (n) { return byNo[n]; });
+  }
   function applyMapPreview(force) {
     var s = S();
     var fr = document.getElementById('pb-map-prev');
@@ -106,8 +117,8 @@
     var want = mapIdxOf(s.ev);
     var now = w.YM_OZ_PAGE.mapIndex ? w.YM_OZ_PAGE.mapIndex() : null;
     if (!force && now === want && s.prevRosterDone) { return; }
-    /* 6번 화면은 실제 판 그대로 — 예시 200볼이 깔리지 않게 빈 명단을 넣고 그 맵으로 세팅한다 */
-    if (w.YM_OZ_PAGE.setRoster) { w.YM_OZ_PAGE.setRoster([], 0); }
+    /* 6번 화면은 실제 판 그대로 — 이 방의 참가 볼을 그대로 넣고 그 맵으로 세팅한다 */
+    if (w.YM_OZ_PAGE.setRoster) { w.YM_OZ_PAGE.setRoster(previewRoster(), 0); }
     if (w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: 'open' }); }
     w.YM_OZ_PAGE.setMap(want);
     s.prevRosterDone = true;
@@ -1285,6 +1296,9 @@
       h += '<h4 class="pb-h4">6. 맵 화면</h4>';
       h += '<div class="pb-map-prev-slot" data-pb-map-slot="1"></div>';
       h += '<p class="pb-note">7번 [시작]을 누르면 이 판 그대로 진행돼요.</p>';
+      if (!s.entries.length) {
+        h += '<p class="pb-note pb-note--warn">아직 참가 볼이 없어서 판에 예시 볼이 보여요. 2번에서 참가자를 넣으면 이 판에 그 볼들이 서요.</p>';
+      }
 
       /* 7. 시작 */
       h += '<h4 class="pb-h4">7. 시작</h4>';
