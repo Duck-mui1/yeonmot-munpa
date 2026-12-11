@@ -2036,6 +2036,20 @@ body.appmode .board-top { padding: 6px 10px; }
 
   window.YM_OZ_PAGE = {
     memberMode: memberMode,
+    /* 앱이 고른 맵을 판에 알려 준다(5·6번 단계). 판 코드·장애물은 그대로 두고 고른 맵으로 다시 세팅만 한다. */
+    setMap: function (idx) {
+      try {
+        var i = parseInt(idx, 10);
+        if (isNaN(i) || i < 0 || i > MAP_NAMES.length - 1) { i = 0; }
+        currentMap = i;
+        setup();
+        if (typeof setMapButtons === 'function') { setMapButtons(); }
+        say(MAP_NAMES[currentMap] + ' 맵으로 준비했어요.', true);
+        return true;
+      } catch (e) { return false; }
+    },
+    mapIndex: function () { return currentMap; },
+    mapNames: function () { return MAP_NAMES.slice(); },
     setRoster: function (list, myNo) {
       var next = Array.isArray(list) ? list : [];
       var key = JSON.stringify(next);

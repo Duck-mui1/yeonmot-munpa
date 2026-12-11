@@ -59,6 +59,55 @@
     var t = el && el.textContent ? String(el.textContent).trim() : '';
     return /^v\d+$/.test(t) ? t : '';
   }
+  var MAP_LIST = [
+    { name: '울퉁불퉁 기본판', desc: '못·범퍼·돌아가는 막대가 골고루 있는 기본 맵' },
+    { name: '범퍼 대폭발', desc: '큰 노란 범퍼 여섯 개가 볼을 펑펑 쳐내요' },
+    { name: '바람개비 지옥', desc: '돌아가는 막대 다섯 개가 볼을 휘둘러요' },
+    { name: '지그재그 슬라럼', desc: '비스듬한 경사면을 타고 좌우로 튕겨요' },
+    { name: '거대 맵 · 카메라 추적', desc: '화면 세 개 높이 판, 카메라가 구슬을 따라가요' }
+  ];
+  function mapIdxOf(ev) {
+    var i = ev && ev.map_idx != null ? parseInt(ev.map_idx, 10) : 0;
+    return (isNaN(i) || i < 0 || i > MAP_LIST.length - 1) ? 0 : i;
+  }
+  /* 6번 맵 화면: 실제 판 그대로(같은 판 페이지)를 6번 자리 위에 겹쳐 띄운다.
+     안쪽 내용만 다시 그리는 구조라, 판은 body에 붙여 두고 자리만 옮긴다(다시 그릴 때 판이 다시 열리지 않게). */
+  function mountMapPreview() {
+    var s = S();
+    var body = document.getElementById('pb-body');
+    var slot = document.querySelector('[data-pb-map-slot]');
+    var fr = document.getElementById('pb-map-prev');
+    if (s.view !== 'host' || !body || !slot) {
+      if (fr && fr.parentNode) { fr.parentNode.removeChild(fr); }
+      return;
+    }
+    if (!fr) {
+      fr = document.createElement('iframe');
+      fr.id = 'pb-map-prev';
+      fr.className = 'pb-map-prev pb-map-prev--float';
+      fr.title = '맵 화면';
+      fr.src = ozUrl('staff');
+      fr.addEventListener('load', function () { applyMapPreview(true); });
+      body.appendChild(fr);
+    } else if (fr.parentNode !== body) {
+      body.appendChild(fr);
+    }
+    fr.style.top = slot.offsetTop + 'px';
+    fr.style.left = slot.offsetLeft + 'px';
+    fr.style.width = slot.offsetWidth + 'px';
+    fr.style.height = slot.offsetHeight + 'px';
+    applyMapPreview(false);
+  }
+  function applyMapPreview(force) {
+    var s = S();
+    var fr = document.getElementById('pb-map-prev');
+    var w = fr && fr.contentWindow;
+    if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.setMap) { return; }
+    var want = mapIdxOf(s.ev);
+    var now = w.YM_OZ_PAGE.mapIndex ? w.YM_OZ_PAGE.mapIndex() : null;
+    if (!force && now === want) { return; }
+    w.YM_OZ_PAGE.setMap(want);
+  }
   function ozUrl(mode) {
     var v = ozVer();
     return './oz/pinball.html' + (mode ? ('?mode=' + mode) : '?') + (v ? ((mode ? '&' : '') + 'v=' + v) : '');
@@ -660,6 +709,7 @@
           if (!byNo[no]) { byNo[no] = { num: no, name: en.nickname || '', count: 0 }; order.push(no); }
           byNo[no].count += 1;
         });
+        if (w.YM_OZ_PAGE.setMap && !s.replaying) { w.YM_OZ_PAGE.setMap(mapIdxOf(s.ev)); }
         w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
         if (!s.replaying && !s.replayed && w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
         if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
@@ -1212,11 +1262,25 @@
         '<button type="button" class="btn btn--ghost btn--small" data-pb-start-save="1"' + (ev.status === 'closed' ? ' disabled' : '') + '>시간 저장</button></div>';
       h += '<p class="pb-note">' + (ev.starts_at ? ('정한 시작 시간: ' + esc(stamp(ev.starts_at)) + ' (한국 시간)') : '아직 시작 시간을 정하지 않았어요.') + '</p>';
 
-      /* 5·6. 맵 — 오즈 답변 대기 */
-      h += '<h4 class="pb-h4">5. 맵 정하기</h4>' +
-        '<p class="pb-note pb-note--warn">맵 고르기는 준비 중이에요. 오즈에게 맵 목록과 이미지 위치를 확인하고 있어요.</p>';
-      h += '<h4 class="pb-h4">6. 맵 화면</h4>' +
-        '<p class="pb-note pb-note--warn">맵 화면도 준비 중이에요. 지금은 7번 [시작] 뒤 [참가자 화면 보기]에서 판이 돌아가요.</p>';
+      /* 5. 맵 정하기 — 판에 이미 있는 맵 5개를 그대로 고른다 */
+      var curMap = mapIdxOf(ev);
+      h += '<h4 class="pb-h4">5. 맵 정하기</h4>';
+      h += '<div class="pb-maps">';
+      MAP_LIST.forEach(function (m, i) {
+        h += '<button type="button" class="pb-maps__btn' + (i === curMap ? ' is-on' : '') + '" data-pb-map="' + i + '"' +
+          (ev.status === 'closed' ? ' disabled' : '') + '>' +
+          '<span class="pb-maps__no">' + (i + 1) + '</span>' +
+          '<span class="pb-maps__name">' + esc(m.name) + '<span class="pb-maps__desc">' + esc(m.desc) + '</span></span>' +
+          '<span>' + (i === curMap ? '선택됨' : '') + '</span></button>';
+      });
+      h += '</div>';
+      h += '<p class="pb-note">지금 고른 맵: <b>' + esc(MAP_LIST[curMap].name) + '</b>' +
+        (ev.status === 'closed' ? ' · 마감된 방이라 바꿀 수 없어요' : '') + '</p>';
+
+      /* 6. 맵 화면 — 실제 판 그대로 (아래 칸에 판 페이지를 그대로 띄운다) */
+      h += '<h4 class="pb-h4">6. 맵 화면</h4>';
+      h += '<div class="pb-map-prev-slot" data-pb-map-slot="1"></div>';
+      h += '<p class="pb-note">7번 [시작]을 누르면 이 판 그대로 진행돼요.</p>';
 
       /* 7. 시작 */
       h += '<h4 class="pb-h4">7. 시작</h4>';
@@ -1285,10 +1349,11 @@
       Array.prototype.forEach.call(inner.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
         '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
-        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant],[data-pb-start-save]'
+        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant],[data-pb-start-save],[data-pb-map]'
       ), function (b) { b.disabled = true; });
     }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
+    if (s.view === 'host') { mountMapPreview(); }
     if (s.view === 'event' && s.ev && s.ev.status === 'running' && canOperate()) {
       startRecUpload();
     } else if (s.view !== 'event' || !s.ev || s.ev.status !== 'running') {
@@ -1318,7 +1383,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1361,6 +1426,18 @@
         return;
       }
       if (t.hasAttribute('data-pb-sim')) { openSim(); return; }
+      if (t.hasAttribute('data-pb-map')) {
+        if (!s.hostId) { s.msg = '방을 먼저 골라 주세요.'; render(); return; }
+        var mi = parseInt(t.getAttribute('data-pb-map'), 10) || 0;
+        act(api().setMap(s.hostId, mi), function () {
+          return pickHost(s.hostId).then(function () {
+            applyMapPreview(true);
+            S().msg = '맵을 ' + MAP_LIST[mi].name + '로 정했어요.';
+            render();
+          });
+        });
+        return;
+      }
       if (t.hasAttribute('data-pb-start-save')) {
         if (!s.hostId) { s.msg = '방을 먼저 골라 주세요.'; render(); return; }
         var vStart = String((document.getElementById('pb-start-at') || {}).value || '');
