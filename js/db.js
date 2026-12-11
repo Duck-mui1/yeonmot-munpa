@@ -818,6 +818,10 @@
     pinballRetentionInfo: function () {
       return withToken(function (t) { return rpc('pinball_retention_info', { p_token: t }); });
     },
+    /** 방을 실제 이벤트로 표시/해제 (v459) */
+    pinballSetReal: function (eventId, on) {
+      return withToken(function (t) { return rpc('pinball_event_set_real', { p_token: t, p_event_id: eventId, p_real: !!on }); });
+    },
     /** 문파원 번호(1~50) — 목록·내정보에 보여 주기 위한 읽기 전용. 번호는 바꾸지 않습니다. */
     pinballNumbers: function () {
       return withToken(function (t) { return rpc('pinball_numbers', { p_token: t }); });
