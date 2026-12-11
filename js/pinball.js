@@ -357,6 +357,26 @@
     if (fps > 0) { fv.classList.remove('is-still'); } else { fv.classList.add('is-still'); }
   }
 
+  /* v448 준형 님 — 다시보기를 누르기 전에는 등수를 가리고, 재생 중에는 그때까지 골인한 볼만 보여 준다 */
+  function revealStage() {
+    var s = S(), ev = s.ev || {};
+    if (ev.status === 'running' || ev.status === 'open' || ev.status === 'draft') { return 'live'; }
+    if (ranksPending(ev)) { return 'pending'; }
+    if (s.replayDone) { return 'all'; }
+    if (s.replayPlaying) { return 'partial'; }
+    return 'none';
+  }
+  function finishedKeySet() {
+    var set = {};
+    try {
+      var fr = document.getElementById('pb-fs-oz');
+      var w = fr && fr.contentWindow;
+      var keys = (w && w.YM_OZ_PAGE && w.YM_OZ_PAGE.finishedKeys) ? w.YM_OZ_PAGE.finishedKeys() : [];
+      for (var i = 0; i < keys.length; i++) { set[keys[i]] = 1; }
+    } catch (e) {}
+    return set;
+  }
+
   /* v439: 마감은 즉시, 등수는 서버가 뒤에서 계산한다 — 계산이 끝날 때까지 '등수 계산 중' */
   function ranksPending(ev) {
     return !!(ev && ev.status === 'closed' && (ev.ranks_state === 'pending' || ev.ranks_state === 'none'));
@@ -369,6 +389,7 @@
     s.pendingId = id;
     s.ev = null; s.steps = []; s.prizes = []; s.entries = []; s.lastSeq = 0;
     s.replaying = false; s.replayed = false; s.msg = ''; s.recNote = '';
+    s.replayPlaying = false; s.replayDone = false;
     if (canOperate()) { s.hostId = id; }   /* v392: 라이브 화면에서 바로 조작하려면 필요 */
     stopRecUpload(); s.recSeq = 0; s.recDone = false; s.recFlushed = false;
     render();
@@ -2051,7 +2072,10 @@
     var lanes = document.getElementById('pb-fs-lanes');
     var ents = s.entries || [];
     if (!lanes) { fsFootPaint(ents); return; }
-    var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
+    var stage = revealStage();
+    var reveal = (stage === 'all' || stage === 'live');
+    var partial = (stage === 'partial');
+    var finSet = partial ? finishedKeySet() : null;
     /* 당첨은 경품이 걸린 등수만 — 서버에 저장된 경품 등수(p.position)와 맞춘다 (v427) */
     var prizePos = {};
     (s.prizes || []).forEach(function (p) {
@@ -2089,15 +2113,21 @@
       if (g.mine) { cls += ' is-mine'; }
       var cells = '';
       for (var bi = 0; bi < g.balls.length; bi++) {
-        var rk = g.balls[bi].rank ? Number(g.balls[bi].rank) : 0;
-        cells += '<i class="pb-fs__br' + (rk && rk <= 5 ? ' is-top' : '') + '" title="' +
-          (rk ? rk + '위' : '등수 없음') + '">' + (rk ? num(rk) : '·') + '</i>';
+        var bb = g.balls[bi];
+        var rk = bb.rank ? Number(bb.rank) : 0;
+        var key = Number(g.no) * 10 + (bi + 1);
+        var showRank = (stage === 'all' || stage === 'live') ? !!rk
+          : (partial ? (!!rk && !!finSet[key]) : false);
+        var cellCls = 'pb-fs__br' + (showRank && rk <= 5 ? ' is-top' : '') + (showRank ? '' : ' is-hidden');
+        cells += '<i class="' + cellCls + '" title="' + (showRank ? rk + '위' : '아직') + '">' +
+          (showRank ? num(rk) : '?') + '</i>';
       }
       h += '<div class="' + cls + '" data-lane="' + g.no + '">' +
         '<span class="pb-fs__no">' + g.no + '번</span>' +
         '<b>' + (isWin ? '👑' + g.best + ' ' : '') + esc(g.name) + '</b>' +
         '<span class="pb-fs__ballranks" style="grid-template-columns:repeat(' + g.balls.length + ',minmax(0,1fr))">' + cells + '</span>' +
-        '<small>' + (reveal ? (isWin ? '당첨' : (g.best ? g.best + '위' : '떨어짐')) : (allOut ? '떨어짐' : '생존 중')) + '</small></div>';
+        '<small>' + (reveal ? (isWin ? '당첨' : (g.best ? g.best + '위' : '떨어짐'))
+          : (partial ? (g.best && finSet[Number(g.no) * 10 + 1] ? '골인' : '내려오는 중') : '결과 가림')) + '</small></div>';
     }
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
@@ -2117,6 +2147,12 @@
         var won = ents.filter(function (e) { return e.rank && Number(e.rank) <= 5; }).sort(function (a, b) { return a.rank - b.rank; });
         res.innerHTML = won.length ? fsWinners(won)
           : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
+      } else if (partial) {
+        res.textContent = '다시보기 재생 중 · 골인한 볼부터 등수가 채워져요';
+      } else if (stage === 'pending') {
+        res.textContent = '등수 계산 중이에요 · 서버가 기록으로 세는 중';
+      } else if (stage === 'none') {
+        res.textContent = '등수는 ▶ 다시보기를 누르면 하나씩 공개돼요';
       } else {
         res.textContent = (s.ev && s.ev.status === 'running') ? '볼이 떨어지는 중이에요 · 결과는 마지막에 공개' : '아직 시작 전이에요';
       }
@@ -2130,6 +2166,7 @@
         var on = reveal && p.status === 'drawn';
         var pname = on && p.awarded_nickname ? (' · ' + esc(p.awarded_nickname))
           : (reveal && p.status === 'skipped' && !ranksPending(s.ev) ? ' · 지급 대상 없음' : '');
+        if (!reveal) { pname = ''; }
         ph += '<div class="pb-fs__prize' + (on ? ' is-on' : '') + '"><b>' + num(p.position) + '등' + pname + '</b>' +
           (reveal ? esc(p.label || '') : '결과 공개 전') + '</div>';
       });
@@ -2139,7 +2176,7 @@
 
   function fsFootPaint(ents) {
     var s = S();
-    var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
+    var reveal = (revealStage() === 'all' || revealStage() === 'live');
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
     var leftEl = document.getElementById('pb-fs-left');
@@ -2245,8 +2282,15 @@
   }
 
   /* 다시보기: 기록에 남은 볼들을 한꺼번에 다시 떨어뜨린다 */
+  function finishReplayUi() {
+    var s = S();
+    s.replayPlaying = false; s.replayDone = true;
+    if (s.fsOpen) { fsPaint(); }
+  }
+
   function fsReplay() {
     var s = S();
+    s.replayPlaying = true; s.replayDone = false;
     var order = replayOrder();
     var fr = document.getElementById('pb-fs-oz');
     var win = fr && fr.contentWindow;
@@ -2258,6 +2302,7 @@
         var r = document.getElementById('pb-fs-result');
         if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length && board.replayFrames(rec)) {
           waitReplayEnd(win, function () {
+            finishReplayUi();
             var r2 = document.getElementById('pb-fs-result');
             if (r2) { r2.textContent = '다시보기 끝 · 그날 판 화면 기록을 그대로 재생했어요'; }
           });
@@ -2269,6 +2314,7 @@
         if (board.replayOrder && order.length) {
           board.replayOrder(order);
           waitReplayEnd(win, function () {
+            finishReplayUi();
             var r3 = document.getElementById('pb-fs-result');
             if (r3) { r3.textContent = note; }
           });
@@ -2282,6 +2328,7 @@
     if (board && board.replayOrder && order.length) {
       board.replayOrder(order);
       waitReplayEnd(win, function () {
+        finishReplayUi();
         var r2 = document.getElementById('pb-fs-result');
         if (r2) { r2.textContent = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요'; }
       });

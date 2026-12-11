@@ -2405,6 +2405,15 @@ body.appmode .board-top { padding: 6px 10px; }
     fps: function () { try { return liveFps(); } catch (e) { return 0; } },
     /* 확인용: 지금 장애물 각도 — 재생 중에 값이 바뀌는지 눈이 아니라 숫자로 본다 */
     stats: function () { return { tunnels: tunnelCount, sub: subStepsUsed, fps: liveFps() }; },
+    /* v448: 다시보기에서 '지금까지 골인한 볼'만 화면에 보여 주기 위한 목록 */
+    finishedKeys: function () {
+      var out = [];
+      for (var i = 0; i < finishOrder.length; i++) {
+        var b = finishOrder[i];
+        out.push(Number(b.num) * 10 + (b.copy || 1));
+      }
+      return out;
+    },
     setSubOverride: function (n) { subOverride = Math.max(0, Number(n) || 0); return subOverride; },
     resetStats: function () { tunnelCount = 0; subStepsUsed = 3; return true; },
     angles: function () {
