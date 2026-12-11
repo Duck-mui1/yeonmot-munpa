@@ -2195,6 +2195,8 @@
     s.fsWatch = window.setInterval(function () {
       if (!S().fsOpen) { window.clearInterval(S().fsWatch); S().fsWatch = null; return; }
       fsLiveBadge();
+      /* v449: 재생 중에는 골인한 볼의 등수가 하나씩 드러나야 한다 — 1초마다 다시 그린다 */
+      if (S().replayPlaying && S().fsOpen) { fsPaint(); }
       /* v441: 다시보기 뒤처럼 폴링이 멈춰 있어도, 등수 계산 중이면 스스로 다시 본다 */
       if (S().ev && ranksPending(S().ev)) {
         var board = document.getElementById('pb-fs-oz');
