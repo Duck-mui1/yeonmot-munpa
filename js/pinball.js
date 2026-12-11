@@ -666,14 +666,18 @@
     if (!doc || !doc.body) { return; }
     var de = doc.documentElement;
     de.style.zoom = '';
-    de.style.width = '';
     var avail = fr.clientHeight;
     var need = Math.max(de.scrollHeight || 0, doc.body.scrollHeight || 0);
     if (!avail || !need || need <= avail + 2) { return; }
-    var k = Math.max(0.55, Math.min(1, avail / need));
-    k = Math.floor(k * 1000) / 1000;
+    var k = Math.max(0.55, Math.floor((avail / need) * 1000) / 1000);
     de.style.zoom = String(k);
-    de.style.width = String(Math.round(100 / k)) + '%';
+    /* 줌을 걸면 글자·캔버스 높이가 조금 달라진다 — 한 번 더 맞춘다 */
+    var avail2 = fr.clientHeight / k;
+    var need2 = Math.max(de.scrollHeight || 0, doc.body.scrollHeight || 0);
+    if (need2 > avail2 + 2) {
+      k = Math.max(0.5, Math.floor(k * (avail2 / need2) * 1000) / 1000);
+      de.style.zoom = String(k);
+    }
   }
 
   /* 크게 보기 — 문파원 시점: 오즈 페이지를 전체 화면으로 띄우고 명단만 넘긴다 */
@@ -2004,6 +2008,7 @@
       '<div class="pb-fs__foot">' +
       '<div class="pb-fs__footrow"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
       '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>' +
+      '<div class="pb-fs__laneshint" id="pb-fs-lanehint" hidden></div>' +
       '<div class="pb-fs__lanes" id="pb-fs-lanes"></div></div>';
     n.innerHTML = h;
     return n;
@@ -2046,6 +2051,12 @@
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
+    var hintEl = document.getElementById('pb-fs-lanehint');
+    if (hintEl) {
+      var many = ents.length > 8 && (window.innerWidth || 400) < 620;
+      hintEl.hidden = !many;
+      if (many) { hintEl.textContent = '등수 ' + num(ents.length) + '명 · 옆으로 넘겨서 보세요'; }
+    }
     var leftEl = document.getElementById('pb-fs-left');
     if (leftEl && !(s.ev && s.ev.status === 'closed')) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
     var res = document.getElementById('pb-fs-result');
