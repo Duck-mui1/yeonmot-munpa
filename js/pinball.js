@@ -656,6 +656,26 @@
   }
 
   /* 문파원 화면: 오즈 페이지(같은 출처 iframe)에 번호·이름·볼 개수와 내 번호를 넣는다 */
+  /* v427: 판이 폰 화면 높이에 다 들어오게 — 오즈 페이지(같은 출처 iframe)를 남은 높이에 맞춰 줄인다.
+     판 아래 등수·경품이 붙으면서 판이 잘리던 문제(아래 FINISH·플리퍼가 화면 밖으로 나감) 고침 */
+  function fitFsFrame() {
+    var fr = document.getElementById('pb-fs-oz');
+    if (!fr) { return; }
+    var doc = null;
+    try { doc = fr.contentDocument; } catch (e) { doc = null; }
+    if (!doc || !doc.body) { return; }
+    var de = doc.documentElement;
+    de.style.zoom = '';
+    de.style.width = '';
+    var avail = fr.clientHeight;
+    var need = Math.max(de.scrollHeight || 0, doc.body.scrollHeight || 0);
+    if (!avail || !need || need <= avail + 2) { return; }
+    var k = Math.max(0.55, Math.min(1, avail / need));
+    k = Math.floor(k * 1000) / 1000;
+    de.style.zoom = String(k);
+    de.style.width = String(Math.round(100 / k)) + '%';
+  }
+
   /* 크게 보기 — 문파원 시점: 오즈 페이지를 전체 화면으로 띄우고 명단만 넘긴다 */
   function mountFsOz() {
     var s = S();
@@ -690,7 +710,11 @@
     var tries = 0;
     var kick = function () {
       if (!document.getElementById('pb-fs-oz')) { return; }
-      if (push()) { return; }
+      if (push()) {
+        window.setTimeout(fitFsFrame, 150);
+        window.setTimeout(fitFsFrame, 1200);
+        return;
+      }
       tries += 1;
       if (tries < 30) { window.setTimeout(kick, 400); }
     };
@@ -1998,20 +2022,26 @@
     var ents = s.entries || [];
     if (!lanes) { fsFootPaint(ents); return; }
     var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
+    /* 당첨은 경품이 걸린 등수만 — 서버에 저장된 경품 등수(p.position)와 맞춘다 (v427) */
+    var prizePos = {};
+    (s.prizes || []).forEach(function (p) {
+      if (p && (p.status === 'drawn' || p.awarded_nickname)) { prizePos[Number(p.position)] = true; }
+    });
     var cols = ents.length > 8 ? 5 : (ents.length > 4 ? 4 : Math.max(2, ents.length || 4));
     lanes.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0,1fr))';
     var h = '', i;
     var noMap = entryNoMap();
     for (i = 0; i < ents.length; i++) {
       var en = ents[i];
+      var isWin = !!(reveal && en.rank && prizePos[en.rank]);
       var cls = 'pb-fs__lane';
       if (en.status === 'out') { cls += ' is-out'; }
-      if (reveal && en.rank) { cls += ' is-won'; }
+      if (isWin) { cls += ' is-won'; }
       if (en.mine) { cls += ' is-mine'; }
       h += '<div class="' + cls + '" data-lane="' + esc(en.ball || en.member_key) + '">' +
         '<span class="pb-fs__no">' + (noMap[en.entry_id] || (i + 1)) + '</span>' +
-        '<b>' + (reveal && en.rank ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
-        '<small>' + (reveal && en.rank ? '당첨' : (en.status === 'out' ? '떨어짐' : '생존 중')) + '</small></div>';
+        '<b>' + (isWin ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
+        '<small>' + (reveal ? (isWin ? '당첨' : '떨어짐') : (en.status === 'out' ? '떨어짐' : '생존 중')) + '</small></div>';
     }
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
@@ -2027,6 +2057,7 @@
         res.textContent = (s.ev && s.ev.status === 'running') ? '볼이 떨어지는 중이에요 · 결과는 마지막에 공개' : '아직 시작 전이에요';
       }
     }
+    window.setTimeout(function () { if (S().fsOpen) { fitFsFrame(); } }, 80);
     var pz = document.getElementById('pb-fs-prizes');
     if (pz) {
       var ph = '';
@@ -2116,6 +2147,12 @@
       } catch (e) { /* 판 화면을 못 건드리면 그냥 둔다 */ }
     }, 900);
     window.setTimeout(function () { if (S().fsOpen) { mountFsBoard(); } }, 60);
+    window.setTimeout(function () { if (S().fsOpen) { fitFsFrame(); } }, 400);
+    window.setTimeout(function () { if (S().fsOpen) { fitFsFrame(); } }, 1600);
+    if (!window.__pbFsFit) {
+      window.__pbFsFit = true;
+      window.addEventListener('resize', function () { if (S().fsOpen) { window.setTimeout(fitFsFrame, 120); } });
+    }
     if (s.ev.status === 'running') {
       startPoll();
     }

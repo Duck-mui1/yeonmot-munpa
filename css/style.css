@@ -7608,3 +7608,12 @@ body.pb-fs-open { overflow: hidden; }
   .pb-fs__top { align-items: center; }
   .pb-fs__result { font-size: 15px; }
 }
+
+/* v427: 폰 폭 — 등수 목록을 한 줄 가로 스크롤로 접어 판이 쓸 높이를 남긴다 */
+@media (max-width: 620px) {
+  .pb-fs__foot .pb-fs__lanes { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 5px;
+    padding: 4px 0 2px; scrollbar-width: none; }
+  .pb-fs__foot .pb-fs__lanes::-webkit-scrollbar { display: none; }
+  .pb-fs__foot .pb-fs__lanes .pb-fs__lane { flex: 0 0 auto; min-width: 76px; }
+  .pb-fs__foot { max-height: 30vh; }
+}
