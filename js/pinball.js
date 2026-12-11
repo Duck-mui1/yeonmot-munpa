@@ -2033,7 +2033,8 @@
       if (p && (p.status === 'drawn' || p.awarded_nickname)) { prizePos[Number(p.position)] = true; }
     });
     var cols = ents.length > 8 ? 5 : (ents.length > 4 ? 4 : Math.max(2, ents.length || 4));
-    lanes.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0,1fr))';
+    /* v437: 폰 폭은 세로 스크롤 고정(3칸) — 인라인 열 지정을 비워 CSS가 맡게 한다 */
+    lanes.style.gridTemplateColumns = ((window.innerWidth || 400) < 620) ? '' : ('repeat(' + cols + ', minmax(0,1fr))');
     var h = '', i;
     var noMap = entryNoMap();
     for (i = 0; i < ents.length; i++) {
@@ -2055,7 +2056,7 @@
     if (hintEl) {
       var many = ents.length > 8 && (window.innerWidth || 400) < 620;
       hintEl.hidden = !many;
-      if (many) { hintEl.textContent = '등수 ' + num(ents.length) + '명 · 옆으로 넘겨서 보세요'; }
+      if (many) { hintEl.textContent = '등수 ' + num(ents.length) + '명 · 아래로 내려서 보세요'; }
     }
     var leftEl = document.getElementById('pb-fs-left');
     if (leftEl && !(s.ev && s.ev.status === 'closed')) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
@@ -2074,8 +2075,9 @@
       var ph = '';
       (s.prizes || []).forEach(function (p) {
         var on = reveal && p.status === 'drawn';
-        ph += '<div class="pb-fs__prize' + (on ? ' is-on' : '') + '"><b>' + num(p.position) + '등' +
-          (on && p.awarded_nickname ? ' · ' + esc(p.awarded_nickname) : '') + '</b>' +
+        var pname = on && p.awarded_nickname ? (' · ' + esc(p.awarded_nickname))
+          : (reveal && p.status === 'skipped' ? ' · 지급 대상 없음' : '');
+        ph += '<div class="pb-fs__prize' + (on ? ' is-on' : '') + '"><b>' + num(p.position) + '등' + pname + '</b>' +
           (reveal ? esc(p.label || '') : '결과 공개 전') + '</div>';
       });
       pz.innerHTML = ph;
