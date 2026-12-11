@@ -1391,7 +1391,7 @@
       Array.prototype.forEach.call(inner.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
         '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
-        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant],[data-pb-start-save],[data-pb-map]'
+        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant],[data-pb-start-save],[data-pb-map],[data-pb-ready]'
       ), function (b) { b.disabled = true; });
     }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
@@ -1425,7 +1425,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
