@@ -1817,11 +1817,13 @@ body.appmode .board-top { padding: 6px 10px; }
     lastTs = ts;
     if (running) {
       step(dt * decisiveTimeScale());
-    } else if (!reducedMotion) {
+    } else {
       // 시작 전에도 바람개비·게이트 문·플리퍼가 천천히 움직여 판이 살아 있게 보인다.
-      simTime += dt * 0.7;
-      spinners.forEach(function(sp){ sp.angle += sp.speed * dt * 0.6; });
-      gate.phase += dt * 0.8;
+      // 동작 줄이기(prefers-reduced-motion) 설정이어도 판은 움직인다 — 장애물이 멈추면 판이 아니게 된다(v427). 느리게만.
+      var idleK = reducedMotion ? 0.4 : 1;
+      simTime += dt * 0.7 * idleK;
+      spinners.forEach(function(sp){ sp.angle += sp.speed * dt * 0.6 * idleK; });
+      gate.phase += dt * 0.8 * idleK;
     }
     if (running && recActive && !replayMode && !playbackMode) { recSample(ts); }
     updateCamera(dt);
