@@ -613,6 +613,7 @@ body.appmode .board-top { padding: 6px 10px; }
   var rafId = null, lastTs = 0, confetti = [];
   /* v446: 골인 잔상 — 화면 표현만. 볼 좌표·장애물 각도·등수는 기록값 그대로 둔다. */
   var goalFlashes = [];
+  var doorSegsCache = [], flipSegsCache = [];   /* v447: 통과 검사에 쓰는 장애물 선 */
   var camera = {scale:1, cx:W/2, cy:H/2};
   var lastCommentAt = 0, decisiveAnnounced = false;
   var simTime = 0, calmAnnounced = false;
@@ -1072,6 +1073,54 @@ body.appmode .board-top { padding: 6px 10px; }
     }
     return true;
   }
+  /* v447: 볼이 한 조각 동안 장애물 '선'을 건너뛰었는지 보고, 건너뛰었으면 막는다.
+     선 양쪽 거리가 모두 (볼 반지름 + 두께)보다 크면 그 조각에서 닿지 않은 채 지나간 것이다. */
+  var tunnelCount = 0, subStepsUsed = 3, subOverride = 0;
+  function sideOfSegment(x, y, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.hypot(dx, dy) || 1;
+    return ((x - x1) * dy - (y - y1) * dx) / len;   /* 선까지의 부호 있는 거리 */
+  }
+  function sweptCrossCheck(b, px, py){
+    var moved = Math.hypot(b.x - px, b.y - py);
+    if (moved < 0.001) { return; }
+    var segs = [];
+    for (var si = 0; si < spinners.length; si++) {
+      var sp = spinners[si];
+      for (var ai = 0; ai < sp.arms.length; ai++) {
+        var arm = sp.arms[ai];
+        for (var k = 0; k < arm.length - 1; k++) {
+          var a = spinnerPoint(sp, arm[k]), c = spinnerPoint(sp, arm[k + 1]);
+          segs.push([a.x, a.y, c.x, c.y, 6]);
+        }
+      }
+    }
+    for (var bi = 0; bi < bars.length; bi++) { var bar = bars[bi]; segs.push([bar.x1, bar.y1, bar.x2, bar.y2, bar.r || 6]); }
+    for (var fi = 0; fi < flipSegsCache.length; fi++) { var fg = flipSegsCache[fi]; segs.push([fg.x1, fg.y1, fg.x2, fg.y2, 7]); }
+    for (var di = 0; di < doorSegsCache.length; di++) { var dr = doorSegsCache[di]; segs.push([dr.x1, dr.y1, dr.x2, dr.y2, 6]); }
+    for (var q = 0; q < segs.length; q++) {
+      var sg = segs[q];
+      var lim = b.r + sg[4];
+      var d0 = Math.abs(sideOfSegment(px, py, sg[0], sg[1], sg[2], sg[3]));
+      var d1 = Math.abs(sideOfSegment(b.x, b.y, sg[0], sg[1], sg[2], sg[3]));
+      var s0 = sideOfSegment(px, py, sg[0], sg[1], sg[2], sg[3]);
+      var s1 = sideOfSegment(b.x, b.y, sg[0], sg[1], sg[2], sg[3]);
+      if (s0 === 0 || (s0 > 0) === (s1 > 0)) { continue; }          /* 같은 쪽이면 건너뛴 게 아님 */
+      if (d0 < lim || d1 < lim) { continue; }                        /* 닿을 만큼 가까웠으면 충돌 쪽이 처리 */
+      /* 정말로 선을 건너뜀 → 되돌려 세우고 반동 */
+      var dx = sg[2] - sg[0], dy = sg[3] - sg[1];
+      var len2 = dx * dx + dy * dy || 1;
+      var t = Math.max(0, Math.min(1, ((px - sg[0]) * dx + (py - sg[1]) * dy) / len2));
+      var cx = sg[0] + t * dx, cy = sg[1] + t * dy;
+      var nx = cx - b.x, ny = cy - b.y, nd = Math.hypot(nx, ny) || 1;
+      nx /= nd; ny /= nd;
+      b.x = cx + nx * (b.r + sg[4]); b.y = cy + ny * (b.r + sg[4]);
+      var vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; }
+      tunnelCount += 1;
+      break;
+    }
+  }
   function collideBar(b, bar){
     var dx = bar.x2 - bar.x1, dy = bar.y2 - bar.y1;
     var len2 = dx*dx + dy*dy;
@@ -1195,7 +1244,14 @@ body.appmode .board-top { padding: 6px 10px; }
       calmAnnounced = true;
       say("오래 버틴 볼들을 위해 판이 조금씩 차분해지고, 순간이동 문도 곧 닫혀요.", true);
     }
-    var sub = 3, sdt = dt / sub;
+    /* v447: 볼이 빠를수록 계산을 더 잘게 나눈다 — 얇은 장애물을 한 번에 건너뛰어 통과하던 문제.
+       한 번에 움직이는 거리가 3px을 넘지 않게 잡는다(최대 10조각). */
+    var maxV = 0;
+    aliveBalls().forEach(function (b) { var v = Math.hypot(b.vx, b.vy); if (v > maxV) { maxV = v; } });
+    var wantSub = Math.ceil((maxV * dt) / 3);
+    var sub = subOverride || Math.max(3, Math.min(10, wantSub || 3));
+    if (sub > 3) { subStepsUsed = Math.max(subStepsUsed, sub); }
+    var sdt = dt / sub;
     for (var s = 0; s < sub; s++) {
       var calm = obstacleCalm();
       currentCalm = calm;
@@ -1206,6 +1262,7 @@ body.appmode .board-top { padding: 6px 10px; }
       gate.phase += 3.0 * (0.25 + 0.75 * calm) * sdt;
       var doors = gateDoorSegments();
       var flipSegs = flippers.map(flipperSegment);
+      doorSegsCache = doors; flipSegsCache = flipSegs;
       var gravity = 620 + Math.min(660, Math.max(0, simTime - 12 * TIME_K) * 24 / TIME_K); // 공이 천천히 떨어지게 중력을 낮춘다
       // 후반에는 볼이 가운데 출구 쪽으로 모여 경기가 끝나게 돕는다
       var drain = simTime > 23 * TIME_K ? Math.min(4.5, (simTime - 23 * TIME_K) * 0.32 / TIME_K) : 0;
@@ -1220,7 +1277,11 @@ body.appmode .board-top { padding: 6px 10px; }
         b.vx *= 0.9995; b.vy *= 0.9995;
         var sp = Math.hypot(b.vx, b.vy), MAX = 720 * (0.42 + 0.58 * calm);
         if (sp > MAX) { b.vx = b.vx/sp*MAX; b.vy = b.vy/sp*MAX; }
+        var px0 = b.x, py0 = b.y;
         b.x += b.vx * sdt; b.y += b.vy * sdt;
+        /* v447: 이번 조각에서 장애물 선을 '건너뛰었는지' 검사한다.
+           건너뛰었으면 그 자리에서 되돌려 세우고 반동시킨다(통과 0건 목표). */
+        sweptCrossCheck(b, px0, py0);
 
         // 울퉁불퉁한 외벽과 깔때기·출구 벽
         wallSegments.forEach(function(bar){ collideBar(b, bar); });
@@ -2343,6 +2404,9 @@ body.appmode .board-top { padding: 6px 10px; }
     isRunning: function () { return !!running; },
     fps: function () { try { return liveFps(); } catch (e) { return 0; } },
     /* 확인용: 지금 장애물 각도 — 재생 중에 값이 바뀌는지 눈이 아니라 숫자로 본다 */
+    stats: function () { return { tunnels: tunnelCount, sub: subStepsUsed, fps: liveFps() }; },
+    setSubOverride: function (n) { subOverride = Math.max(0, Number(n) || 0); return subOverride; },
+    resetStats: function () { tunnelCount = 0; subStepsUsed = 3; return true; },
     angles: function () {
       try {
         return { sim: Math.round(simTime * 100) / 100, gate: Math.round(gate.phase * 100) / 100,
