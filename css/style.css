@@ -7587,3 +7587,10 @@ body.pb-fs-open { overflow: hidden; }
 .pb-unl { color: #ffd166; font-weight: 700; }
 .pb-unl__ttl { display: block; margin: 10px 0 2px; font-family: var(--serif); font-size: 14px; }
 .pb-unl { border: 1px solid rgba(255, 209, 102, .28); border-radius: 12px; padding: 4px 10px 8px; margin: 8px 0; }
+
+/* v422: 방 화면 — 판 아래에 등수 목록과 경품을 같이 (폰 세로에서도 함께 보이게) */
+.pb-fs__foot { flex-direction: column; align-items: stretch; gap: 4px; max-height: 38vh; overflow-y: auto; }
+.pb-fs__footrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pb-fs__foot .pb-fs__prizes { margin-left: 0; flex-wrap: wrap; overflow: visible; }
+.pb-fs__foot .pb-fs__lanes { position: static; left: auto; right: auto; bottom: auto; max-height: none; width: 100%; }
+.pb-fs__mini--x { border-color: rgba(255, 140, 140, .4); background: rgba(140, 46, 46, .18); }
