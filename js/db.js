@@ -796,6 +796,11 @@
     pinballRecording: function (eventId) {
       return withToken(function (t) { return rpc('pinball_recording', { p_token: t, p_event_id: eventId }); });
     },
+    pinballEventSetMap: function (eventId, mapIdx) {
+      return withToken(function (t) {
+        return rpc('pinball_event_set_map', { p_token: t, p_event_id: eventId, p_map: mapIdx });
+      });
+    },
     pinballEventSetStart: function (eventId, iso) {
       return withToken(function (t) {
         return rpc('pinball_event_set_start', { p_token: t, p_event_id: eventId, p_starts_at: iso });
