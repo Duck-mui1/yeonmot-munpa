@@ -83,7 +83,7 @@
    v415 (2026-12-11) — 앉은 포즈 1종 추가 — 옥색 매화(av_40 · av_40_jade_plum.png)의 앉은 자세 PNG(av_40_jade_plum_sit.png)를 넣고 SITTING_AVATARS 에 추가
      · 바닥에 다리를 포개 앉아 두 손을 무릎 위에 모은 그림, 검은 긴 머리·높은 쪽머리·금 나비 비녀(민트 술)·흰 매화 머리장식과 옥색 리본(금 드리개·긴 술)·흰 소매 도포(금 자수)·검정·옥색 한복(매화 자수)·옥색 띠·꽃신 유지 · 머리 크기(눈 사이 거리 0.2% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로 */
 
-var CACHE_NAME = 'yeonmot-munpa-v416';
+var CACHE_NAME = 'yeonmot-munpa-v417';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
