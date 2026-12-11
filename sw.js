@@ -90,7 +90,7 @@
    v431 (2026-12-11) — 앉은 포즈 1종 추가 — 벚꽃 사슴뿔 소년(av_43 · av_43_sakura_deer.png)의 앉은 자세 PNG(av_43_sakura_deer_sit.png)를 넣고 SITTING_AVATARS 에 추가
      · 바닥에 책상다리로 앉아 두 손을 무릎에 얹은 그림, 연분홍 곱슬머리·사슴뿔(벚꽃 장식·진주 드리개·분홍 술)·분홍·흰 한복(벚꽃 자수·넓은 소매)·분홍 띠와 금 꽃장식·흰 꽃신·분홍 망토가 좌우로 퍼진 모습 유지 · 머리 크기(눈 사이 거리 0.7%·머리 폭 0.6% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 사슴뿔·머리칼·진주 술 사이에 갇혀 있던 흰 배경 틈새를 서기·앉기 모두 투과 처리 · 나머지 아바타는 그대로 */
 
-var CACHE_NAME = 'yeonmot-munpa-v444';
+var CACHE_NAME = 'yeonmot-munpa-v445';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
