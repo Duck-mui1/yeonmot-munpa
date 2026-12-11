@@ -1206,6 +1206,12 @@
         s.unlimited = (res && res.members) || [];
       }, function () { s.unlimited = []; }));
     }
+    /* v458: 기록 보관 현황(보관 중인 판·백업해 둔 판·남은 저장공간) */
+    if (typeof api().retentionInfo === 'function') {
+      jobs.push(api().retentionInfo().then(function (res) {
+        s.retention = res || null;
+      }, function () { s.retention = null; }));
+    }
     if (!s.internal && typeof api().internalItems === 'function') {
       jobs.push(api().internalItems().then(function (res) {
         s.internal = listOf(res);
@@ -1451,6 +1457,12 @@
     }
     if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
     h += '<h4 class="pb-h4">핀볼 목록</h4>';
+    if (s.retention) {
+      h += '<p class="pb-note pb-note--small">기록 보관 · 보관 중 ' + num(s.retention.kept) + '판 · 백업해 둔 판 ' +
+        num(s.retention.backed_up) + '판 · 남은 저장공간 ' + num(s.retention.free_pct) + '% (DB ' +
+        num(s.retention.db_mb) + 'MB / ' + num(s.retention.limit_mb) + 'MB · 최근 ' +
+        num(s.retention.keep) + '판 보관, 30% 이하이면 ' + num(s.retention.keep_tight) + '판)</p>';
+    }
     if (!s.events.length) {
       h += '<p class="pb-empty pb-empty--small">아직 만든 이벤트가 없어요</p>';
     } else {

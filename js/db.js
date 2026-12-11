@@ -814,6 +814,10 @@
     pinballEventList: function () {
       return withToken(function (t) { return rpc('pinball_event_list', { p_token: t }); });
     },
+    /** 기록 보관 현황 — 보관 중인 판·백업해 둔 판·남은 저장공간 (v458) */
+    pinballRetentionInfo: function () {
+      return withToken(function (t) { return rpc('pinball_retention_info', { p_token: t }); });
+    },
     /** 문파원 번호(1~50) — 목록·내정보에 보여 주기 위한 읽기 전용. 번호는 바꾸지 않습니다. */
     pinballNumbers: function () {
       return withToken(function (t) { return rpc('pinball_numbers', { p_token: t }); });
