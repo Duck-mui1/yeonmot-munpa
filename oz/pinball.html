@@ -1873,11 +1873,12 @@ body.appmode .board-top { padding: 6px 10px; }
      (화면이 보이는 중인데 2초 넘게 프레임이 없으면 다시 건다. 숨은 탭은 브라우저가 멈춘 것이라 건드리지 않는다.) */
   window.setInterval(function () {
     if (document.visibilityState !== 'visible') { return; }
-    if (!running && !replayMode) { return; }
-    if (lastTickAt && performance.now() - lastTickAt > 2000) {
+    /* v435: 판이 화면에 떠 있으면 어떤 상태(대기·진행·다시보기·끝)든 루프가 살아 있어야 한다.
+       볼 200개처럼 무거운 판에서 루프가 밀리거나 멈추면 장애물이 얼어붙으므로 무조건 되살린다. */
+    if (lastTickAt && performance.now() - lastTickAt > 1200) {
       rafId = null; lastTs = 0; startLoop();
     }
-  }, 1000);
+  }, 800);
 
   myBallSelect.addEventListener("change", function(){
     setMyBall(parseInt(myBallSelect.value, 10) || 1, true);
