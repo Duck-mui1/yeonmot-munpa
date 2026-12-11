@@ -752,7 +752,11 @@
           w.YM_OZ_PAGE.setMyNo(myNo());
         }
         if (!s.replaying && !s.replayed && w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
-        if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
+        /* v461: 같은 판에서 판이 다시 뜰 때 볼을 또 떨어뜨리지 않는다(끝난 판이 처음부터 다시 도는 문제) */
+        if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll && s.autoDropped !== (s.ev || {}).id) {
+          s.autoDropped = (s.ev || {}).id;
+          w.YM_OZ_PAGE.dropAll();
+        }
         return true;
       } catch (e) { return false; }
     };
@@ -813,7 +817,11 @@
         if (w.YM_OZ_PAGE.setMap && !s.replaying) { w.YM_OZ_PAGE.setMap(mapIdxOf(s.ev)); }
         w.YM_OZ_PAGE.setRoster(order.map(function (n) { return byNo[n]; }), myNo());
         if (!s.replaying && !s.replayed && w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: (s.ev || {}).status || '' }); }
-        if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll) { w.YM_OZ_PAGE.dropAll(); }
+        /* v461: 같은 판에서 판이 다시 뜰 때 볼을 또 떨어뜨리지 않는다(끝난 판이 처음부터 다시 도는 문제) */
+        if ((s.ev || {}).status === 'running' && w.YM_OZ_PAGE.dropAll && s.autoDropped !== (s.ev || {}).id) {
+          s.autoDropped = (s.ev || {}).id;
+          w.YM_OZ_PAGE.dropAll();
+        }
         return true;
       } catch (e) { return false; }
     };
