@@ -413,7 +413,8 @@
       playPendingDrop();
       fsPlayPending();
       if (s.fsOpen) { fsPaint(); }
-      if (s.ev && (s.ev.status === 'running' || ranksPending(s.ev))) { startPoll(); } else { stopPoll(); }
+      /* v471: 모집 중(open)에도 상태를 확인한다 — 예약 시작이 화면에 바로 보이도록 */
+      if (s.ev && (s.ev.status === 'open' || s.ev.status === 'running' || ranksPending(s.ev))) { startPoll(); } else { stopPoll(); }
     }, function (err) {
       s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.';
       if (s.view === 'event') { render(); }
@@ -485,10 +486,18 @@
       var fn = api().state;
       if (typeof fn !== 'function' || !S().ev) { return; }
       fn(S().ev.id, S().lastSeq).then(function (data) {
+        var before = (S().ev && S().ev.status) || '';
         var incoming = (data && data.steps) || [];
         applyState(data, false);
-        if (incoming.length && S().view === 'event') { render(); }
-        if (data && data.status !== 'running' && !ranksPending(data)) { stopPoll(); if (S().view === 'event') { render(); } }
+        var after = (S().ev && S().ev.status) || '';
+        var flipped = before !== after;
+        if (flipped && after === 'running') {
+          /* v471: 예약 시작이 화면에 바로 보이게 */
+          S().msg = '시작 시간이 되어 판이 시작됐어요. 볼이 떨어지고 있어요.';
+        }
+        if ((incoming.length || flipped) && S().view === 'event') { render(); }
+        if (flipped && S().view === 'host') { render(); }
+        if (after === 'closed' && !ranksPending(S().ev)) { stopPoll(); if (S().view === 'event') { render(); } }
         playPendingDrop();
         fsPlayPending();
         if (S().fsOpen) { fsPaint(); }
