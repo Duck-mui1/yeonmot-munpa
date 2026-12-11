@@ -734,12 +734,14 @@
     /* 판 페이지가 늦게 뜨면 명단이 안 들어가 예시(200볼)가 그대로 보인다 — 될 때까지 몇 번 더 넣는다 */
     var tries = 0;
     var kick = function () {
-      if (push()) { return; }
+      if (push()) { syncReplayBtn(); return; }
       tries += 1;
       if (tries < 30) { window.setTimeout(kick, 400); }
     };
     fr.addEventListener('load', kick);
     kick();
+    /* 판이 늦게 떠도 다시보기 버튼이 영영 잠기지 않게 6초 뒤 한 번 더 맞춘다 */
+    window.setTimeout(syncReplayBtn, 6000);
   }
 
   function mountBoard() {
@@ -883,7 +885,7 @@
     h += '<div class="pb-foot">' +
       '<button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 목록</button>' +
       '<button type="button" class="btn btn--primary btn--small" data-pb-fs="1">🔍 크게 보기</button>' +
-      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1"' + (s.replaying ? ' disabled' : '') + '>▶ 다시보기</button>' : '') +
+      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1"' + (s.replaying || !boardReady() ? ' disabled' : '') + ' title="' + (s.replaying ? '지금 재생 중이에요' : (boardReady() ? '그날 판 화면을 그대로 다시 재생해요' : '판 화면이 준비되면 다시보기를 누를 수 있어요')) + '">▶ 다시보기</button>' : '') +
       (ev.is_staff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-host="1">🛠 운영진 화면</button>' : '') +
       '</div>';
     return h;
@@ -982,9 +984,28 @@
     window.setTimeout(tick, 400);
   }
 
+  /* 판 화면(오즈 페이지)이 화면 기록 재생을 할 수 있을 만큼 준비됐는지 */
+  function boardReady() {
+    var fr = document.getElementById('pb-oz-frame');
+    try {
+      var w = fr && fr.contentWindow;
+      return !!(w && w.YM_OZ_PAGE && w.YM_OZ_PAGE.replayFrames);
+    } catch (e) { return false; }
+  }
+
+  /* 다시보기 버튼 상태만 다시 맞춘다(본문을 다시 그리지 않아 떠 있는 판이 흔들리지 않는다) */
+  function syncReplayBtn() {
+    var btn = document.querySelector('[data-pb-replay]');
+    if (!btn) { return; }
+    var busy = !!S().replaying;
+    var ready = boardReady();
+    btn.disabled = busy || !ready;
+    btn.title = busy ? '지금 재생 중이에요' : (ready ? '그날 판 화면을 그대로 다시 재생해요' : '판 화면이 준비되면 다시보기를 누를 수 있어요');
+  }
+
   function replay() {
     var s = S();
-    if (!s.steps.length) { return; }
+    if (!s.steps.length || s.replaying) { return; }
     stopPoll();
     s.replaying = true;
     s.recNote = '';
@@ -994,16 +1015,25 @@
     var frame = document.getElementById('pb-oz-frame');
     var win = frame && frame.contentWindow;
     var board = win && win.YM_OZ_PAGE;
+    /* 재생은 한 번만 시작한다(예전에는 바로 시작한 뒤 대기 함수가 한 번 더 시작해 두 재생이 겹쳤다) */
+    var begun = false;
+    var begin = function (b, w, waitedOut) {
+      if (begun) { return; }
+      begun = true;
+      startReplay(b, w, waitedOut);
+    };
     /* 판 화면이 아직 준비되지 않았으면 곧바로 단계 재생으로 떨어뜨리지 않고 잠깐 기다린다.
        (예전에는 방금 연 화면에서 다시보기를 누르면 판이 뜨기 전이라 화면 기록을 못 쓰고
         볼 하나씩 내려가는 단계 재생으로 조용히 넘어갔다.) */
-    waitForBoard(function (b2, w2) { startReplay(b2, w2); }, function () { startReplay(board, win, true); });
-    if (board && board.replayFrames) { startReplay(board, win); return; }
+    if (board && board.replayFrames) { begin(board, win, false); return; }
+    waitForBoard(function (b2, w2) { begin(b2, w2, false); }, function () { begin(null, null, true); });
 
     function startReplay(board, win, waitedOut) {
       if (board && board.replayFrames && s.api && s.api.recording) {
         s.api.recording(s.ev.id).then(function (rec) {
           if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length) {
+            /* 재생이 실제로 시작되면 '불러오는 중' 안내는 지운다 */
+            if (S().msg) { S().msg = ''; render(); }
             if (!board.replayFrames(rec)) { fallbackReplay(win, board, order, '기록을 재생하지 못해 등수로 재생했어요.'); return; }
             waitReplayEnd(win, function () {
               S().replaying = false;
