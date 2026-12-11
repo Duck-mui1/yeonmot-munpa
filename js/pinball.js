@@ -583,7 +583,7 @@
   }
 
   /* 12/10 준형 님 — 번호는 참가 신청 순서대로. 한 사람이 볼을 여러 개 가지면 같은 번호를 쓴다 */
-  /* 12/11 준형 님 — 번호는 이벤트 신청 순서가 아니라 문파원 개인에게 붙은 고정 번호(1~50).
+  /* 12/11 준형 님 — 번호는 이벤트 신청 순서가 아니라 문파원 개인에게 붙은 고정 번호(1~99).
      서버(pinball_state entries[].no)가 내려준 값을 쓰고, 없으면 예전처럼 신청 순서로 채운다. */
   function entryNoMap() {
     var s = S(), map = {}, byMember = {}, next = 0;
@@ -1529,6 +1529,11 @@
           '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1"' + (fullBalls ? ' disabled' : '') + '>볼 전부 넣기</button></div>';
         if (fullBalls || fullPeople) {
           h += '<p class="pb-note pb-note--warn">' + (fullBalls ? '참가 볼이 200개를 채웠어요.' : '번호가 50명을 채웠어요.') + ' 더 넣으려면 하나를 빼 주세요.</p>';
+        }
+        /* v469: 문파원 번호는 99번까지 — 100번째부터는 번호를 못 받으니 미리 알린다 */
+        var noMissing = s.entries.filter(function (en) { return !en.no; }).length;
+        if (noMissing) {
+          h += '<p class="pb-note pb-note--warn">번호가 없는 문파원이 ' + num(noMissing) + '명 있어요. 문파원 번호는 99번까지라 100번째부터는 번호를 받지 못하고, 번호가 겹치면 등수를 정확히 셀 수 없어요.</p>';
         }
       } else {
         h += '<p class="pb-note">' + esc(stLabel(ev.status)) + ' 상태라 참가자를 바꿀 수 없어요. 바꾸려면 마감 뒤 [같은 설정으로 새 판 열기]를 써 주세요.</p>';
