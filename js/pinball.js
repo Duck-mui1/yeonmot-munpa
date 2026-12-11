@@ -1339,9 +1339,12 @@
           var newId = res && res.id;
           var chain = (startIso && newId && api().setStart) ? api().setStart(newId, startIso) : Promise.resolve(null);
           return chain.then(function () {
-            s.msg = (added ? ('방을 만들고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '방을 만들었어요. 볼 가진 사람이 없어 참가자는 비어 있어요') +
+            var note = (added ? ('방을 만들고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '방을 만들었어요. 볼 가진 사람이 없어 참가자는 비어 있어요') +
               (startIso ? (' · 시작 ' + stamp(startIso)) : '');
-            return loadHost();
+            if (!newId) { S().msg = note; return loadHost(); }
+            return loadHost().then(function () {
+              return pickHost(newId).then(function () { S().msg = note; render(); });
+            });
           });
         });
         return;
@@ -1353,8 +1356,10 @@
         if (!vStart) { s.msg = '시작 시간을 골라 주세요.'; render(); return; }
         var isoStart = new Date(vStart).toISOString();
         act(api().setStart(s.hostId, isoStart), function () {
-          s.msg = '시작 시간을 ' + stamp(isoStart) + '로 정했어요.';
-          return loadHost();
+          return pickHost(s.hostId).then(function () {
+            S().msg = '시작 시간을 ' + stamp(isoStart) + ' (한국 시간)로 정했어요.';
+            render();
+          });
         });
         return;
       }
