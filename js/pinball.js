@@ -2037,6 +2037,9 @@
     lanes.style.gridTemplateColumns = ((window.innerWidth || 400) < 620) ? '' : ('repeat(' + cols + ', minmax(0,1fr))');
     var h = '', i;
     var noMap = entryNoMap();
+    /* v438 준형 님 — 번호는 문파원 고정 번호가 먼저, 볼 순번은 작게 보조로 */
+    var noTotal = {}, noSeen = {};
+    for (i = 0; i < ents.length; i++) { noTotal[noMap[ents[i].entry_id] || 0] = (noTotal[noMap[ents[i].entry_id] || 0] || 0) + 1; }
     for (i = 0; i < ents.length; i++) {
       var en = ents[i];
       var isWin = !!(reveal && en.rank && prizePos[en.rank]);
@@ -2044,10 +2047,14 @@
       if (en.status === 'out') { cls += ' is-out'; }
       if (isWin) { cls += ' is-won'; }
       if (en.mine) { cls += ' is-mine'; }
+      var enNo = noMap[en.entry_id] || (i + 1);
+      noSeen[enNo] = (noSeen[enNo] || 0) + 1;
+      var copyTag = (noTotal[enNo] > 1)
+        ? '<i class="pb-fs__copy">' + noSeen[enNo] + '/' + noTotal[enNo] + '</i> ' : '';
       h += '<div class="' + cls + '" data-lane="' + esc(en.ball || en.member_key) + '">' +
-        '<span class="pb-fs__no">' + (noMap[en.entry_id] || (i + 1)) + '</span>' +
+        '<span class="pb-fs__no">' + enNo + '번</span>' +
         '<b>' + (isWin ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
-        '<small>' + (reveal ? (isWin ? '당첨' : '떨어짐') : (en.status === 'out' ? '떨어짐' : '생존 중')) + '</small></div>';
+        '<small>' + copyTag + (reveal ? (isWin ? '당첨' : '떨어짐') : (en.status === 'out' ? '떨어짐' : '생존 중')) + '</small></div>';
     }
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
