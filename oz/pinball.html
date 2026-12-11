@@ -1998,9 +1998,10 @@ body.appmode .board-top { padding: 6px 10px; }
     var arr = [];
     for (var i = 0; i < balls.length; i++) {
       var b = balls[i];
-      arr.push(i, Math.round(b.x), Math.round(b.y), b.done ? 1 : 0);
+      /* v436: 볼 번호(num)로 남긴다 — 서버가 기록만 보고 등수를 정할 수 있게(화면이 보낸 순위를 믿지 않음) */
+      arr.push((b.num != null ? Number(b.num) : (i + 1)), Math.round(b.x), Math.round(b.y), b.done ? 1 : 0);
     }
-    recFrames.push([t, arr, recObstacles()]);
+    recFrames.push([t, arr, recObstacles(), 2]);
     recCount += 1;
     if (recFrames.length >= REC_CHUNK) { recFlush(); }
   }
@@ -2043,10 +2044,16 @@ body.appmode .board-top { padding: 6px 10px; }
   function applyRecordedFrame(fa, fb, pr){
     if (!fa) { return; }
     applyRecordedObstacles(fa, fb, pr);
+    var byNumFmt = (fa.length > 3 && Number(fa[3]) === 2);   /* v436: arr 첫 값이 볼 번호 */
+    var numMap = null;
+    if (byNumFmt) {
+      numMap = {};
+      for (var bi = 0; bi < balls.length; bi++) { numMap[Number(balls[bi].num)] = balls[bi]; }
+    }
     var n = Math.floor(fa.length / 4);
     for (var k = 0; k < n; k++) {
       var idx = fa[k * 4], x = fa[k * 4 + 1], y = fa[k * 4 + 2], dn = fa[k * 4 + 3];
-      var b = balls[idx];
+      var b = byNumFmt ? numMap[Number(idx)] : balls[idx];
       if (!b) { continue; }
       var x2 = x, y2 = y;
       if (fb && fb.length === fa.length) {
@@ -2196,7 +2203,7 @@ body.appmode .board-top { padding: 6px 10px; }
         setup();
         var tl = [];
         ((rec && rec.chunks) || []).forEach(function (ch) {
-          (ch.frames || []).forEach(function (f) { if (f && (f.length === 2 || f.length === 3)) { tl.push(f); } });
+          (ch.frames || []).forEach(function (f) { if (f && f.length >= 2) { tl.push(f); } });
         });
         if (!tl.length) { return false; }
         tl.sort(function (a, b) { return a[0] - b[0]; });
