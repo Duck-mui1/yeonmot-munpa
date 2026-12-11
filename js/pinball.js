@@ -1913,6 +1913,17 @@
     n.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
+      if (t.closest('[data-pb-fs-exit]')) {
+        /* 나가기: 방을 닫고 목록으로 돌아간다 */
+        closeFs();
+        S().view = 'list';
+        S().ev = null;
+        S().entries = [];
+        S().steps = [];
+        render();
+        loadList();
+        return;
+      }
       if (t.closest('[data-pb-fs-close]')) {
         closeFs();
         /* 운영진은 판에서 ⚙ 설정을 누르면 설정 화면으로 나간다(참가자는 자세히 화면으로) */
@@ -1936,11 +1947,14 @@
       '<span class="pb-fs__count">' + (ev.status === 'closed' ? '마감' : '남은 볼 <b id="pb-fs-left">0</b>') +
         (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>') + '</span>' +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
-      '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">' + (staffNow() ? '⚙' + (narrow ? '' : ' 설정') : '✕' + (narrow ? '' : ' 작게 보기')) + '</button></div>' +
+      (staffNow() ? '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">⚙' + (narrow ? '' : ' 설정') + '</button>' : '') +
+      '<button type="button" class="pb-fs__mini pb-fs__mini--x" data-pb-fs-exit="1" aria-label="나가기">✕' + (narrow ? '' : ' 나가기') + '</button></div>' +
       '<div class="pb-fs__field" id="pb-fs-field">' +
       '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="' + (staffNow() ? ozUrl('staff') : ozUrl('member')) + '" title="핀볼 판"></iframe></div>' +
-      '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
-      '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>';
+      '<div class="pb-fs__foot">' +
+      '<div class="pb-fs__footrow"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
+      '<div class="pb-fs__prizes" id="pb-fs-prizes"></div></div>' +
+      '<div class="pb-fs__lanes" id="pb-fs-lanes"></div></div>';
     n.innerHTML = h;
     return n;
   }
@@ -1964,7 +1978,7 @@
       h += '<div class="' + cls + '" data-lane="' + esc(en.ball || en.member_key) + '">' +
         '<span class="pb-fs__no">' + (noMap[en.entry_id] || (i + 1)) + '</span>' +
         '<b>' + (reveal && en.rank ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
-        '<small>' + (reveal && en.rank ? '당첨' : (en.status === 'out' ? '떨어짐' : '남은 볼')) + '</small></div>';
+        '<small>' + (reveal && en.rank ? '당첨' : (en.status === 'out' ? '떨어짐' : '생존 중')) + '</small></div>';
     }
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
