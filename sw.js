@@ -87,7 +87,7 @@
    v419 (2026-12-11) — 앉은 포즈 1종 추가 — 목련 소년(av_42 · av_42_magnolia_boy.png)의 앉은 자세 PNG(av_42_magnolia_boy_sit.png)를 넣고 SITTING_AVATARS 에 추가
      · 바닥에 책상다리로 앉아 두 손을 무릎 위에 내려놓은 그림, 밝은 미색 곱슬머리·금 목련 귀걸이와 긴 술·검정 망토(금 목련 자수·목련꽃 무늬)·흰 소매와 옥색 속옷·검정 치마(금 자수)·허리 검정 띠와 금 목련 장식·검정 꽃신 유지 · 머리 크기(눈 사이 거리 0.1% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 나머지 아바타는 그대로 */
 
-var CACHE_NAME = 'yeonmot-munpa-v422';
+var CACHE_NAME = 'yeonmot-munpa-v423';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
