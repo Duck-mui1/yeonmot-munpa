@@ -2122,7 +2122,8 @@
       '<span class="pb-fs__count">' + (ev.status === 'closed'
           ? '참가 <b id="pb-fs-part">0</b>개'
           : '남은 볼 <b id="pb-fs-left">0</b>' + (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>')) + '</span>' +
-      ((s.steps && s.steps.length && !ranksPending(ev)) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
+      /* v460: 등수 계산이 안 끝났어도 재생(▶)은 항상 연다 — 영상이 먼저 보여야 한다 */
+      ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       (staffNow() ? '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">⚙' + (narrow ? '' : ' 설정') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini pb-fs__mini--x" data-pb-fs-exit="1" aria-label="나가기">✕' + (narrow ? '' : ' 나가기') + '</button>' +
       '<span class="pb-fs__ver" id="pb-fs-ver"></span></div>' +
@@ -2223,11 +2224,11 @@
         /* v443: 이제 전체 볼에 등수가 붙으므로 '당첨' 줄은 1~5등만 (전체를 늘어놓으면 목록이 가려진다) */
         var won = ents.filter(function (e) { return e.rank && Number(e.rank) <= 5; }).sort(function (a, b) { return a.rank - b.rank; });
         res.innerHTML = won.length ? fsWinners(won)
-          : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
+          : (ranksPending(s.ev) ? '등수는 계산 중이에요 · ▶ 다시보기로 영상을 먼저 볼 수 있어요' : '결과를 준비하고 있어요');
       } else if (partial) {
         res.textContent = '다시보기 재생 중 · 골인한 볼부터 등수가 채워져요';
       } else if (stage === 'pending') {
-        res.textContent = '등수 계산 중이에요 · 서버가 기록으로 세는 중';
+        res.textContent = '등수는 계산 중이에요 · ▶ 다시보기로 영상을 먼저 볼 수 있어요';
       } else if (stage === 'none') {
         res.textContent = '등수는 ▶ 다시보기를 누르면 하나씩 공개돼요';
       } else {
@@ -2262,7 +2263,7 @@
     if (res && reveal) {
       var won = ents.filter(function (e) { return e.rank && Number(e.rank) <= 5; }).sort(function (a, b) { return a.rank - b.rank; });
       res.innerHTML = won.length ? fsWinners(won)
-        : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
+        : (ranksPending(s.ev) ? '등수는 계산 중이에요 · ▶ 다시보기로 영상을 먼저 볼 수 있어요' : '결과를 준비하고 있어요');
     }
   }
 
