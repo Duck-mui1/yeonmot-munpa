@@ -1437,7 +1437,12 @@
     var roomOnly = (s.staffView === 'room' && !!s.hostId);
     var h = roomOnly
       ? '<div class="pb-roomhead"><button type="button" class="btn btn--ghost btn--small" data-pb-roomback="1">← 목록으로</button>' +
-        '<button type="button" class="btn btn--ghost btn--small pb-delbtn" data-pb-delete="1"' + (canOperate() ? '' : ' disabled') + '>방 삭제</button></div>'
+        '<button type="button" class="btn btn--ghost btn--small pb-delbtn" data-pb-delete="1"' + (canOperate() ? '' : ' disabled') + '>방 삭제</button></div>' +
+        (s.ev ? '<p class="pb-note pb-note--small">' + (s.ev.is_real
+          ? '실제 이벤트로 표시됨 · 마감 뒤 최근 5판을 넘기면 백업 대상이 돼요. '
+          : '시험 판 · 표시가 없으면 기록을 지우지 않아요. ') +
+          '<button type="button" class="btn btn--ghost btn--small" data-pb-real="' + (s.ev.is_real ? '0' : '1') + '"' +
+          (canOperate() ? '' : ' disabled') + '>' + (s.ev.is_real ? '실제 이벤트 표시 끄기' : '실제 이벤트로 표시') + '</button></p>' : '')
       : '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
     if (!roomOnly) {
     h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
@@ -1458,10 +1463,12 @@
     if (s.msg) { h += '<p class="pb-msg">' + esc(s.msg) + '</p>'; }
     h += '<h4 class="pb-h4">핀볼 목록</h4>';
     if (s.retention) {
-      h += '<p class="pb-note pb-note--small">기록 보관 · 보관 중 ' + num(s.retention.kept) + '판 · 백업해 둔 판 ' +
-        num(s.retention.backed_up) + '판 · 남은 저장공간 ' + num(s.retention.free_pct) + '% (DB ' +
-        num(s.retention.db_mb) + 'MB / ' + num(s.retention.limit_mb) + 'MB · 최근 ' +
-        num(s.retention.keep) + '판 보관, 30% 이하이면 ' + num(s.retention.keep_tight) + '판)</p>';
+      /* v459: 실제 이벤트로 표시한 방만 보관 대상. 자동 삭제는 꺼 둔 상태로 보여 준다. */
+      h += '<p class="pb-note pb-note--small">기록 보관 · 실제 이벤트 ' + num(s.retention.real_total) + '판 중 ' +
+        num(s.retention.kept) + '판 보관 · 백업해 둔 판 ' + num(s.retention.backed_up) + '판 · DB ' +
+        num(s.retention.db_mb) + 'MB · 자동 삭제 ' +
+        (s.retention.auto_delete ? '<b>켜짐</b>' : '꺼짐(후보만 표시)') +
+        ' · 실제 이벤트 표시가 없는 방은 지우지 않아요</p>';
     }
     if (!s.events.length) {
       h += '<p class="pb-empty pb-empty--small">아직 만든 이벤트가 없어요</p>';
@@ -1695,7 +1702,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-roomback],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-roomback],[data-pb-real],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1994,6 +2001,15 @@
           var newId = res && res.id;
           s.hostId = null; s.ev = null;
           return loadHost().then(function () { if (newId) { return pickHost(newId); } });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-real')) {
+        if (!s.hostId) { return; }
+        var wantReal = t.getAttribute('data-pb-real') === '1';
+        act(api().setReal(s.hostId, wantReal), function () {
+          s.msg = wantReal ? '실제 이벤트로 표시했어요. 마감 뒤 최근 5판을 넘기면 보관 대상이 돼요.' : '실제 이벤트 표시를 껐어요. 이 방 기록은 지우지 않아요.';
+          return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;
       }
