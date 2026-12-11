@@ -609,7 +609,9 @@ body.appmode .board-top { padding: 6px 10px; }
   var playbackToken = 0;   /* 다시보기를 새로 시작하면 예전 재생 루프를 조용히 멈춘다 */
   var recFrames = [], recChunks = [], recCount = 0, recStopped = false;
   /* v434: 기록 간격을 초당 60장(16ms)으로 — 볼 200개 판까지 감당하도록 상한·묶음 크기도 함께 올림 */
-  var REC_FPS = 60, REC_CHUNK = 300, REC_MAX = 12000;
+  /* v450 준형 님 — 화면이 그리는 모든 장을 기록한다(기기 주사율까지: 60Hz면 60장, 120Hz면 120장).
+     예전에는 초당 60장 목표로 솎아냈는데, 이제 간격 제한을 사실상 없앴다. */
+  var REC_FPS = 240, REC_CHUNK = 600, REC_MAX = 30000;
   var rafId = null, lastTs = 0, confetti = [];
   /* v446: 골인 잔상 — 화면 표현만. 볼 좌표·장애물 각도·등수는 기록값 그대로 둔다. */
   var goalFlashes = [];
@@ -2108,7 +2110,7 @@ body.appmode .board-top { padding: 6px 10px; }
   }
   function recSample(now){
     if (!recActive || recCount >= REC_MAX) { return; }
-    if (now - recLast < (1000 / REC_FPS) - 3) { return; }
+    if (now - recLast < (1000 / REC_FPS) - 2) { return; }
     recLast = now;
     var t = Math.max(0, Math.round(now - recStart));
     var arr = [];
@@ -2323,7 +2325,7 @@ body.appmode .board-top { padding: 6px 10px; }
     /* 앱이 5초마다 가져간다: 새 묶음 + 아직 안 보낸 프레임 수 + 기록 중 여부 */
     takeRecording: function () {
       var out = recChunks; recChunks = [];
-      return { fps: REC_FPS, ball_count: balls.length, chunks: out,
+      return { fps: (liveFps() || REC_FPS), ball_count: balls.length, chunks: out,
                active: !!recActive, pending: recFrames.length,
                complete: !!recComplete, stopped: !!recStopped, frames: recCount };
     },
