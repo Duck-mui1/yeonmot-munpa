@@ -1855,6 +1855,7 @@
       }
       if (t.hasAttribute('data-pb-sync')) {
         if (!s.hostId) { return; }
+        s.hostSettings = true;
         act(api().entriesFillAll(s.hostId), function (res) {
           var people = (res && res.people) || 0, balls = (res && res.added) || 0;
           var skipCap = (res && res.skipped_cap) || 0;
@@ -1940,6 +1941,7 @@
         var sel = document.getElementById('pb-member');
         var mid = s.form.member || (sel && sel.value);
         if (!s.hostId || !mid) { s.msg = '문파원을 골라 주세요.'; render(); return; }
+        s.hostSettings = true;   /* v466: 참가자를 넣는 동안 판 화면으로 넘어가지 않는다 */
         act(api().entryFill(s.hostId, mid), function (res) {
           var name = (res && res.nickname) || '';
           var no = (res && res.no) || 0;
@@ -1962,6 +1964,7 @@
         return;
       }
       if (t.hasAttribute('data-pb-entry-del')) {
+        s.hostSettings = true;
         act(api().entryRemoveOne(t.getAttribute('data-pb-entry-del')), function () {
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
