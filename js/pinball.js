@@ -1863,7 +1863,8 @@
             ? ('볼 가진 사람 ' + num(people) + '명 · 볼 ' + num(balls) + '개를 넣었어요' +
                (skipCap ? ' · 이미 4개인 사람 ' + num(skipCap) + '명은 건너뛰었어요' : ''))
             : '새로 넣을 사람이 없어요(이미 다 들어갔거나 가진 볼이 없어요).';
-          return pickHost(s.hostId).then(function () { return loadHost(); });
+          var keepMsg2 = s.msg;
+          return pickHost(s.hostId).then(function () { return loadHost(); }).then(function () { S().msg = keepMsg2; render(); });
         });
         return;
       }
@@ -1958,8 +1959,10 @@
           } else {
             s.msg = '넣지 못했어요.';
           }
+          var keepMsg = s.msg;
           s.form.member = '';
-          return pickHost(s.hostId).then(function () { return loadHost(); });
+          /* v467: loadHost()가 안내 문구를 지우므로 목록을 불러온 뒤 다시 넣는다 */
+          return pickHost(s.hostId).then(function () { return loadHost(); }).then(function () { S().msg = keepMsg; render(); });
         });
         return;
       }
