@@ -1998,8 +1998,9 @@ body.appmode .board-top { padding: 6px 10px; }
     var arr = [];
     for (var i = 0; i < balls.length; i++) {
       var b = balls[i];
-      /* v436: 볼 번호(num)로 남긴다 — 서버가 기록만 보고 등수를 정할 수 있게(화면이 보낸 순위를 믿지 않음) */
-      arr.push((b.num != null ? Number(b.num) : (i + 1)), Math.round(b.x), Math.round(b.y), b.done ? 1 : 0);
+      /* v437: (번호*10 + 볼 순번)으로 남긴다 — 같은 사람 볼 4개도 구분되고, 서버가 기록만으로 등수를 정한다 */
+      var key = (b.num != null ? Number(b.num) : (i + 1)) * 10 + (b.copy || 1);
+      arr.push(key, Math.round(b.x), Math.round(b.y), b.done ? 1 : 0);
     }
     recFrames.push([t, arr, recObstacles(), 2]);
     recCount += 1;
@@ -2044,11 +2045,14 @@ body.appmode .board-top { padding: 6px 10px; }
   function applyRecordedFrame(fa, fb, pr){
     if (!fa) { return; }
     applyRecordedObstacles(fa, fb, pr);
-    var byNumFmt = (fa.length > 3 && Number(fa[3]) === 2);   /* v436: arr 첫 값이 볼 번호 */
+    var byNumFmt = (fa.length > 3 && Number(fa[3]) === 2);   /* v436+: arr 첫 값이 볼 키(번호*10+순번) */
     var numMap = null;
     if (byNumFmt) {
       numMap = {};
-      for (var bi = 0; bi < balls.length; bi++) { numMap[Number(balls[bi].num)] = balls[bi]; }
+      for (var bi = 0; bi < balls.length; bi++) {
+        numMap[Number(balls[bi].num) * 10 + (balls[bi].copy || 1)] = balls[bi];
+        if (!(Number(balls[bi].num) in numMap)) { numMap[Number(balls[bi].num)] = balls[bi]; }
+      }
     }
     var n = Math.floor(fa.length / 4);
     for (var k = 0; k < n; k++) {
