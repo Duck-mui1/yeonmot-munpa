@@ -24,7 +24,7 @@
         timer: null, replayTimer: null, replaying: false, replayed: false, busy: false, msg: '',
         fsOpen: false, fsReveal: false, pendingDrops: [],
         hostId: null, members: null, shop: null, weekly: null, internal: null, isStaff: false,
-        form: { title: '', note: '', kind: 'item', itemId: '', point: '', pos: 1, member: '', search: '', newInternal: '' }
+        form: { title: '', note: '', start: '', kind: 'item', itemId: '', point: '', pos: 1, member: '', search: '', newInternal: '' }
       };
     }
     return st;
@@ -1114,6 +1114,29 @@
     return h;
   }
 
+  /* 🎯 운영 화면 7단계 순서 (준형님 지시 2026-12-11, 오즈 요청 원문 순서 그대로)
+   *  1. 시작 알리기(방 만들기 — 제목·내용·라이브 시작시간) 2. 참가자 정하기(핀볼 갯수)
+   *  3. 상품 정하기 4. 시작 시간 5. 맵 정하기 6. 맵 화면 7. 시작 버튼
+   *  5·6번은 오즈 답변 대기 중이라 안내만 두었습니다. */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function kstParts(iso) {
+    var t = Date.parse(iso);
+    if (isNaN(t)) { return null; }
+    return new Date(t + 9 * 3600000);
+  }
+  /* 서버 시각(ISO) → datetime-local 값 (KST 기준) */
+  function toLocalInput(iso) {
+    var d = kstParts(iso);
+    if (!d) { return ''; }
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +
+      'T' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+  function stamp(iso) {
+    var d = kstParts(iso);
+    if (!d) { return ''; }
+    return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+
   function hostHtml() {
     var s = S();
     var h = '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
@@ -1130,22 +1153,25 @@
       s.events.forEach(function (ev) {
         h += '<li class="pb-events__row"><button type="button" class="pb-events__btn' + (s.hostId === ev.id ? ' is-on' : '') + '" data-pb-pick="' + esc(ev.id) + '">' +
           '<span class="pb-events__top"><b>' + esc(ev.title) + '</b><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span></span>' +
-          '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가 볼 ' + num(ev.participants) + '개</span></button></li>';
+          '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가 볼 ' + num(ev.participants) + '개' +
+          (ev.starts_at ? ' · 시작 ' + esc(stamp(ev.starts_at)) : '') + '</span></button></li>';
       });
       h += '</ul>';
     }
-    h += '<div class="pb-form"><input type="text" id="pb-new-title" maxlength="40" placeholder="이벤트 이름 (예: 12월 아이템 당첨)" value="' + esc(s.form.title) + '">' +
-      '<input type="text" id="pb-new-note" maxlength="120" placeholder="안내 문구 (선택)" value="' + esc(s.form.note) + '">' +
-      '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">새 이벤트 만들기</button></div>';
+
+    h += '<h4 class="pb-h4">1. 시작 알리기 (방 만들기)</h4>';
+    h += '<div class="pb-form"><input type="text" id="pb-new-title" maxlength="40" placeholder="방 제목 (예: 12월 아이템 당첨)" value="' + esc(s.form.title) + '">' +
+      '<input type="text" id="pb-new-note" maxlength="120" placeholder="방 내용 · 참가자에게 보일 안내 (선택)" value="' + esc(s.form.note) + '">' +
+      '<input type="datetime-local" id="pb-new-start" value="' + esc(s.form.start || '') + '">' +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">방 만들기</button></div>';
+    h += '<p class="pb-note">방을 만들면 볼 가진 사람이 자동으로 들어와요. 시작 시간은 비워 두고 4번에서 정해도 돼요.</p>';
 
     var ev = s.ev;
     if (s.hostId && ev) {
-      h += '<h4 class="pb-h4">' + esc(ev.title) + ' · 진행</h4>';
-      h += '<div class="pb-foot pb-foot--tight">' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="open"' + (ev.status === 'draft' ? '' : ' disabled') + '>참가자 모집</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="running"' + (ev.status === 'open' ? '' : ' disabled') + '>진행 시작</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' ? '' : ' disabled') + '>마감</button>' +
-        '</div>';
+      h += '<p class="pb-note">지금 고른 방: <b>' + esc(ev.title) + '</b> · ' + esc(stLabel(ev.status)) + '</p>';
+
+      /* 2. 참가자 정하기 */
+      h += '<h4 class="pb-h4">2. 참가자 정하기 (핀볼 개수)</h4>';
       if (ev.status === 'draft' || ev.status === 'open') {
         var seenM = {}, people = 0;
         s.entries.forEach(function (en) { var k = en.member_key || en.entry_id; if (!seenM[k]) { seenM[k] = true; people += 1; } });
@@ -1160,27 +1186,50 @@
         if (fullBalls || fullPeople) {
           h += '<p class="pb-note pb-note--warn">' + (fullBalls ? '참가 볼이 200개를 채웠어요.' : '번호가 50명을 채웠어요.') + ' 더 넣으려면 하나를 빼 주세요.</p>';
         }
+      } else {
+        h += '<p class="pb-note">' + esc(stLabel(ev.status)) + ' 상태라 참가자를 바꿀 수 없어요. 바꾸려면 마감 뒤 [같은 설정으로 새 판 열기]를 써 주세요.</p>';
       }
-      h += '<h4 class="pb-h4">경품</h4>' + prizesHtml(true);
-      if (ev.status === 'draft' || ev.status === 'open') { h += prizeFormHtml(); }
       h += '<h4 class="pb-h4">참가 볼</h4>' + hostEntriesHtml();
-      h += '<div class="pb-foot">' +
-        '</div>' +
-        '<details class="pb-test"><summary>테스트 도구 (한 개씩 떨어뜨리기)</summary>' +
-        '<div class="pb-foot pb-foot--tight">' +
+
+      /* 3. 상품 정하기 */
+      h += '<h4 class="pb-h4">3. 상품 정하기</h4>' + prizesHtml(true);
+      if (ev.status === 'draft' || ev.status === 'open') { h += prizeFormHtml(); }
+
+      /* 4. 시작 시간 */
+      h += '<h4 class="pb-h4">4. 시작 시간</h4>';
+      h += '<div class="pb-form pb-form--row"><input type="datetime-local" id="pb-start-at" value="' + esc(toLocalInput(ev.starts_at)) + '">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-start-save="1"' + (ev.status === 'closed' ? ' disabled' : '') + '>시간 저장</button></div>';
+      h += '<p class="pb-note">' + (ev.starts_at ? ('정한 시작 시간: ' + esc(stamp(ev.starts_at)) + ' (한국 시간)') : '아직 시작 시간을 정하지 않았어요.') + '</p>';
+
+      /* 5·6. 맵 — 오즈 답변 대기 */
+      h += '<h4 class="pb-h4">5. 맵 정하기</h4>' +
+        '<p class="pb-note pb-note--warn">맵 고르기는 준비 중이에요. 오즈에게 맵 목록과 이미지 위치를 확인하고 있어요.</p>';
+      h += '<h4 class="pb-h4">6. 맵 화면</h4>' +
+        '<p class="pb-note pb-note--warn">맵 화면도 준비 중이에요. 지금은 7번 [시작] 뒤 [참가자 화면 보기]에서 판이 돌아가요.</p>';
+
+      /* 7. 시작 */
+      h += '<h4 class="pb-h4">7. 시작</h4>';
+      h += '<div class="pb-foot pb-foot--tight">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="open"' + (ev.status === 'draft' ? '' : ' disabled') + '>참가자 모집</button>' +
+        '<button type="button" class="btn btn--primary btn--small" data-pb-status="running"' + (ev.status === 'open' ? '' : ' disabled') + '>시작</button>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' ? '' : ' disabled') + '>마감</button>' +
+        '</div>';
+      h += '<p class="pb-note">[시작]을 누르면 판이 열려요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
+
+      /* 그 밖의 도구 */
+      h += '<details class="pb-test"><summary>그 밖의 도구 (테스트 · 지급 · 기록)</summary>';
+      h += '<div class="pb-foot pb-foot--tight">' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-drop="1"' + (ev.status === 'running' ? '' : ' disabled') + '>볼 하나 떨어뜨리기</button>' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-draw-all="1"' + (ev.status === 'running' ? '' : ' disabled') + '>끝까지 진행</button>' +
-        '</div></details>';
-      h += '<div class="pb-foot pb-foot--tight">' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-view="1">참가자 화면 보기</button>' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-sim="1">🧪 시뮬레이션 (오즈 판 · 기록 안 남김)</button>' +
-        '</div>' +
-        '<p class="pb-note">가짜 이름과 볼 개수를 넣어 판을 미리 돌려볼 수 있어요. 서버에는 아무것도 남지 않습니다.</p>';
+        '</div>';
+      h += '<p class="pb-note">가짜 이름과 볼 개수를 넣어 판을 미리 돌려볼 수 있어요. 서버에는 아무것도 남지 않습니다.</p>';
       if (!s.payout) {
         h += '<p class="pb-note pb-note--warn">지급 스위치가 꺼져 있어 당첨은 기록만 남아요. 켜면 아래 [밀린 지급 처리]로 한 번에 지급할 수 있어요.</p>';
       }
       h += '<div class="pb-foot pb-foot--tight">' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-payout="1"' + (s.payout ? '' : ' disabled') + '>밀린 지급 처리</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-view="1">참가자 화면 보기</button>' +
         '</div>';
       h += '<h4 class="pb-h4">진행 기록</h4>' + stepsHtml();
       h += weeklyHtml();
@@ -1189,6 +1238,7 @@
         '<button type="button" class="btn btn--ghost btn--small" data-pb-delete="1">이벤트·방 삭제</button>' +
         (ev.status === 'closed' ? '<button type="button" class="btn btn--primary btn--small" data-pb-reopen="1">🔁 같은 설정으로 새 판 열기</button>' : '') +
         '</div>';
+      h += '</details>';
     } else {
       h += weeklyHtml();
     }
@@ -1224,7 +1274,7 @@
       Array.prototype.forEach.call(inner.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
         '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
-        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant]'
+        '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant],[data-pb-start-save]'
       ), function (b) { b.disabled = true; });
     }
     if (s.view === 'event') { placeOzFrame(body, keepFrame); }
@@ -1247,6 +1297,8 @@
       if (!t || !t.id) { return; }
       if (t.id === 'pb-new-title') { S().form.title = t.value; }
       else if (t.id === 'pb-new-note') { S().form.note = t.value; }
+      else if (t.id === 'pb-new-start') { S().form.start = t.value; }
+      else if (t.id === 'pb-start-at') { S().startDraft = t.value; }
       else if (t.id === 'pb-search') { S().form.search = t.value; render(); }
       else if (t.id === 'pb-internal-new') { S().form.newInternal = t.value; }
       else if (t.id === 'pb-point') { S().form.point = t.value; }
@@ -1255,7 +1307,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1279,15 +1331,33 @@
       if (t.hasAttribute('data-pb-create')) {
         var title = String(s.form.title || '').trim();
         if (!title) { s.msg = '이벤트 이름을 적어 주세요.'; render(); return; }
+        var startVal = String(s.form.start || '');
+        var startIso = startVal ? new Date(startVal).toISOString() : null;
         act(api().create(title, s.form.note || ''), function (res) {
-          s.form.title = ''; s.form.note = '';
+          s.form.title = ''; s.form.note = ''; s.form.start = '';
           var added = (res && res.auto_entries) || 0;
-          s.msg = added ? ('이벤트를 만들고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '이벤트를 만들었어요. 볼 가진 사람이 없어 참가자는 비어 있어요';
-          return loadHost();
+          var newId = res && res.id;
+          var chain = (startIso && newId && api().setStart) ? api().setStart(newId, startIso) : Promise.resolve(null);
+          return chain.then(function () {
+            s.msg = (added ? ('방을 만들고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '방을 만들었어요. 볼 가진 사람이 없어 참가자는 비어 있어요') +
+              (startIso ? (' · 시작 ' + stamp(startIso)) : '');
+            return loadHost();
+          });
         });
         return;
       }
       if (t.hasAttribute('data-pb-sim')) { openSim(); return; }
+      if (t.hasAttribute('data-pb-start-save')) {
+        if (!s.hostId) { s.msg = '방을 먼저 골라 주세요.'; render(); return; }
+        var vStart = String((document.getElementById('pb-start-at') || {}).value || '');
+        if (!vStart) { s.msg = '시작 시간을 골라 주세요.'; render(); return; }
+        var isoStart = new Date(vStart).toISOString();
+        act(api().setStart(s.hostId, isoStart), function () {
+          s.msg = '시작 시간을 ' + stamp(isoStart) + '로 정했어요.';
+          return loadHost();
+        });
+        return;
+      }
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
