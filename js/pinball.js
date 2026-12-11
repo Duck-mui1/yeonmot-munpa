@@ -343,7 +343,12 @@
     if (canOperate()) { s.hostId = id; }   /* v392: 라이브 화면에서 바로 조작하려면 필요 */
     stopRecUpload(); s.recSeq = 0; s.recDone = false; s.recFlushed = false;
     render();
-    return refreshEvent(0);
+    var p = refreshEvent(0);
+    /* v412: 방에 들어가면 판이 화면을 채운다(미니게임처럼 판만). 자세한 내용은 ✕ 작게 보기로 연다. */
+    if (p && p.then) {
+      return p.then(function (r) { if (S().ev && (S().entries || []).length) { openFs(); } return r; });
+    }
+    return p;
   }
 
   function refreshEvent(since) {
@@ -1429,6 +1434,27 @@
     return h;
   }
 
+  /* 운영진 화면: 판(6번 맵 화면)을 맨 위에 두고, 나머지 설정 칸은 접힌 상자에 담는다 */
+  function foldHostSettings(inner) {
+    var kids = Array.prototype.slice.call(inner.children);
+    var start = -1, i;
+    for (i = 0; i < kids.length; i++) {
+      if (kids[i].tagName === 'H4' && /^6\./.test((kids[i].textContent || '').trim())) { start = i; break; }
+    }
+    if (start <= 0) { return; }
+    var det = document.createElement('details');
+    det.className = 'pb-test pb-host-settings';
+    var sum = document.createElement('summary');
+    sum.textContent = '설정 펼치기 (1~7 · 방 만들기 · 참가자 · 상품 · 시작 시간 · 맵)';
+    det.appendChild(sum);
+    kids.slice(0, start).forEach(function (el) {
+      if (el.className && String(el.className).indexOf('pb-msg') >= 0) { return; }
+      det.appendChild(el);
+    });
+    inner.appendChild(det);
+    inner.classList.add('pb-host-board');
+  }
+
   function render() {
     var s = S();
     var node = document.getElementById(SHEET_ID);
@@ -1453,6 +1479,8 @@
       body.insertBefore(inner, body.firstChild);
     }
     inner.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
+    /* v412: 운영진 화면도 판이 화면을 채운다. 단계 설정(1~7)은 접어 두고 필요할 때 펼친다. */
+    if (s.view === 'host' && s.hostId && s.ev) { foldHostSettings(inner); }
     if (s.view === 'host' && !canOperate()) {
       Array.prototype.forEach.call(inner.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
@@ -1850,8 +1878,8 @@
     var h = '<div class="pb-fs__top"><span class="pb-fs__ttl">' + esc(ev.title || '핀볼 이벤트') + '</span>' +
       (ev.status === 'running' ? '<span class="pb-live"><i></i>라이브</span>'
         : '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>') +
-      (narrow ? '' : '<span class="pb-fs__count">경품 <b id="pb-fs-drawn">0</b>/' + num(ev.prize_count) +
-        ' · 참가 <b id="pb-fs-part">0</b></span>') +
+      '<span class="pb-fs__count">남은 볼 <b id="pb-fs-left">0</b>' +
+        (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>') + '</span>' +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
       '<div class="pb-fs__field" id="pb-fs-field">' +
@@ -1886,10 +1914,8 @@
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
-    var drawnEl = document.getElementById('pb-fs-drawn');
-    if (drawnEl) {
-      drawnEl.textContent = reveal ? num((s.prizes || []).filter(function (p) { return p.status === 'drawn'; }).length) : '0';
-    }
+    var leftEl = document.getElementById('pb-fs-left');
+    if (leftEl) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
     var res = document.getElementById('pb-fs-result');
     if (res) {
       if (reveal) {
@@ -1919,10 +1945,8 @@
     var reveal = !!(s.fsReveal || (s.ev && s.ev.status === 'closed'));
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
-    var drawnEl = document.getElementById('pb-fs-drawn');
-    if (drawnEl) {
-      drawnEl.textContent = reveal ? num((s.prizes || []).filter(function (p) { return p.status === 'drawn'; }).length) : '0';
-    }
+    var leftEl = document.getElementById('pb-fs-left');
+    if (leftEl) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
     var res = document.getElementById('pb-fs-result');
     if (res && reveal) {
       var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });

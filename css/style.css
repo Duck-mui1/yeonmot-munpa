@@ -7572,3 +7572,7 @@ body.pb-fs-open { overflow: hidden; }
 /* 이벤트 화면 판 — body 안에서 다시 그리지 않고 판 자리 위에 겹쳐 둔다 (12/11) */
 #pb-body { position: relative; }
 .pb-oz-frame--float { position: absolute; z-index: 2; border: 0; border-radius: 18px; display: block; background: #06171a; }
+
+/* v412: 운영진 화면 — 판이 화면을 채우고, 단계 설정은 접힌 상자로 */
+.pb-host-board .pb-map-prev-slot { height: calc(100vh - 250px); min-height: 360px; }
+.pb-host-settings { margin-top: 12px; }
