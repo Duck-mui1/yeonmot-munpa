@@ -1212,6 +1212,19 @@
     if (!d) { return ''; }
     return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
   }
+  /* 시작 시간은 연도까지 보여 준다 — 연도가 어긋난 값이 화면에서 숨지 않게 */
+  function stampFull(iso) {
+    var d = kstParts(iso);
+    if (!d) { return ''; }
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +
+      ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  }
+  /* 'N시 N분에 자동으로 시작됩니다' */
+  function hhmm(iso) {
+    var d = kstParts(iso);
+    if (!d) { return ''; }
+    return d.getUTCHours() + '시 ' + d.getUTCMinutes() + '분';
+  }
 
   function hostHtml() {
     var s = S();
@@ -1275,7 +1288,13 @@
       h += '<h4 class="pb-h4">4. 시작 시간</h4>';
       h += '<div class="pb-form pb-form--row"><input type="datetime-local" id="pb-start-at" value="' + esc(toLocalInput(ev.starts_at)) + '">' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-start-save="1"' + (ev.status === 'closed' ? ' disabled' : '') + '>시간 저장</button></div>';
-      h += '<p class="pb-note">' + (ev.starts_at ? ('정한 시작 시간: ' + esc(stamp(ev.starts_at)) + ' (한국 시간)') : '아직 시작 시간을 정하지 않았어요.') + '</p>';
+      h += '<p class="pb-note">' + (ev.starts_at ? ('정한 시작 시간: ' + esc(stampFull(ev.starts_at)) + ' (한국 시간)') : '아직 시작 시간을 정하지 않았어요.') + '</p>';
+      if (ev.ready_at) {
+        h += '<p class="pb-note pb-note--ok">' + esc(hhmm(ev.starts_at)) + '에 자동으로 시작됩니다. (준비완료됨)</p>';
+      } else if (ev.starts_at && ev.status === 'open') {
+        h += '<p class="pb-note">준비완료를 누르면 시작 시간에 자동으로 시작됩니다.</p>';
+      }
+      if (ev.autostart_note) { h += '<p class="pb-note">' + esc(ev.autostart_note) + '</p>'; }
 
       /* 5. 맵 정하기 — 판에 이미 있는 맵 5개를 그대로 고른다 */
       var curMap = mapIdxOf(ev);
@@ -1295,7 +1314,7 @@
       /* 6. 맵 화면 — 실제 판 그대로 (아래 칸에 판 페이지를 그대로 띄운다) */
       h += '<h4 class="pb-h4">6. 맵 화면</h4>';
       h += '<div class="pb-map-prev-slot" data-pb-map-slot="1"></div>';
-      h += '<p class="pb-note">7번 [시작]을 누르면 이 판 그대로 진행돼요.</p>';
+      h += '<p class="pb-note">7번 [준비완료]를 누르면 이 판 그대로 시작 시간에 진행돼요.</p>';
       if (!s.entries.length) {
         h += '<p class="pb-note pb-note--warn">아직 참가 볼이 없어서 판에 예시 볼이 보여요. 2번에서 참가자를 넣으면 이 판에 그 볼들이 서요.</p>';
       }
@@ -1303,11 +1322,16 @@
       /* 7. 시작 */
       h += '<h4 class="pb-h4">7. 시작</h4>';
       h += '<div class="pb-foot pb-foot--tight">' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="open"' + (ev.status === 'draft' ? '' : ' disabled') + '>참가자 모집</button>' +
-        '<button type="button" class="btn btn--primary btn--small" data-pb-status="running"' + (ev.status === 'open' ? '' : ' disabled') + '>시작</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' ? '' : ' disabled') + '>마감</button>' +
+        (ev.ready_at
+          ? '<button type="button" class="btn btn--ghost btn--small" data-pb-ready="0">준비완료 취소</button>'
+          : '<button type="button" class="btn btn--primary btn--small" data-pb-ready="1"' + (ev.status === 'open' ? '' : ' disabled') + '>준비완료</button>') +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' || ev.status === 'open' ? '' : ' disabled') + '>마감</button>' +
         '</div>';
-      h += '<p class="pb-note">[시작]을 누르면 판이 열려요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
+      if (ev.ready_at) {
+        h += '<p class="pb-note pb-note--ok">' + esc(hhmm(ev.starts_at)) + '에 자동으로 시작됩니다. 그 전에 [준비완료 취소]를 누르면 자동 시작하지 않아요.</p>';
+      } else {
+        h += '<p class="pb-note">[준비완료]를 누르면 시작 시간에 자동으로 시작돼요. 누르지 않으면 시작 시간이 지나도 자동으로 시작하지 않아요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
+      }
 
       /* 그 밖의 도구 */
       h += '<details class="pb-test"><summary>그 밖의 도구 (테스트 · 지급 · 기록)</summary>';
@@ -1431,10 +1455,12 @@
           s.form.title = ''; s.form.note = ''; s.form.start = '';
           var added = (res && res.auto_entries) || 0;
           var newId = res && res.id;
-          var chain = (startIso && newId && api().setStart) ? api().setStart(newId, startIso) : Promise.resolve(null);
+          var chain = Promise.resolve(null);
+          if (newId && api().setStart && startIso) { chain = chain.then(function () { return api().setStart(newId, startIso); }); }
+          if (newId && api().setStatus) { chain = chain.then(function () { return api().setStatus(newId, 'open'); }); }
           return chain.then(function () {
-            var note = (added ? ('방을 만들고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '방을 만들었어요. 볼 가진 사람이 없어 참가자는 비어 있어요') +
-              (startIso ? (' · 시작 ' + stamp(startIso)) : '');
+            var note = (added ? ('방을 열고 볼 가진 사람 ' + added + '명을 자동으로 넣었어요') : '방을 열었어요. 볼 가진 사람이 없어 참가자는 비어 있어요') +
+              (startIso ? (' · 시작 ' + stampFull(startIso)) : '');
             if (!newId) { S().msg = note; return loadHost(); }
             return loadHost().then(function () {
               return pickHost(newId).then(function () { S().msg = note; render(); });
@@ -1460,10 +1486,27 @@
         if (!s.hostId) { s.msg = '방을 먼저 골라 주세요.'; render(); return; }
         var vStart = String((document.getElementById('pb-start-at') || {}).value || '');
         if (!vStart) { s.msg = '시작 시간을 골라 주세요.'; render(); return; }
-        var isoStart = new Date(vStart).toISOString();
+        var pickMs = Date.parse(vStart);
+        if (isNaN(pickMs)) { s.msg = '시작 시간을 다시 골라 주세요.'; render(); return; }
+        if (pickMs < Date.now() - 60000) {
+          s.msg = '지난 시간이에요(' + stampFull(new Date(pickMs).toISOString()) + '). 앞으로 시간을 골라 주세요.';
+          render(); return;
+        }
+        var isoStart = new Date(pickMs).toISOString();
         act(api().setStart(s.hostId, isoStart), function () {
           return pickHost(s.hostId).then(function () {
             S().msg = '시작 시간을 ' + stamp(isoStart) + ' (한국 시간)로 정했어요.';
+            render();
+          });
+        });
+        return;
+      }
+      if (t.hasAttribute('data-pb-ready')) {
+        if (!s.hostId) { s.msg = '방을 먼저 골라 주세요.'; render(); return; }
+        var wantReady = t.getAttribute('data-pb-ready') === '1';
+        act(api().setReady(s.hostId, wantReady), function () {
+          return pickHost(s.hostId).then(function () {
+            S().msg = wantReady ? '준비완료했어요. 시작 시간이 되면 자동으로 시작됩니다.' : '준비완료를 취소했어요. 자동으로 시작하지 않습니다.';
             render();
           });
         });
