@@ -2068,6 +2068,24 @@
     fsNode().hidden = false;
     document.body.classList.add('pb-fs-open');
     fsPaint();
+    /* 마감된 방: 판 안쪽의 '남은 볼' 띠는 살아 있는 판처럼 보여서 감춘다(위 띠가 마감을 알려 준다) */
+    window.setTimeout(function () {
+      try {
+        var fr = document.getElementById('pb-fs-oz');
+        var doc = fr && fr.contentDocument;
+        if (!doc) { return; }
+        var closed = (S().ev || {}).status === 'closed';
+        var st = doc.getElementById('pb-fs-hide-head');
+        if (closed && !st) {
+          st = doc.createElement('style');
+          st.id = 'pb-fs-hide-head';
+          st.textContent = '.status, .remain { display: none !important; }';
+          doc.head.appendChild(st);
+        } else if (!closed && st) {
+          st.remove();
+        }
+      } catch (e) { /* 판 화면을 못 건드리면 그냥 둔다 */ }
+    }, 900);
     window.setTimeout(function () { if (S().fsOpen) { mountFsBoard(); } }, 60);
     if (s.ev.status === 'running') {
       startPoll();
