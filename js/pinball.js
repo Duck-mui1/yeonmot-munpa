@@ -2113,7 +2113,8 @@
     var res = document.getElementById('pb-fs-result');
     if (res) {
       if (reveal) {
-        var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
+        /* v443: 이제 전체 볼에 등수가 붙으므로 '당첨' 줄은 1~5등만 (전체를 늘어놓으면 목록이 가려진다) */
+        var won = ents.filter(function (e) { return e.rank && Number(e.rank) <= 5; }).sort(function (a, b) { return a.rank - b.rank; });
         res.innerHTML = won.length ? fsWinners(won)
           : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
       } else {
@@ -2145,7 +2146,7 @@
     if (leftEl && !(s.ev && s.ev.status === 'closed')) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
     var res = document.getElementById('pb-fs-result');
     if (res && reveal) {
-      var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
+      var won = ents.filter(function (e) { return e.rank && Number(e.rank) <= 5; }).sort(function (a, b) { return a.rank - b.rank; });
       res.innerHTML = won.length ? fsWinners(won)
         : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
     }
