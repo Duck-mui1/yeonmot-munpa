@@ -105,8 +105,12 @@
     if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.setMap) { return; }
     var want = mapIdxOf(s.ev);
     var now = w.YM_OZ_PAGE.mapIndex ? w.YM_OZ_PAGE.mapIndex() : null;
-    if (!force && now === want) { return; }
+    if (!force && now === want && s.prevRosterDone) { return; }
+    /* 6번 화면은 실제 판 그대로 — 예시 200볼이 깔리지 않게 빈 명단을 넣고 그 맵으로 세팅한다 */
+    if (w.YM_OZ_PAGE.setRoster) { w.YM_OZ_PAGE.setRoster([], 0); }
+    if (w.YM_OZ_PAGE.setAppState) { w.YM_OZ_PAGE.setAppState({ status: 'open' }); }
     w.YM_OZ_PAGE.setMap(want);
+    s.prevRosterDone = true;
   }
   function ozUrl(mode) {
     var v = ozVer();
