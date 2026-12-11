@@ -611,6 +611,8 @@ body.appmode .board-top { padding: 6px 10px; }
   /* v434: 기록 간격을 초당 60장(16ms)으로 — 볼 200개 판까지 감당하도록 상한·묶음 크기도 함께 올림 */
   var REC_FPS = 60, REC_CHUNK = 300, REC_MAX = 12000;
   var rafId = null, lastTs = 0, confetti = [];
+  /* v446: 골인 잔상 — 화면 표현만. 볼 좌표·장애물 각도·등수는 기록값 그대로 둔다. */
+  var goalFlashes = [];
   var camera = {scale:1, cx:W/2, cy:H/2};
   var lastCommentAt = 0, decisiveAnnounced = false;
   var simTime = 0, calmAnnounced = false;
@@ -794,7 +796,7 @@ body.appmode .board-top { padding: 6px 10px; }
         });
       }
     });
-    finishOrder = []; running = false; finished = false; confetti = [];
+    finishOrder = []; running = false; finished = false; confetti = []; goalFlashes = [];
     replayMode = false; replayQueue = []; replayDone = false; recordedReplayOrder = null;
     playbackMode = false; recActive = false; recFrames = []; recChunks = []; recCount = 0; recStopped = false;
     camera = {scale:1, cx:W/2, cy:H/2};
@@ -1710,6 +1712,22 @@ body.appmode .board-top { padding: 6px 10px; }
       }
     });
     });
+    // v446: 골인 잔상 (0.2초) — 볼 좌표·장애물 각도는 그대로 두고 화면에만 덧그린다
+    if (goalFlashes.length) {
+      var nowFlash = performance.now();
+      goalFlashes = goalFlashes.filter(function (g) { return nowFlash - g.t0 < 200; });
+      goalFlashes.forEach(function (g) {
+        var pf = (nowFlash - g.t0) / 200;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - pf) * 0.9;
+        ctx.beginPath(); ctx.arc(g.x, g.y, g.r + pf * 24, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = g.color; ctx.stroke();
+        ctx.globalAlpha = Math.max(0, 1 - pf) * 0.35;
+        ctx.beginPath(); ctx.arc(g.x, g.y, g.r * (1 + pf * 0.8), 0, Math.PI * 2);
+        ctx.fillStyle = g.color; ctx.fill();
+        ctx.restore();
+      });
+    }
     // 색종이
     confetti.forEach(function(c){
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
@@ -2115,6 +2133,8 @@ body.appmode .board-top { padding: 6px 10px; }
       b.prevY = b.y; b.x = x2; b.y = y2;
       if (!b.done && (dn === 1 || (fb && fb[k * 4 + 3] === 1))) {
         b.done = true;
+        /* v446: 골인한 자리에 0.2초 잔상 — 그리기 전용, 값은 건드리지 않는다 */
+        goalFlashes.push({ x: b.x, y: b.y, r: b.r, color: b.color, t0: performance.now() });
         finishOrder.push(b);
         renderRank(); updateRemain();
       }
