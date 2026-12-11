@@ -1124,7 +1124,11 @@
         s.internal = listOf(res);
       }, function () { s.internal = []; }));
     }
-    return Promise.all(jobs).then(function () { render(); });
+    return Promise.all(jobs).then(function () {
+      render();
+      /* v413: 운영진도 방에 들어가면 판만 전체 화면. 오른쪽 위 ⚙ 설정을 누르면 설정 화면으로 나간다. */
+      if (S().ev && (S().entries || []).length) { openFs(); }
+    });
   }
 
   function pickHost(id) {
@@ -1479,8 +1483,6 @@
       body.insertBefore(inner, body.firstChild);
     }
     inner.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
-    /* v412: 운영진 화면도 판이 화면을 채운다. 단계 설정(1~7)은 접어 두고 필요할 때 펼친다. */
-    if (s.view === 'host' && s.hostId && s.ev) { foldHostSettings(inner); }
     if (s.view === 'host' && !canOperate()) {
       Array.prototype.forEach.call(inner.querySelectorAll(
         '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
@@ -1881,7 +1883,7 @@
       '<span class="pb-fs__count">남은 볼 <b id="pb-fs-left">0</b>' +
         (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>') + '</span>' +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
-      '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">✕' + (narrow ? '' : ' 작게 보기') + '</button></div>' +
+      '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">' + (staffNow() ? '⚙' + (narrow ? '' : ' 설정') : '✕' + (narrow ? '' : ' 작게 보기')) + '</button></div>' +
       '<div class="pb-fs__field" id="pb-fs-field">' +
       '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="' + (staffNow() ? ozUrl('staff') : ozUrl('member')) + '" title="핀볼 판"></iframe></div>' +
       '<div class="pb-fs__foot"><div class="pb-fs__result" id="pb-fs-result">아직 시작 전이에요</div>' +
