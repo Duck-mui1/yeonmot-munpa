@@ -988,54 +988,74 @@
     stopPoll();
     s.replaying = true;
     s.recNote = '';
-    s.msg = '';
+    s.msg = '화면 기록을 불러오는 중이에요…';
     render();
     var order = replayOrder();
-    var frame = document.getElementById('pb-oz-frame');
-    var win = frame && frame.contentWindow;
-    var board = win && win.YM_OZ_PAGE;
-    if (board && board.replayFrames && s.api && s.api.recording) {
-      s.api.recording(s.ev.id).then(function (rec) {
-        if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length) {
-          if (!board.replayFrames(rec)) { fallbackReplay(win, board, order, '기록을 재생하지 못해 등수로 재생했어요.'); return; }
-          waitReplayEnd(win, function () {
-            S().replaying = false;
-            S().replayed = true;
-            S().msg = '다시보기 끝 · 그날 판 화면 기록을 그대로 재생했어요';
-            render();
-          });
-          return;
-        }
-        var note = (rec && rec.status === 'partial')
-          ? '라이브 화면 기록이 중간에 끊겨 등수로만 재생했어요.'
-          : '라이브 화면 기록이 없어 등수로만 재생했어요.';
-        fallbackReplay(win, board, order, note);
-      }).catch(function () {
-        fallbackReplay(win, board, order, '라이브 화면 기록을 불러오지 못해 등수로만 재생했어요.');
-      });
-      return;
-    }
-    var i = 0;
-    var tick = function () {
-      if (!S().replaying) { return; }
-      if (i >= S().steps.length) {
-        S().replaying = false;
-        S().msg = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요';
-        render();
-        if (S().ev && S().ev.status === 'running') { startPoll(); }
+    /* 판 화면이 아직 준비되지 않았으면 곧바로 단계 재생으로 떨어뜨리지 않고 잠깐 기다린다.
+       (예전에는 방금 연 화면에서 다시보기를 누르면 판이 뜨기 전이라 화면 기록을 못 쓰고
+        볼 하나씩 내려가는 단계 재생으로 조용히 넘어갔다.) */
+    waitForBoard(function (board, win) { startReplay(board, win); }, function () { startReplay(null, null, true); });
+
+    function startReplay(board, win, waitedOut) {
+      if (board && board.replayFrames && s.api && s.api.recording) {
+        s.api.recording(s.ev.id).then(function (rec) {
+          if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length) {
+            if (!board.replayFrames(rec)) { fallbackReplay(win, board, order, '기록을 재생하지 못해 등수로 재생했어요.'); return; }
+            waitReplayEnd(win, function () {
+              S().replaying = false;
+              S().replayed = true;
+              S().msg = '다시보기 끝 · 그날 판 화면 기록을 그대로 재생했어요';
+              render();
+            });
+            return;
+          }
+          var note = waitedOut
+            ? '화면 기록을 불러오지 못해 등수로 보여드려요.'
+            : (rec && rec.status === 'partial')
+              ? '라이브 화면 기록이 중간에 끊겨 등수로만 재생했어요.'
+              : '라이브 화면 기록이 없어 등수로만 재생했어요.';
+          fallbackReplay(win, board, order, note);
+        }).catch(function () {
+          fallbackReplay(win, board, order, '라이브 화면 기록을 불러오지 못해 등수로만 재생했어요.');
+        });
         return;
       }
-      var step = S().steps[i++];
-      var box = document.getElementById('pb-replay-note');
-      if (box) { box.textContent = '다시보기 ' + i + ' / ' + S().steps.length; }
-      if (step.kind === 'drop') {
-        var lane = document.querySelector('#pb-board [data-ball="' + ((step.payload && step.payload.ball) || '') + '"]');
-        if (lane) { lane.classList.add('is-out'); }
-        dropBall(step);
-      }
-      S().replayTimer = window.setTimeout(tick, STEP_MS);
-    };
-    tick();
+      if (waitedOut && !(board && board.replayFrames)) { S().msg = '화면 기록을 불러오지 못해 등수로 보여드려요.'; }
+      var i = 0;
+      var tick = function () {
+        if (!S().replaying) { return; }
+        if (i >= S().steps.length) {
+          S().replaying = false;
+          S().msg = '다시보기 끝 · 기록은 서버에 그대로 남아 있어요';
+          render();
+          if (S().ev && S().ev.status === 'running') { startPoll(); }
+          return;
+        }
+        var step = S().steps[i++];
+        var box = document.getElementById('pb-replay-note');
+        if (box) { box.textContent = '다시보기 ' + i + ' / ' + S().steps.length; }
+        if (step.kind === 'drop') {
+          var lane = document.querySelector('#pb-board [data-ball="' + ((step.payload && step.payload.ball) || '') + '"]');
+          if (lane) { lane.classList.add('is-out'); }
+          dropBall(step);
+        }
+        S().replayTimer = window.setTimeout(tick, STEP_MS);
+      };
+      tick();
+    }
+  }
+
+  /* 판 화면이 준비될 때까지 잠깐 기다린다(최대 4초). 준비되면 최신 판·창을 넘긴다. */
+  function waitForBoard(apply, done) {
+    var tries = 0;
+    var iv = window.setInterval(function () {
+      tries += 1;
+      var fr = document.getElementById('pb-oz-frame');
+      var w = fr && fr.contentWindow;
+      var b = w && w.YM_OZ_PAGE;
+      if (b && b.replayFrames) { window.clearInterval(iv); apply(b, w); done(); return; }
+      if (tries >= 25) { window.clearInterval(iv); done(); }
+    }, 200);
   }
 
   /* ---------------- 운영진 화면 ---------------- */
