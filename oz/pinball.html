@@ -1709,12 +1709,17 @@ body.appmode .board-top { padding: 6px 10px; }
     });
     // 볼: 모든 볼에 번호를 흰 동그라미 안에 크게 적고, 내 볼은 맨 위에 그린다
     var showLabels = balls.length <= 10;
+    /* v451: 화면 밖 볼은 그리지 않는다(보이는 그림은 그대로, 계산만 줄임) */
+    var viewHalfW = (W / 2) / (camera.scale || 1), viewHalfH = (H / 2) / (camera.scale || 1);
+    var viewL = camera.cx - viewHalfW, viewR = camera.cx + viewHalfW;
+    var viewT = camera.cy - viewHalfH, viewB = camera.cy + viewHalfH;
     // 같은 번호 볼이 여럿이면 이름표는 첫 번째 내 볼에만 붙인다 (나머지는 노란 링으로 표시)
     var firstMineAlive = myBalls().filter(function(b){ return !b.done; })[0] || null;
     var pulse = reducedMotion ? 0 : (Math.sin(performance.now() / 260) + 1) / 2;
     [false, true].forEach(function(minePass){
     balls.forEach(function(b){
       if (b.done || isMine(b) !== minePass) return;
+      if (b.x < viewL - b.r - 6 || b.x > viewR + b.r + 6 || b.y < viewT - b.r - 6 || b.y > viewB + b.r + 6) { return; }
       var mine = minePass;
       if (mine) {
         // 내 볼: 맥박처럼 커졌다 작아지는 노란 이중 링으로 멀리서도 찾게 한다
@@ -1743,7 +1748,7 @@ body.appmode .board-top { padding: 6px 10px; }
       // 번호판: 흰 동그라미 안에 검은 번호를 크게
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.7, 0, Math.PI*2);
       ctx.fillStyle = "#ffffff"; ctx.fill();
-      var numText = String(b.num);
+      var numText = b.numText || (b.numText = String(b.num));
       var numSize = numText.length === 1 ? b.r * 1.02 : numText.length === 2 ? b.r * 0.84 : b.r * 0.82;
       ctx.font = "900 " + (numText.length === 3 ? Math.max(5, numSize) : Math.max(8, numSize)) + "px 'Noto Sans KR', sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
