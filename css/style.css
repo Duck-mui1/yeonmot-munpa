@@ -7383,6 +7383,12 @@ body.is-trial #game-menu { display: none !important; }
 .pb-fs__lane.is-mine .pb-fs__no { color: #9fd8ff; }
 /* v438: 볼 순번은 고정 번호보다 작게, 보조로만 */
 .pb-fs__copy { font-style: normal; font-size: 8.5px; font-weight: 700; color: var(--muted); line-height: 1; font-variant-numeric: tabular-nums; }
+/* v442: 한 사람 칸 안의 볼별 등수 4칸 */
+.pb-fs__ballranks { display: grid; gap: 2px; width: 100%; margin-top: 1px; }
+.pb-fs__br { font-style: normal; font-size: 9px; font-weight: 800; text-align: center; line-height: 1.35;
+  border-radius: 4px; padding: 0 1px; color: var(--ink); background: rgba(255, 255, 255, .08);
+  font-variant-numeric: tabular-nums; overflow: hidden; }
+.pb-fs__br.is-top { color: #1a1408; background: linear-gradient(180deg, #ffe6ad, #d9b878); }
 .pb-lane.is-out.is-hit { opacity: .8; }
 .pb-note--warn { color: #f0b8a8; }
 .pb-entries__row em { font-style: normal; font-size: 10px; color: var(--muted); }
@@ -7627,7 +7633,7 @@ body.pb-fs-open { overflow: hidden; }
 /* v437: 폰 폭 — 등수 목록을 세로 스크롤로 (200개도 아래로 내려 보기) */
 @media (max-width: 620px) {
   .pb-fs__foot { max-height: 42vh; }
-  .pb-fs__foot .pb-fs__lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px; max-height: 26vh; overflow-y: auto; overflow-x: hidden; }
+  .pb-fs__foot .pb-fs__lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px; max-height: 26vh; overflow-y: auto; overflow-x: hidden; }
   .pb-fs__foot .pb-fs__lanes .pb-fs__lane { min-width: 0; }
 }

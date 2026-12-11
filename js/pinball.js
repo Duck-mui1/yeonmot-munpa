@@ -2057,38 +2057,56 @@
     (s.prizes || []).forEach(function (p) {
       if (p && (p.status === 'drawn' || p.awarded_nickname)) { prizePos[Number(p.position)] = true; }
     });
-    var cols = ents.length > 8 ? 5 : (ents.length > 4 ? 4 : Math.max(2, ents.length || 4));
-    /* v437: 폰 폭은 세로 스크롤 고정(3칸) — 인라인 열 지정을 비워 CSS가 맡게 한다 */
-    lanes.style.gridTemplateColumns = ((window.innerWidth || 400) < 620) ? '' : ('repeat(' + cols + ', minmax(0,1fr))');
-    var h = '', i;
+    /* v442 준형 님 — 문파원 한 명 = 한 칸. 그 사람 볼들의 등수를 칸 안에 나란히 보여 준다 */
     var noMap = entryNoMap();
-    /* v438 준형 님 — 번호는 문파원 고정 번호가 먼저, 볼 순번은 작게 보조로 */
-    var noTotal = {}, noSeen = {};
-    for (i = 0; i < ents.length; i++) { noTotal[noMap[ents[i].entry_id] || 0] = (noTotal[noMap[ents[i].entry_id] || 0] || 0) + 1; }
-    for (i = 0; i < ents.length; i++) {
-      var en = ents[i];
-      var isWin = !!(reveal && en.rank && prizePos[en.rank]);
+    var groups = {}, order = [], gi, g;
+    for (gi = 0; gi < ents.length; gi++) {
+      var en = ents[gi];
+      var enNo = noMap[en.entry_id] || (gi + 1);
+      if (!groups[enNo]) { groups[enNo] = { no: enNo, name: en.nickname, mine: false, balls: [], best: 0 }; order.push(enNo); }
+      g = groups[enNo];
+      g.balls.push(en);
+      if (en.mine) { g.mine = true; }
+      if (en.rank) { g.best = (!g.best || Number(en.rank) < g.best) ? Number(en.rank) : g.best; }
+    }
+    /* 등수가 좋은 사람부터 (계산 전이면 번호 순) */
+    order.sort(function (a, b) {
+      var ra = groups[a].best || 9999, rb = groups[b].best || 9999;
+      return ra !== rb ? ra - rb : a - b;
+    });
+    var cols = Math.min(4, Math.max(2, order.length || 4));
+    /* v437: 폰 폭은 세로 스크롤 고정 — 인라인 열 지정을 비워 CSS가 맡게 한다 */
+    lanes.style.gridTemplateColumns = ((window.innerWidth || 400) < 620) ? '' : ('repeat(' + cols + ', minmax(0,1fr))');
+    var h = '';
+    for (gi = 0; gi < order.length; gi++) {
+      g = groups[order[gi]];
+      var isWin = !!(reveal && g.best && prizePos[g.best]);
+      var allOut = true;
+      for (var oi = 0; oi < g.balls.length; oi++) { if (g.balls[oi].status !== 'out') { allOut = false; } }
       var cls = 'pb-fs__lane';
-      if (en.status === 'out') { cls += ' is-out'; }
+      if (allOut && !g.best) { cls += ' is-out'; }
       if (isWin) { cls += ' is-won'; }
-      if (en.mine) { cls += ' is-mine'; }
-      var enNo = noMap[en.entry_id] || (i + 1);
-      noSeen[enNo] = (noSeen[enNo] || 0) + 1;
-      var copyTag = (noTotal[enNo] > 1)
-        ? '<i class="pb-fs__copy">' + noSeen[enNo] + '/' + noTotal[enNo] + '</i> ' : '';
-      h += '<div class="' + cls + '" data-lane="' + esc(en.ball || en.member_key) + '">' +
-        '<span class="pb-fs__no">' + enNo + '번</span>' +
-        '<b>' + (isWin ? '👑' + en.rank + ' ' : '') + esc(en.nickname) + '</b>' +
-        '<small>' + copyTag + (reveal ? (isWin ? '당첨' : '떨어짐') : (en.status === 'out' ? '떨어짐' : '생존 중')) + '</small></div>';
+      if (g.mine) { cls += ' is-mine'; }
+      var cells = '';
+      for (var bi = 0; bi < g.balls.length; bi++) {
+        var rk = g.balls[bi].rank ? Number(g.balls[bi].rank) : 0;
+        cells += '<i class="pb-fs__br' + (rk && rk <= 5 ? ' is-top' : '') + '" title="' +
+          (rk ? rk + '위' : '등수 없음') + '">' + (rk ? num(rk) : '·') + '</i>';
+      }
+      h += '<div class="' + cls + '" data-lane="' + g.no + '">' +
+        '<span class="pb-fs__no">' + g.no + '번</span>' +
+        '<b>' + (isWin ? '👑' + g.best + ' ' : '') + esc(g.name) + '</b>' +
+        '<span class="pb-fs__ballranks" style="grid-template-columns:repeat(' + g.balls.length + ',minmax(0,1fr))">' + cells + '</span>' +
+        '<small>' + (reveal ? (isWin ? '당첨' : (g.best ? g.best + '위' : '떨어짐')) : (allOut ? '떨어짐' : '생존 중')) + '</small></div>';
     }
     lanes.innerHTML = h || '<div class="pb-fs__lane"><b>참가 볼이 없어요</b></div>';
     var partEl = document.getElementById('pb-fs-part');
     if (partEl) { partEl.textContent = num(ents.length); }
     var hintEl = document.getElementById('pb-fs-lanehint');
     if (hintEl) {
-      var many = ents.length > 8 && (window.innerWidth || 400) < 620;
+      var many = order.length > 8 && (window.innerWidth || 400) < 620;
       hintEl.hidden = !many;
-      if (many) { hintEl.textContent = '등수 ' + num(ents.length) + '명 · 아래로 내려서 보세요'; }
+      if (many) { hintEl.textContent = '등수 ' + num(order.length) + '명 · 아래로 내려서 보세요'; }
     }
     var leftEl = document.getElementById('pb-fs-left');
     if (leftEl && !(s.ev && s.ev.status === 'closed')) { leftEl.textContent = num(ents.filter(function (e) { return e.status !== 'out'; }).length); }
