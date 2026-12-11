@@ -1847,22 +1847,31 @@ body.appmode .board-top { padding: 6px 10px; }
     tickTimes.push(lastTickAt);
     if (tickTimes.length > 120) { tickTimes.shift(); }
     if (!lastTs) lastTs = ts;
-    var dt = Math.min(0.033, (ts - lastTs) / 1000);
+    var rawDt = Math.max(0, Math.min(0.25, (ts - lastTs) / 1000));
+    var dt = Math.min(0.033, rawDt);
     lastTs = ts;
     if (running) {
       if (!playbackMode) {
-        step(dt * decisiveTimeScale());
+        /* v445: 화면이 느려도 판의 시간은 실제 시간을 따라간다.
+           예전에는 한 번에 33ms까지만 계산해서, 25fps로 도는 볼 200개 판은 실제보다 0.82배 느리게 흘렀다. */
+        var acc = rawDt, guard = 0;
+        while (acc > 0 && guard < 8) {
+          var sdt = Math.min(0.033, acc);
+          step(sdt * decisiveTimeScale());
+          acc -= sdt;
+          guard += 1;
+        }
       } else if (playbackNoObs) {
         /* v433: 옛 판(장애물 값이 기록되지 않은 기록)도 다시보기에서 장애물이 움직여야 한다.
            기록값이 없으니 실시간과 같은 공식으로 움직인다. 볼은 기록대로 그린다. */
-        simTime += dt;
+        simTime += rawDt;
         var calmFb = obstacleCalm();
         currentCalm = calmFb;
         spinners.forEach(function(sp){
           sp.omega = sp.speed * 1.55 * calmFb * (reducedMotion ? 0.72 : 1);
-          sp.angle += sp.omega * dt;
+          sp.angle += sp.omega * rawDt;
         });
-        gate.phase += 3.0 * (0.25 + 0.75 * calmFb) * dt;
+        gate.phase += 3.0 * (0.25 + 0.75 * calmFb) * rawDt;
       }
       /* 장애물 값이 기록된 판은 applyRecordedObstacles 가 그 값을 그대로 넣는다(계산하지 않음). */
     } else {
