@@ -991,6 +991,9 @@
     s.msg = '화면 기록을 불러오는 중이에요…';
     render();
     var order = replayOrder();
+    var frame = document.getElementById('pb-oz-frame');
+    var win = frame && frame.contentWindow;
+    var board = win && win.YM_OZ_PAGE;
     /* 판 화면이 아직 준비되지 않았으면 곧바로 단계 재생으로 떨어뜨리지 않고 잠깐 기다린다.
        (예전에는 방금 연 화면에서 다시보기를 누르면 판이 뜨기 전이라 화면 기록을 못 쓰고
         볼 하나씩 내려가는 단계 재생으로 조용히 넘어갔다.) */
