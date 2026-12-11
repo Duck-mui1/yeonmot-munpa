@@ -1127,7 +1127,7 @@
     return Promise.all(jobs).then(function () {
       render();
       /* v413: 운영진도 방에 들어가면 판만 전체 화면. 오른쪽 위 ⚙ 설정을 누르면 설정 화면으로 나간다. */
-      if (S().ev && (S().entries || []).length) { openFs(); }
+      if (!S().hostSettings && S().ev && (S().entries || []).length) { openFs(); }
     });
   }
 
@@ -1294,7 +1294,8 @@
 
   function hostHtml() {
     var s = S();
-    var h = '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
+    var h = '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
+    h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
       (s.payout ? '당첨 즉시 지급이 실행돼요' : '지금은 당첨 기록까지만 남겨요') + '</p>';
     if (!canOperate()) {
       h += '<p class="pb-note pb-note--warn">이 계정은 보기만 돼요. 진행·삭제는 운영진(관리·부관리) 계정으로 해 주세요.</p>';
@@ -1536,7 +1537,7 @@
       }
       if (t.hasAttribute('data-pb-open')) { openEvent(t.getAttribute('data-pb-open')); return; }
       if (t.hasAttribute('data-pb-back')) { stopPoll(); s.view = 'list'; s.ev = null; s.msg = ''; s.weekly = null; render(); loadList(); return; }
-      if (t.hasAttribute('data-pb-fs')) { openFs(); return; }
+      if (t.hasAttribute('data-pb-fs')) { S().hostSettings = false; openFs(); return; }
       if (t.hasAttribute('data-pb-replay')) { replay(); return; }
       if (t.hasAttribute('data-pb-reload')) { loadList(); return; }
       if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { loadHost(); return; }
@@ -1865,7 +1866,12 @@
     n.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
-      if (t.closest('[data-pb-fs-close]')) { closeFs(); return; }
+      if (t.closest('[data-pb-fs-close]')) {
+        closeFs();
+        /* 운영진은 판에서 ⚙ 설정을 누르면 설정 화면으로 나간다(참가자는 자세히 화면으로) */
+        if (staffNow()) { S().hostSettings = true; loadHost(); }
+        return;
+      }
       if (t.closest('[data-pb-fs-replay]')) { fsReplay(); }
     });
     return n;
