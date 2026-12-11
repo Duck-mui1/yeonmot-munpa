@@ -608,7 +608,8 @@ body.appmode .board-top { padding: 6px 10px; }
   var playbackMode = false, recActive = false, recStart = 0, recLast = 0;
   var playbackToken = 0;   /* 다시보기를 새로 시작하면 예전 재생 루프를 조용히 멈춘다 */
   var recFrames = [], recChunks = [], recCount = 0, recStopped = false;
-  var REC_FPS = 20, REC_CHUNK = 100, REC_MAX = 3600;
+  /* v434: 기록 간격을 초당 60장(16ms)으로 — 볼 200개 판까지 감당하도록 상한·묶음 크기도 함께 올림 */
+  var REC_FPS = 60, REC_CHUNK = 300, REC_MAX = 12000;
   var rafId = null, lastTs = 0, confetti = [];
   var camera = {scale:1, cx:W/2, cy:H/2};
   var lastCommentAt = 0, decisiveAnnounced = false;
@@ -1990,7 +1991,7 @@ body.appmode .board-top { padding: 6px 10px; }
   }
   function recSample(now){
     if (!recActive || recCount >= REC_MAX) { return; }
-    if (now - recLast < (1000 / REC_FPS) - 2) { return; }
+    if (now - recLast < (1000 / REC_FPS) - 3) { return; }
     recLast = now;
     var t = Math.max(0, Math.round(now - recStart));
     var arr = [];
