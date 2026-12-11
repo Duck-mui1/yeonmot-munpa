@@ -1415,7 +1415,8 @@
       '<input type="text" id="pb-new-note" maxlength="120" placeholder="방 내용 · 참가자에게 보일 안내 (선택)" value="' + esc(s.form.note) + '">' +
       '<input type="datetime-local" id="pb-new-start" value="' + esc(s.form.start || '') + '">' +
       '</div>';
-    h += '<p class="pb-note">방을 만들면 볼 가진 사람이 자동으로 들어와요. 시작 시간은 비워 두고 목록에서 정해도 돼요.</p>';
+    h += '<p class="pb-note">방을 만들면 볼 가진 사람이 자동으로 들어와요. 시작 시간은 비워 두고 목록에서 정해도 돼요.</p>' +
+      '<p class="pb-note pb-note--warn">경품은 만든 뒤 목록에서 방을 골라 [경품 넣기]에서 넣어야 해요. 경품이 없으면 시작할 수 없습니다.</p>';
     h += '<div class="pb-foot pb-foot--tight">' +
       '<button type="button" class="btn btn--primary btn--small" data-pb-create="1">만들기</button>' +
       '<button type="button" class="btn btn--ghost btn--small" data-pb-create-cancel="1">취소</button></div>';
@@ -1449,10 +1450,19 @@
     } else {
       h += '<ul class="pb-events">';
       s.events.forEach(function (ev) {
+        /* v454 준형 님 — 시작 시간이 지났는데 안 시작된 이유를 목록에서 바로 보이게 */
+        var warn = '';
+        if (ev.status === 'open') {
+          var startMs = ev.starts_at ? new Date(ev.starts_at).getTime() : 0;
+          if (startMs && startMs < Date.now() && !ev.ready_at) { warn += '<span class="pb-events__warn">시작 시간 지남 · [준비완료]를 눌러야 시작돼요</span>'; }
+          if (!Number(ev.prize_total)) { warn += '<span class="pb-events__warn">경품 없음 · 시작할 수 없어요</span>'; }
+          if (!Number(ev.participants)) { warn += '<span class="pb-events__warn">참가 볼 없음</span>'; }
+        }
+        if (ev.status === 'open' && ev.autostart_note) { warn += '<span class="pb-events__warn">' + esc(ev.autostart_note) + '</span>'; }
         h += '<li class="pb-events__row"><button type="button" class="pb-events__btn' + (s.hostId === ev.id ? ' is-on' : '') + '" data-pb-pick="' + esc(ev.id) + '">' +
           '<span class="pb-events__top"><b>' + esc(ev.title) + '</b><span class="pb-badge pb-badge--' + esc(ev.status) + '">' + esc(stLabel(ev.status)) + '</span></span>' +
           '<span class="pb-events__meta">경품 ' + num(ev.prize_drawn) + '/' + num(ev.prize_total) + ' · 참가 볼 ' + num(ev.participants) + '개' +
-          (ev.starts_at ? ' · 시작 ' + esc(stamp(ev.starts_at)) : '') + '</span></button></li>';
+          (ev.starts_at ? ' · 시작 ' + esc(stamp(ev.starts_at)) : '') + '</span>' + warn + '</button></li>';
       });
       h += '</ul>';
     }
