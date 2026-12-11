@@ -924,6 +924,11 @@
       h += '<button type="button" class="btn btn--ghost btn--small" data-pb-handover="' + esc(p.id) + '">' +
         (p.handed_over_at ? '전달 완료 ✓' : '전달 체크') + '</button>';
     }
+    /* v470 준형 님 — 뽑기 전 경품은 운영진 화면에서 지울 수 있다(뽑은 경품은 서버가 지우지 못하게 막는다) */
+    var evNow = S().ev;
+    if (withHandover && evNow && (evNow.status === 'draft' || evNow.status === 'open') && p.status === 'pending') {
+      h += '<button type="button" class="pb-x" data-pb-prize-del="' + esc(p.id) + '" aria-label="경품 지우기">×</button>';
+    }
     h += '</li>';
     return h;
   }
@@ -1270,19 +1275,39 @@
       function (err) { s.msg = (err && err.message) || '이벤트를 불러오지 못했어요.'; render(); });
   }
 
+  /* v470 준형 님 — 참가 볼 목록은 볼 하나가 아니라 사람 한 명당 한 줄로 보여 준다.
+     볼이 200개여도 사람 수(최대 50명)만큼만 줄이 생겨 한눈에 확인된다. */
   function hostEntriesHtml() {
     var s = S();
     if (!s.entries.length) { return '<p class="pb-empty pb-empty--small">참가 볼이 없어요. 볼을 가진 문파원이 있으면 [볼 가진 사람 자동 포함]을 눌러 주세요</p>'; }
     var editable = s.ev && (s.ev.status === 'draft' || s.ev.status === 'open');
-    var byName = {};
-    s.entries.forEach(function (en) { byName[en.nickname] = (byName[en.nickname] || 0) + 1; });
     var noMap = entryNoMap();
-    var h = '<ul class="pb-entries">';
+    var groups = [], byKey = {};
     s.entries.forEach(function (en) {
-      h += '<li class="pb-entries__row"><span><b>' + num(noMap[en.entry_id] || 0) + '번</b> ' + esc(en.nickname) +
-        (byName[en.nickname] > 1 ? ' <em>(' + byName[en.nickname] + '개)</em>' : '') + '</span>' +
-        '<span class="pb-entries__st">' + (en.rank ? ('👑' + en.rank + '등') : (en.status === 'out' ? '떨어짐' : '대기')) + '</span>' +
-        (editable ? '<button type="button" class="pb-x" data-pb-entry-del="' + esc(en.entry_id) + '" aria-label="빼기">×</button>' : '') +
+      var key = en.member_key || en.entry_id;
+      var g = byKey[key];
+      if (!g) {
+        g = byKey[key] = { nickname: en.nickname || '', no: noMap[en.entry_id] || 0, ids: [], ranks: [], out: 0 };
+        groups.push(g);
+      }
+      g.ids.push(en.entry_id);
+      if (en.rank) { g.ranks.push(en.rank); }
+      if (en.status === 'out') { g.out += 1; }
+    });
+    var h = '<ul class="pb-entries">';
+    groups.forEach(function (g) {
+      var st;
+      if (g.ranks.length) { st = '👑' + g.ranks.slice().sort(function (a, b) { return a - b; }).join('·') + '등'; }
+      else if (g.out >= g.ids.length) { st = '떨어짐'; }
+      else if (g.out) { st = g.out + '개 떨어짐'; }
+      else { st = '대기'; }
+      h += '<li class="pb-entries__row"><span><b>' + num(g.no) + '번</b> ' + esc(g.nickname) +
+        ' <em>· 볼 ' + num(g.ids.length) + '개</em></span>' +
+        '<span class="pb-entries__st">' + st + '</span>' +
+        (editable
+          ? ((g.ids.length > 1 ? '<button type="button" class="pb-x pb-x--one" data-pb-entry-del="' + esc(g.ids[g.ids.length - 1]) + '" aria-label="한 개 빼기">−1</button>' : '') +
+             '<button type="button" class="pb-x" data-pb-member-del="' + esc(g.ids.join(',')) + '" aria-label="전부 빼기">×</button>')
+          : '') +
         '</li>';
     });
     h += '</ul>';
@@ -1522,7 +1547,7 @@
         var fullPeople = people >= 50;
         h += '<div class="pb-foot pb-foot--tight">' +
           '<button type="button" class="btn btn--primary btn--small" data-pb-sync="1"' + (fullBalls || fullPeople ? ' disabled' : '') + '>볼 가진 사람 자동 포함</button>' +
-          '<span class="pb-note">참가 볼 ' + num(s.entries.length) + '개 · ' + num(people) + '명 (최대 200개 · 50명)</span>' +
+          '<span class="pb-note">참가 ' + num(people) + '명 · 볼 ' + num(s.entries.length) + '개 (최대 200개 · 50명)</span>' +
           '</div>';
         h += '<p class="pb-note pb-note--small">문파원을 고르고 [볼 전부 넣기]를 누르면 그 사람이 가진 핀볼이 한 번에 들어갑니다. 한 사람당 최대 4개(무제한은 4개)예요.</p>';
         h += '<div class="pb-form pb-form--row"><select id="pb-member">' + memberOptions() + '</select>' +
@@ -1685,7 +1710,7 @@
     inner.innerHTML = s.view === 'host' ? hostHtml() : (s.view === 'event' ? eventHtml() : listHtml());
     if (s.view === 'host' && !canOperate()) {
       Array.prototype.forEach.call(inner.querySelectorAll(
-        '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-prize-add],' +
+        '[data-pb-status],[data-pb-sync],[data-pb-entry-add],[data-pb-entry-del],[data-pb-member-del],[data-pb-prize-add],' +
         '[data-pb-prize-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-handover],' +
         '[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-create],[data-pb-weekly-grant],[data-pb-start-save],[data-pb-map],[data-pb-ready]'
       ), function (b) { b.disabled = true; });
@@ -1723,7 +1748,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-roomback],[data-pb-real],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-newroom],[data-pb-create-cancel],[data-pb-roomback],[data-pb-real],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-member-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1930,6 +1955,7 @@
         return;
       }
       if (t.hasAttribute('data-pb-prize-del')) {
+        if (!window.confirm('이 경품을 목록에서 지울까요? 아직 뽑지 않은 경품만 지울 수 있어요.')) { return; }
         act(api().prizeRemove(t.getAttribute('data-pb-prize-del')), function () {
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
@@ -1971,6 +1997,18 @@
           /* v467: loadHost()가 안내 문구를 지우므로 목록을 불러온 뒤 다시 넣는다 */
           return pickHost(s.hostId).then(function () { return loadHost(); }).then(function () { S().msg = keepMsg; render(); });
         });
+        return;
+      }
+      if (t.hasAttribute('data-pb-member-del')) {
+        var mids = String(t.getAttribute('data-pb-member-del') || '').split(',').filter(Boolean);
+        if (!mids.length) { return; }
+        if (!window.confirm('이 사람 볼 ' + mids.length + '개를 모두 뺄까요?')) { return; }
+        s.hostSettings = true;
+        var chain = Promise.resolve();
+        mids.forEach(function (eid) {
+          chain = chain.then(function () { return api().entryRemoveOne(eid); });
+        });
+        act(chain, function () { return pickHost(s.hostId).then(function () { return loadHost(); }); });
         return;
       }
       if (t.hasAttribute('data-pb-entry-del')) {
