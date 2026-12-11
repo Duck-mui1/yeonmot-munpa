@@ -19,7 +19,7 @@
     if (!st) {
       st = {
         api: null, view: 'list', list: [], payout: false, events: [],
-        myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0 },
+        myBalls: { unused: 0, bought: 0, free: 0, max: 3, price: 3000, balance: 0, unlimited: false },
         buyCount: 1, ev: null, prizes: [], entries: [], steps: [], lastSeq: 0,
         timer: null, replayTimer: null, replaying: false, replayed: false, busy: false, msg: '',
         fsOpen: false, fsReveal: false, pendingDrops: [],
@@ -256,6 +256,7 @@
       s.payout = !!(res && res.payout_enabled);
       s.isStaff = !!(res && res.is_staff);
       if (res && res.my_balls != null) { s.myBalls.unused = Number(res.my_balls) || 0; }
+      if (res && res.unlimited != null) { s.myBalls.unlimited = !!res.unlimited; }
       if (res && res.ball_price) { s.myBalls.price = Number(res.ball_price); }
       if (res && res.ball_max) { s.myBalls.max = Number(res.ball_max); }
       if (s.view === 'list') { render(); }
@@ -294,14 +295,17 @@
     var s = S();
     var b = s.myBalls;
     var canBuy = Math.max(0, b.max - b.bought);
+    var unl = !!b.unlimited;
     var h = '<div class="pb-balls">' +
       '<div class="pb-balls__top"><b>내 볼 ' + num(b.unused) + '개</b>' +
-      '<span class="pb-balls__sub">살 수 있는 볼 ' + num(canBuy) + '개 · 1개 ' + num(b.price) + 'P · 보유 ' + num(b.balance) + 'P</span></div>' +
+      '<span class="pb-balls__sub">' + (unl
+        ? '<b class="pb-unl">실험 기간 · 무제한</b> · 포인트 차감 없이 계속 받을 수 있어요'
+        : ('살 수 있는 볼 ' + num(canBuy) + '개 · 1개 ' + num(b.price) + 'P · 보유 ' + num(b.balance) + 'P')) + '</span></div>' +
       '<div class="pb-balls__row">';
-    if (canBuy > 0) {
+    if (unl || canBuy > 0) {
       h += '<select id="pb-buy-count" class="pb-select">';
-      for (var i = 1; i <= canBuy; i++) { h += '<option value="' + i + '">' + i + '개</option>'; }
-      h += '</select><button type="button" class="btn btn--primary btn--small" data-pb-buy="1">볼 사기</button>';
+      for (var i = 1; i <= (unl ? 10 : canBuy); i++) { h += '<option value="' + i + '">' + i + '개</option>'; }
+      h += '</select><button type="button" class="btn btn--primary btn--small" data-pb-buy="1">' + (unl ? '볼 받기' : '볼 사기') + '</button>';
     } else {
       h += '<span class="pb-balls__full">볼은 최대 ' + num(b.max) + '개까지 살 수 있어요</span>';
     }
@@ -384,6 +388,7 @@
       s.myBalls.max = Number(data.my_balls.max) || s.myBalls.max;
       s.myBalls.price = Number(data.my_balls.price) || s.myBalls.price;
       s.myBalls.balance = Number(data.my_balls.balance) || 0;
+      if (data.my_balls.unlimited != null) { s.myBalls.unlimited = !!data.my_balls.unlimited; }
     }
     var incoming = Array.isArray(data.steps) ? data.steps : [];
     if (fresh) { s.steps = []; }
@@ -1122,6 +1127,11 @@
     if (!s.shop && typeof api().shopItems === 'function') {
       jobs.push(api().shopItems().then(function (res) { s.shop = listOf(res); }, function () { s.shop = []; }));
     }
+    if (typeof api().unlimitedList === 'function') {
+      jobs.push(api().unlimitedList().then(function (res) {
+        s.unlimited = (res && res.members) || [];
+      }, function () { s.unlimited = []; }));
+    }
     if (!s.internal && typeof api().internalItems === 'function') {
       jobs.push(api().internalItems().then(function (res) {
         s.internal = listOf(res);
@@ -1300,6 +1310,16 @@
     var h = '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
     h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
       (s.payout ? '당첨 즉시 지급이 실행돼요' : '지금은 당첨 기록까지만 남겨요') + '</p>';
+    /* 실험 기간 무제한 — 지정한 문파원만 개수 제한·포인트 차감 없이 볼을 넣는다(스위치로 끄면 원래 규칙) */
+    h += '<div class="pb-unl"><b class="pb-unl__ttl">실험 기간 · 무제한</b>' +
+      '<p class="pb-note">켜 둔 사람은 참가 볼 개수 제한과 포인트 차감 없이 볼을 넣을 수 있어요. 끄면 바로 원래 규칙으로 돌아갑니다.</p>';
+    (s.unlimited || []).forEach(function (u) {
+      h += '<div class="pb-foot pb-foot--tight"><span>' + esc(u.nickname) + ' · ' +
+        (u.active ? '<b class="pb-unl">무제한 켜짐</b>' : '꺼짐') + '</span>' +
+        '<button type="button" class="btn btn--ghost btn--small" data-pb-unl="' + esc(u.member_id) + '" data-pb-unl-on="' + (u.active ? '0' : '1') + '">' +
+        (u.active ? '무제한 끄기' : '무제한 켜기') + '</button></div>';
+    });
+    h += '</div>';
     if (!canOperate()) {
       h += '<p class="pb-note pb-note--warn">이 계정은 보기만 돼요. 진행·삭제는 운영진(관리·부관리) 계정으로 해 주세요.</p>';
     }
@@ -1532,7 +1552,7 @@
       else if (t.id === 'pb-buy-count') { S().buyCount = Number(t.value) || 1; }
     };
     body.onclick = function (e) {
-      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow]') : null;
+      var t = e.target && e.target.closest ? e.target.closest('[data-pb-buy],[data-pb-open],[data-pb-back],[data-pb-replay],[data-pb-staff],[data-pb-host],[data-pb-reload],[data-pb-pick],[data-pb-create],[data-pb-status],[data-pb-sync],[data-pb-prize-add],[data-pb-prize-del],[data-pb-kind],[data-pb-pick-item],[data-pb-internal-add],[data-pb-internal-del],[data-pb-handover],[data-pb-entry-add],[data-pb-entry-del],[data-pb-drop],[data-pb-draw-all],[data-pb-payout],[data-pb-weekly-preview],[data-pb-weekly-grant],[data-pb-cancel],[data-pb-delete],[data-pb-reopen],[data-pb-view],[data-pb-start-save],[data-pb-map],[data-pb-ready],[data-pb-fs],[data-pb-sim],[data-pb-dropnow],[data-pb-closenow],[data-pb-unl]') : null;
       if (!t) { return; }
       var s = S();
       if (t.hasAttribute('data-pb-buy')) {
@@ -1548,6 +1568,22 @@
       if (t.hasAttribute('data-pb-open')) { openEvent(t.getAttribute('data-pb-open')); return; }
       if (t.hasAttribute('data-pb-back')) { stopPoll(); s.view = 'list'; s.ev = null; s.msg = ''; s.weekly = null; render(); loadList(); return; }
       if (t.hasAttribute('data-pb-fs')) { S().hostSettings = false; openFs(); return; }
+      if (t.hasAttribute('data-pb-unl')) {
+        var unlId = t.getAttribute('data-pb-unl');
+        var unlOn = t.getAttribute('data-pb-unl-on') === '1';
+        if (typeof api().unlimitedSet !== 'function') { return; }
+        t.disabled = true;
+        api().unlimitedSet(unlId, unlOn).then(function () {
+          return api().unlimitedList();
+        }).then(function (res) {
+          S().unlimited = (res && res.members) || [];
+          render();
+        }, function (err) {
+          S().msg = (err && err.message) || '무제한 설정을 바꾸지 못했어요.';
+          render();
+        });
+        return;
+      }
       if (t.hasAttribute('data-pb-replay')) { replay(); return; }
       if (t.hasAttribute('data-pb-reload')) { loadList(); return; }
       if (t.hasAttribute('data-pb-staff') || t.hasAttribute('data-pb-host')) { loadHost(); return; }

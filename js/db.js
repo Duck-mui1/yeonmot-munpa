@@ -818,6 +818,12 @@
     pinballNumbers: function () {
       return withToken(function (t) { return rpc('pinball_numbers', { p_token: t }); });
     },
+    pinballUnlimitedList: function () {
+      return withToken(function (t) { return rpc('pinball_unlimited_list', { p_token: t }); });
+    },
+    pinballUnlimitedSet: function (memberId, on) {
+      return withToken(function (t) { return rpc('pinball_unlimited_set', { p_token: t, p_member_id: memberId, p_on: !!on }); });
+    },
     pinballMyBalls: function () {
       return withToken(function (t) { return rpc('pinball_my_balls', { p_token: t }); });
     },
