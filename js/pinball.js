@@ -681,8 +681,10 @@
         return true;
       } catch (e) { return false; }
     };
+    var gen = mountGen;
     var tries = 0;
     var kick = function () {
+      if (gen !== mountGen || S().view !== 'host') { return; }
       if (push()) { return; }
       tries += 1;
       if (tries < 30) { window.setTimeout(kick, 400); }
@@ -716,7 +718,8 @@
   function mountOzFrame() {
     var s = S();
     var fr = document.getElementById('pb-oz-frame');
-    if (!fr) { return; }
+    if (!fr || s.view !== 'event') { return; }
+    var gen = mountGen;
 
     var push = function () {
       try {
@@ -739,6 +742,7 @@
     /* 판 페이지가 늦게 뜨면 명단이 안 들어가 예시(200볼)가 그대로 보인다 — 될 때까지 몇 번 더 넣는다 */
     var tries = 0;
     var kick = function () {
+      if (gen !== mountGen || S().view !== 'event') { return; }
       if (push()) { syncReplayBtn(); return; }
       tries += 1;
       if (tries < 30) { window.setTimeout(kick, 400); }
@@ -1460,8 +1464,13 @@
     inner.classList.add('pb-host-board');
   }
 
+  /* 화면을 다시 그릴 때마다 올린다. 예전에 걸어 둔 '판 붙이기' 타이머가 목록 화면에
+     판을 다시 붙여 놓는 일을 막는다. */
+  var mountGen = 0;
+
   function render() {
     var s = S();
+    mountGen += 1;
     var node = document.getElementById(SHEET_ID);
     if (!node) { return; }
     var title = document.getElementById('pb-title');
@@ -1475,6 +1484,8 @@
        판은 body에 붙여 두고, 그릴 때마다 새 자리(slot) 위에 겹쳐 놓는다. */
     var keepFrame = document.getElementById('pb-oz-frame');
     if (keepFrame && s.view !== 'event') { keepFrame.remove(); keepFrame = null; }
+    var oldPrev = document.getElementById('pb-map-prev');
+    if (oldPrev && s.view !== 'host') { oldPrev.remove(); }
     /* 판 iframe을 body 안에서 다시 그리면 페이지가 새로 열려 재생이 끊긴다.
        내용은 안쪽 상자에만 다시 그리고, 판은 body에 그대로 둔다. */
     var inner = document.getElementById('pb-body-inner');
