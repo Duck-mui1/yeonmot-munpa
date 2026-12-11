@@ -885,7 +885,8 @@
     h += '<div class="pb-foot">' +
       '<button type="button" class="btn btn--ghost btn--small" data-pb-back="1">← 목록</button>' +
       '<button type="button" class="btn btn--primary btn--small" data-pb-fs="1">🔍 크게 보기</button>' +
-      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1"' + (s.replaying || !boardReady() ? ' disabled' : '') + ' title="' + (s.replaying ? '지금 재생 중이에요' : (boardReady() ? '그날 판 화면을 그대로 다시 재생해요' : '판 화면이 준비되면 다시보기를 누를 수 있어요')) + '">▶ 다시보기</button>' : '') +
+      (s.steps.length ? '<button type="button" class="btn btn--ghost btn--small" data-pb-replay="1"' + (s.replaying || !boardReady() ? ' disabled' : '') + ' title="' + (s.replaying ? '지금 재생 중이에요' : (boardReady() ? '그날 판 화면을 그대로 다시 재생해요' : '판 화면이 준비되면 다시보기를 누를 수 있어요')) + '">▶ 다시보기</button>' +
+        '<span class="pb-note" id="pb-replay-wait"' + (s.replaying || boardReady() ? ' style="display:none"' : '') + '>판 불러오는 중…</span>' : '') +
       (ev.is_staff ? '<button type="button" class="btn btn--ghost btn--small" data-pb-host="1">🛠 운영진 화면</button>' : '') +
       '</div>';
     return h;
@@ -1001,6 +1002,8 @@
     var ready = boardReady();
     btn.disabled = busy || !ready;
     btn.title = busy ? '지금 재생 중이에요' : (ready ? '그날 판 화면을 그대로 다시 재생해요' : '판 화면이 준비되면 다시보기를 누를 수 있어요');
+    var note = document.getElementById('pb-replay-wait');
+    if (note) { note.style.display = (busy || ready) ? 'none' : ''; }
   }
 
   function replay() {
