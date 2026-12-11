@@ -7576,3 +7576,9 @@ body.pb-fs-open { overflow: hidden; }
 /* v412: 운영진 화면 — 판이 화면을 채우고, 단계 설정은 접힌 상자로 */
 .pb-host-board .pb-map-prev-slot { height: calc(100vh - 250px); min-height: 360px; }
 .pb-host-settings { margin-top: 12px; }
+
+/* v415: 폰 세로 화면 — 방 안의 판이 화면 높이에 맞춰 한 화면에 들어오게 */
+@media (max-width: 640px) {
+  .pb-board2--oz { aspect-ratio: auto; height: calc(100dvh - 170px); min-height: 300px; }
+  .pb-board2--oz .pb-oz-frame--float { border-radius: 14px; }
+}
