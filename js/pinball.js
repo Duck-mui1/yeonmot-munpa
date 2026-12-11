@@ -1944,8 +1944,9 @@
     var h = '<div class="pb-fs__top"><span class="pb-fs__ttl">' + esc(ev.title || '핀볼 이벤트') + '</span>' +
       (ev.status === 'running' ? '<span class="pb-live"><i></i>라이브</span>'
         : '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>') +
-      '<span class="pb-fs__count">' + (ev.status === 'closed' ? '마감' : '남은 볼 <b id="pb-fs-left">0</b>') +
-        (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>') + '</span>' +
+      '<span class="pb-fs__count">' + (ev.status === 'closed'
+          ? '참가 <b id="pb-fs-part">0</b>개'
+          : '남은 볼 <b id="pb-fs-left">0</b>' + (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>')) + '</span>' +
       ((s.steps && s.steps.length) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       (staffNow() ? '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">⚙' + (narrow ? '' : ' 설정') + '</button>' : '') +
       '<button type="button" class="pb-fs__mini pb-fs__mini--x" data-pb-fs-exit="1" aria-label="나가기">✕' + (narrow ? '' : ' 나가기') + '</button></div>' +
@@ -1957,6 +1958,13 @@
       '<div class="pb-fs__lanes" id="pb-fs-lanes"></div></div>';
     n.innerHTML = h;
     return n;
+  }
+
+  /* 등수 결과 — 폰 폭에서 잘리지 않게 등수마다 한 덩어리로 두고 줄을 바꾼다 (v424) */
+  function fsWinners(won) {
+    return '<span class="pb-fs__cup">🏆</span>' + won.map(function (e) {
+      return '<span class="pb-fs__win">' + e.rank + '등 ' + esc(e.nickname) + '</span>';
+    }).join('');
   }
 
   function fsPaint() {
@@ -1989,9 +1997,7 @@
     if (res) {
       if (reveal) {
         var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
-        res.innerHTML = won.length
-          ? ('🏆 ' + won.map(function (e) { return e.rank + '등 ' + esc(e.nickname); }).join(' · '))
-          : '결과를 준비하고 있어요';
+        res.innerHTML = won.length ? fsWinners(won) : '결과를 준비하고 있어요';
       } else {
         res.textContent = (s.ev && s.ev.status === 'running') ? '볼이 떨어지는 중이에요 · 결과는 마지막에 공개' : '아직 시작 전이에요';
       }
@@ -2019,9 +2025,7 @@
     var res = document.getElementById('pb-fs-result');
     if (res && reveal) {
       var won = ents.filter(function (e) { return e.rank; }).sort(function (a, b) { return a.rank - b.rank; });
-      res.innerHTML = won.length
-        ? ('🏆 ' + won.map(function (e) { return e.rank + '등 ' + esc(e.nickname); }).join(' · '))
-        : '결과를 준비하고 있어요';
+      res.innerHTML = won.length ? fsWinners(won) : '결과를 준비하고 있어요';
     }
   }
 
