@@ -818,6 +818,14 @@
     pinballRetentionInfo: function () {
       return withToken(function (t) { return rpc('pinball_retention_info', { p_token: t }); });
     },
+    /** 한 사람의 보유 핀볼을 한 번에 넣기(최대 4개) — v466 */
+    pinballEntryFill: function (eventId, memberId) {
+      return withToken(function (t) { return rpc('pinball_entry_fill', { p_token: t, p_event_id: eventId, p_member_id: memberId }); });
+    },
+    /** 볼 가진 사람 전부 한 번에 넣기(각자 최대 4개) — v466 */
+    pinballEntriesFillAll: function (eventId) {
+      return withToken(function (t) { return rpc('pinball_entries_fill_all', { p_token: t, p_event_id: eventId }); });
+    },
     /** 방을 실제 이벤트로 표시/해제 (v459) */
     pinballSetReal: function (eventId, on) {
       return withToken(function (t) { return rpc('pinball_event_set_real', { p_token: t, p_event_id: eventId, p_real: !!on }); });

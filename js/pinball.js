@@ -1522,8 +1522,9 @@
           '<button type="button" class="btn btn--primary btn--small" data-pb-sync="1"' + (fullBalls || fullPeople ? ' disabled' : '') + '>볼 가진 사람 자동 포함</button>' +
           '<span class="pb-note">참가 볼 ' + num(s.entries.length) + '개 · ' + num(people) + '명 (최대 200개 · 50명)</span>' +
           '</div>';
+        h += '<p class="pb-note pb-note--small">문파원을 고르고 [볼 전부 넣기]를 누르면 그 사람이 가진 핀볼이 한 번에 들어갑니다. 한 사람당 최대 4개(무제한은 4개)예요.</p>';
         h += '<div class="pb-form pb-form--row"><select id="pb-member">' + memberOptions() + '</select>' +
-          '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1"' + (fullBalls ? ' disabled' : '') + '>볼 하나 넣기</button></div>';
+          '<button type="button" class="btn btn--ghost btn--small" data-pb-entry-add="1"' + (fullBalls ? ' disabled' : '') + '>볼 전부 넣기</button></div>';
         if (fullBalls || fullPeople) {
           h += '<p class="pb-note pb-note--warn">' + (fullBalls ? '참가 볼이 200개를 채웠어요.' : '번호가 50명을 채웠어요.') + ' 더 넣으려면 하나를 빼 주세요.</p>';
         }
@@ -1854,8 +1855,13 @@
       }
       if (t.hasAttribute('data-pb-sync')) {
         if (!s.hostId) { return; }
-        act(api().entriesSync(s.hostId), function (res) {
-          s.msg = '볼 가진 사람 ' + num((res && res.added) || 0) + '명을 넣었어요';
+        act(api().entriesFillAll(s.hostId), function (res) {
+          var people = (res && res.people) || 0, balls = (res && res.added) || 0;
+          var skipCap = (res && res.skipped_cap) || 0;
+          s.msg = people
+            ? ('볼 가진 사람 ' + num(people) + '명 · 볼 ' + num(balls) + '개를 넣었어요' +
+               (skipCap ? ' · 이미 4개인 사람 ' + num(skipCap) + '명은 건너뛰었어요' : ''))
+            : '새로 넣을 사람이 없어요(이미 다 들어갔거나 가진 볼이 없어요).';
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;
@@ -1934,7 +1940,22 @@
         var sel = document.getElementById('pb-member');
         var mid = s.form.member || (sel && sel.value);
         if (!s.hostId || !mid) { s.msg = '문파원을 골라 주세요.'; render(); return; }
-        act(api().entryAdd(s.hostId, mid), function () {
+        act(api().entryFill(s.hostId, mid), function (res) {
+          var name = (res && res.nickname) || '';
+          var no = (res && res.no) || 0;
+          var added = (res && res.added) || 0;
+          var unl = !!(res && res.unlimited);
+          if (added > 0) {
+            s.msg = (no ? num(no) + '번 ' : '') + name + (unl ? ' · 무제한' : '') + ' · 볼 ' + num(added) + '개 들어감';
+          } else if ((res && res.reason) === 'cap') {
+            s.msg = (no ? num(no) + '번 ' : '') + name + '은(는) 이미 ' + num((res && res.have) || 4) + '개예요 · 한 사람당 최대 4개까지 들어갑니다';
+          } else if ((res && res.reason) === 'no_balls') {
+            s.msg = (no ? num(no) + '번 ' : '') + name + '은(는) 가진 볼이 없어 넣을 수 없어요';
+          } else if ((res && res.reason) === 'full') {
+            s.msg = '참가 볼이 200개를 채워 더 넣을 수 없어요';
+          } else {
+            s.msg = '넣지 못했어요.';
+          }
           s.form.member = '';
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
