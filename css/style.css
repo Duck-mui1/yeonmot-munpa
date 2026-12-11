@@ -7582,3 +7582,8 @@ body.pb-fs-open { overflow: hidden; }
   .pb-board2--oz { aspect-ratio: auto; height: calc(100dvh - 170px); min-height: 300px; }
   .pb-board2--oz .pb-oz-frame--float { border-radius: 14px; }
 }
+
+/* 실험 기간 무제한 표시 */
+.pb-unl { color: #ffd166; font-weight: 700; }
+.pb-unl__ttl { display: block; margin: 10px 0 2px; font-family: var(--serif); font-size: 14px; }
+.pb-unl { border: 1px solid rgba(255, 209, 102, .28); border-radius: 12px; padding: 4px 10px 8px; margin: 8px 0; }
