@@ -2009,11 +2009,12 @@
           return api().remove(delTarget, force ? '운영진 삭제(테스트)' : '운영진 삭제', force);
         }), function (res) {
           if (res && res.skipped) { return; }
-          s.msg = '삭제 완료 · 참가 ' + num((res && res.entries) || 0) + ' · 기록 ' + num((res && res.steps) || 0) + '건 정리했어요' +
+          var doneMsg = '삭제 완료 · 참가 ' + num((res && res.entries) || 0) + ' · 기록 ' + num((res && res.steps) || 0) + '건 정리했어요' +
             (res && res.forced ? ' (백업 표에 남겼어요)' : '') + ' · 지급 기록은 그대로 남아 있어요';
           s.hostId = null; s.ev = null;
           s.staffView = 'list';
-          return loadHost();
+          /* v457: loadHost()가 msg를 비우므로 목록을 불러온 뒤에 완료 문구를 다시 넣는다 */
+          return loadHost().then(function () { S().msg = doneMsg; render(); });
         });
         return;
       }
