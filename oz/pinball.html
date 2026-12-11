@@ -793,7 +793,7 @@ body.appmode .board-top { padding: 6px 10px; }
       }
     });
     finishOrder = []; running = false; finished = false; confetti = [];
-    replayMode = false; replayQueue = []; replayDone = false;
+    replayMode = false; replayQueue = []; replayDone = false; recordedReplayOrder = null;
     playbackMode = false; recActive = false; recFrames = []; recChunks = []; recCount = 0; recStopped = false;
     camera = {scale:1, cx:W/2, cy:H/2};
     decisiveAnnounced = false; lastCommentAt = 0;
@@ -1997,6 +1997,8 @@ body.appmode .board-top { padding: 6px 10px; }
   /* ---------------- 다시보기: 실제 물리로 한 볼씩 ---------------- */
   /* 기록된 등수를 그대로 보여주려면 도착 순서를 정해야 하므로, 아래 등수 볼부터 하나씩 풀어
      판의 장애물과 실제로 부딪히며 내려오게 한다(가짜 애니메이션 아님). */
+  var recordedReplayOrder = null;   /* 등수로 다시보기할 때의 서버 기록 등수 */
+
   function replayAdvance(){
     if (!replayMode) { return; }
     if (!replayQueue.length) { replayFinish(); return; }
@@ -2018,7 +2020,15 @@ body.appmode .board-top { padding: 6px 10px; }
   function replayFinish(){
     replayMode = false; replayDone = true;
     finished = true; running = false;
-    var first = finishOrder[finishOrder.length - 1];
+    /* 화면 기록 없이 등수로 재생한 경우: 판이 스스로 고른 결과가 아니라 서버에 남은 등수를 보여 준다 */
+    var recFirst = null;
+    if (recordedReplayOrder && recordedReplayOrder.length) {
+      var top = recordedReplayOrder[0];
+      for (var ri = 0; ri < balls.length; ri++) {
+        if (balls[ri].num === Number(top.num)) { recFirst = balls[ri]; break; }
+      }
+    }
+    var first = recFirst || finishOrder[finishOrder.length - 1];
     if (first) {
       winnerName.textContent = ballDisplayName(first) + (isMine(first) ? " · 내 볼" : "");
       winnerBox.classList.add("show");
@@ -2029,7 +2039,7 @@ body.appmode .board-top { padding: 6px 10px; }
     copyBtn.disabled = false;
     spawnConfetti();
     setStatus('1등 확정', true);
-    say('다시보기 끝 — 기록된 등수 그대로 도착했어요.', true);
+    say(recFirst ? ('다시보기 끝 — 기록된 결과 1등은 ' + ballDisplayName(recFirst) + ' 볼이에요.') : '다시보기 끝 — 기록된 등수 그대로 도착했어요.', true);
     renderRank(); updateRemain(); renderLiveFeed(); updateMyHud();
     window.setTimeout(function () { if (!running) { setStatus('다시보기 끝', false); } }, 1600);
   }
@@ -2070,80 +2080,31 @@ body.appmode .board-top { padding: 6px 10px; }
        order: [{num: 4, rank: 1}, {num: 1, rank: 2}] 처럼 들어온다(등수가 좋은 볼이 마지막에 도착). */
     replayOrder: function (order) {
       try {
-        if (running) { return false; }
         setup();
         var list = (Array.isArray(order) ? order.slice() : []).filter(function (x) { return x && x.num; });
         if (!list.length) { return false; }
-        /* 아래 등수부터 내려보내야 '먼저 닿을수록 아래 등수' 규칙과 맞는다 */
         list.sort(function (a, b) {
           var ra = a.rank ? Number(a.rank) : 999, rb = b.rank ? Number(b.rank) : 999;
-          return rb - ra;
+          return ra - rb;
         });
-        replayMode = true; replayDone = false; replayQueue = list.slice();
+        /* 12/11 준형 님: 다시보기도 실시간과 똑같이 '전부 같은 시각에' 떨어져야 한다.
+           예전에는 등수 순서로 볼을 하나씩 내려보내서, 한 볼이 다 내려간 뒤 다음 볼이 나왔다. */
+        recordedReplayOrder = list.slice();
+        replayMode = true; replayDone = false; replayQueue = [];
         running = true; simTime = 0; calmAnnounced = false; currentCalm = 1;
         finished = false; finishOrder = [];
         dropBtn.disabled = true;
         lockCountControls(true);
-        balls.forEach(function (b) { b.held = true; });
-        setStatus('다시보기', true);
-        say('다시보기 — 기록에 남은 순서대로 볼이 내려옵니다.', true);
-        updateRemain(); renderRank();
-        startLoop();
-        window.setTimeout(replayAdvance, 400);
-        return true;
-      } catch (e) { return false; }
-    },
-    replayState: function () {
-      return { playing: !!replayMode || !!playbackMode, done: !!replayDone, remaining: replayQueue ? replayQueue.length : 0 };
-    },
-    /* 앱이 5초마다 가져간다: 새 묶음 + 아직 안 보낸 프레임 수 + 기록 중 여부 */
-    takeRecording: function () {
-      var out = recChunks; recChunks = [];
-      return { fps: REC_FPS, ball_count: balls.length, chunks: out,
-               active: !!recActive, pending: recFrames.length,
-               complete: !!recComplete, stopped: !!recStopped, frames: recCount };
-    },
-    /* 저장된 좌표를 그대로 재생한다(장애물 충돌 포함, 라이브와 같은 속도) */
-    replayFrames: function (rec) {
-      try {
-        /* 라이브가 아직 돌고 있거나 앞선 다시보기가 재생 중이어도 기록 재생을 새로 시작한다.
-           예전에는 running이면 false를 돌려줘 '기록을 재생하지 못해 등수로 재생했어요'가 났다
-           (마감 직후 다시 누르거나, 라이브를 보던 화면에서 다시보기를 누를 때). */
-        setup();
-        var tl = [];
-        ((rec && rec.chunks) || []).forEach(function (ch) {
-          (ch.frames || []).forEach(function (f) { if (f && f.length === 2) { tl.push(f); } });
+        balls.forEach(function (b) {
+          b.held = false;
+          b.vx = (Math.random() - 0.5) * 110;
+          b.vy = Math.random() * 50;
+          b.bestY = b.y; b.progressTime = 0; b.slowTime = 0; b.nudges = 0;
         });
-        if (!tl.length) { return false; }
-        tl.sort(function (a, b) { return a[0] - b[0]; });
-        playbackMode = true; replayMode = true; replayDone = false; replayQueue = [];
-        running = true; finished = false; finishOrder = []; confetti = [];
-        balls.forEach(function (b) { b.done = false; b.held = false; });
-        dropBtn.disabled = true;
-        lockCountControls(true);
         setStatus('다시보기', true);
-        say('다시보기 — 그날 판 화면을 그대로 재생합니다.', true);
+        say('다시보기 — 볼 ' + balls.length + '개가 한 번에 내려옵니다. 화면 기록이 없어 결과 등수로 보여드려요.', true);
         updateRemain(); renderRank();
         startLoop();
-        var myToken = ++playbackToken;
-        var t0 = performance.now(), idx = 0;
-        var play = function (now) {
-          if (myToken !== playbackToken) { return; }   /* 새 재생이 시작됐으면 이 루프는 멈춘다 */
-          var el = now - t0;
-          while (idx + 1 < tl.length && tl[idx + 1][0] <= el) { idx += 1; }
-          var a = tl[idx], b2 = tl[Math.min(idx + 1, tl.length - 1)];
-          var span = Math.max(1, b2[0] - a[0]);
-          var pr = Math.min(1, Math.max(0, (el - a[0]) / span));
-          applyRecordedFrame(a[1], b2[1], pr);
-          if (el >= tl[tl.length - 1][0]) {
-            applyRecordedFrame(tl[tl.length - 1][1], null, 1);
-            playbackMode = false;
-            replayFinish();
-            return;
-          }
-          requestAnimationFrame(play);
-        };
-        requestAnimationFrame(play);
         return true;
       } catch (e) { return false; }
     },
