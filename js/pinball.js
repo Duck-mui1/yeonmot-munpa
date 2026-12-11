@@ -1145,9 +1145,33 @@
     });
   }
 
+  /* 판 보기 — 마지막에 보던 방이 있으면 바로 열고, 없으면 목록에서 고르라고 알려 준다 (v426) */
+  function fsOpenAgain() {
+    var s = S();
+    s.hostSettings = false;
+    if (s.ev) {
+      if ((s.entries || []).length) { openFs(); }
+      else { s.msg = '이 방에는 아직 참가 볼이 없어요. 볼을 넣은 뒤에 판이 보여요.'; render(); }
+      return;
+    }
+    var want = s.fsLastId || s.hostId;
+    if (!want) {
+      s.msg = '판을 볼 방을 먼저 골라 주세요. 아래 이벤트 목록에서 방을 눌러 주세요.';
+      render();
+      return;
+    }
+    var done = function () {
+      if (S().ev && (S().entries || []).length) { openFs(); }
+      else { S().msg = '이 방에는 아직 참가 볼이 없어요. 볼을 넣은 뒤에 판이 보여요.'; render(); }
+    };
+    var r = pickHost(want);
+    if (r && typeof r.then === 'function') { r.then(done, done); } else { done(); }
+  }
+
   function pickHost(id) {
     var s = S();
     s.hostId = id;
+    s.fsLastId = id;
     s.ev = null; s.steps = []; s.lastSeq = 0; s.prizes = []; s.entries = [];
     render();
     var fn = api().state;
@@ -1568,7 +1592,7 @@
       }
       if (t.hasAttribute('data-pb-open')) { openEvent(t.getAttribute('data-pb-open')); return; }
       if (t.hasAttribute('data-pb-back')) { stopPoll(); s.view = 'list'; s.ev = null; s.msg = ''; s.weekly = null; render(); loadList(); return; }
-      if (t.hasAttribute('data-pb-fs')) { S().hostSettings = false; openFs(); return; }
+      if (t.hasAttribute('data-pb-fs')) { fsOpenAgain(); return; }
       if (t.hasAttribute('data-pb-unl')) {
         var unlId = t.getAttribute('data-pb-unl');
         var unlOn = t.getAttribute('data-pb-unl-on') === '1';
@@ -1914,7 +1938,8 @@
       var t = e.target;
       if (!t || !t.closest) { return; }
       if (t.closest('[data-pb-fs-exit]')) {
-        /* 나가기: 방을 닫고 목록으로 돌아간다 */
+        /* 나가기: 방을 닫고 목록으로 돌아간다. 마지막에 보던 방은 기억해 둔다(운영진이 다시 판 보기를 누를 때 바로 열리게) */
+        if (S().ev && S().ev.id) { S().fsLastId = S().ev.id; }
         closeFs();
         S().view = 'list';
         S().ev = null;
