@@ -1005,7 +1005,8 @@
     s.recTimer = window.setInterval(function () {
       var st = S();
       if (!st.ev) { return; }
-      var fr = document.getElementById('pb-oz-frame');
+      /* v465: 전체 화면 판은 iframe id가 pb-fs-oz 다 — 어느 판이든 살아 있는 판에서 읽는다 */
+      var fr = document.getElementById('pb-oz-frame') || document.getElementById('pb-fs-oz') || document.getElementById('pb-map-prev');
       var w = fr && fr.contentWindow;
       if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
       var pack = null;
