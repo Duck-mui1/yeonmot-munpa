@@ -1289,7 +1289,7 @@
       h += '<div class="pb-form pb-form--row"><input type="datetime-local" id="pb-start-at" value="' + esc(toLocalInput(ev.starts_at)) + '">' +
         '<button type="button" class="btn btn--ghost btn--small" data-pb-start-save="1"' + (ev.status === 'closed' ? ' disabled' : '') + '>시간 저장</button></div>';
       h += '<p class="pb-note">' + (ev.starts_at ? ('정한 시작 시간: ' + esc(stampFull(ev.starts_at)) + ' (한국 시간)') : '아직 시작 시간을 정하지 않았어요.') + '</p>';
-      if (ev.ready_at) {
+      if (ev.ready_at && ev.status === 'open') {
         h += '<p class="pb-note pb-note--ok">' + esc(hhmm(ev.starts_at)) + '에 자동으로 시작됩니다. (준비완료됨)</p>';
       } else if (ev.starts_at && ev.status === 'open') {
         h += '<p class="pb-note">준비완료를 누르면 시작 시간에 자동으로 시작됩니다.</p>';
@@ -1321,16 +1321,25 @@
 
       /* 7. 시작 */
       h += '<h4 class="pb-h4">7. 시작</h4>';
-      h += '<div class="pb-foot pb-foot--tight">' +
-        (ev.ready_at
-          ? '<button type="button" class="btn btn--ghost btn--small" data-pb-ready="0">준비완료 취소</button>'
-          : '<button type="button" class="btn btn--primary btn--small" data-pb-ready="1"' + (ev.status === 'open' ? '' : ' disabled') + '>준비완료</button>') +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed"' + (ev.status === 'running' || ev.status === 'open' ? '' : ' disabled') + '>마감</button>' +
-        '</div>';
-      if (ev.ready_at) {
-        h += '<p class="pb-note pb-note--ok">' + esc(hhmm(ev.starts_at)) + '에 자동으로 시작됩니다. 그 전에 [준비완료 취소]를 누르면 자동 시작하지 않아요.</p>';
+      if (ev.status === 'running') {
+        h += '<div class="pb-foot pb-foot--tight">' +
+          '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed">마감</button>' +
+          '</div>';
+        h += '<p class="pb-note pb-note--ok">진행 중이에요. [마감]을 누르면 등수와 경품이 확정돼요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
+      } else if (ev.status === 'closed') {
+        h += '<p class="pb-note">마감된 방이에요. 다시 열려면 [같은 설정으로 새 판 열기]를 써 주세요.</p>';
       } else {
-        h += '<p class="pb-note">[준비완료]를 누르면 시작 시간에 자동으로 시작돼요. 누르지 않으면 시작 시간이 지나도 자동으로 시작하지 않아요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
+        h += '<div class="pb-foot pb-foot--tight">' +
+          (ev.ready_at
+            ? '<button type="button" class="btn btn--ghost btn--small" data-pb-ready="0">준비완료 취소</button>'
+            : '<button type="button" class="btn btn--primary btn--small" data-pb-ready="1">준비완료</button>') +
+          '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed">마감</button>' +
+          '</div>';
+        if (ev.ready_at) {
+          h += '<p class="pb-note pb-note--ok">' + esc(hhmm(ev.starts_at)) + '에 자동으로 시작됩니다. 그 전에 [준비완료 취소]를 누르면 자동 시작하지 않아요.</p>';
+        } else {
+          h += '<p class="pb-note">[준비완료]를 누르면 시작 시간에 자동으로 시작돼요. 누르지 않으면 시작 시간이 지나도 자동으로 시작하지 않아요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
+        }
       }
 
       /* 그 밖의 도구 */
