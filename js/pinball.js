@@ -681,10 +681,9 @@
         return true;
       } catch (e) { return false; }
     };
-    var gen = mountGen;
     var tries = 0;
     var kick = function () {
-      if (gen !== mountGen || S().view !== 'host') { return; }
+      if (!document.getElementById('pb-fs-oz')) { return; }
       if (push()) { return; }
       tries += 1;
       if (tries < 30) { window.setTimeout(kick, 400); }
