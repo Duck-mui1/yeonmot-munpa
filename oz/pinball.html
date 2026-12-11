@@ -1836,8 +1836,16 @@ body.appmode .board-top { padding: 6px 10px; }
     camera.cx += (targetCx - camera.cx) * k;
     camera.cy += (targetCy - camera.cy) * ky;
   }
+  var tickTimes = [];
+  function liveFps(){
+    var now = performance.now(), c = 0;
+    for (var i = tickTimes.length - 1; i >= 0; i--) { if (now - tickTimes[i] < 1000) { c++; } else { break; } }
+    return c;
+  }
   function loop(ts){
     lastTickAt = performance.now();
+    tickTimes.push(lastTickAt);
+    if (tickTimes.length > 120) { tickTimes.shift(); }
     if (!lastTs) lastTs = ts;
     var dt = Math.min(0.033, (ts - lastTs) / 1000);
     lastTs = ts;
@@ -1890,6 +1898,13 @@ body.appmode .board-top { padding: 6px 10px; }
        볼 200개처럼 무거운 판에서 루프가 밀리거나 멈추면 장애물이 얼어붙으므로 무조건 되살린다. */
     if (lastTickAt && performance.now() - lastTickAt > 1200) {
       rafId = null; lastTs = 0; startLoop();
+    }
+    /* v440: 기록 재생이 어떤 이유로 멈췄는데 playbackMode 가 켜진 채면 장애물이 얼어붙는다.
+       기록값이 1.5초 넘게 안 들어오면 재생을 끝내고 판을 다시 살린다. */
+    if (playbackMode && lastPlaybackApplyAt && performance.now() - lastPlaybackApplyAt > 1500) {
+      playbackMode = false;
+      try { replayFinish(); } catch (e) {}
+      say('다시보기 재생이 멈춰 판을 다시 살렸어요.', true);
     }
   }, 800);
 
@@ -2053,12 +2068,23 @@ body.appmode .board-top { padding: 6px 10px; }
       if (a != null) { spinners[s].angle = a; }
     }
     currentCalm = obstacleCalm();
+    lastPlaybackApplyAt = performance.now();
   }
+  var lastPlaybackApplyAt = 0;
 
   function applyRecordedFrame(fa, fb, pr){
     if (!fa) { return; }
-    applyRecordedObstacles(fa, fb, pr);
-    var byNumFmt = (fa.length > 3 && Number(fa[3]) === 2);   /* v436+: arr 첫 값이 볼 키(번호*10+순번) */
+    /* v440: 재생 루프가 프레임 전체([t, 볼배열, 장애물, 2])를 넘긴다.
+       예전에는 볼 배열만 넘겨서 장애물 값(fa[2])이 늘 없음으로 판정됐고,
+       ▶ 를 누른 뒤로는 playbackMode 때문에 step() 도 건너뛰어 장애물이 얼어붙었다. */
+    var fullA = Array.isArray(fa) && Array.isArray(fa[1]);   /* [t, 볼배열, 장애물, 2] 전체 프레임 */
+    var fullB = Array.isArray(fb) && Array.isArray(fb[1]);
+    var marker = (Array.isArray(fa) && fa.length > 3) ? Number(fa[3]) : 0;   /* v436+ 기록 표시 */
+    applyRecordedObstacles(fullA ? fa : null, fullB ? fb : null, pr);
+    fa = fullA ? fa[1] : fa;                                  /* 볼 배열 */
+    fb = fb ? (fullB ? fb[1] : fb) : null;
+    if (!Array.isArray(fa)) { return; }
+    var byNumFmt = (marker === 2);                            /* v436+: arr 첫 값이 볼 키(번호*10+순번) */
     var numMap = null;
     if (byNumFmt) {
       numMap = {};
@@ -2250,9 +2276,9 @@ body.appmode .board-top { padding: 6px 10px; }
           var a = tl[idx], b2 = tl[Math.min(idx + 1, tl.length - 1)];
           var span = Math.max(1, b2[0] - a[0]);
           var pr = Math.min(1, Math.max(0, (el - a[0]) / span));
-          applyRecordedFrame(a[1], b2[1], pr);
+          applyRecordedFrame(a, b2, pr);
           if (el >= tl[tl.length - 1][0]) {
-            applyRecordedFrame(tl[tl.length - 1][1], null, 1);
+            applyRecordedFrame(tl[tl.length - 1], null, 1);
             playbackMode = false;
             replayFinish();
             return;
@@ -2278,7 +2304,16 @@ body.appmode .board-top { padding: 6px 10px; }
     },
     /* 앱이 서버 진행에 맞춰 부른다: 전부 떨어뜨리기 / 상태 확인 */
     dropAll: function () { try { if (!running) { dropBtn.click(); } return true; } catch (e) { return false; } },
-    isRunning: function () { return !!running; }
+    isRunning: function () { return !!running; },
+    fps: function () { try { return liveFps(); } catch (e) { return 0; } },
+    /* 확인용: 지금 장애물 각도 — 재생 중에 값이 바뀌는지 눈이 아니라 숫자로 본다 */
+    angles: function () {
+      try {
+        return { sim: Math.round(simTime * 100) / 100, gate: Math.round(gate.phase * 100) / 100,
+                 spinners: spinners.map(function (x) { return Math.round(x.angle * 100) / 100; }),
+                 playing: !!playbackMode };
+      } catch (e) { return null; }
+    }
   };
   try {
     var q = new URLSearchParams(location.search);
