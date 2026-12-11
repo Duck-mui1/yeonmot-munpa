@@ -2272,8 +2272,15 @@ body.appmode .board-top { padding: 6px 10px; }
         var play = function (now) {
           if (myToken !== playbackToken) { return; }   /* 새 재생이 시작됐으면 이 루프는 멈춘다 */
           var el = now - t0;
-          while (idx + 1 < tl.length && tl[idx + 1][0] <= el) { idx += 1; }
-          var a = tl[idx], b2 = tl[Math.min(idx + 1, tl.length - 1)];
+          /* v444: 프레임을 하나씩 세지 않고 '지난 시간'으로 바로 찾는다.
+             화면이 밀려 프레임을 건너뛰어도 재생 위치가 실제 시간에서 벗어나지 않는다. */
+          var lo = 0, hi = tl.length - 1;
+          while (lo < hi) {
+            var mid = (lo + hi + 1) >> 1;
+            if (tl[mid][0] <= el) { lo = mid; } else { hi = mid - 1; }
+          }
+          idx = lo;
+          var a = tl[lo], b2 = tl[Math.min(lo + 1, tl.length - 1)];
           var span = Math.max(1, b2[0] - a[0]);
           var pr = Math.min(1, Math.max(0, (el - a[0]) / span));
           applyRecordedFrame(a, b2, pr);
