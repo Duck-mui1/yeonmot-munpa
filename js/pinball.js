@@ -338,6 +338,25 @@
     return h;
   }
 
+  /* v440: 판 화면에서도 버전과 화면 살아 있음을 볼 수 있게 (준형 님 폰이 어느 버전인지 확인용) */
+  function verText() {
+    var el = document.getElementById('topbar-ver');
+    var t = el && el.textContent ? String(el.textContent).trim() : '';
+    return /^v\d+$/.test(t) ? t : '';
+  }
+  function fsLiveBadge() {
+    var fv = document.getElementById('pb-fs-ver');
+    if (!fv) { return; }
+    var fr = document.getElementById('pb-fs-oz');
+    var fps = 0;
+    try {
+      var w = fr && fr.contentWindow;
+      fps = (w && w.YM_OZ_PAGE && w.YM_OZ_PAGE.fps) ? Number(w.YM_OZ_PAGE.fps()) || 0 : 0;
+    } catch (e) { fps = 0; }
+    fv.textContent = verText() + (fps > 0 ? (' · 화면 ' + fps + 'fps') : ' · 화면 멈춤');
+    if (fps > 0) { fv.classList.remove('is-still'); } else { fv.classList.add('is-still'); }
+  }
+
   /* v439: 마감은 즉시, 등수는 서버가 뒤에서 계산한다 — 계산이 끝날 때까지 '등수 계산 중' */
   function ranksPending(ev) {
     return !!(ev && ev.status === 'closed' && (ev.ranks_state === 'pending' || ev.ranks_state === 'none'));
@@ -2007,7 +2026,8 @@
           : '남은 볼 <b id="pb-fs-left">0</b>' + (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>')) + '</span>' +
       ((s.steps && s.steps.length && !ranksPending(ev)) ? '<button type="button" class="pb-fs__mini" data-pb-fs-replay="1">▶' + (narrow ? '' : ' 다시보기') + '</button>' : '') +
       (staffNow() ? '<button type="button" class="pb-fs__mini" data-pb-fs-close="1">⚙' + (narrow ? '' : ' 설정') + '</button>' : '') +
-      '<button type="button" class="pb-fs__mini pb-fs__mini--x" data-pb-fs-exit="1" aria-label="나가기">✕' + (narrow ? '' : ' 나가기') + '</button></div>' +
+      '<button type="button" class="pb-fs__mini pb-fs__mini--x" data-pb-fs-exit="1" aria-label="나가기">✕' + (narrow ? '' : ' 나가기') + '</button>' +
+      '<span class="pb-fs__ver" id="pb-fs-ver"></span></div>' +
       '<div class="pb-fs__field" id="pb-fs-field">' +
       '<iframe id="pb-fs-oz" class="pb-oz-frame pb-fs__oz" src="' + (staffNow() ? ozUrl('staff') : ozUrl('member')) + '" title="핀볼 판"></iframe></div>' +
       '<div class="pb-fs__foot">' +
@@ -2082,6 +2102,7 @@
         res.textContent = (s.ev && s.ev.status === 'running') ? '볼이 떨어지는 중이에요 · 결과는 마지막에 공개' : '아직 시작 전이에요';
       }
     }
+    fsLiveBadge();
     window.setTimeout(function () { if (S().fsOpen) { fitFsFrame(); } }, 80);
     var pz = document.getElementById('pb-fs-prizes');
     if (pz) {
@@ -2110,6 +2131,16 @@
       res.innerHTML = won.length ? fsWinners(won)
         : (ranksPending(s.ev) ? '등수 계산 중이에요 · 서버가 기록으로 세는 중' : '결과를 준비하고 있어요');
     }
+  }
+
+  function fsWatchStart() {
+    var s = S();
+    if (s.fsWatch) { return; }
+    s.fsWatch = window.setInterval(function () {
+      if (!S().fsOpen) { window.clearInterval(S().fsWatch); S().fsWatch = null; return; }
+      fsLiveBadge();
+    }, 1000);
+    fsLiveBadge();
   }
 
   function mountFsBoard() {
@@ -2155,6 +2186,7 @@
     fsNode().hidden = false;
     document.body.classList.add('pb-fs-open');
     fsPaint();
+    fsWatchStart();
     /* 마감된 방: 판 안쪽의 '남은 볼' 띠는 살아 있는 판처럼 보여서 감춘다(위 띠가 마감을 알려 준다) */
     window.setTimeout(function () {
       try {

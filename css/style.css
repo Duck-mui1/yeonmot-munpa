@@ -7619,6 +7619,8 @@ body.pb-fs-open { overflow: hidden; }
   .pb-fs__foot .pb-fs__lanes .pb-fs__lane { flex: 0 0 auto; min-width: 76px; }
   .pb-fs__foot { max-height: 30vh; }
 }
+.pb-fs__ver { font-size: 10px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pb-fs__ver.is-still { color: #f0a8a0; }
 .pb-fs__laneshint { font-size: 11px; color: var(--muted); padding: 2px 0 0; }
 .pb-fs__laneshint[hidden] { display: none; }
 
