@@ -1083,9 +1083,7 @@ body.appmode .board-top { padding: 6px 10px; }
     var len = Math.hypot(dx, dy) || 1;
     return ((x - x1) * dy - (y - y1) * dx) / len;   /* 선까지의 부호 있는 거리 */
   }
-  function sweptCrossCheck(b, px, py){
-    var moved = Math.hypot(b.x - px, b.y - py);
-    if (moved < 0.001) { return; }
+  function buildCrossSegs(){
     var segs = [];
     for (var si = 0; si < spinners.length; si++) {
       var sp = spinners[si];
@@ -1100,6 +1098,11 @@ body.appmode .board-top { padding: 6px 10px; }
     for (var bi = 0; bi < bars.length; bi++) { var bar = bars[bi]; segs.push([bar.x1, bar.y1, bar.x2, bar.y2, bar.r || 6]); }
     for (var fi = 0; fi < flipSegsCache.length; fi++) { var fg = flipSegsCache[fi]; segs.push([fg.x1, fg.y1, fg.x2, fg.y2, 7]); }
     for (var di = 0; di < doorSegsCache.length; di++) { var dr = doorSegsCache[di]; segs.push([dr.x1, dr.y1, dr.x2, dr.y2, 6]); }
+    return segs;
+  }
+  function sweptCrossCheck(b, px, py, segs){
+    var moved = Math.hypot(b.x - px, b.y - py);
+    if (moved < 0.0001 || !segs || !segs.length) { return; }
     for (var q = 0; q < segs.length; q++) {
       var sg = segs[q];
       var lim = b.r + sg[4];
@@ -1265,6 +1268,8 @@ body.appmode .board-top { padding: 6px 10px; }
       var doors = gateDoorSegments();
       var flipSegs = flippers.map(flipperSegment);
       doorSegsCache = doors; flipSegsCache = flipSegs;
+      /* v452: 통과 검사에 쓰는 장애물 선 목록을 조각마다 한 번만 만든다(볼마다 만들면 낭비) */
+      var crossSegs = buildCrossSegs();
       var gravity = 620 + Math.min(660, Math.max(0, simTime - 12 * TIME_K) * 24 / TIME_K); // 공이 천천히 떨어지게 중력을 낮춘다
       // 후반에는 볼이 가운데 출구 쪽으로 모여 경기가 끝나게 돕는다
       var drain = simTime > 23 * TIME_K ? Math.min(4.5, (simTime - 23 * TIME_K) * 0.32 / TIME_K) : 0;
@@ -1283,7 +1288,7 @@ body.appmode .board-top { padding: 6px 10px; }
         b.x += b.vx * sdt; b.y += b.vy * sdt;
         /* v447: 이번 조각에서 장애물 선을 '건너뛰었는지' 검사한다.
            건너뛰었으면 그 자리에서 되돌려 세우고 반동시킨다(통과 0건 목표). */
-        sweptCrossCheck(b, px0, py0);
+        sweptCrossCheck(b, px0, py0, crossSegs);
 
         // 울퉁불퉁한 외벽과 깔때기·출구 벽
         wallSegments.forEach(function(bar){ collideBar(b, bar); });
