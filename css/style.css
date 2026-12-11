@@ -195,6 +195,12 @@ body[data-tab-now]:not([data-tab-now="home"]) .fireflies { display: none; }  /* 
 }
 .btn--ghost:hover { background: rgba(127, 209, 189, .12); color: var(--ink); }
 .btn--small { width: auto; padding: 8px 13px; font-size: 12px; border-radius: 10px; }
+
+/* v456: 방 화면 위쪽 줄 — 왼쪽 목록으로, 오른쪽 방 삭제 */
+.pb-roomhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.btn--ghost.pb-delbtn { color: #ff9c9c; border-color: rgba(255, 110, 110, .42); background: rgba(255, 90, 90, .08); }
+.btn--ghost.pb-delbtn:hover { background: rgba(255, 90, 90, .16); color: #ffc9c9; }
+.btn--ghost.pb-delbtn[disabled] { opacity: .4; }
 .btn--quiet {
   color: var(--muted);
   background: transparent;

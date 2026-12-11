@@ -1430,7 +1430,8 @@
     /* v454: 방 화면은 목록을 닫고 새 화면으로 연다(접힌 게 펴지는 느낌 제거) */
     var roomOnly = (s.staffView === 'room' && !!s.hostId);
     var h = roomOnly
-      ? '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--ghost btn--small" data-pb-roomback="1">← 목록으로</button><span class="pb-note">방 설정</span></div>'
+      ? '<div class="pb-roomhead"><button type="button" class="btn btn--ghost btn--small" data-pb-roomback="1">← 목록으로</button>' +
+        '<button type="button" class="btn btn--ghost btn--small pb-delbtn" data-pb-delete="1"' + (canOperate() ? '' : ' disabled') + '>방 삭제</button></div>'
       : '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
     if (!roomOnly) {
     h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
@@ -1582,7 +1583,6 @@
       h += weeklyHtml();
       h += '<div class="pb-foot"><button type="button" class="btn btn--ghost btn--small" data-pb-cancel="1"' +
         (s.payout && ev.status !== 'closed' ? '' : ' disabled') + '>이벤트 취소 (원칙적으로 쓰지 않아요)</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-delete="1">이벤트·방 삭제</button>' +
         (ev.status === 'closed' ? '<button type="button" class="btn btn--primary btn--small" data-pb-reopen="1">🔁 같은 설정으로 새 판 열기</button>' : '') +
         '</div>';
       h += '</details>';
@@ -2010,8 +2010,9 @@
         }), function (res) {
           if (res && res.skipped) { return; }
           s.msg = '삭제 완료 · 참가 ' + num((res && res.entries) || 0) + ' · 기록 ' + num((res && res.steps) || 0) + '건 정리했어요' +
-            (res && res.forced ? ' (백업 표에 남겼어요)' : '');
+            (res && res.forced ? ' (백업 표에 남겼어요)' : '') + ' · 지급 기록은 그대로 남아 있어요';
           s.hostId = null; s.ev = null;
+          s.staffView = 'list';
           return loadHost();
         });
         return;
