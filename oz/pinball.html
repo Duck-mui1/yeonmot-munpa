@@ -1816,7 +1816,20 @@ body.appmode .board-top { padding: 6px 10px; }
     var dt = Math.min(0.033, (ts - lastTs) / 1000);
     lastTs = ts;
     if (running) {
-      step(dt * decisiveTimeScale());
+      if (playbackMode) {
+        /* v429: 다시보기는 볼만 기록대로 그리고, 장애물(바람개비·게이트 문·플리퍼·순간이동 문)은
+           실시간과 같은 속도로 계속 움직인다. 기록에 회전각이 없어도 정지 화면이 되지 않는다. */
+        simTime += dt;
+        var calmPb = obstacleCalm();
+        currentCalm = calmPb;
+        spinners.forEach(function(sp){
+          sp.omega = sp.speed * 1.55 * calmPb * (reducedMotion ? 0.72 : 1);
+          sp.angle += sp.omega * dt;
+        });
+        gate.phase += 3.0 * (0.25 + 0.75 * calmPb) * dt;
+      } else {
+        step(dt * decisiveTimeScale());
+      }
     } else {
       // 시작 전에도 바람개비·게이트 문·플리퍼가 천천히 움직여 판이 살아 있게 보인다.
       // 동작 줄이기(prefers-reduced-motion) 설정이어도 판은 움직인다 — 장애물이 멈추면 판이 아니게 된다(v427). 느리게만.
@@ -2134,6 +2147,7 @@ body.appmode .board-top { padding: 6px 10px; }
         if (!tl.length) { return false; }
         tl.sort(function (a, b) { return a[0] - b[0]; });
         playbackMode = true; replayMode = true; replayDone = false; replayQueue = [];
+        simTime = 0; currentCalm = 1;   /* 다시보기는 처음부터 — 장애물도 그때 속도로 움직인다 (v429) */
         running = true; finished = false; finishOrder = []; confetti = [];
         balls.forEach(function (b) { b.done = false; b.held = false; });
         dropBtn.disabled = true;
