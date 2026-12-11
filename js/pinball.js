@@ -1031,7 +1031,8 @@
   function flushRec() {
     var st = S();
     if (st.recFlushed || !st.ev || !st.api || !st.api.recAppend) { return; }
-    var fr = document.getElementById('pb-oz-frame');
+    /* v462: 화면에 따라 판 iframe id가 다르다(pb-oz-frame · pb-fs-oz · pb-map-prev) — 살아 있는 판을 찾아 쓴다 */
+    var fr = document.getElementById('pb-oz-frame') || document.getElementById('pb-fs-oz') || document.getElementById('pb-map-prev');
     var w = fr && fr.contentWindow;
     if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
     var pack = null;
@@ -1830,6 +1831,8 @@
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
+        /* v462: 마감 전에 남은 기록을 먼저 올린다(화면을 옮겨 다녀도 기록이 남게) */
+        if (next === 'closed') { s.recFlushed = false; try { flushRec(); } catch (e) {} }
         if (next === 'running') {
           /* v392 (준형님 지시 2:34): 시작만 한다. 볼은 운영진이 라이브 화면에서 [볼 떨어뜨리기]로 떨어뜨린다. */
           act(api().setStatus(s.hostId, next), function () {
@@ -2108,6 +2111,8 @@
         return;
       }
       if (t.closest('[data-pb-fs-close]')) {
+        /* v462: 설정 화면으로 넘어가면 판이 사라져 기록을 못 올린다 — 넘어가기 전에 남은 기록을 먼저 올린다 */
+        try { flushRec(); } catch (e) {}
         closeFs();
         /* 운영진은 판에서 ⚙ 설정을 누르면 설정 화면으로 나간다(참가자는 자세히 화면으로) */
         if (staffNow()) { S().hostSettings = true; loadHost(); }
