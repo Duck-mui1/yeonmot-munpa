@@ -1453,7 +1453,9 @@
           ? '실제 이벤트로 표시됨 · 마감 뒤 최근 5판을 넘기면 백업 대상이 돼요. '
           : '시험 판 · 표시가 없으면 기록을 지우지 않아요. ') +
           '<button type="button" class="btn btn--ghost btn--small" data-pb-real="' + (s.ev.is_real ? '0' : '1') + '"' +
-          (canOperate() ? '' : ' disabled') + '>' + (s.ev.is_real ? '실제 이벤트 표시 끄기' : '실제 이벤트로 표시') + '</button></p>' : '')
+          (canOperate() ? '' : ' disabled') + '>' + (s.ev.is_real ? '실제 이벤트 표시 끄기' : '실제 이벤트로 표시') + '</button></p>' : '') +
+        /* v468: 방 화면에서도 참가자 넣기 결과를 보여 준다 */
+        (s.msg ? '<p class="pb-msg">' + esc(s.msg) + '</p>' : '')
       : '<div class="pb-foot pb-foot--tight"><button type="button" class="btn btn--primary btn--small" data-pb-fs="1">▶ 판 보기 (전체 화면)</button></div>';
     if (!roomOnly) {
     h += '<p class="pb-switch">지급 스위치 <b>' + (s.payout ? '켜짐' : '꺼짐') + '</b> · ' +
