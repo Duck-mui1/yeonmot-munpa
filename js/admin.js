@@ -133,7 +133,8 @@
         if ((r.key === 'singi' || r.key === 'mihok') && !r.join_type && r.value != null) { r.join_type = Number(r.value) === 0 ? 'split' : 'direct'; }
       });
       (d.runs || []).forEach(function (r) {
-        var w = CONF[r.key + '|' + r.period_start];
+        /* v476: 기록 기간이 곧 수~화 주차 창이므로, 확정 표에 없으면 시작일 기준 주차로 붙인다 */
+        var w = CONF[r.key + '|' + r.period_start] || weekStart(r.period_start);
         if (w) { (vids[w] = vids[w] || []).push(r); } else { var u = r.key + '|' + r.period_start + '|' + r.period_end; (unconf[u] = unconf[u] || []).push(r); }
       });
       var rec = {};  /* 영상 기록으로 자동 반영: 직접 참여 + 이름 확실 + 회원 일치 + 주 확정일 때만 */

@@ -852,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v475';
+      var APP_BUILD_VER = 'v476';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1657,7 +1657,14 @@
     'gyegye|2026-12-02': pcWeekLabel('2026-12-02'),
     'singi|2026-12-05': pcWeekLabel('2026-12-09')
   };
-  function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
+  /* v476 (준형 님 12/12 지시): 콘텐츠 기록 기간은 영상 표기가 아니라 수~화 주차 창으로 넣는다.
+     기간 시작일이 곧 그 주의 수요일이므로 확정 표에 없으면 시작일 기준 주차로 붙인다. */
+  function pcWeekOf(r) {
+    var w = PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)];
+    if (w) { return w; }
+    var st = pcIsoWed(r.period_start);
+    return st ? pcWeekLabel(st) : '';
+  }
   /* 컨텐츠 탭 — 월 탭 + 주차 탭 (사용자 16:25 요청). 주차는 시작일(수) 기준: 12.2(수)~ = 12월 1주차.
      주 귀속은 위 확정 표를 우선하고, 확정 안 된 기록은 영상 시작일이 속한 수~화 주로 둡니다. */
   var PC_WEEK_START = { 'singi|2026-11-28': '2026-12-02', 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25', 'mihok|2026-11-29': '2026-12-02', 'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18', 'singi|2026-12-05': '2026-12-09' };
@@ -1699,11 +1706,16 @@
     }).join('') + '</div>';
     return html;
   }
-  function pcRunLabel(r) { var w = pcWeekOf(r); return w ? w + ' (영상 ' + pcPeriod(r) + ')' : pcPeriod(r); }
+  function pcRunLabel(r) {
+    var w = pcWeekOf(r);
+    if (!w) { return pcPeriod(r); }
+    return String(pcIsoWed(r.period_start)) === String(r.period_start) ? w : w + ' (영상 ' + pcPeriod(r) + ')';
+  }
 
   function pcSummary(def, r) {
     var w = pcWeekOf(r);
-    var parts = [w ? w + ' · 영상 표기 ' + pcPeriod(r) : pcPeriod(r)];
+    var sameAsWeek = w && String(pcIsoWed(r.period_start)) === String(r.period_start);
+    var parts = [w ? (sameAsWeek ? w : w + ' · 영상 표기 ' + pcPeriod(r)) : pcPeriod(r)];
     if (r.best_stage && r.best_score) { parts.push(r.best_stage + '단계 ' + fmtNum(r.best_score) + '점'); }
     if (r.clan_rank) { parts.push('문파 ' + r.clan_rank + '위'); }
     var who = '참여 ' + (r.total || 0) + '명';
