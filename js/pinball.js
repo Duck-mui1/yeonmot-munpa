@@ -991,7 +991,7 @@
       var leftBalls = (ev.entries || []).filter(function (en) { return en.status !== 'out'; }).length;
       h += '<div class="pb-foot pb-foot--tight pb-opbar">' +
         '<button type="button" class="btn btn--primary btn--small" data-pb-dropnow="1">볼 떨어뜨리기</button>' +
-        '<button type="button" class="btn btn--ghost btn--small" data-pb-closenow="1">마감 (등수 확정)</button>' +
+        '<button type="button" class="btn btn--ghost btn--small pb-danger" data-pb-closenow="1">마감 (등수 확정)</button>' +
         '<span class="pb-note">남은 볼 ' + num(leftBalls) + '개</span></div>';
     }
     h += RULES;
@@ -1680,7 +1680,7 @@
       h += '<h4 class="pb-h4">7. 시작</h4>';
       if (ev.status === 'running') {
         h += '<div class="pb-foot pb-foot--tight">' +
-          '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed">마감</button>' +
+          '<button type="button" class="btn btn--ghost btn--small pb-danger" data-pb-status="closed">마감</button>' +
           '</div>';
         h += '<p class="pb-note pb-note--ok">진행 중이에요. [마감]을 누르면 등수와 경품이 확정돼요. 볼은 [참가자 화면 보기]의 라이브 화면에서 떨어뜨려요.</p>';
       } else if (ev.status === 'closed') {
@@ -1690,7 +1690,7 @@
           (ev.ready_at
             ? '<button type="button" class="btn btn--ghost btn--small" data-pb-ready="0">준비완료 취소</button>'
             : '<button type="button" class="btn btn--primary btn--small" data-pb-ready="1">준비완료</button>') +
-          '<button type="button" class="btn btn--ghost btn--small" data-pb-status="closed">마감</button>' +
+          '<button type="button" class="btn btn--ghost btn--small pb-danger" data-pb-status="closed">마감</button>' +
           '</div>';
         if (ev.ready_at) {
           h += '<p class="pb-note pb-note--ok">' + esc(hhmm(ev.starts_at)) + '에 자동으로 시작됩니다. 그 전에 [준비완료 취소]를 누르면 자동 시작하지 않아요.</p>';
@@ -1940,6 +1940,8 @@
       if (t.hasAttribute('data-pb-status')) {
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
+        /* v477: 마감은 되돌릴 수 없어서(마감한 판은 다시 열리지 않음) 한 번 더 묻는다 */
+        if (next === 'closed' && !window.confirm('지금 마감할까요? 마감하면 등수와 경품이 확정되고 이 판은 되돌릴 수 없어요.')) { return; }
         /* v462: 마감 전에 남은 기록을 먼저 올린다(화면을 옮겨 다녀도 기록이 남게) */
         if (next === 'closed') { s.recFlushed = false; try { flushRec(); } catch (e) {} }
         if (next === 'running') {
@@ -2101,6 +2103,8 @@
       }
       if (t.hasAttribute('data-pb-closenow')) {
         if (!s.hostId) { return; }
+        /* v477: 마감은 되돌릴 수 없어서 한 번 더 묻는다 */
+        if (!window.confirm('지금 마감할까요? 마감하면 등수와 경품이 확정되고 이 판은 되돌릴 수 없어요.')) { return; }
         /* v394: 마감 전에 남은 기록을 먼저 올리고 녹화기 판정대로 마무리한다 */
         s.recFlushed = false;
         try { flushRec(); } catch (e) {}

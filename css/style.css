@@ -7355,6 +7355,8 @@ body.is-trial #game-menu { display: none !important; }
 
 .pb .btn:disabled { opacity: .38; }
 .pb-foot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+/* v477: 마감은 되돌릴 수 없어서 옆 버튼과 붙지 않게 띄우고 경고색으로 구분한다 */
+.pb-danger { margin-left: 14px; border-color: rgba(255,138,128,.55) !important; color: #ffc9c2 !important; }
 .pb-foot--tight { margin-top: 6px; }
 .pb-note--small { font-size: 11.5px; line-height: 1.5; }
 
