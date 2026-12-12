@@ -852,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v474';
+      var APP_BUILD_VER = 'v475';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -1654,12 +1654,13 @@
     'yosin|2026-11-25': pcWeekLabel('2026-11-25'),
     'gyegye|2026-11-25': pcWeekLabel('2026-11-25'),
     'yosin|2026-12-02': pcWeekLabel('2026-12-02'),
-    'gyegye|2026-12-02': pcWeekLabel('2026-12-02')
+    'gyegye|2026-12-02': pcWeekLabel('2026-12-02'),
+    'singi|2026-12-05': pcWeekLabel('2026-12-09')
   };
   function pcWeekOf(r) { return PC_WEEK_CONFIRMED[String(r.key) + '|' + String(r.period_start)] || ''; }
   /* 컨텐츠 탭 — 월 탭 + 주차 탭 (사용자 16:25 요청). 주차는 시작일(수) 기준: 12.2(수)~ = 12월 1주차.
      주 귀속은 위 확정 표를 우선하고, 확정 안 된 기록은 영상 시작일이 속한 수~화 주로 둡니다. */
-  var PC_WEEK_START = { 'singi|2026-11-28': '2026-12-02', 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25', 'mihok|2026-11-29': '2026-12-02', 'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18' };
+  var PC_WEEK_START = { 'singi|2026-11-28': '2026-12-02', 'singi|2026-11-21': '2026-11-25', 'mihok|2026-11-22': '2026-11-25', 'mihok|2026-11-29': '2026-12-02', 'yosin|2026-11-18': '2026-11-18', 'gyegye|2026-11-18': '2026-11-18', 'singi|2026-12-05': '2026-12-09' };
   function pcIsoWed(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
     if (!m) { return ''; }
