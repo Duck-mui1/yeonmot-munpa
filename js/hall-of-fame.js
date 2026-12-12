@@ -62,7 +62,10 @@
     return n.toLocaleString('ko-KR') + '점';
   }
   function extraText(game, e) {
-    if (e.extra === null || e.extra === undefined) { return ''; }
+    if (e.extra === null || e.extra === undefined) {
+      /* v478 (준형 님 12/13): 배틀은 승/패가 같이 보여야 한다. 값이 없는 옛 기록은 '기록 없음'으로 적는다. */
+      return game === 'battle' ? '승/패 기록 없음' : '';
+    }
     if (game === 'gyeongdan') { return '최고 ' + e.extra + '단계'; }
     if (game === 'sinsupang' || game === 'sinsumoa') { return '콤보 ' + e.extra; }
     if (game === 'battle') {   /* 배틀: extra = 방어승*1000+방어패 (서버 보관 규칙) */
