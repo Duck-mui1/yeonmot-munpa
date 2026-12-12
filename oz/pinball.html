@@ -793,7 +793,7 @@ body.appmode .board-top { padding: 6px 10px; }
         balls.push({
           name: entry.name, num: entry.num, copy: c, copies: entry.count,
           x: slot.x, y: slot.y, prevY: slot.y, vx: 0, vy: 0,
-          r: rad, color: colorFor(entry.num - 1, 50), done: false, held: false, slowTime: 0, flash: 0,
+          r: rad, color: colorFor(entry.num - 1, 50), done: false, held: false, out: false, slowTime: 0, flash: 0,
           gatePassed: false, bestY: slot.y, progressTime: 0, nudges: 0,
           trail: [], hitFlash: 0, portalCd: 0
         });
@@ -994,9 +994,45 @@ body.appmode .board-top { padding: 6px 10px; }
     commentaryText.textContent = text;
   }
   /* held = 다시보기에서 아직 출발선에 세워 둔 볼. 물리·등수 계산에서는 빼고, 남은 볼 표시에는 넣는다 */
-  function aliveBalls(){ return balls.filter(function(b){return !b.done && !b.held;}); }
-  function pendingBalls(){ return balls.filter(function(b){return !b.done;}); }
+  /* v474: out = 판 경계를 벗어나 실격된 볼. 물리·등수·남은 볼 수에서 모두 뺀다 */
+  function aliveBalls(){ return balls.filter(function(b){return !b.done && !b.held && !b.out;}); }
+  function pendingBalls(){ return balls.filter(function(b){return !b.done && !b.out;}); }
   function updateRemain(){ remainNum.textContent = pendingBalls().length; }
+  /* v474 (준형 님 12/12 지시): 판 경계를 벗어난 볼은 실격. 벽을 건너뛴 볼은 판 안으로 되돌린다. */
+  function boardBoundsCheck(b){
+    var far = 120;   /* 한 번에 이만큼 벗어나면 벽을 건너뛴 것 — 되돌려도 이상해지므로 실격 */
+    if (b.x < -far || b.x > W + far || b.y < -far || b.y > WORLD_H + far) { disqualifyBall(b); return true; }
+    var bumped = false;
+    if (b.x < b.r) { b.x = b.r; if (b.vx < 0) { b.vx = -b.vx * 0.8; } bumped = true; }
+    if (b.x > W - b.r) { b.x = W - b.r; if (b.vx > 0) { b.vx = -b.vx * 0.8; } bumped = true; }
+    if (b.y < b.r) { b.y = b.r; if (b.vy < 0) { b.vy = -b.vy * 0.8; } bumped = true; }
+    if (b.y > WORLD_H - b.r) { b.y = WORLD_H - b.r; if (b.vy > 0) { b.vy = -b.vy * 0.8; } bumped = true; }
+    if (bumped) { b.hitFlash = 1; }
+    return false;
+  }
+  function disqualifyBall(b){
+    if (b.done || b.out) { return; }
+    b.out = true;
+    say(ballLabel(b) + "이 판 경계를 벗어나 실격 처리됐어요.", true);
+    updateRemain(); renderRank(); renderLiveFeed();
+    if (!running) { return; }
+    if (aliveBalls().length > 0) { return; }
+    /* 실격 때문에 남은 볼이 없어졌으면 판을 여기서 끝낸다(도착한 볼이 있으면 그 볼이 1등) */
+    var first = finishOrder[finishOrder.length - 1];
+    if (first) {
+      winnerName.textContent = ballDisplayName(first) + (isMine(first) ? " · 내 볼" : "");
+      winnerBox.classList.add("show");
+    }
+    finished = true; running = false;
+    dropBtn.disabled = false;
+    lockCountControls(false);
+    setMapButtons();
+    dropBtn.textContent = "다시 떨어뜨리기";
+    copyBtn.disabled = false;
+    if (recActive) { recSample(performance.now()); recStop(true); }
+    setStatus(first ? "1등 확정" : "도착한 볼 없이 끝났어요", true);
+    renderRank();
+  }
 
   function renderRank(){
     var n = balls.length;
@@ -1292,6 +1328,8 @@ body.appmode .board-top { padding: 6px 10px; }
 
         // 울퉁불퉁한 외벽과 깔때기·출구 벽
         wallSegments.forEach(function(bar){ collideBar(b, bar); });
+        /* v474: 벽을 건너뛴 볼은 판 안으로 되돌리고, 크게 벗어난 볼은 실격 처리한다 */
+        if (boardBoundsCheck(b)) { return; }
 
         var speedBeforePegs = Math.hypot(b.vx, b.vy);
         var hitPeg = false;
@@ -1721,10 +1759,11 @@ body.appmode .board-top { padding: 6px 10px; }
     // 같은 번호 볼이 여럿이면 이름표는 첫 번째 내 볼에만 붙인다 (나머지는 노란 링으로 표시)
     var firstMineAlive = myBalls().filter(function(b){ return !b.done; })[0] || null;
     var pulse = reducedMotion ? 0 : (Math.sin(performance.now() / 260) + 1) / 2;
+    var offViewBalls = [];   /* v474: 화면 밖으로 밀린 볼 — 가장자리에 표시해 사라진 것처럼 보이지 않게 */
     [false, true].forEach(function(minePass){
     balls.forEach(function(b){
-      if (b.done || isMine(b) !== minePass) return;
-      if (b.x < viewL - b.r - 6 || b.x > viewR + b.r + 6 || b.y < viewT - b.r - 6 || b.y > viewB + b.r + 6) { return; }
+      if (b.done || b.out || isMine(b) !== minePass) return;
+      if (b.x < viewL - b.r - 6 || b.x > viewR + b.r + 6 || b.y < viewT - b.r - 6 || b.y > viewB + b.r + 6) { offViewBalls.push(b); return; }
       var mine = minePass;
       if (mine) {
         // 내 볼: 맥박처럼 커졌다 작아지는 노란 이중 링으로 멀리서도 찾게 한다
@@ -1784,6 +1823,20 @@ body.appmode .board-top { padding: 6px 10px; }
         ctx.fillText(label, lx, ly);
       }
     });
+    });
+    /* v474: 화면 밖 볼 가장자리 표시 — 안 보이는 볼이 없게 */
+    offViewBalls.forEach(function(b){
+      var mx = Math.max(viewL + 16, Math.min(viewR - 16, b.x));
+      var my2 = Math.max(viewT + 16, Math.min(viewB - 16, b.y));
+      ctx.save();
+      ctx.beginPath(); ctx.arc(mx, my2, 11, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(5,8,12,0.72)"; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = b.color; ctx.stroke();
+      ctx.font = "900 10px 'Noto Sans KR', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = b.color;
+      ctx.fillText(String(b.num), mx, my2 + 0.5);
+      ctx.restore();
     });
     // v446: 골인 잔상 (0.2초) — 볼 좌표·장애물 각도는 그대로 두고 화면에만 덧그린다
     if (goalFlashes.length) {
@@ -2128,7 +2181,8 @@ body.appmode .board-top { padding: 6px 10px; }
       var b = balls[i];
       /* v437: (번호*10 + 볼 순번)으로 남긴다 — 같은 사람 볼 4개도 구분되고, 서버가 기록만으로 등수를 정한다 */
       var key = (b.num != null ? Number(b.num) : (i + 1)) * 10 + (b.copy || 1);
-      arr.push(key, Math.round(b.x), Math.round(b.y), b.done ? 1 : 0);
+      /* v474: 도착 1, 실격 2 — 서버는 1만 등수로 센다 */
+      arr.push(key, Math.round(b.x), Math.round(b.y), b.done ? 1 : (b.out ? 2 : 0));
     }
     recFrames.push([t, arr, recObstacles(), 2]);
     recCount += 1;
