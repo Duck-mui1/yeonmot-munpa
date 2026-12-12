@@ -1031,9 +1031,42 @@
 
   /* ---------------- 라이브 화면 기록 올리기 ---------------- */
   /* 운영진 [진행] 화면이 모은 좌표를 5초마다 서버로 올린다. 화면이 꺼지면 거기까지만 남는다. */
+  /* v474: 올리기가 실패하면 조용히 버리지 않고 다음 주기에 다시 보낸다(기록이 빠져 등수가 사라지던 문제). */
+  function recQueuePush(st, pack) {
+    if (!st.recQueue) { st.recQueue = []; }
+    (pack.chunks || []).forEach(function (ch) {
+      st.recSeq = (st.recSeq || 0) + 1;
+      st.recQueue.push({ seq: st.recSeq, t: ch.t_ms, frames: ch.frames, balls: pack.ball_count });
+    });
+  }
+  function recQueueFlush(onDone) {
+    var st = S();
+    if (!st.recQueue || !st.recQueue.length) { if (onDone) { onDone(); } return; }
+    if (st.recSending) { return; }
+    var item = st.recQueue[0];
+    var finish = function (ok) {
+      st.recSending = false;
+      if (!ok) {
+        st.recRetry = (st.recRetry || 0) + 1;
+        st.recNote = '기록 일부를 아직 못 올렸어요. 다시 보내는 중이에요.';
+        return;   /* 다음 주기에 다시 시도 */
+      }
+      st.recQueue.shift();
+      st.recRetry = 0;
+      if (st.recQueue.length) { recQueueFlush(onDone); }
+      else if (onDone) { onDone(); }
+    };
+    st.recSending = true;
+    try {
+      var p = st.api.recAppend(st.ev.id, item.seq, item.t, item.frames, item.balls);
+      if (p && p.then) { p.then(function () { finish(true); }, function () { finish(false); }); }
+      else { finish(true); }
+    } catch (e) { finish(false); }
+  }
   function startRecUpload() {
     var s = S();
     if (s.recTimer || !s.api || !s.api.recAppend || !s.ev || !canOperate()) { return; }
+    if (!s.recQueue) { s.recQueue = []; }
     s.recTimer = window.setInterval(function () {
       var st = S();
       if (!st.ev) { return; }
@@ -1043,16 +1076,18 @@
       if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
       var pack = null;
       try { pack = w.YM_OZ_PAGE.takeRecording(); } catch (e) { return; }
-      if (!pack) { return; }
-      (pack.chunks || []).forEach(function (ch) {
-        st.recSeq = (st.recSeq || 0) + 1;
-        try { st.api.recAppend(st.ev.id, st.recSeq, ch.t_ms, ch.frames, pack.ball_count); } catch (e) {}
-      });
-      if (pack.stopped && !st.recDone) {
-        st.recDone = true;
-        try { st.api.recFinish(st.ev.id, !!pack.complete); } catch (e) {}
-        stopRecUpload();
+      if (pack) {
+        recQueuePush(st, pack);
+        if (pack.stopped) { st.recStoppedSeen = true; st.recComplete = !!pack.complete; }
       }
+      recQueueFlush(function () {
+        var st2 = S();
+        if (st2.recStoppedSeen && !st2.recDone && (!st2.recQueue || !st2.recQueue.length)) {
+          st2.recDone = true;
+          try { st2.api.recFinish(st2.ev.id, !!st2.recComplete); } catch (e) {}
+          stopRecUpload();
+        }
+      });
     }, 5000);
   }
   function stopRecUpload() {
@@ -1072,15 +1107,21 @@
     /* v463: 마감·화면 전환 때는 남은 좌표까지 강제로 묶어 올린다(짧은 판에서 기록이 통째로 사라지던 문제) */
     try { pack = w.YM_OZ_PAGE.takeRecording(true); } catch (e) { return; }
     if (!pack) { return; }
-    (pack.chunks || []).forEach(function (ch) {
-      st.recSeq = (st.recSeq || 0) + 1;
-      try { st.api.recAppend(st.ev.id, st.recSeq, ch.t_ms, ch.frames, pack.ball_count); } catch (e) {}
-    });
+    /* v474: 마감 때도 같은 큐로 올린다 — 실패하면 큐에 남아 다시 시도한다 */
+    recQueuePush(st, pack);
+    recQueueFlush();
     /* v394: 마감 때는 기록을 반드시 마무리하되, 완료/일부 여부는 녹화기가 알려준 값을 그대로 쓴다
        (임의로 '완료'로 올리면 실제로 덜 찍힌 기록이 완전한 것처럼 보인다) */
     if (st.recSeq > 0) {
       st.recDone = true; st.recFlushed = true;
-      try { st.api.recFinish(st.ev.id, !!pack.complete); } catch (e) {}
+      st.recStoppedSeen = true; st.recComplete = !!pack.complete;
+      var finishIfDrained = function () {
+        var st2 = S();
+        if (st2.recQueue && st2.recQueue.length) { return; }   /* 아직 못 올린 묶음이 있으면 다음 주기에 */
+        try { st2.api.recFinish(st2.ev.id, !!st2.recComplete); } catch (e) {}
+      };
+      finishIfDrained();
+      window.setTimeout(finishIfDrained, 6000);
     }
   }
 
