@@ -852,7 +852,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v483';
+      var APP_BUILD_VER = 'v484';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -3171,6 +3171,23 @@
     });
   }
 
+  /* v484 (준형님 12/13 16:06): 검색어로 목록만 걸러낸다.
+     화면을 통째로 다시 그리면 입력칸이 새로 만들어져 한글 조합이 끊긴다. */
+  function applyMemberFilter() {
+    var list = $('#member-list');
+    if (!list) { renderMembers(); return; }
+    var q = String(S.query || '').trim().toLowerCase();
+    var shown = 0;
+    $$('.member', list).forEach(function (el) {
+      var nick = (el.getAttribute('data-nick') || '').toLowerCase();
+      var ok = !q || nick.indexOf(q) !== -1;
+      el.hidden = !ok;
+      if (ok) { shown += 1; }
+    });
+    var empty = $('#member-empty');
+    if (empty) { empty.hidden = shown > 0; }
+  }
+
   function renderMembers() {
     var admin = isAdmin();
     if (S.pnoMap) {
@@ -3218,7 +3235,7 @@
       return true;
     });
 
-    html += '<div class="member-list">';
+    html += '<div class="member-list" id="member-list">';
     if (!S.ready && isLive()) {
       html += '<div class="empty">문파원을 불러오는 중이에요…</div>';
     } else if (!rows.length) {
@@ -3265,7 +3282,7 @@
         else { tools = '<div class="member__tools">' + visitBtn + '</div>'; }
       }
 
-      html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '">' +
+      html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '" data-nick="' + esc(m.nickname) + '">' +
         '<span class="member__face">' +
         avatarSpan('member__avatar', m.nickname, m.avatar,
           '<span class="status status--' + statusClass + '"></span>') +
@@ -3284,6 +3301,7 @@
         tools +
         '</article>';
     });
+    if (rows.length) { html += '<div class="empty" id="member-empty" hidden>조건에 맞는 문파원이 없어요.</div>'; }
     html += '</div>';
 
     html += '<p class="section__note">' + (isLive()
@@ -3311,17 +3329,22 @@
       });
     });
 
+    /* v484 (준형님 12/13 16:06): 검색어를 칠 때마다 화면을 다시 그려서 입력칸이 새로 만들어졌다.
+       한글은 조합 중인 글자가 그 순간 끊겨 '오르가기'처럼 한 자씩 들어갔다.
+       이제 조합 중에는 아무것도 건드리지 않고, 조합이 끝나면 목록만 걸러낸다(입력칸은 그대로 둔다). */
     var search = $('#member-search');
     if (search) {
-      search.addEventListener('input', function () {
+      var composing = false;
+      search.addEventListener('compositionstart', function () { composing = true; });
+      search.addEventListener('compositionend', function () {
+        composing = false;
         S.query = search.value;
-        var pos = search.selectionStart;
-        renderMembers();
-        var next = $('#member-search');
-        if (next) {
-          next.focus();
-          try { next.setSelectionRange(pos, pos); } catch (e) { /* noop */ }
-        }
+        applyMemberFilter();
+      });
+      search.addEventListener('input', function (e) {
+        if (composing || (e && e.isComposing)) { return; }
+        S.query = search.value;
+        applyMemberFilter();
       });
     }
 
