@@ -1213,6 +1213,8 @@
   function replay() {
     var s = S();
     if (!s.steps.length || s.replaying) { return; }
+    /* v482 (준형님 12/13 14:46): 라이브 진행 중에는 재생하지 않고 안내만 한다 */
+    if (s.ev && s.ev.status === 'running') { s.msg = '라이브 중이라 아직 재생이 안 됩니다'; render(); return; }
     stopPoll();
     s.replaying = true;
     s.recNote = '';
@@ -2568,6 +2570,13 @@
 
   function fsReplay() {
     var s = S();
+    /* v482 (준형님 12/13 14:46): 라이브 진행 중에는 재생하지 않고 안내만 한다.
+       (특히 라이브 도중에 들어온 사람이 다시보기를 누르면 라이브와 재생이 섞였다) */
+    if (s.ev && s.ev.status === 'running') {
+      var liveNote = document.getElementById('pb-fs-result');
+      if (liveNote) { liveNote.textContent = '라이브 중이라 아직 재생이 안 됩니다'; }
+      return;
+    }
     s.replayPlaying = true; s.replayDone = false;
     var order = replayOrder();
     var fr = document.getElementById('pb-fs-oz');
