@@ -1365,8 +1365,9 @@
           (row.def_win != null ? '<span class="gd-rank__wl">' + fmt(row.def_win) + '승 ' + fmt(row.def_lose || 0) + '패</span>' : '') +
           '<span class="gd-rank__score">' + fmt(row.survive_turns) + '턴</span>' +
           /* v352 — 1~10위 어느 줄이든 도전 대상 (준형 님 16:04) */
-          /* v353 — 내 기록 줄에는 도전 버튼을 두지 않는다(내 기록에 도전해도 자리는 그대로) */
-          (canChal && !mine ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">도전</button>' : '') +
+          /* v353 → v479: 내 기록 줄에도 도전 버튼을 둔다(자리는 그대로) */
+          /* v479 (준형 님 12/13 13:41 "자신 등수에게도 도전을 열어줘") — 내 기록 줄에도 도전 버튼. 자리는 그대로, 내 최고 기록만 갱신된다. */
+          (canChal ? '<button type="button" class="btn btn--ghost btn--small" data-battle-challenge="' + row.run_id + '">' + (mine ? '내 기록 도전' : '도전') + '</button>' : '') +
           '</li>';
       });
       html += '</ol>';
