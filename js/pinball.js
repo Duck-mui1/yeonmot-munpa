@@ -49,6 +49,9 @@
     if (Array.isArray(res)) { return res; }
     if (res && Array.isArray(res.events)) { return res.events; }
     if (res && Array.isArray(res.members)) { return res.members; }
+    /* v480 (준형 님 12/13 14:35): 도깨비의세계 아이템 목록은 {items:[...]} 로 오는데 이 자리에서 못 읽어
+       서버에 저장된 아이템이 화면에서 늘 '아직 목록이 비어 있어요'로 보였다. */
+    if (res && Array.isArray(res.items)) { return res.items; }
     return [];
   }
   function api() { return S().api || {}; }
@@ -613,7 +616,9 @@
   /* 12/11 준형 님 — 번호는 이벤트 신청 순서가 아니라 문파원 개인에게 붙은 고정 번호(1~99).
      서버(pinball_state entries[].no)가 내려준 값을 쓰고, 없으면 예전처럼 신청 순서로 채운다. */
   function entryNoMap() {
-    var s = S(), map = {}, byMember = {}, next = 0;
+    /* v480: 번호가 없는 참가자(예: 번호를 받지 않는 AI 계정)에게 화면이 임시 번호를 붙일 때
+       1번부터 세면 실제 문파원 번호와 겹쳐 '4번'이 두 명으로 보였다. 임시 번호는 51번부터 준다. */
+    var s = S(), map = {}, byMember = {}, next = 50;
     s.entries.forEach(function (en) {
       var key = en.member_key || en.entry_id;
       if (!(key in byMember)) { next += 1; byMember[key] = next; }
