@@ -347,7 +347,35 @@
     var t = el && el.textContent ? String(el.textContent).trim() : '';
     return /^v\d+$/.test(t) ? t : '';
   }
+  /* v481 (준형님 12/13 14:43): 위쪽 배지는 '지금 무엇을 보고 있는지' 하나만 보여야 한다.
+     · 재생 중이면 '다시보기', 진행 중이면 '라이브', 그 밖에는 상태 배지(참가자 모집·마감).
+     예전에는 화면을 열 때 한 번만 그려서, 라이브 중 다시보기를 누르면 '라이브'와 '다시보기'가 함께 떴고,
+     예약 시작으로 상태가 바뀌어도 배지가 따라오지 않았다(1초마다 다시 맞춘다). */
+  function fsLiveHtml() {
+    var s = S(), ev = s.ev || {};
+    var playing = !!s.replayPlaying;
+    if (!playing) {
+      try {
+        var fr = document.getElementById('pb-fs-oz');
+        var w = fr && fr.contentWindow;
+        playing = !!(w && w.YM_OZ_PAGE && w.YM_OZ_PAGE.replayState && w.YM_OZ_PAGE.replayState().playing);
+      } catch (e) { playing = false; }
+    }
+    if (playing) { return '<span class="pb-live pb-live--replay" id="pb-fs-live-replay">다시보기</span>'; }
+    if (ev.status === 'running') { return '<span class="pb-live"><i></i>라이브</span>'; }
+    return '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>';
+  }
+  function fsLivePaint() {
+    var box = document.getElementById('pb-fs-live');
+    if (!box) { return; }
+    var html = fsLiveHtml();
+    if (box.getAttribute('data-live') === html) { return; }
+    box.setAttribute('data-live', html);
+    box.innerHTML = html;
+  }
+
   function fsLiveBadge() {
+    fsLivePaint();
     var fv = document.getElementById('pb-fs-ver');
     if (!fv) { return; }
     var fr = document.getElementById('pb-fs-oz');
@@ -2287,8 +2315,7 @@
     var pegs = fsPegs(), i;
     var narrow = (window.innerWidth || 400) < 620;
     var h = '<div class="pb-fs__top"><span class="pb-fs__ttl">' + esc(ev.title || '핀볼 이벤트') + '</span>' +
-      (ev.status === 'running' ? '<span class="pb-live"><i></i>라이브</span>'
-        : '<span class="pb-badge pb-badge--' + esc(ev.status || '') + '">' + esc(stLabel(ev.status)) + '</span>') +
+      '<span id="pb-fs-live">' + fsLiveHtml() + '</span>' +
       '<span class="pb-fs__count">' + (ev.status === 'closed'
           ? '참가 <b id="pb-fs-part">0</b>개'
           : '남은 볼 <b id="pb-fs-left">0</b>' + (narrow ? '' : ' · 참가 <b id="pb-fs-part">0</b>')) + '</span>' +
@@ -2536,6 +2563,7 @@
     var s = S();
     s.replayPlaying = false; s.replayDone = true;
     if (s.fsOpen) { fsPaint(); }
+    fsLivePaint();   /* v481: 재생이 끝나면 위쪽 배지를 원래 상태(라이브·마감)로 되돌린다 */
   }
 
   function fsReplay() {
