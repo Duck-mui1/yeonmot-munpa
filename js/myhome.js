@@ -1767,6 +1767,7 @@
     if (!M.showPoints) { box.innerHTML = '<p class="mh-empty">운영진만 볼 수 있어요.</p>'; return; }
     box.innerHTML = '<p class="mh-bal">보유 포인트 <b data-points>–</b></p>' +
       '<button type="button" class="mh-crit-btn" id="mh-crit-open" aria-haspopup="dialog">ⓘ 포인트 지급 기준 보기 <span aria-hidden="true">›</span></button>' +
+      '<p class="mh-pts__title" data-points-title>포인트 내역</p>' +
       '<ul class="mh-pts" data-points-list><li><span>불러오는 중이에요…</span><span></span></li></ul>';
     $('#mh-crit-open').addEventListener('click', openCriteria);
     if (typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }

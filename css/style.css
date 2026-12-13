@@ -6647,6 +6647,9 @@ body.is-locked-hof { overflow: hidden; }
 .wave-row .wave-btn { flex: 1; min-width: 0; }
 .pt-chip { padding: 6px 10px; border-radius: 999px; background: rgba(127,217,198,.14); border: 1px solid rgba(127,217,198,.4); font-size: 13px; white-space: nowrap; }
 .points-card__bal { margin: 4px 0 8px; font-size: 20px; }
+/* v488 (준형님 12/14 08:30): 포인트 내역 목록 위 제목 한 줄 */
+.points-card__title { margin: 10px 0 4px; font-size: 12px; font-weight: 650; color: rgba(237,247,242,.72); }
+.mh-pts__title { margin: 10px 0 4px; font-size: 12px; font-weight: 650; color: rgba(237,247,242,.72); }
 .points-card__list { list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .points-card__list li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .mh-bal { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: rgba(127,217,198,.12); border: 1px solid rgba(127,217,198,.35); font-size: 13px; }

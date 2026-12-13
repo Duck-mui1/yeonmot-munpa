@@ -355,7 +355,34 @@
     return isLive() && (!POINTS_STAFF_ONLY || myRole() === 'admin' || myRole() === 'officer');
   }
   function fmtPoints(n) { return String(Number(n) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' P'; }
-  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급' };
+  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상' };
+  /* v488 (준형님 12/14 08:30 지시): 포인트 내역에 '무엇으로 받았는지'를 적는다.
+     원장의 reason·ref 만 읽어서 문구를 만들고 새로 저장하지 않는다. 사유를 모르면 추측하지 않는다. */
+  var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', battle: '연못배틀보글' };
+  function pointReasonText(r) {
+    var reason = String((r && r.reason) || '');
+    var ref = String((r && r.ref) || '');
+    var parts = ref.split(':');
+    if (reason === 'game_rank') {
+      var g = POINT_GAME[parts[1]] || '';
+      var rank = parseInt(parts[2], 10);
+      if (g && rank > 0) { return g + ' ' + rank + '등 보상'; }
+      return POINT_REASON.game_rank;
+    }
+    if (reason === 'game_weekly') {
+      var gw = POINT_GAME[parts[2]] || '';
+      if (gw) { return gw + ' 달성 보상'; }
+      return POINT_REASON.game_weekly;
+    }
+    if (reason === 'game_participation') { return POINT_REASON.game_participation; }
+    if (reason === 'lottery_prize') {
+      var rk = parseInt(parts[1], 10);
+      if (rk > 0) { return '복권 ' + rk + '등 당첨'; }
+      return POINT_REASON.lottery_prize;
+    }
+    if (POINT_REASON[reason]) { return POINT_REASON[reason]; }
+    return Number(r && r.delta) < 0 ? '기타 사용' : '기타 지급';
+  }
   function pointsDateKst(at) {
     var t = Date.parse(at);
     if (isNaN(t)) { return ''; }
@@ -367,12 +394,16 @@
     var kind = d < 0 ? '사용' : '적립';
     var date = pointsDateKst(r.at);
     return '<li><span><em class="pt-kind pt-kind--' + (d < 0 ? 'use' : 'earn') + '">' + kind + '</em> ' + (date ? date + ' · ' : '') +
-      esc(POINT_REASON[r.reason] || '포인트 변동') + '</span><span>' + (d > 0 ? '+' : (d < 0 ? '-' : '')) + fmtPoints(Math.abs(d)) + '</span></li>';
+      esc(pointReasonText(r)) + '</span><span>' + (d > 0 ? '+' : (d < 0 ? '-' : '')) + fmtPoints(Math.abs(d)) + '</span></li>';
   }
   /** 화면의 [data-points] 자리를 서버 값으로 채움. 실패하면 숫자를 지어내지 않고 비워 둠 */
   function paintPoints() {
     var p = S.points;
     var st = S.pointsState || 'loading';
+    /* v488 (준형님 12/14 08:30 지시): 목록 위에 제목 한 줄 — 사용이 섞이면 적립·사용으로 */
+    var hasUse = !!(st === 'ok' && p && p.recent && p.recent.some(function (row) { return Number(row.delta) < 0; }));
+    var titleText = st === 'ok' ? (hasUse ? '포인트 적립·사용 내역' : '포인트 적립 내역') : '포인트 내역';
+    $$('[data-points-title]', document).forEach(function (el) { el.textContent = titleText; });
     var txt = st === 'ok' && p ? fmtPoints(p.balance) : '–';
     $$('[data-points]', document).forEach(function (el) { el.textContent = txt; });
     $$('[data-points-list]', document).forEach(function (el) {
@@ -852,7 +883,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v487';
+      var APP_BUILD_VER = 'v488';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -4695,6 +4726,7 @@
     if (canSeePoints()) {
       html += '<section class="menu-card points-card" id="points-card"><h3 class="menu-card__title">내 포인트</h3>' +
         '<p class="points-card__bal"><b data-points>–</b></p>' +
+        '<p class="points-card__title" data-points-title>포인트 내역</p>' +
         '<ul class="points-card__list" data-points-list></ul></section>';
     }
 
