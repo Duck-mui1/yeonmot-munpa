@@ -2568,13 +2568,32 @@
     fsLivePaint();   /* v481: 재생이 끝나면 위쪽 배지를 원래 상태(라이브·마감)로 되돌린다 */
   }
 
+  /* v483: 잠깐 떠 있는 안내. 결과 줄(#pb-fs-result)은 1초마다 다시 그려져서 안내가 지워진다. */
+  var fsToastTimer = null;
+  function fsToast(text) {
+    var host = fsNode();
+    if (!host) { return; }
+    var el = document.getElementById('pb-fs-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pb-fs-toast';
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:132px;z-index:60;max-width:86%;' +
+        'padding:10px 14px;border-radius:12px;background:rgba(20,26,25,.95);border:1px solid rgba(127,209,189,.45);' +
+        'color:#e9fbf4;font-size:13px;font-weight:700;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.45)';
+      host.appendChild(el);
+    }
+    el.textContent = text;
+    el.hidden = false;
+    if (fsToastTimer) { window.clearTimeout(fsToastTimer); }
+    fsToastTimer = window.setTimeout(function () { if (el) { el.hidden = true; } }, 3500);
+  }
+
   function fsReplay() {
     var s = S();
     /* v482 (준형님 12/13 14:46): 라이브 진행 중에는 재생하지 않고 안내만 한다.
        (특히 라이브 도중에 들어온 사람이 다시보기를 누르면 라이브와 재생이 섞였다) */
     if (s.ev && s.ev.status === 'running') {
-      var liveNote = document.getElementById('pb-fs-result');
-      if (liveNote) { liveNote.textContent = '라이브 중이라 아직 재생이 안 됩니다'; }
+      fsToast('라이브 중이라 아직 재생이 안 됩니다');
       return;
     }
     s.replayPlaying = true; s.replayDone = false;
