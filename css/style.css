@@ -2520,6 +2520,11 @@ body.is-locked { overflow: hidden; }
   color: transparent;
   overflow: hidden;
 }
+
+/* v487 (준형님 12/14 01:03): 그림 아바타는 overflow:hidden 이라 오른쪽 아래 접속 점이 잘렸다.
+   그림 자체(svg·img)가 자기 둥근 모서리로 잘리므로, 칸은 넘침을 막지 않는다. */
+.member__avatar.avatar--art { overflow: visible; }
+.member__avatar .status { z-index: 2; }
 .avatar--xs {
   flex: none;
   width: 20px;
