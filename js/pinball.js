@@ -1096,6 +1096,16 @@
       else { finish(true); }
     } catch (e) { finish(false); }
   }
+  /* v485 (준형님 12/13 16:05 · 412516 기록 0건 원인): 화면에는 판이 두 개 붙어 있다.
+     작은 화면용(#pb-oz-frame)과 크게 보기용(#pb-fs-oz). 예전에는 앞의 것을 먼저 집어서,
+     크게 보기로 보고 있으면 숨은 작은 판에서 기록을 읽었다 → 기록 0건 → 등수·경품이 비었다.
+     지금 보고 있는 판에서 읽는다. */
+  function recBoardFrame() {
+    var s = S();
+    if (s.fsOpen) { return document.getElementById('pb-fs-oz') || document.getElementById('pb-oz-frame') || document.getElementById('pb-map-prev'); }
+    return document.getElementById('pb-oz-frame') || document.getElementById('pb-fs-oz') || document.getElementById('pb-map-prev');
+  }
+
   function startRecUpload() {
     var s = S();
     if (s.recTimer || !s.api || !s.api.recAppend || !s.ev || !canOperate()) { return; }
@@ -1104,7 +1114,7 @@
       var st = S();
       if (!st.ev) { return; }
       /* v465: 전체 화면 판은 iframe id가 pb-fs-oz 다 — 어느 판이든 살아 있는 판에서 읽는다 */
-      var fr = document.getElementById('pb-oz-frame') || document.getElementById('pb-fs-oz') || document.getElementById('pb-map-prev');
+      var fr = recBoardFrame();
       var w = fr && fr.contentWindow;
       if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
       var pack = null;
@@ -1133,7 +1143,7 @@
     var st = S();
     if (st.recFlushed || !st.ev || !st.api || !st.api.recAppend) { return; }
     /* v462: 화면에 따라 판 iframe id가 다르다(pb-oz-frame · pb-fs-oz · pb-map-prev) — 살아 있는 판을 찾아 쓴다 */
-    var fr = document.getElementById('pb-oz-frame') || document.getElementById('pb-fs-oz') || document.getElementById('pb-map-prev');
+    var fr = recBoardFrame();
     var w = fr && fr.contentWindow;
     if (!w || !w.YM_OZ_PAGE || !w.YM_OZ_PAGE.takeRecording) { return; }
     var pack = null;
@@ -1788,6 +1798,43 @@
      판을 다시 붙여 놓는 일을 막는다. */
   var mountGen = 0;
 
+  /* v485 (준형님 12/13 16:05): 폰에서 window.confirm 창이 뜨지 않거나 바로 닫혀
+     [마감]을 눌러도 아무 일이 없던 문제 → 앱 안 확인창으로 바꾼다. */
+  function pbAsk(text, onYes) {
+    var oldAsk = document.getElementById('pb-ask');
+    if (oldAsk && oldAsk.parentNode) { oldAsk.parentNode.removeChild(oldAsk); }
+    var n = document.createElement('div');
+    n.id = 'pb-ask';
+    n.className = 'pb-ask';
+    n.innerHTML = '<div class="pb-ask__box" role="dialog" aria-modal="true">' +
+      '<p class="pb-ask__text">' + esc(text) + '</p>' +
+      '<div class="pb-ask__btns">' +
+      '<button type="button" class="btn btn--ghost btn--small" data-pb-ask="no">취소</button>' +
+      '<button type="button" class="btn btn--primary btn--small" data-pb-ask="yes">확인</button>' +
+      '</div></div>';
+    document.body.appendChild(n);
+    n.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-pb-ask]') : null;
+      if (!b) { return; }
+      var yes = b.getAttribute('data-pb-ask') === 'yes';
+      if (n.parentNode) { n.parentNode.removeChild(n); }
+      if (yes && typeof onYes === 'function') { onYes(); }
+    });
+  }
+
+  /* v485: 마감 실행(확인창에서 확인을 눌렀을 때) */
+  function closeEventNow(s) {
+    s = s || S();
+    if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
+    s.recFlushed = false;
+    try { flushRec(); } catch (e) {}
+    act(api().setStatus(s.hostId, 'closed'), function () {
+      s.msg = '마감했어요. 등수는 서버가 기록으로 계산하고 있어요 — 끝나면 화면에 채워져요.';
+      if (s.view === 'host') { return loadHost().then(function () { return pickHost(s.hostId); }); }
+      return refreshEvent(0);
+    });
+  }
+
   function render() {
     var s = S();
     mountGen += 1;
@@ -1976,7 +2023,7 @@
         var next = t.getAttribute('data-pb-status');
         if (!s.hostId) { s.msg = '이벤트를 먼저 골라 주세요.'; render(); return; }
         /* v477: 마감은 되돌릴 수 없어서(마감한 판은 다시 열리지 않음) 한 번 더 묻는다 */
-        if (next === 'closed' && !window.confirm('지금 마감할까요? 마감하면 등수와 경품이 확정되고 이 판은 되돌릴 수 없어요.')) { return; }
+        if (next === 'closed') { pbAsk('지금 마감할까요? 마감하면 등수와 경품이 확정되고 이 판은 되돌릴 수 없어요.', function () { closeEventNow(s); }); return; }
         /* v462: 마감 전에 남은 기록을 먼저 올린다(화면을 옮겨 다녀도 기록이 남게) */
         if (next === 'closed') { s.recFlushed = false; try { flushRec(); } catch (e) {} }
         if (next === 'running') {
@@ -2139,14 +2186,8 @@
       if (t.hasAttribute('data-pb-closenow')) {
         if (!s.hostId) { return; }
         /* v477: 마감은 되돌릴 수 없어서 한 번 더 묻는다 */
-        if (!window.confirm('지금 마감할까요? 마감하면 등수와 경품이 확정되고 이 판은 되돌릴 수 없어요.')) { return; }
-        /* v394: 마감 전에 남은 기록을 먼저 올리고 녹화기 판정대로 마무리한다 */
-        s.recFlushed = false;
-        try { flushRec(); } catch (e) {}
-        act(api().setStatus(s.hostId, 'closed'), function () {
-          s.msg = '마감했어요. 등수는 서버가 기록으로 계산하고 있어요 — 끝나면 화면에 채워져요.';
-          return refreshEvent(0);
-        });
+        /* v485: 앱 안 확인창 */
+        pbAsk('지금 마감할까요? 마감하면 등수와 경품이 확정되고 이 판은 되돌릴 수 없어요.', function () { closeEventNow(s); });
         return;
       }
       if (t.hasAttribute('data-pb-drop') || t.hasAttribute('data-pb-draw-all')) {
