@@ -413,8 +413,15 @@
     $$('[data-points-title]', document).forEach(function (el) { el.textContent = titleText; });
     var txt = st === 'ok' && p ? fmtPoints(p.balance) : '–';
     $$('[data-points]', document).forEach(function (el) { el.textContent = txt; });
+    var rows = (st === 'ok' && S.pointsRows) ? S.pointsRows : (p && p.recent) || [];
     $$('[data-points-list]', document).forEach(function (el) {
-      if (st === 'ok' && p && p.recent && p.recent.length) { el.innerHTML = p.recent.map(pointsRowHtml).join(''); }
+      if (st === 'ok' && rows.length) {
+        /* v490 (준형 님 12/14 16:44): 처음 5건, '더 보기'로 이어서 더 본다 */
+        el.innerHTML = rows.map(pointsRowHtml).join('') +
+          (p && p.more ? '<li class="points-card__more"><button type="button" class="btn btn--ghost btn--small" data-points-more' +
+            (S.pointsLoadingMore ? ' disabled' : '') + '>' + (S.pointsLoadingMore ? '불러오는 중…' : '더 보기') + '</button></li>'
+            : (rows.length >= 5 ? '<li class="points-card__end"><span>내역 끝</span><span></span></li>' : ''));
+      }
       else if (st === 'ok') { el.innerHTML = '<li><span>아직 내역이 없어요</span><span></span></li>'; }
       else if (st === 'error') { el.innerHTML = '<li><span>포인트를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요</span><span></span></li>'; }
       else { el.innerHTML = '<li><span>불러오는 중이에요…</span><span></span></li>'; }
@@ -423,7 +430,21 @@
   window.YM_POINTS_PAINT = paintPoints;
   function loadPoints() {
     if (!canSeePoints()) { return; }
-    DB.myhome.myPoints(5).then(function (r) { S.points = r; S.pointsState = 'ok'; paintPoints(); }, function () { S.points = null; S.pointsState = 'error'; paintPoints(); });
+    S.pointsLoadingMore = false;
+    DB.myhome.myPoints(5, 0).then(function (r) {
+      S.points = r; S.pointsRows = (r && r.recent) || []; S.pointsState = 'ok'; paintPoints();
+    }, function () { S.points = null; S.pointsRows = []; S.pointsState = 'error'; paintPoints(); });
+  }
+  /** v490: '더 보기' — 지금까지 받은 다음 20건을 이어 붙인다 */
+  function loadMorePoints() {
+    if (!canSeePoints() || S.pointsLoadingMore) { return; }
+    var off = (S.pointsRows || []).length;
+    S.pointsLoadingMore = true; paintPoints();
+    DB.myhome.myPoints(20, off).then(function (r) {
+      S.pointsRows = (S.pointsRows || []).concat((r && r.recent) || []);
+      S.points = { balance: (S.points && S.points.balance), recent: S.pointsRows, more: !!(r && r.more) };
+      S.pointsLoadingMore = false; S.pointsState = 'ok'; paintPoints();
+    }, function () { S.pointsLoadingMore = false; paintPoints(); });
   }
   /** 자리비움 삭제는 운영진(문주·운영진)만 */
   function canDeleteAbsence() {
@@ -890,7 +911,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v489';
+      var APP_BUILD_VER = 'v490';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -5559,6 +5580,13 @@
       var item = e.target && e.target.closest ? e.target.closest('.gm-card__main[data-game]') : null;
       if (!item) { return; }
       openGamePick(item.getAttribute('data-game'));
+    });
+    /* v490 (준형 님 12/14 16:44): 포인트 내역 '더 보기' */
+    document.addEventListener('click', function (e) {
+      var more = e.target && e.target.closest ? e.target.closest('[data-points-more]') : null;
+      if (!more) { return; }
+      e.preventDefault();
+      loadMorePoints();
     });
     /* 12/10 준형 님: 목록 카드 '🏆 주간 랭킹' — 게임을 열지 않고 이번 주 랭킹 창만 목록 위에 띄웁니다 */
     document.addEventListener('click', function (e) {
