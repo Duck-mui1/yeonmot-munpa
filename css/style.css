@@ -7378,7 +7378,7 @@ body.is-trial #game-menu { display: none !important; }
 .pb-balls__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .pb-balls__top b { font-size: 13px; color: #ffeec8; }
 .pb-balls__sub { font-size: 10.5px; color: var(--muted); }
-.pb-balls__row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.pb-balls__row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .pb-balls__full { font-size: 11px; color: var(--muted); }
 .pb-balls__note { margin: 8px 0 0; font-size: 10.5px; line-height: 1.45; color: rgba(147, 183, 174, .85); }
 .pb-select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 12px;
