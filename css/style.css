@@ -7344,11 +7344,15 @@ body.is-trial #game-menu { display: none !important; }
 .pb-prizes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .pb-prizes__row { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 9px; font-size: 11.5px;
   background: rgba(10, 40, 40, .55); border: 1px solid rgba(240, 217, 165, .1); color: var(--ink-dim); }
-.pb-prizes__row--drawn { opacity: .55; text-decoration: line-through; }
+.pb-prizes__row--drawn { opacity: 1; }
+.pb-prizes__row--drawn .pb-prizes__no,
+.pb-prizes__row--drawn .pb-prizes__label { opacity: .55; text-decoration: line-through; }
 .pb-prizes__no { flex: none; width: 26px; text-align: center; font-size: 9.5px; font-weight: 800; color: var(--gold-soft); white-space: nowrap; }
 .pb-prizes__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-prizes__label em { font-style: normal; font-size: 10px; color: var(--gold-soft); }
-.pb-prizes__state { margin-left: auto; font-size: 10px; color: var(--muted); }
+.pb-prizes__state { margin-left: auto; flex: none; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.pb-prizes__state--ok { color: rgba(127, 209, 189, .95); }
+.pb-prizes__state--warn { color: #f0b8a8; font-weight: 700; }
 
 .pb-entries { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 4px; }
 .pb-entries__row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; font-size: 11px;
