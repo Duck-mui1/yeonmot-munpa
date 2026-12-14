@@ -972,6 +972,24 @@
 
   function prizeLine(p, withHandover) {
     var state = p.status === 'drawn' ? (p.awarded_nickname || '당첨') : (p.status === 'skipped' ? '건너뜀' : '대기');
+    var stateCls = '';
+    /* v492 준형 님 — 운영진 화면에서는 당첨자 이름만 보이던 자리에 지급 여부를 같이 적는다.
+       강퇴·차단·계정 삭제로 지급할 수 없는 경품이 조용히 묻히지 않게 하려는 표시일 뿐,
+       당첨자를 다른 사람으로 바꾸지는 않는다. */
+    if (withHandover && p.status === 'drawn') {
+      var alive = !!p.awarded_status && p.awarded_status === 'active';
+      var who = p.awarded_status === 'banned' ? '차단' : '강퇴';
+      if ((p.kind || 'item') === 'internal') {
+        if (!alive) { state += ' · 전달 불가(' + (p.awarded_status ? who : '계정 없음') + ')'; stateCls = ' pb-prizes__state--warn';
+        } else if (p.handed_over_at) { state += ' · 전달 완료'; stateCls = ' pb-prizes__state--ok'; }
+      } else if (p.payout_status === 'granted') {
+        state += ' · 지급 완료'; stateCls = ' pb-prizes__state--ok';
+      } else if (!alive) {
+        state += ' · 미지급(' + (p.awarded_status ? who : '계정 없음') + ')'; stateCls = ' pb-prizes__state--warn';
+      } else {
+        state += ' · 미지급'; stateCls = ' pb-prizes__state--warn';
+      }
+    }
     var extra = '';
     var h = '<li class="pb-prizes__row pb-prizes__row--' + esc(p.status) + ' pb-kind--' + esc(p.kind || 'item') + '">' +
       '<span class="pb-prizes__no">' + num(p.position) + '등</span>' +
@@ -980,7 +998,7 @@
       '<span class="pb-prizes__kind">' + esc(kindLabel(p.kind || 'item')) + '</span>' +
       (p.note ? '<span class="pb-prizes__note">' + esc(p.note) + '</span>' : '') +
       '</span>' +
-      '<span class="pb-prizes__state">' + esc(state) + '</span>';
+      '<span class="pb-prizes__state' + stateCls + '">' + esc(state) + '</span>';
     if (withHandover && p.kind === 'internal' && p.status === 'drawn') {
       h += '<button type="button" class="btn btn--ghost btn--small" data-pb-handover="' + esc(p.id) + '">' +
         (p.handed_over_at ? '전달 완료 ✓' : '전달 체크') + '</button>';
@@ -2255,7 +2273,8 @@
       if (t.hasAttribute('data-pb-payout')) {
         if (!s.hostId) { return; }
         act(api().payoutPending(s.hostId), function (res) {
-          s.msg = '밀린 지급 ' + num((res && res.count) || 0) + '건을 처리했어요';
+          s.msg = '밀린 지급 ' + num((res && res.count) || 0) + '건을 처리했어요' +
+            (res && res.skipped ? (' · ' + num(res.skipped) + '건은 강퇴·차단 계정이라 건너뛰었어요') : '');
           return pickHost(s.hostId).then(function () { return loadHost(); });
         });
         return;
