@@ -355,7 +355,7 @@
     return isLive() && (!POINTS_STAFF_ONLY || myRole() === 'admin' || myRole() === 'officer');
   }
   function fmtPoints(n) { return String(Number(n) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' P'; }
-  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상' };
+  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상', pinball_prize: '핀볼 경품', pinball_dup_item: '핀볼 중복 아이템 환급' };
   /* v488 (준형님 12/14 08:30 지시): 포인트 내역에 '무엇으로 받았는지'를 적는다.
      원장의 reason·ref 만 읽어서 문구를 만들고 새로 저장하지 않는다. 사유를 모르면 추측하지 않는다. */
   var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', battle: '연못배틀보글' };
@@ -375,6 +375,13 @@
       return POINT_REASON.game_weekly;
     }
     if (reason === 'game_participation') { return POINT_REASON.game_participation; }
+    /* v489 (준형님 12/14 14:21 지시): 핀볼 경품·중복 환급도 무엇으로 받았는지 적는다.
+       원장 ref는 경품 id라 이름을 알 수 없다 — 이름이 담겨 오면 붙이고, 아니면 기본 문구. */
+    if (reason === 'pinball_prize') {
+      var isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i.test(ref);
+      return (ref && !isId) ? '핀볼 경품 ' + ref : POINT_REASON.pinball_prize;
+    }
+    if (reason === 'pinball_dup_item') { return POINT_REASON.pinball_dup_item; }
     if (reason === 'lottery_prize') {
       var rk = parseInt(parts[1], 10);
       if (rk > 0) { return '복권 ' + rk + '등 당첨'; }
@@ -883,7 +890,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v488';
+      var APP_BUILD_VER = 'v489';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
