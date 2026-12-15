@@ -2876,6 +2876,16 @@ body.is-locked { overflow: hidden; }
 .gd-stat--best .gd-stat__value { color: #f0d9a5; }
 .gd-stat--persec .gd-stat__value { color: #8fe3c4; }
 
+/* v503 (준형님 12/15 10:25 확인 요청): 좁은 폰(360·390)에서 콤보 칸의 "저장 N"이 두 줄로 접히지 않게.
+   연못보글 HUD에서만 적용한다(다른 게임 HUD는 그대로). */
+#bobble-hud .gd-stat__value { white-space: nowrap; }
+#bobble-hud .gd-stat:nth-child(3) .gd-stat__value { font-size: 18px; }
+@media (max-width: 400px) {
+  #bobble-hud .gd-stat { padding: 7px 8px; }
+  #bobble-hud .gd-stat:nth-child(3) .gd-stat__value { font-size: 15px; }
+  #bobble-hud .gd-stat__label { font-size: 8.5px; }
+}
+
 /* ---- 놀이판 ---- */
 .gyeongdan__stage {
   position: relative;
