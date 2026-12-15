@@ -756,6 +756,16 @@
         return rpc('battle_abandon', { p_token: t });
       });
     },
+    /* v500 — 기록 저장이 두 번 다 실패했을 때 그 판만 정리(포기와 같음). 순위·원장 영향 없음. */
+    battleFailCleanup: function (runId, reason) {
+      return withToken(function (t) {
+        return rpc('battle_submit_failed', {
+          p_token: t,
+          p_run_id: Math.floor(Number(runId) || 0),
+          p_reason: String(reason || '').slice(0, 300)
+        });
+      });
+    },
     listDuckRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_duck_ranking', { p_token: t, p_limit: limit || 20 });
