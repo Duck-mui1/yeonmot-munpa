@@ -18,7 +18,7 @@
 <body>
 <div id="demo-wrap">
   <h1>🏠 마이홈 — 앉기 / 서기 (목업 데모)</h1>
-  <p id="demo-note">?who=av32 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
+  <p id="demo-note">?who=av32 | 01 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
   <div id="mh-body"></div>
 </div>
 <div id="demo-toast"></div>
@@ -124,6 +124,7 @@
   ];
   function equip(id, slot) { owned.forEach(function (r) { if (r.equipped_slot === slot) { r.equipped_slot = null; } if (r.item_id === id) { r.equipped_slot = slot; } }); }
   if (who === 'av32') { equip('av_32', 'avatar'); }
+  else if (who === '01') { equip('av_01_cute_1', 'avatar'); }
   else if (['18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55'].indexOf(who) >= 0) { equip('av_' + who, 'avatar'); }
   else if (who === 'f') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_f', 'costume'); }
   else if (who === 'm') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_m', 'costume'); }
