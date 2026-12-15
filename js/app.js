@@ -400,8 +400,11 @@
     var d = Number(r.delta) || 0;
     var kind = d < 0 ? '사용' : '적립';
     var date = pointsDateKst(r.at);
+    /* v501 (준형님 12/15 10:08 지시): 관리자 지급은 그때 적어 둔 사유 문구를 내역에 그대로 보여 준다.
+       서버가 원장 ref 로 point_admin_grants.note 를 붙여 보낸다(없으면 지금까지처럼 기본 문구). */
+    var label = (r && r.note) ? String(r.note) : pointReasonText(r);
     return '<li><span><em class="pt-kind pt-kind--' + (d < 0 ? 'use' : 'earn') + '">' + kind + '</em> ' + (date ? date + ' · ' : '') +
-      esc(pointReasonText(r)) + '</span><span>' + (d > 0 ? '+' : (d < 0 ? '-' : '')) + fmtPoints(Math.abs(d)) + '</span></li>';
+      esc(label) + '</span><span>' + (d > 0 ? '+' : (d < 0 ? '-' : '')) + fmtPoints(Math.abs(d)) + '</span></li>';
   }
   /** 화면의 [data-points] 자리를 서버 값으로 채움. 실패하면 숫자를 지어내지 않고 비워 둠 */
   function paintPoints() {
@@ -911,7 +914,7 @@
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v500';
+      var APP_BUILD_VER = 'v501';
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
