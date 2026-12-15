@@ -1089,7 +1089,9 @@
   }
   function paintCombo() {
     if (!el.combo) { return; }
-    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) + (S.battle.banked > 0 ? ' + 기록 ' + S.battle.banked : '') : '');
+    /* v502 (준형님 12/15 10:23 지시): 게임하는 사람에게는 '기록 N'(지금까지 기록으로 쌓인 수)을 보여 주지 않는다.
+       저장 개수만 남긴다. 기록분 값 자체는 규칙 계산에 그대로 쓰인다. */
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
     paintBattleChips();
   }
 
