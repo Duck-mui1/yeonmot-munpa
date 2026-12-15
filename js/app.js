@@ -5,6 +5,10 @@
  *  · 실제 모드 : js/db.js → Supabase RPC (가입 · 로그인 · 출석 · 채팅 · 앨범 · 쿠폰 · 관리자)
  *  · 개인정보 제로 원칙: 닉네임과 PIN 만 다루고, 이름 · 전화번호 · 이메일은 받지 않습니다.
  */
+/* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
+   sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
+var APP_BUILD_VER = 'v509';
+
 (function () {
   'use strict';
 
@@ -913,8 +917,7 @@
     $('#auth-art').innerHTML = ART.hero();
     $('#auth-mark').innerHTML = ART.mark(40);
     $('#topbar-mark').innerHTML = ART.mark(32);
-    (function () {   /* 연못 글씨 옆에 이 앱 파일(app.js)의 빌드 버전 표시 — 캐시 이름 읽기에 의존하지 않는다. 배포할 때 sw.js CACHE_NAME 과 같이 올릴 것 */
-      var APP_BUILD_VER = 'v508';
+    (function () {   /* 연못 글씨 옆 빌드 버전 — 값은 파일 최상단 APP_BUILD_VER 한 곳에서 옵니다 */
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
     })();
@@ -4830,7 +4833,7 @@
       '<button type="button" class="btn btn--quiet" id="reset-btn">기록 지우기</button>' +
       '</div>';
 
-    html += '<p class="version">연못 · v0.3' + (isLive() ? ' · 실제 문파' : ' · 체험') + '</p>';
+    html += '<p class="version">연못 · ' + APP_BUILD_VER + (isLive() ? ' · 실제 문파' : ' · 체험') + '</p>';
 
     $('#me-body').innerHTML = html;
     paintPoints(); loadPoints();
