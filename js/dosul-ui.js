@@ -482,7 +482,7 @@
 
       '<details class="ds-sec ds-sec--gold ds-tune ds-enh-fold" id="ds-enhance-sec">',
       '  <summary><span class="ds-sec__num">5</span><span class="ds-tune__title">강화 · 돌파 (도술 9종)</span><em id="ds-enh-sum"></em></summary>',
-      '  <p class="ds-sec__sub">강화는 <b>계열 단위</b>(Lv50 · 피해 +75%), 돌파는 <b>도술 하나씩</b>(10단계 · 단계마다 피해 +3% · 쿨 -1.5%). <b>특별</b> 도술 17개만 6돌파에서 <b>[돌파 효과]</b>가 열립니다.</p>',
+      '  <p class="ds-sec__sub">강화는 <b>계열 단위</b>(확인된 값은 Lv50 · 피해 +75%, 상한은 100까지 열렸고 51강 이상은 <b>값 확인 중</b>), 돌파는 <b>도술 하나씩</b>(10단계 · 단계마다 피해 +3% · 쿨 -1.5%). <b>특별</b> 도술 17개만 6돌파에서 <b>[돌파 효과]</b>가 열립니다.</p>',
       '  <div class="ds-enh-wrap" id="ds-enhance"></div>',
       '</details>',
 
@@ -753,7 +753,10 @@
   }
 
   function enhPctText(key) {
-    var pct = C.enhanceBonus(enhLevelOf(key), null);
+    var lv = enhLevelOf(key);
+    /* 51강 이상은 게임 값이 아직 없습니다 — 0%로 보이지 않게 「값 확인 중」으로 적습니다(준형 님 12/15) */
+    if (!C.enhanceKnown(lv)) { return '값 확인 중'; }
+    var pct = C.enhanceBonus(lv, null);
     return '+' + num(pct, 1) + '%';
   }
 
@@ -785,7 +788,8 @@
       return sk && sk.st === key;
     }).length;
     var steps = [0, 9, 19, 29];
-    if (maxLv >= 50) { steps.push(50); }
+    if (maxLv >= 50) { steps.push(50); }   /* 50강은 확인된 마지막 값(중간 앵커)으로 남깁니다 */
+    if (maxLv >= 100) { steps.push(100); }
     var chips = steps.map(function (n) {
       return '<button type="button" class="ds-enh__chip' + (lv === n ? ' is-on' : '') + '"' +
         ' data-enh-set="' + esc(key) + ':' + n + '">' + (n === 0 ? '0' : n + '강') + '</button>';
@@ -934,6 +938,10 @@
       return;
     }
     var styleHtml = styles.map(enhStyleRow).join('');
+    var overVerified = styles.some(function (k) { return !C.enhanceKnown(enhLevelOf(k)); });
+    if (overVerified) {
+      styleHtml += '<p class="ds-enh__note">51강 이상은 게임 값이 아직 확인되지 않아 <b>50강 값으로 계산</b>하고 화면에 「값 확인 중」으로 적습니다.</p>';
+    }
     var transHtml = targets.map(function (t) { return transRow(t.sk, t.label); }).join('');
     el.enhance.innerHTML =
       '<p class="ds-enh__label">계열 강화 <em>계열 하나를 올리면 그 계열 도술이 모두 함께 오릅니다</em></p>' +

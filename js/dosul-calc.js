@@ -75,7 +75,7 @@
   function healAtkPct(id, enhLevel) {
     var d = healDef(id);
     if (!d) { return 0; }
-    var lv = clamp(Math.round(Number(enhLevel) || 0), 0, ENH.max || 50);
+    var lv = clamp(Math.round(Number(enhLevel) || 0), 0, enhanceVerifiedMax());
     return (Number(d.base) || 0) + (Number(d.perLv) || 0) * lv;
   }
 
@@ -84,7 +84,7 @@
   function healPlan(id, enhLevel, myAtk) {
     var d = healDef(id);
     if (!d) { return null; }
-    var lv = clamp(Math.round(Number(enhLevel) || 0), 0, ENH.max || 50);
+    var lv = clamp(Math.round(Number(enhLevel) || 0), 0, enhanceVerifiedMax());
     var pct = (Number(d.base) || 0) + (Number(d.perLv) || 0) * lv;
     var atk = Math.max(0, Number(myAtk) || 0);
     var ticks = Math.max(1, Math.round(Number(d.ticks) || 1));
@@ -245,7 +245,7 @@
   function enhanceBonus(level, id) {
     var n = Math.round(Number(level) || 0);
     if (n <= 0) { return 0; }
-    var max = ENH.max || 50;
+    var max = enhanceVerifiedMax();
     n = clamp(n, 0, max);
     var v = (ENH.bonus || [])[n - 1];
     if (!v) { return 0; }
@@ -254,6 +254,15 @@
   }
 
   function enhanceMax() { return ENH.max || 50; }
+
+  /* 값이 확인된 마지막 강화 단계 — 이 위는 게임 값이 없어 계산에 넣지 않습니다(준형 님 12/15 지시).
+     max만 넓히면 bonus 배열에 없는 값이 0으로 떨어져 피해가 0%로 보이던 문제도 여기서 막습니다. */
+  function enhanceVerifiedMax() {
+    var v = Number(ENH.verified);
+    var m = enhanceMax();
+    return (v > 0 ? Math.min(v, m) : m);
+  }
+  function enhanceKnown(level) { return Math.round(Number(level) || 0) <= enhanceVerifiedMax(); }
 
   /* 도술 돌파 정보 — 없으면(null) 계산에 넣지 않고 화면에서 안내합니다
      opts : 6돌파 옵션 중 켜 둔 것의 id 배열 (상황별 추가 피해) */
@@ -669,7 +678,9 @@
     if (!hasValour && ultEntry && ultEntry.id === VALOUR.id) { hasValour = true; }
     if (hasValour) {
       var vMaxLv = enhanceMax();
+      var vAnchor = enhanceVerifiedMax();   /* 50강 확인값 기준 — max를 100으로 넓혀도 50강 +20%가 내려가지 않게 */
       var vLv = clamp(Math.round(Number(enh['sacrifice']) || 0), 0, vMaxLv);
+      var vLvCalc = Math.min(vLv, vAnchor);
       var vAtkBase = (VALOUR.atk != null ? VALOUR.atk : 0.15);
       var vAtkTop = (VALOUR.atk50 != null ? VALOUR.atk50 : 0.20);
       var vInfo = transInfo(VALOUR.id, transCfg[VALOUR.id], tr6Cfg);
@@ -679,9 +690,10 @@
          모두 맞는 규칙(추정): 2강부터 강화마다 +0.1%p, 단 10강은 +0(그대로), 41강과 50강은 +0.2%p.
          확인한 점 사이(11~38강, 42~48강)는 +0.1씩이라고 가정한 값이라 미확인 */
       if (vInfo.t6on) {
-        vT6 = vLv <= 1 ? 0.15 : 0.15 + 0.001 * (vLv - 1) - (vLv >= 10 ? 0.001 : 0) + (vLv >= 41 ? 0.001 : 0) + (vLv >= 50 ? 0.001 : 0);
+        var vq = vLvCalc;   /* 51강 이상은 확인된 50강 값으로 계산(미확인 표시는 화면에서) */
+        vT6 = vq <= 1 ? 0.15 : 0.15 + 0.001 * (vq - 1) - (vq >= 10 ? 0.001 : 0) + (vq >= 41 ? 0.001 : 0) + (vq >= 50 ? 0.001 : 0);
       }
-      var vAtkRaw = vInfo.t6on ? (vT6 != null ? vT6 : vAtkTop) : vAtkBase + (vAtkTop - vAtkBase) * (vMaxLv > 0 ? vLv / vMaxLv : 0);
+      var vAtkRaw = vInfo.t6on ? (vT6 != null ? vT6 : vAtkTop) : vAtkBase + (vAtkTop - vAtkBase) * (vAnchor > 0 ? vLvCalc / vAnchor : 0);
       var vHeart = (fx.heartBuff || 0) > 0;
       var vAtk = vAtkRaw * (1 + (fx.heartBuff || 0));
       var vAura = (vInfo.aura || 0) / 100;
@@ -2874,6 +2886,8 @@
     data: DATA,
     enhanceBonus: enhanceBonus,
     enhanceMax: enhanceMax,
+    enhanceVerifiedMax: enhanceVerifiedMax,
+    enhanceKnown: enhanceKnown,
     transInfo: transInfo,
     gradeOf: gradeOf,
     isSpecial: isSpecial,
