@@ -46,7 +46,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '' };
+    var st = { wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -263,6 +263,23 @@
         h += '<h4 class="adm__week">최근 이벤트 복권 지급 내역</h4>' + evHistoryHtml(ev.list);
         h += '</section>';
       }
+      /* 4) 알림 보내기 (연못 알리미) — 게임 밖 알림. 서버가 문주·운영진만 통과시켜요 */
+      if (api.sendPush) {
+        var p = st.push;
+        h += '<section class="adm__card"><h3><b>4</b> 알림 보내기</h3>' +
+          '<p class="adm__note">게임 밖에서도 문파원 폰에 알림이 떠요. 안드로이드는 화면 가운데로 슬라이드, 아이폰은 배너로 떠요. 알림은 1분에 1건, 하루 30건까지 보낼 수 있어요.</p>' +
+          '<label class="adm__lbl">제목 (40자까지)</label><input type="text" id="adm-pt" maxlength="40" placeholder="예) 핀볼 이벤트 5분 뒤 시작" value="' + esc(p.title) + '">' +
+          '<label class="adm__lbl">내용 (200자까지)</label><input type="text" id="adm-pb" maxlength="200" placeholder="예) 지금 앱에 들어오면 바로 볼 수 있어요" value="' + esc(p.body) + '">' +
+          '<label class="adm__lbl">누르면 갈 곳 (선택)</label><input type="text" id="adm-pl" maxlength="300" placeholder="예) https://duck-mui1.github.io/yeonmot-munpa/" value="' + esc(p.link) + '">';
+        if (p.confirm) {
+          h += '<div class="adm__confirm"><b>' + esc(p.title) + '</b><br>' + esc(p.body) + '<br>이 알림을 문파원 폰으로 보낼까요?' +
+            '<div class="adm__row"><button type="button" class="adm__btn adm__btn--ghost" id="adm-pc">돌아가기</button><button type="button" class="adm__btn" id="adm-pok"' + (p.busy ? ' disabled' : '') + '>맞아요, 보내기</button></div></div>';
+        } else {
+          h += '<button type="button" class="adm__btn" id="adm-pnext">보내기 확인</button>';
+        }
+        if (p.msg) { h += '<p class="adm__note">' + esc(p.msg) + '</p>'; }
+        h += '</section>';
+      }
       } else {
         h += '<section class="adm__card"><h3>포인트·복권 지급</h3><p class="adm__note">포인트 지급과 이벤트 복권 지급 화면은 AI관리자에게 열리지 않아요. 나머지 운영 기능은 운영진과 똑같이 쓸 수 있고, 하는 일은 감사 로그에 계정 이름으로 남아요.</p></section>' + (api.eventList ? '<section class="adm__card"><h3>이벤트 복권 지급 내역</h3>' + evHistoryHtml(st.ev.list) + '</section>' : '') + '<section>';
       }
@@ -271,6 +288,28 @@
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
+      var ps = st.push, pv = function () { var a = q('#adm-pt'), b = q('#adm-pb'), c = q('#adm-pl'); if (a) { ps.title = a.value; } if (b) { ps.body = b.value; } if (c) { ps.link = c.value; } };
+      if (q('#adm-pt')) { q('#adm-pt').oninput = function () { pv(); }; }
+      if (q('#adm-pb')) { q('#adm-pb').oninput = function () { pv(); }; }
+      if (q('#adm-pl')) { q('#adm-pl').oninput = function () { pv(); }; }
+      if (q('#adm-pnext')) { q('#adm-pnext').onclick = function () {
+        pv();
+        if (!ps.title.trim()) { ps.msg = '제목을 적어 주세요.'; draw(); return; }
+        if (!ps.body.trim()) { ps.msg = '내용을 적어 주세요.'; draw(); return; }
+        ps.msg = ''; ps.confirm = true; draw(); }; }
+      if (q('#adm-pc')) { q('#adm-pc').onclick = function () { ps.confirm = false; draw(); }; }
+      if (q('#adm-pok')) { q('#adm-pok').onclick = function () {
+        if (ps.busy) { return; }
+        pv(); ps.busy = true; ps.msg = ''; draw();
+        api.sendPush(ps.title.trim(), ps.body.trim(), ps.link.trim()).then(function (r) {
+          var s = r && r.send;
+          ps.msg = s
+            ? ('보냈어요. 기기 ' + (s.sent || 0) + '대 · 성공 ' + (s.ok_count || 0) + ' · 실패 ' + (s.fail_count || 0) + (s.note ? ' (' + s.note + ')' : ''))
+            : ('알림 기록은 남았는데 발송이 안 됐어요. ' + ((r && r.sendError) || ''));
+          ps.title = ''; ps.body = ''; ps.link = ''; ps.confirm = false; ps.busy = false; draw();
+        }).catch(function (e) {
+          ps.msg = (e && e.message) || '보내지 못했어요.'; ps.confirm = false; ps.busy = false; draw();
+        }); }; }
       root.querySelectorAll('[data-ex-key]').forEach(function (b) { b.onclick = function () { toggleRosterExcuse(b.getAttribute('data-ex-w'), b.getAttribute('data-ex-key'), b.getAttribute('data-ex-id')); }; });
       if (q('#adm-wr-sel')) { q('#adm-wr-sel').onchange = function () { st.wr.sel = this.value; st.wr.rep = null; loadWeekly(this.value); }; }
       if (q('#adm-wr-toggle')) { q('#adm-wr-toggle').onclick = function () { st.wr.open = !st.wr.open; try { localStorage.setItem('adm-wr-open', st.wr.open ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }

@@ -122,8 +122,10 @@ v519 (2026-12-15) — 앉은 포즈 1종 추가 — 연꽃 비단 한복(av_03 �
      · 바닥에 책상다리로 앉아 두 손을 무릎에 얹고, 넓은 치마를 바닥에 부드럽게 펼친 그림 · 금발 곱슬머리와 위로 올린 쪽머리·분홍과 흰 벚꽃 머리 장식과 흰 구슬·금 비녀와 분홍 술 노리개·큰 갈색 눈·흰 저고리(금 꽃 자수·금 동정)·가슴의 분홍 고름 리본·살구빛 치마(벚꽃 자수와 금 테두리)·허리의 비취 노리개(분홍 꽃매듭·초록 술)·분홍 꽃 단화 유지 · 머리 크기(눈 사이 거리 0.20%·머리 폭 0.30% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 앉기 원본과 서 있는 원본 모두 닫힌 흰 배경 틈새 0곳(저고리·소매·벚꽃 자수·눈 반짝임·신발 흰 코의 흰색은 그림, 금 비녀 고리 안쪽은 배경이 비치는 자리) · 나머지 아바타는 그대로
 v520 (2026-12-15) — 앉은 포즈 1종 추가 — 보라 도포 부채 선비(av_04 · av_04_hanok_m1.png)의 앉은 자세 PNG(av_04_hanok_m1_sit.png)를 넣고 SITTING_AVATARS 에 추가(43종 → 44종)
      · 바닥에 책상다리로 앉아 오른손의 부채를 가슴 높이에 들고 왼손은 무릎에 얹은 그림 · 검은 갓과 보라·은 구슬 갓끈·큰 갈색 눈·보라 도포(금빛 꽃무늬)·흰 동정 깃·가슴의 보라 매듭 리본·금 원형 노리개와 보라 술·연둣빛 속치마·흰 버선 신발(검은 꽃 자수)·라벤더 꽃이 그려진 흰 부채 유지 · 머리 크기(눈 사이 거리 0.17%·머리 폭 0.00% 차)·발밑 기준선(y=867)을 서 있는 그림과 맞춤 · 앉기 원본에서 갇힌 흰 배경 틈새 3곳(양쪽 볼과 갓끈 사이 2곳·머리카락 잔머리 사이 1곳)을 투과 처리(눈 반사광·흰 동정·신발·부채 종이의 흰색은 그림), 서 있는 원본에는 갇힌 흰 배경 틈새가 없어 그대로 · 나머지 아바타는 그대로
+v521 (2026-12-15) — 운영진 페이지에 「4 알림 보내기」 카드 — 게임 밖 알림(연못 알리미) 발송 화면. 제목·내용·링크를 적고 확인을 거쳐 보냅니다. 보내기 권한은 서버(admin_send_push)가 문주·운영진만 통과시키고 1분 1건·하루 30건 상한이 있어요. 서버 SQL(mig-notify-01-schema-2026-12-15.sql)과 발송 함수(push-send)가 먼저 배포돼야 동작하고, 그전에는 서버가 '아직 준비되지 않았어요'로 답합니다.
+v522 (2026-12-15) — 내정보에 「게임 밖 알림」 카드 — 아이폰 홈 화면 앱에서 웹 푸시를 켜고 끕니다. 켜면 알림 권한을 묻고 구독을 서버(register_push_device)에 등록해요. 아이폰은 홈 화면에 추가한 앱에서만 동작하고(사파리 탭은 불가), 안드로이드는 알림 앱(APK)에서 켭니다. sw.js 에 push·notificationclick 처리 추가 — 아이폰은 푸시마다 알림을 반드시 띄워야 해서 바로 showNotification 합니다.
 */
-var CACHE_NAME = 'yeonmot-munpa-v520';
+var CACHE_NAME = 'yeonmot-munpa-v522';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -154,6 +156,7 @@ var CORE_ASSETS = [
   './js/dosul-ui.js',
   './js/myhome.js',
   './js/admin.js',
+  './js/push.js',
   './css/admin.css',
   './js/vendor/supabase.js',
   './js/app.js',
@@ -338,6 +341,39 @@ self.addEventListener('activate', function (event) {
       return cleanupStaleCaches();
     })
   );
+});
+
+/* 푸시 알림 (연못 알리미) — 아이폰 홈 화면 앱에서 받는 배너.
+   iOS 는 푸시를 받으면 반드시 알림을 띄워야 하고(30초), 안 띄우면 구독이 취소됩니다. */
+self.addEventListener('push', function (event) {
+  var data = {};
+  try { data = event.data ? event.data.json() : {}; }
+  catch (e) { data = { body: event.data ? event.data.text() : '' }; }
+  var title = data.title || '연못 알림';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '',
+    tag: data.tag || 'yeonmot-alert',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    data: { link: data.link || '', notice_id: data.notice_id || '' }
+  }));
+});
+
+/* 알림을 누르면 연못을 엽니다. 이미 열려 있으면 그 창을 앞으로 가져옵니다. */
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var link = (event.notification.data && event.notification.data.link) || '';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.url.indexOf(self.registration.scope) === 0) {
+        if (c.focus) { c.focus(); }
+        if (link && c.navigate) { c.navigate(link); }
+        return;
+      }
+    }
+    return self.clients.openWindow(link || self.registration.scope);
+  }));
 });
 
 self.addEventListener('fetch', function (event) {
