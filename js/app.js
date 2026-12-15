@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v520';
+var APP_BUILD_VER = 'v522';
 
 (function () {
   'use strict';
@@ -1477,6 +1477,7 @@ var APP_BUILD_VER = 'v520';
       overlaps: function () { return DB.adminAccessOverlaps(); },
       eventGrant: function (member, title, kind, req) { return DB.adminEventLotteryGrant(member, title, kind, req); },
       eventList: function (n) { return DB.adminEventLotteryList(n); },
+      sendPush: function (title, body, link) { return DB.adminSendPush(title, body, link); },
       renameLog: function () { openRenameLog(); },
       newId: function () { return (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : null; }
     }, { aiAdmin: myRole() === 'ai_admin' });
@@ -4799,6 +4800,9 @@ var APP_BUILD_VER = 'v520';
 
     html += '<div class="menu-card" id="install-card">' + installCardHtml() + '</div>';
 
+    /* 🔔 게임 밖 알림 (연못 알리미) — 아이폰 홈 화면 앱에서 켭니다. 안드로이드는 알림 앱(APK)에서 켜요 */
+    if (isLive() && S.me && window.YM_PUSH) { html += pushCardHtml(); }
+
     html += '<div class="menu-card">' +
       '<h3 class="menu-card__title">화면과 알림</h3>' +
       '<div class="row">' +
@@ -4871,6 +4875,7 @@ var APP_BUILD_VER = 'v520';
 
     $('#rules-row').addEventListener('click', showRules);
     bindInstallRow();
+    bindPushCard();
 
     $('#logout-btn').addEventListener('click', function () {
       openModal(modalTitle('연못을 잠시 떠날까요?') +
@@ -5152,6 +5157,60 @@ var APP_BUILD_VER = 'v520';
   var INSTALL_ICON = '<span class="row__icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
 
   /* 내정보 → 앱으로 쓰기 */
+  /* 내정보 → 게임 밖 알림 (웹 푸시) */
+  function pushCardHtml() {
+    var st = window.YM_PUSH.state();
+    var head = '<h3 class="menu-card__title">게임 밖 알림</h3>';
+    var row = function (icon, label, desc, extra) {
+      return '<div class="row"><span class="row__icon" aria-hidden="true">' + icon + '</span>' +
+        '<span class="row__text"><span class="row__label">' + label + '</span>' +
+        '<span class="row__desc">' + desc + '</span></span>' + (extra || '') + '</div>';
+    };
+
+    if (st === 'unsupported') {
+      return '<div class="menu-card" id="push-card">' + head +
+        row('🔔', '이 브라우저에서는 알림을 켤 수 없어요', '사파리·크롬으로 열거나 홈 화면에 추가한 앱에서 켜 주세요') + '</div>';
+    }
+    if (st === 'need-install') {
+      return '<div class="menu-card" id="push-card">' + head +
+        row('🔔', '아이폰은 홈 화면에 추가한 앱에서만 켜져요', '위의 「앱으로 쓰기」에서 홈 화면에 추가한 뒤 다시 열어 주세요') + '</div>';
+    }
+    if (st === 'phone-only') {
+      return '<div class="menu-card" id="push-card">' + head +
+        row('🔔', '폰에서 켜 주세요', '아이폰은 홈 화면 앱에서, 안드로이드는 알림 앱을 설치하면 알림을 받아요') + '</div>';
+    }
+
+    var on = st === 'on';
+    var label = on ? '알림이 켜져 있어요' : (st === 'denied' ? '알림 권한이 꺼져 있어요' : '알림이 꺼져 있어요');
+    var desc = on ? '게임을 하고 있어도 폰 위에 알림이 떠요'
+      : (st === 'denied' ? '아이폰 설정 > 알림 > 연못 에서 허용해 주세요'
+        : '운영진이 보낸 알림을 폰에서 받아요');
+    var sw = '<button type="button" class="switch" id="push-switch" role="switch" aria-checked="' + on + '" aria-pressed="' + on + '" aria-label="게임 밖 알림"></button>';
+    return '<div class="menu-card" id="push-card">' + head + row('🔔', label, desc, sw) + '</div>';
+  }
+
+  function bindPushCard() {
+    var btn = $('#push-switch');
+    if (!btn || !window.YM_PUSH) { return; }
+    btn.addEventListener('click', function () {
+      var self = this;
+      var on = self.getAttribute('aria-pressed') === 'true';
+      if (on) {
+        window.YM_PUSH.disable().then(function () {
+          toast('알림을 껐어요'); renderMe();
+        }, function (e) { toast((e && e.message) || '알림을 끄지 못했어요'); });
+        return;
+      }
+      self.disabled = true;
+      window.YM_PUSH.enable().then(function () {
+        toast('알림을 켰어요'); renderMe();
+      }, function (e) {
+        self.disabled = false;
+        toast((e && e.message) || '알림을 켜지 못했어요');
+      });
+    });
+  }
+
   function installCardHtml() {
     var env = installEnv();
     var head = '<h3 class="menu-card__title">앱으로 쓰기</h3>';

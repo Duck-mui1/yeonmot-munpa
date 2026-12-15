@@ -1028,6 +1028,47 @@
       }
     },
 
+    /* --- 알림 (연못 알리미) ---
+     * 게임 밖 알림. supabase/mig-notify-01-schema-2026-12-15.sql 과
+     * Edge Function push-send 가 먼저 배포돼야 동작합니다.
+     * 보내기 권한은 서버(admin_send_push → require_staff)가 확인합니다.
+     */
+    adminSendPush: function (title, body, link) {
+      return withToken(function (t) {
+        return rpc('admin_send_push', { p_token: t, p_title: title, p_body: body, p_link: link || null })
+          .then(function (notice) {
+            /* 기록은 남았으니, 실제 발송이 실패해도 알림 자체는 되돌리지 않고 결과만 알려 줍니다 */
+            return request('/functions/v1/push-send', { method: 'POST', body: { notice_id: notice.notice_id, token: t } })
+              .then(function (res) { return { notice: notice, send: res }; },
+                    function (err) { return { notice: notice, send: null, sendError: (err && err.message) || '발송 함수를 부르지 못했어요.' }; });
+          });
+      });
+    },
+    registerPushDevice: function (payload) {
+      return withToken(function (t) {
+        return rpc('register_push_device', {
+          p_token: t,
+          p_platform: payload.platform,
+          p_fcm_token: payload.fcmToken || null,
+          p_endpoint: payload.endpoint || null,
+          p_p256dh: payload.p256dh || null,
+          p_auth: payload.auth || null,
+          p_app_version: payload.version || null
+        });
+      });
+    },
+    revokePushDevice: function (deviceId) {
+      return withToken(function (t) { return rpc('revoke_push_device', { p_token: t, p_device_id: deviceId }); });
+    },
+    pushInbox: function (limit) {
+      return withToken(function (t) { return rpc('list_push_inbox', { p_token: t, p_limit: limit || 30 }); });
+    },
+    /* 웹 푸시 공개 키(VAPID) — 발송 함수가 알려 줍니다. 비밀 값이 아닙니다. */
+    pushPublicKey: function () {
+      return request('/functions/v1/push-send?vapid=1', { method: 'GET' })
+        .then(function (r) { return (r && r.key) || null; });
+    },
+
     /* --- 관리자(문주) --- */
     admin: {
       getSettings: function () {
