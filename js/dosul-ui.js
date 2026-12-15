@@ -984,6 +984,19 @@
         else { box.parentNode.removeChild(box); }
       }
     }
+    /* 51강 이상 안내 — 슬라이더로 올리는 순간에도 바로 붙고 빠지게 합니다 */
+    var stylesNow = equippedStyles();
+    var overNow = stylesNow.some(function (k) { return !C.enhanceKnown(enhLevelOf(k)); });
+    var noteEl = el.enhance.querySelector('.ds-enh__note');
+    if (overNow && !noteEl) {
+      var wrapNote = document.createElement('p');
+      wrapNote.className = 'ds-enh__note';
+      wrapNote.innerHTML = '51강 이상은 게임 값이 아직 확인되지 않아 <b>50강 값으로 계산</b>하고 화면에 「값 확인 중」으로 적습니다.';
+      var stylesBox = el.enhance.querySelector('.ds-enh__styles');
+      if (stylesBox && stylesBox.parentNode) { stylesBox.parentNode.insertBefore(wrapNote, stylesBox.nextSibling); }
+    } else if (!overNow && noteEl && noteEl.parentNode) {
+      noteEl.parentNode.removeChild(noteEl);
+    }
     var targets = transTargets();
     var enhOn = equippedStyles().filter(function (k) { return enhLevelOf(k) > 0; }).length;
     var trOn = targets.filter(function (t) { return (Number(S.trans[t.sk.id]) || 0) > 0; }).length;
