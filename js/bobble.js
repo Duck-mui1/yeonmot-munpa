@@ -562,7 +562,12 @@
     var f = S.flying;
     S.flying = null;
     var cell = nearestEmptyCell(x, y);
-    if (!cell) { if (S.battle) { S.battle.log.push(0); }   // 마지막 발도 로그에 남김
+    if (!cell) { if (S.battle) { S.battle.log.push(0);   // 마지막 발도 로그에 남김
+        /* v500 — 낙하 로그도 같이 남긴다. 서버는 두 로그 길이가 턴 수와 같아야 기록을 받는다.
+           v314에서 낙하 로그를 보내기 시작할 때 이 경로만 빠져 있어, 판이 '가득 참'으로 끝나면
+           기록이 거부되고 판이 진행 중으로 남았다. */
+        if (!Array.isArray(S.battle.dropLog)) { S.battle.dropLog = []; }
+        S.battle.dropLog.push(0); }
       gameOver('가득 참'); return; }
     var r = cell[0], c = cell[1];
     S.grid[r][c] = f.color;
@@ -1135,6 +1140,13 @@
         if (br.result === 'win_keep') { return '⚔️ <b>도전 성공!</b> 이미 위 자리라 순위는 그대로예요 · 생존 <b>' + fmt(S.shots) + '</b>턴'; }
         if (br.result === 'lose') { return '아쉽게 졌어요 · 생존 <b>' + fmt(S.shots) + '</b>턴 · 상대 기록 ' + fmt(br.target_turns || 0) + '턴'; }
         if (br.result === 'registered') { return '🎉 <b>등록 완료!</b> 생존 <b>' + fmt(S.shots) + '</b>턴'; }
+        /* v500 — 왜 순위에 못 올랐는지 알려 준다(낮아서 그대로인지, 자리가 다 찼는지) */
+        if (br.result === 'not_registered' && br.reason === 'lower_than_my_record') {
+          return '생존 <b>' + fmt(S.shots) + '</b>턴 · 내 기록 <b>' + fmt(br.my_best || 0) + '</b>턴보다 낮아서 순위는 그대로예요';
+        }
+        if (br.result === 'not_registered' && br.reason === 'slots_full') {
+          return '생존 <b>' + fmt(S.shots) + '</b>턴 · 다섯 자리가 다 차서 순위에 들지 못했어요. 위 기록에 도전해 보세요';
+        }
         return '생존 ' + fmt(S.shots) + '턴 · 이번엔 순위에 오르지 못했어요';
       }
       return '';
@@ -1376,7 +1388,12 @@
       }
     }
     if (d.solo_open) {
-      html += '<div class="gd-rank__empty"><button type="button" class="btn btn--primary btn--small" data-battle-solo="1">혼자 등록하기</button></div>';
+      /* v500 — 이미 순위에 있으면 다시 눌러도 최고 기록만 갱신된다는 걸 버튼 옆에 적는다 */
+      html += '<div class="gd-rank__empty">' +
+        (d.my_rank && d.my_rank.survive_turns
+          ? '이미 <b>' + fmt(d.my_rank.slot) + '위</b>에 올라 있어요 · 다시 하면 내 최고 기록만 갱신돼요<br>'
+          : '') +
+        '<button type="button" class="btn btn--primary btn--small" data-battle-solo="1">혼자 등록하기</button></div>';
     } else if (!d.my_active_run || !d.my_active_run.run_id) {
       html += '<div class="gd-rank__empty">다섯 자리가 다 찼어요 · 위에서 골라 도전하세요</div>';
     }
