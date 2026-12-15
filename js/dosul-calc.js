@@ -263,6 +263,8 @@
     return (v > 0 ? Math.min(v, m) : m);
   }
   function enhanceKnown(level) { return Math.round(Number(level) || 0) <= enhanceVerifiedMax(); }
+  /* 화면에서 고를 수 있는 상한 — 값이 확인된 구간까지만 엽니다(준형 님 12/15: 51~100강 잠금) */
+  function enhanceSelectableMax() { return enhanceVerifiedMax(); }
 
   /* 도술 돌파 정보 — 없으면(null) 계산에 넣지 않고 화면에서 안내합니다
      opts : 6돌파 옵션 중 켜 둔 것의 id 배열 (상황별 추가 피해) */
@@ -2888,6 +2890,7 @@
     enhanceMax: enhanceMax,
     enhanceVerifiedMax: enhanceVerifiedMax,
     enhanceKnown: enhanceKnown,
+    enhanceSelectableMax: enhanceSelectableMax,
     transInfo: transInfo,
     gradeOf: gradeOf,
     isSpecial: isSpecial,

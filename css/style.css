@@ -6124,6 +6124,16 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__note b { color: #b8ecdd; }
 .ds-hunt__note--dim { color: rgba(147, 183, 174, .72); }
 
+/* 51강 이상 안내 — 다른 안내 문구(.ds-hunt__note)와 같은 크기·색으로 (준형 님 12/15) */
+.ds-enh__note {
+  margin: 6px 0 0;
+  font-size: 9px;
+  line-height: 1.65;
+  color: rgba(147, 183, 174, .9);
+  word-break: keep-all;
+}
+.ds-enh__note b { color: #b8ecdd; }
+
 /* =========================================================
    계산 모드 전환 — 단일 보스 DPS / 자사계산기 (2026-11-27)
    ========================================================= */
