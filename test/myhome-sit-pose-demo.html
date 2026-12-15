@@ -18,7 +18,7 @@
 <body>
 <div id="demo-wrap">
   <h1>🏠 마이홈 — 앉기 / 서기 (목업 데모)</h1>
-  <p id="demo-note">?who=av32 | 01 | 02 | 03 | 04 | 05 | 06 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
+  <p id="demo-note">?who=av32 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
   <div id="mh-body"></div>
 </div>
 <div id="demo-toast"></div>
@@ -34,6 +34,7 @@
     { id: 'av_04_hanok_m1',      name: '보라 도포 부채 선비', category: 'avatar',   price: 7000, asset_path: A + 'avatars/av_04_hanok_m1.png' },
     { id: 'av_05_hanok_m2',      name: '청룡 무사 도포',     category: 'avatar',   price: 10000, asset_path: A + 'avatars/av_05_hanok_m2.png' },
     { id: 'av_06_hanok_m3',      name: '쪽빛 도포 안경 선비', category: 'avatar',   price: 7000, asset_path: A + 'avatars/av_06_hanok_m3.png' },
+    { id: 'av_07_hanok_mix1',    name: '겨울 목화 한복 소녀', category: 'avatar',   price: 7000, asset_path: A + 'avatars/av_07_hanok_mix1.png' },
     { id: 'av_32',               name: '스노우버니 산타',    category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_32_snow_bunny.png' },
     { id: 'av_18',               name: '벚꽃 아바타',        category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_18_sakura.png' },
     { id: 'av_19',               name: '나비 드레스',        category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_19_butterfly.png' },
@@ -87,6 +88,7 @@
     { item_id: 'av_04_hanok_m1', placed: false },
     { item_id: 'av_05_hanok_m2', placed: false },
     { item_id: 'av_06_hanok_m3', placed: false },
+    { item_id: 'av_07_hanok_mix1', placed: false },
     { item_id: 'av_32', placed: false },
     { item_id: 'av_18', placed: false },
     { item_id: 'av_19', placed: false },
@@ -140,6 +142,7 @@
   else if (who === '04') { equip('av_04_hanok_m1', 'avatar'); }
   else if (who === '05') { equip('av_05_hanok_m2', 'avatar'); }
   else if (who === '06') { equip('av_06_hanok_m3', 'avatar'); }
+  else if (who === '07') { equip('av_07_hanok_mix1', 'avatar'); }
   else if (['18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55'].indexOf(who) >= 0) { equip('av_' + who, 'avatar'); }
   else if (who === 'f') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_f', 'costume'); }
   else if (who === 'm') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_m', 'costume'); }
