@@ -1671,10 +1671,11 @@
     h += '<h4 class="pb-h4">핀볼 목록</h4>';
     if (s.retention) {
       /* v459: 실제 이벤트로 표시한 방만 보관 대상. 자동 삭제는 꺼 둔 상태로 보여 준다. */
+      /* v505 (준형님 12/15, 22회차 검토): 자동 삭제는 실제로 하지 않는다. 설정값이 아니라 실제 동작을 보여 준다. */
       h += '<p class="pb-note pb-note--small">기록 보관 · 실제 이벤트 ' + num(s.retention.real_total) + '판 중 ' +
         num(s.retention.kept) + '판 보관 · 백업해 둔 판 ' + num(s.retention.backed_up) + '판 · DB ' +
-        num(s.retention.db_mb) + 'MB · 자동 삭제 ' +
-        (s.retention.auto_delete ? '<b>켜짐</b>' : '꺼짐(후보만 표시)') +
+        num(s.retention.db_mb) + 'MB · <b>자동 삭제 없음</b>(보관 후보만 표시)' +
+        (s.retention.auto_delete_setting ? ' · 설정값은 켜짐이지만 실제로는 아무것도 지우지 않아요' : '') +
         ' · 실제 이벤트 표시가 없는 방은 지우지 않아요</p>';
     }
     if (!s.events.length) {
