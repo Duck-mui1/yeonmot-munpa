@@ -679,7 +679,7 @@
         S.battle.ownShots.push({ turn: S.shots, count: ownCount });
         S.battle.banked = (S.battle.banked || 0) + ownCount;   // 기록으로 쌓인 만큼은 다음 수비측 공격 방어에도 쓰임
         S.popups.push({ x: S.ox + FIELD_W / 2, y: cellY(0) + 70, t: 1.2,
-                        text: '저장 ' + ownCount + '개가 기록에 쌓여요!' });
+                        text: '모은 볼 ' + ownCount + '개가 기록에 담겼어요!' });
       }
       paintCombo();   // 기록·상쇄 뒤 저장/기록분 표시 갱신
     }
@@ -1089,9 +1089,12 @@
   }
   function paintCombo() {
     if (!el.combo) { return; }
-    /* v502 (준형님 12/15 10:23 지시): 게임하는 사람에게는 '기록 N'(지금까지 기록으로 쌓인 수)을 보여 주지 않는다.
-       저장 개수만 남긴다. 기록분 값 자체는 규칙 계산에 그대로 쓰인다. */
-    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() + (S && S.battle ? ' · 저장 ' + (S.battle.saved || 0) : '');
+    /* v502 (준형님 12/15 10:23): 게임하는 사람에게 '기록 N'은 보여 주지 않는다.
+       v504 (준형님 12/15 10:28): 대신 저장 + 기록을 합친 '모은 볼'을 보여 준다. 9개가 넘어 기록으로 넘어가는 순간에도
+       숫자가 0으로 떨어지지 않는다(합이 그대로 유지). 상쇄에 쓴 만큼은 두 값에서 함께 줄어 그대로 보인다.
+       규칙 계산은 그대로이고 표시만 바꾼 것이다. */
+    el.combo.textContent = (S ? (S.maxChain || 0) : 0) + '/' + localBestCombo() +
+      (S && S.battle ? ' · 모은 볼 ' + ((S.battle.saved || 0) + (S.battle.banked || 0)) : '');
     paintBattleChips();
   }
 
@@ -1376,8 +1379,8 @@
       '<span class="gd-sheet__line">처음 다섯 자리는 버틴 턴 수로 정해져요</span>' +
       '<span class="gd-sheet__line">위 자리에 도전해 이기면 그 자리를 가져가고 아래가 한 칸씩 밀려요</span>' +
       '<span class="gd-sheet__line">아래 자리 도전은 이겨도 자리 그대로 · 1~10위 모두 도전할 수 있어요</span>' +
-      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 구슬이 저장돼요</span>' +
-      '<span class="gd-sheet__line">저장 9개 이상이면 기록으로 쌓여요</span></p>' +
+      '<span class="gd-sheet__line">한 발에 4개 이상 터뜨리면 볼이 모여요</span>' +
+      '<span class="gd-sheet__line">모은 볼이 9개 이상이면 기록으로 쌓여요</span></p>' +
       '<div class="gd-rank__empty"><button type="button" class="btn btn--ghost btn--small" data-hof-game="battle">🏅 지난 주 순위 · 명예의 전당</button></div>';   /* 12/9 준형 님 — 배틀 명예의 전당 */
 
     if (d.my_active_run && d.my_active_run.run_id) {
