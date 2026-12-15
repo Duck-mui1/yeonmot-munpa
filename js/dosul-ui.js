@@ -793,12 +793,16 @@
       return '<button type="button" class="ds-enh__chip' + (lv === n ? ' is-on' : '') + '"' +
         ' data-enh-set="' + esc(key) + ':' + n + '">' + (n === 0 ? '0' : n + '강') + '</button>';
     }).join('');
-    return '<div class="ds-enh" data-enh-row="' + esc(key) + '" style="--ds-style:' + st.color + '">' +
+    /* 저장된 값이 잠긴 구간(51강 이상)이면 슬라이더는 잠급니다 — 손잡이가 50에 있어 만지면 조용히 덮어써지기 때문.
+       대신 아래 칩은 그대로 눌러서 고를 수 있게 둡니다(사용자가 직접 고른 값). */
+    var locked = lv > maxLv;
+    return '<div class="ds-enh' + (locked ? ' is-locked' : '') + '" data-enh-row="' + esc(key) + '" style="--ds-style:' + st.color + '">' +
       '<div class="ds-enh__top">' +
       '<span class="ds-enh__name"><i></i>' + esc(st.name) + '<em>' + count + '개 장착</em></span>' +
       '<span class="ds-enh__val" data-enh-val="' + esc(key) + '">Lv <b>' + lv + '</b> · 피해 <b>' + enhPctText(key) + '</b></span>' +
       '</div>' +
-      '<input type="range" min="0" max="' + maxLv + '" step="1" value="' + lv + '"' +
+      '<input type="range" min="0" max="' + maxLv + '" step="1" value="' + Math.min(lv, maxLv) + '"' +
+      (locked ? ' disabled' : '') +
       ' data-enh="' + esc(key) + '" aria-label="' + esc(st.name) + ' 계열 강화 레벨">' +
       '<div class="ds-enh__chips">' + chips + '</div>' +
       '</div>';

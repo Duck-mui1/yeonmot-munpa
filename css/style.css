@@ -4717,6 +4717,14 @@ body.is-locked { overflow: hidden; }
   background: linear-gradient(160deg, #d9fff4, var(--ds-style, #7fd1bd));
   box-shadow: 0 0 8px -2px rgba(160, 230, 214, .9);
 }
+/* 잠긴 강화(저장값 51강 이상) — 슬라이더는 못 만지고 흐리게, 아래 칩은 그대로 누를 수 있음 (준형 님 12/15 지시) */
+.ds-enh.is-locked input[type="range"] { opacity: .32; cursor: not-allowed; }
+.ds-enh.is-locked input[type="range"]::-webkit-slider-runnable-track { background: rgba(127, 209, 189, .12); }
+.ds-enh.is-locked input[type="range"]::-webkit-slider-thumb {
+  background: rgba(127, 209, 189, .5);
+  border-color: rgba(4, 25, 30, .55);
+  box-shadow: none;
+}
 .ds-enh__chips { display: flex; gap: 4px; margin-top: 5px; }
 .ds-enh__chip {
   flex: 1;
