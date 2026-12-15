@@ -754,8 +754,8 @@
 
   function enhPctText(key) {
     var lv = enhLevelOf(key);
-    /* 51강 이상은 게임 값이 아직 없습니다 — 0%로 보이지 않게 「값 확인 중」으로 적습니다(준형 님 12/15) */
-    if (!C.enhanceKnown(lv)) { return '값 확인 중'; }
+    /* 51강 이상은 값이 확인되기 전까지 잠깁니다 — 저장된 조합에 있으면 값은 그대로 두고 화면에만 잠김으로 적습니다 */
+    if (!C.enhanceKnown(lv)) { return '잠김(값 확인 전)'; }
     var pct = C.enhanceBonus(lv, null);
     return '+' + num(pct, 1) + '%';
   }
@@ -782,14 +782,13 @@
     var st = C.styleOf(key);
     if (!st) { return ''; }
     var lv = enhLevelOf(key);
-    var maxLv = C.enhanceMax();
+    var maxLv = C.enhanceSelectableMax();   /* 값이 확인된 50강까지만 고를 수 있게 (51~100강 잠금) */
     var count = S.slots.filter(function (id) {
       var sk = id ? C.skillById(id) : null;
       return sk && sk.st === key;
     }).length;
     var steps = [0, 9, 19, 29];
-    if (maxLv >= 50) { steps.push(50); }   /* 50강은 확인된 마지막 값(중간 앵커)으로 남깁니다 */
-    if (maxLv >= 100) { steps.push(100); }
+    if (maxLv >= 50) { steps.push(50); }   /* 50강이 확인된 마지막 값 — 51강 이상은 잠김 */
     var chips = steps.map(function (n) {
       return '<button type="button" class="ds-enh__chip' + (lv === n ? ' is-on' : '') + '"' +
         ' data-enh-set="' + esc(key) + ':' + n + '">' + (n === 0 ? '0' : n + '강') + '</button>';
@@ -938,14 +937,12 @@
       return;
     }
     var styleHtml = styles.map(enhStyleRow).join('');
-    var overVerified = styles.some(function (k) { return !C.enhanceKnown(enhLevelOf(k)); });
-    if (overVerified) {
-      styleHtml += '<p class="ds-enh__note">51강 이상은 게임 값이 아직 확인되지 않아 <b>50강 값으로 계산</b>하고 화면에 「값 확인 중」으로 적습니다.</p>';
-    }
+
     var transHtml = targets.map(function (t) { return transRow(t.sk, t.label); }).join('');
     el.enhance.innerHTML =
       '<p class="ds-enh__label">계열 강화 <em>계열 하나를 올리면 그 계열 도술이 모두 함께 오릅니다</em></p>' +
       '<div class="ds-enh__styles">' + styleHtml + '</div>' +
+      '<p class="ds-enh__note">100까지 확장 준비 중 · 값이 확인되면 열립니다</p>' +
       '<p class="ds-enh__label">도술 돌파 <em>도술 하나씩 · 특별은 6돌파에 [돌파 효과]</em></p>' +
       '<p class="ds-enh__grade">등급 배지 <b class="ds-gr ds-gr--nm">일반</b> (도감 표기 영웅) · ' +
       '<b class="ds-gr ds-gr--sp">특별</b> (도감 표기 전설) — ' + esc(C.special.note6) + '</p>' +
@@ -983,19 +980,6 @@
         if (fresh) { box.parentNode.replaceChild(fresh, box); }
         else { box.parentNode.removeChild(box); }
       }
-    }
-    /* 51강 이상 안내 — 슬라이더로 올리는 순간에도 바로 붙고 빠지게 합니다 */
-    var stylesNow = equippedStyles();
-    var overNow = stylesNow.some(function (k) { return !C.enhanceKnown(enhLevelOf(k)); });
-    var noteEl = el.enhance.querySelector('.ds-enh__note');
-    if (overNow && !noteEl) {
-      var wrapNote = document.createElement('p');
-      wrapNote.className = 'ds-enh__note';
-      wrapNote.innerHTML = '51강 이상은 게임 값이 아직 확인되지 않아 <b>50강 값으로 계산</b>하고 화면에 「값 확인 중」으로 적습니다.';
-      var stylesBox = el.enhance.querySelector('.ds-enh__styles');
-      if (stylesBox && stylesBox.parentNode) { stylesBox.parentNode.insertBefore(wrapNote, stylesBox.nextSibling); }
-    } else if (!overNow && noteEl && noteEl.parentNode) {
-      noteEl.parentNode.removeChild(noteEl);
     }
     var targets = transTargets();
     var enhOn = equippedStyles().filter(function (k) { return enhLevelOf(k) > 0; }).length;
