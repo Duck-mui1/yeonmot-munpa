@@ -5429,7 +5429,8 @@
         status: function () { return DB.battleStatus(); },
         start: function (mode, targetRunId) { return DB.battleStart(mode, targetRunId); },
         end: function (runId, turns, log, dropped, dropsLog) { return DB.battleEnd(runId, turns, log, dropped, dropsLog); },
-        abandon: function () { return DB.battleAbandon(); }
+        abandon: function () { return DB.battleAbandon(); },
+        failCleanup: function (runId, reason) { return DB.battleFailCleanup(runId, reason); }   /* v500 */
       };
     }
     if (autoLobby) { options.autoLobby = true; }

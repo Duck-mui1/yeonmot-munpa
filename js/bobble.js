@@ -1132,7 +1132,11 @@
     var res = S.res;
     if (S.battle) {
       if (S.submitState.pending) { return '배틀 기록을 올리는 중이에요…'; }
-      if (S.battleError) { return '배틀 기록을 올리지 못했어요 · ' + escapeHtml(S.battleError); }
+      if (S.battleError) {
+        /* v500 — 판을 정리했으면 새로 시작할 수 있다는 걸 알려 준다(조용히 끝나지 않게) */
+        if (S.battleCleaned) { return '기록을 올리지 못했어요. 판은 정리했으니 새로 시작할 수 있어요'; }
+        return '배틀 기록을 올리지 못했어요 · ' + escapeHtml(S.battleError) + ' · 판을 정리하는 중이에요';
+      }
       var br = S.battleResult;
       if (br) {
         if (br.result === 'win') { return '⚔️ <b>도전 성공!</b> 생존 <b>' + fmt(S.shots) + '</b>턴으로 순위표에 올랐어요'; }
@@ -1227,16 +1231,33 @@
   function submitBattle() {
     var mine = S;
     mine.submitState.pending = true;
-    opts.battleApi.end(mine.battle.runId, mine.shots, mine.battle.log, mine.battle.dropped || 0, mine.battle.dropLog || []).then(function (res) {
-      mine.submitState.pending = false;
-      mine.battleResult = res || null;
-      battle.status = 'idle';   // 순위가 바뀌었을 수 있어 다음엔 다시 불러옴
-      refreshOverResult(mine);
-    }).catch(function (err) {
-      mine.submitState.pending = false;
-      mine.battleError = String((err && err.message) || '기록하지 못했어요.');
-      refreshOverResult(mine);
-    });
+    var args = [mine.battle.runId, mine.shots, mine.battle.log, mine.battle.dropped || 0, mine.battle.dropLog || []];
+    /* v500 — 한 번 실패하면 1.2초 뒤 한 번 더. 두 번 다 실패하면 그 판을 서버에서 정리해
+       문파원이 '진행 중인 판'에 갇히지 않게 한다(포기와 같은 처리, 순위·원장 영향 없음). */
+    function attempt(left) {
+      opts.battleApi.end.apply(null, args).then(function (res) {
+        mine.submitState.pending = false;
+        mine.battleResult = res || null;
+        battle.status = 'idle';   // 순위가 바뀌었을 수 있어 다음엔 다시 불러옴
+        refreshOverResult(mine);
+      }).catch(function (err) {
+        if (left > 0) {
+          setTimeout(function () { attempt(left - 1); }, 1200);
+          return;
+        }
+        mine.submitState.pending = false;
+        mine.battleError = String((err && err.message) || '기록하지 못했어요.');
+        mine.battleCleaned = false;
+        refreshOverResult(mine);
+        if (opts.battleApi && typeof opts.battleApi.failCleanup === 'function') {
+          opts.battleApi.failCleanup(mine.battle.runId, mine.battleError).then(function () {
+            mine.battleCleaned = true;
+            refreshOverResult(mine);
+          }).catch(function () { refreshOverResult(mine); });
+        }
+      });
+    }
+    attempt(1);
   }
   function refreshOverResult(mine) {
     if (S !== mine || !el.over || el.over.hidden) { return; }
