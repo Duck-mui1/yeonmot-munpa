@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v568';
+var APP_BUILD_VER = 'v569';
 
 (function () {
   'use strict';
@@ -2597,7 +2597,7 @@ var APP_BUILD_VER = 'v568';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, fieldOpen: false, fieldZone: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, fieldOpen: false, fieldZone: null, monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2849,30 +2849,41 @@ var APP_BUILD_VER = 'v568';
   }
 
   function renderZoneMonDetail() {
-    var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
+    var groups = (typeof window !== 'undefined' && window.CODEX_ZONE_GROUPS) || {};
     var zoneList = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
-    if (!CODEX.fieldZone || !monMap[CODEX.fieldZone]) { return ''; }
+    var list = groups[CODEX.fieldZone];
+    if (!CODEX.fieldZone || !list || !list.length) { return ''; }
     var z = null;
     zoneList.forEach(function (x) { if (String(x.id) === String(CODEX.fieldZone)) { z = x; } });
     var nm = z ? (z.ko || z.key || ('지역 ' + z.id)) : ('지역 ' + CODEX.fieldZone);
-    var list = monMap[CODEX.fieldZone];
     var html = '<div class="codex-modal" data-zone-close>' +
       '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
-      '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) + '</h3>' +
-      '<button type="button" class="codex-modal__x" data-zone-close aria-label="닫기">×</button></div>' +
-      '<p class="codex-modal__meta">몬스터 ' + list.length + '종' + (z ? ' · 입장 기준 전투력 ' + gearNum(z.power) : '') + '</p>' +
-      '<div class="codex-mons">';
-    list.forEach(function (m) {
-      var icon = m.ic
-        ? '<img class="codex-mon__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="30" height="30">'
-        : '<span class="codex-mon__fallback">' + esc((m.n || '?').slice(0, 1)) + '</span>';
-      html += '<div class="codex-mon">' + icon +
-        '<span class="codex-mon__name">' + esc(m.n) + '</span>' +
-        '<span class="codex-mon__pt">' + esc(m.g || '') + '</span>' +
-        '<span class="codex-mon__meta">' + esc(monStatText(m)) + '</span>' +
-        '</div>';
+      '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) +
+      (z ? '<span class="codex-modal__power">' + gearNum(z.power) + '</span>' : '') + '</h3>' +
+      '<button type="button" class="codex-modal__x" data-zone-close aria-label="닫기">×</button></div>';
+    list.forEach(function (g, gi) {
+      var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
+      var label = gradeKo + (g.lv ? ' Lv' + g.lv : '');
+      html += '<div class="zone-set">' +
+        '<p class="zone-set__line"><b>' + esc(label) + '</b>' +
+        '<span>체 ' + gearNum(g.hp) + '</span><span>공 ' + gearNum(g.atk) + '</span><span>방 —</span></p>' +
+        '<div class="zone-icons">';
+      g.mons.forEach(function (m, mi) {
+        var sel = (CODEX.monName && CODEX.monName.z === CODEX.fieldZone && CODEX.monName.g === gi && CODEX.monName.i === mi);
+        html += '<button type="button" class="zone-icon' + (sel ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
+          (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
+          '</button>';
+      });
+      html += '</div>';
+      var selName = '';
+      if (CODEX.monName && CODEX.monName.z === CODEX.fieldZone && CODEX.monName.g === gi) {
+        var mm = g.mons[CODEX.monName.i];
+        if (mm) { selName = mm.n; }
+      }
+      html += '<p class="zone-set__name">' + (selName ? esc(selName) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
+      html += '</div>';
     });
-    html += '</div></div></div>';
+    html += '</div></div>';
     return html;
   }
 
@@ -3058,10 +3069,20 @@ var APP_BUILD_VER = 'v568';
         renderCodex();
       });
     });
+    $$('[data-zone-mon-name]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        var parts = String(el.getAttribute('data-zone-mon-name')).split(':');
+        var g = Number(parts[0]), i = Number(parts[1]);
+        var cur = CODEX.monName;
+        CODEX.monName = (cur && cur.z === CODEX.fieldZone && cur.g === g && cur.i === i) ? null : { z: CODEX.fieldZone, g: g, i: i };
+        renderCodex();
+      });
+    });
     $$('[data-zone-close]', body).forEach(function (el) {
       el.addEventListener('click', function (ev) {
         if (ev.target === el || el.classList.contains('codex-modal__x')) {
           CODEX.fieldZone = null;
+          CODEX.monName = null;
           renderCodex();
         }
       });
