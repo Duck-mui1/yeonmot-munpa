@@ -7705,7 +7705,7 @@ body.pb-fs-open { overflow: hidden; }
 /* ===== 도감 · 장비 (v540) ===== */
 .codex-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; border-radius: 10px; }
 .codex-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.codex-table th, .codex-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid rgba(127, 217, 198, .14); white-space: nowrap; }
+.codex-table th, .codex-table td { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(127, 217, 198, .14); white-space: nowrap; font-size: 11.5px; }
 .codex-table th { position: sticky; top: 0; background: #06201f; z-index: 1; font-weight: 600; font-size: 11px; color: rgba(238, 248, 242, .7); }
 .codex-table th:first-child, .codex-table td:first-child { text-align: left; }
 .codex-table__key { font-weight: 700; }
@@ -7761,3 +7761,13 @@ body.pb-fs-open { overflow: hidden; }
 .codex-card.is-ready .codex-card__mark { background: rgba(127,217,198,.35); }
 
 .codex-card__mark { width: 30px; height: 30px; font-size: 14px; line-height: 1; overflow: visible; }
+
+/* v545 — 재료·엽전 아이콘 */
+.mat-row { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.mat-row--calc { margin: 12px 0 4px; }
+.mat-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; }
+.mat-chip__ic { width: 24px; height: 24px; object-fit: contain; display: block; }
+.mat-chip__name { font-size: 10px; line-height: 1.2; color: var(--muted, #9fb3ac); text-align: center; }
+.mat-chip__val { font-size: 11px; line-height: 1.2; font-weight: 700; color: var(--text, #e6f0eb); }
+.mat-inline { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mat-inline__ic { width: 16px; height: 16px; object-fit: contain; }
