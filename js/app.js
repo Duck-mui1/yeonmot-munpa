@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v551';
+var APP_BUILD_VER = 'v552';
 
 (function () {
   'use strict';
@@ -2688,6 +2688,18 @@ var APP_BUILD_VER = 'v551';
     return (GEAR && GEAR.enhanceStat[CODEX.part + '_' + CODEX.grade]) || [];
   }
 
+  function gearOpenCostRow(step) {
+    var costs = (GEAR && GEAR.openCost[gearCostKey()]) || [];
+    for (var i = 0; i < costs.length; i += 1) {
+      if (costs[i][0] === step) { return costs[i]; }
+    }
+    return null;
+  }
+
+  function gearOpenStepForLevel(lv) {
+    return (lv > 0 && lv % 10 === 0) ? Math.floor(lv / 10) : 0;
+  }
+
   function gearMaxLevel() {
     var rows = gearEnhanceCost();
     return rows.length ? rows[rows.length - 1][0] : 0;
@@ -2716,10 +2728,13 @@ var APP_BUILD_VER = 'v551';
     head.forEach(function (h) { html += '<th>' + esc(h) + '</th>'; });
     html += '</tr></thead><tbody>';
     rows.forEach(function (r) {
-      html += '<tr>';
-      r.forEach(function (c, idx) {
+      var cells = (r && r.cells) ? r.cells : r;
+      var attrs = (r && r.attrs) ? r.attrs : '';
+      html += '<tr' + attrs + '>';
+      cells.forEach(function (c, idx) {
         var inner = (c && typeof c === 'object' && c.raw !== undefined) ? c.raw : esc(String(c));
-        html += '<td' + (idx === 0 ? ' class="codex-table__key"' : '') + '>' + inner + '</td>';
+        var span = (c && typeof c === 'object' && c.span) ? ' colspan="' + c.span + '"' : '';
+        html += '<td' + (idx === 0 ? ' class="codex-table__key"' : '') + span + '>' + inner + '</td>';
       });
       html += '</tr>';
     });
@@ -2972,6 +2987,7 @@ var APP_BUILD_VER = 'v551';
     var to = Math.max(0, Math.min(CODEX.to, max));
     var rows = gearEnhanceCost();
     var coin = 0, mat = 0, exp = 0;
+    var openCoin = 0, openMats = {}, openSteps = [];
     if (to > from) {
       for (var lv = from + 1; lv <= to; lv += 1) {
         var row = rows[lv - 1];
@@ -2981,6 +2997,15 @@ var APP_BUILD_VER = 'v551';
         exp += need;
         coin += need * row[2];
         mat += row[3];
+        var ostep = gearOpenStepForLevel(lv);
+        var ocost = ostep ? gearOpenCostRow(ostep) : null;
+        if (ocost) {
+          openSteps.push(ostep);
+          openCoin += ocost[1];
+          if (ocost[2]) {
+            Object.keys(ocost[2]).forEach(function (k) { openMats[k] = (openMats[k] || 0) + ocost[2][k]; });
+          }
+        }
       }
     }
     var stat = gearEnhanceStat();
@@ -2994,18 +3019,22 @@ var APP_BUILD_VER = 'v551';
 
     var html = '<div class="menu-card is-open">' +
       '<h3 class="menu-card__title">강화 계산기</h3>' +
-      '<p class="screen__sub">지금 강화 단계에서 목표 단계까지 드는 비용입니다.</p>' +
+      '<p class="screen__sub">지금 강화 단계에서 목표 단계까지 드는 비용입니다. 10단위 구간을 넘으면 개방 비용도 함께 더합니다.</p>' +
       '<div class="codex-calc">' +
       '<label class="codex-calc__field">지금 <select data-gear-from>' + gearLevelOptions(max, from) + '</select></label>' +
       '<label class="codex-calc__field">목표 <select data-gear-to>' + gearLevelOptions(max, to) + '</select></label>' +
       '</div>' +
       '<div class="codex-sum">' +
-      '<div class="codex-sum__cell">' + matChip('coin', '엽전', gearNum(coin)) + '</div>' +
+      '<div class="codex-sum__cell">' + matChip('coin', openCoin ? '엽전 (강화+개방)' : '엽전', gearNum(coin + openCoin)) + '</div>' +
       '<div class="codex-sum__cell">' + matChip('book_' + CODEX.grade, gearGradeKo(CODEX.grade) + ' 비법서', gearNum(exp) + '권') + '</div>' +
       (mat ? '<div class="codex-sum__cell">' + matChip('orb_cheonghwi', '청휘의 곡옥', gearNum(mat) + '개') + '</div>' : '') +
+      Object.keys(openMats).map(function (k) {
+        return '<div class="codex-sum__cell">' + matChip(gearMatKey(k), GEAR_MAT_KO[k] || ('재료 ' + k), gearNum(openMats[k]) + '개') + '</div>';
+      }).join('') +
       '</div>' +
       '<ul class="codex-calc__out">' +
       '<li>비법서 1권 = 경험치 1</li>' +
+      (openSteps.length ? '<li>개방 <strong>' + openSteps.join('·') + '단계</strong> 비용 포함 (개방 재료는 위 칸)</li>' : '') +
       '<li>능력치 <strong>' + esc(statText) + '</strong></li>' +
       '</ul>' +
       '</div>';
@@ -3045,6 +3074,15 @@ var APP_BUILD_VER = 'v551';
       var cost = rows[lv - 1];
       var needExp = cost ? (cost[1] - (lv > 1 && rows[lv - 2] ? rows[lv - 2][1] : 0)) : 0;
       if (needExp < 0) { needExp = 0; }
+      var openStep = gearOpenStepForLevel(lv);
+      var openCost = openStep ? gearOpenCostRow(openStep) : null;
+      if (openCost) {
+        var ocells = ['+' + lv];
+        cols.forEach(function (c) { ocells.push(gearNum(stat[i][1 + c.idx])); });
+        ocells.push({ raw: '<b>개방 ' + openStep + '단계</b> ' + matInline('coin', gearNum(openCost[1])) + ' ' + gearMatChips(openCost[2]), span: hasGem ? 3 : 2 });
+        body.push({ cells: ocells, attrs: ' class="codex-table__row--open" data-gear-goto="open"' });
+        continue;
+      }
       var r = ['+' + lv];
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
       r.push(cost ? { raw: matInline('book_' + CODEX.grade, gearNum(needExp) + '권') } : '—');
@@ -3057,7 +3095,8 @@ var APP_BUILD_VER = 'v551';
     ranges.forEach(function (r) { if (r[0] === CODEX.enhRange) { cur = r; } });
     if (!cur) { cur = ranges[0]; }
     var shown = body.filter(function (row) {
-      var lv = Number(String(row[0]).replace('+', ''));
+      var key = (row && row.cells) ? row.cells[0] : row[0];
+      var lv = Number(String(key).replace('+', ''));
       return lv >= cur[1] && lv <= cur[2];
     });
     var chips = '<div class="codex-chips">';
@@ -3067,7 +3106,7 @@ var APP_BUILD_VER = 'v551';
     chips += '</div>';
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">강화</h3>' +
-      '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다.</p>' +
+      '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다. 10·20·30강처럼 10단위 행은 개방 재료이고, 누르면 개방 탭으로 갑니다.</p>' +
       chips +
       gearTable(head, shown) +
       '</div>';
@@ -3160,6 +3199,12 @@ var APP_BUILD_VER = 'v551';
         CODEX.grade = btn.getAttribute('data-gear-grade');
         CODEX.from = 0;
         CODEX.to = Math.min(10, gearMaxLevel());
+        renderCodex();
+      });
+    });
+    $$('[data-gear-goto]', body).forEach(function (row) {
+      row.addEventListener('click', function () {
+        CODEX.gearTab = row.getAttribute('data-gear-goto');
         renderCodex();
       });
     });
