@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v545';
+var APP_BUILD_VER = 'v546';
 
 (function () {
   'use strict';
@@ -2590,13 +2590,13 @@ var APP_BUILD_VER = 'v545';
     { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몹 목록', mark: '터', ready: false },
-    { key: 'monster', title: '몹', sub: '몹 능력치 · 아이콘', mark: '몹', ready: false }
+    { key: 'monster', title: '몹', sub: '몹 능력치 · 아이콘', mark: '몹', ready: true }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
-  var CODEX = { gearOpen: false, dosulOpen: false, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몹 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2731,6 +2731,7 @@ var APP_BUILD_VER = 'v545';
     if (!body) { return; }
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
     if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
+    if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
 
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
@@ -2761,6 +2762,7 @@ var APP_BUILD_VER = 'v545';
         var key = card.getAttribute('data-codex');
         if (key === 'gear') { CODEX.gearOpen = true; }
         else if (key === 'dosul') { CODEX.dosulOpen = true; }
+        else if (key === 'monster') { CODEX.monOpen = true; }
         else { return; }
         renderCodex();
       };
@@ -2806,6 +2808,66 @@ var APP_BUILD_VER = 'v545';
     });
     html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
     return html;
+  }
+
+  /* ── 도감 · 몹 (v546) — 클라이언트 표에서 뽑은 목록. 아이콘 없는 몹은 이름 첫 글자 타일 ── */
+  var MON_STYLES = ['전체', '요수', '요마', '원귀', '요물', '인간'];
+
+  function monStatText(m) {
+    if (m.hp === null || m.hp === undefined) { return '능력치 미확인'; }
+    var out = '체력 ' + gearNum(m.hp);
+    if (m.atk !== null && m.atk !== undefined) { out += ' · 공격 ' + gearNum(m.atk); }
+    if (m.def !== null && m.def !== undefined) { out += ' · 방어 ' + gearNum(m.def); }
+    return out;
+  }
+
+  function renderMonScreen() {
+    var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
+    var html = '<header class="screen__head">' +
+      '<p class="kicker">도감 · 몹</p>' +
+      '<h2 class="screen__title">몹</h2>' +
+      '<p class="screen__sub">클라이언트 표의 몹 이름·등급·속성·능력치입니다. 아이콘이 없는 몹은 이름 첫 글자로 표시합니다.</p>' +
+      '</header>';
+    html += '<button type="button" class="btn btn--ghost" data-mon-back>← 도감으로</button>';
+    if (!list.length) { return html + '<p class="screen__sub">몹 자료를 불러오지 못했어요.</p>'; }
+
+    html += '<div class="codex-chips">';
+    MON_STYLES.forEach(function (st) {
+      var n = st === '전체' ? list.length : list.filter(function (m) { return m.l === st; }).length;
+      html += '<button type="button" class="codex-chip' + (CODEX.monStyle === st ? ' is-on' : '') + '" data-mon-style="' + esc(st) + '">' +
+        esc(st) + ' <span class="codex-count">' + n + '</span></button>';
+    });
+    html += '</div>';
+
+    var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
+    html += '<div class="menu-card">' +
+      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>' +
+      '<div class="codex-skills">';
+    rows.forEach(function (m) {
+      var icon = m.ic
+        ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="40" height="40">'
+        : '<span class="codex-skill__fallback">' + esc((m.n || '?').slice(0, 1)) + '</span>';
+      html += '<div class="codex-skill">' + icon +
+        '<span class="codex-skill__name">' + esc(m.n) + '</span>' +
+        '<span class="codex-skill__meta">' + esc(m.g || '') + ' · ' + esc(monStatText(m)) + '</span>' +
+        '</div>';
+    });
+    html += '</div></div>';
+    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
+    return html;
+  }
+
+  function bindMonScreen() {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var back = $('[data-mon-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.monOpen = false; renderCodex(); }); }
+    $$('[data-mon-style]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.monStyle = btn.getAttribute('data-mon-style');
+        renderCodex();
+      });
+    });
   }
 
   function bindDosulScreen() {

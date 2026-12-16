@@ -7771,3 +7771,10 @@ body.pb-fs-open { overflow: hidden; }
 .mat-chip__val { font-size: 11px; line-height: 1.2; font-weight: 700; color: var(--text, #e6f0eb); }
 .mat-inline { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mat-inline__ic { width: 16px; height: 16px; object-fit: contain; }
+
+/* v546 — 몹 속성 필터 */
+.codex-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.codex-chip { padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(127,217,198,.25);
+  background: rgba(255,255,255,.04); color: inherit; font-size: 12px; font-weight: 600; }
+.codex-chip.is-on { background: rgba(127,217,198,.22); border-color: rgba(127,217,198,.6); }
+.codex-skill__meta { font-size: 10px; line-height: 1.25; color: rgba(238,248,242,.62); grid-column: 2; }
