@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v563';
+var APP_BUILD_VER = 'v564';
 
 (function () {
   'use strict';
@@ -2589,7 +2589,7 @@ var APP_BUILD_VER = 'v563';
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
-    { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: false },
+    { key: 'field', title: '사냥터', sub: '입장 기준 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true }
   ];
 
@@ -2597,7 +2597,7 @@ var APP_BUILD_VER = 'v563';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, fieldOpen: false, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2765,6 +2765,7 @@ var APP_BUILD_VER = 'v563';
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
     if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
     if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
+    if (CODEX.fieldOpen) { body.innerHTML = renderFieldScreen(); bindFieldScreen(); return; }
 
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
@@ -2797,6 +2798,7 @@ var APP_BUILD_VER = 'v563';
         if (key === 'gear') { CODEX.gearOpen = true; }
         else if (key === 'dosul') { CODEX.dosulOpen = true; }
         else if (key === 'monster') { CODEX.monOpen = true; }
+        else if (key === 'field') { CODEX.fieldOpen = true; }
         else { return; }
         renderCodex();
       };
@@ -2808,6 +2810,37 @@ var APP_BUILD_VER = 'v563';
   }
 
   /* ── 도감 · 도술 (v544) — 이미 있는 도술 아이콘(assets/dosul)을 그대로 씁니다 ── */
+  function renderFieldScreen() {
+    var list = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 사냥터</span></div>' +
+      '<header class="screen__head">' +
+      '<h2 class="screen__title">사냥터</h2>' +
+      '<p class="screen__sub">지역별 입장 기준 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다.</p>' +
+      '</header>';
+    if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
+    var byName = {};
+    list.forEach(function (z) {
+      var nm = z.ko || z.key || ('지역 ' + z.id);
+      (byName[nm] = byName[nm] || []).push(z);
+    });
+    var names = Object.keys(byName).sort(function (a, b) {
+      return (byName[b][0].power || 0) - (byName[a][0].power || 0);
+    });
+    html += '<div class="codex-mons">';
+    names.forEach(function (nm) {
+      var arr = byName[nm].slice().sort(function (a, b) { return (a.power || 0) - (b.power || 0); });
+      var lo = arr[0].power || 0, hi = arr[arr.length - 1].power || 0;
+      var pw = (lo === hi) ? gearNum(lo) : gearNum(lo) + ' ~ ' + gearNum(hi);
+      html += '<div class="codex-mon">' +
+        '<span class="codex-mon__name">' + esc(nm) + '</span>' +
+        '<span class="codex-mon__pt">' + pw + '</span>' +
+        '</div>';
+    });
+    html += '</div>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    return html;
+  }
+
   function renderDosulDetail() {
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
     var curve = (typeof window !== 'undefined' && window.YM_DOSUL_CURVE) || null;
@@ -2855,7 +2888,7 @@ var APP_BUILD_VER = 'v563';
     var body = shown.map(function (r) {
       var lv = r[0], book = r[1], coin = r[2], oc = r[3], os = r[4];
       if (oc || os) {
-        return ['+' + lv, '', os ? gearNum(os) + '개' : '', gearNum(oc)];
+        return ['+' + lv, '', os ? { raw: matInline('soul_common', gearNum(os) + '개') } : '', gearNum(oc)];
       }
       return ['+' + lv, book ? gearNum(book) + '권' : '', '', gearNum(coin)];
     });
@@ -2977,6 +3010,13 @@ var APP_BUILD_VER = 'v563';
         renderCodex();
       });
     });
+  }
+
+  function bindFieldScreen() {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var back = $('[data-codex-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.fieldOpen = false; renderCodex(); }); }
   }
 
   function bindDosulScreen() {
