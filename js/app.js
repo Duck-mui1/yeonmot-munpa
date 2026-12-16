@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v557';
+var APP_BUILD_VER = 'v558';
 
 (function () {
   'use strict';
@@ -2586,7 +2586,7 @@ var APP_BUILD_VER = 'v557';
      도감 (v538 — 무기·도술·가호 강화 / 사냥터·몹 자료를 한곳에)
      ============================================================ */
   var CODEX_SECTIONS = [
-    { key: 'gear', title: '장비', sub: '강화 · 개방 · 돌파 · 각성', mark: '검', ready: true },
+    { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: false },
@@ -2942,7 +2942,7 @@ var APP_BUILD_VER = 'v557';
       '<span class="screen-bar__kicker">도감 · 장비</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">' + esc(part.ko) + ' · ' + esc(gearGradeKo(CODEX.grade)) + '</h2>' +
-      '<p class="screen__sub">클라이언트 표에서 뽑은 값입니다. 강화·개방·돌파는 팬페이지 표와 대조해 일치했습니다.</p>' +
+      '<p class="screen__sub">클라이언트 표에서 뽑은 값입니다. 강화·돌파·각성 값은 팬페이지 표와 대조해 일치했습니다.</p>' +
       '</header>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
@@ -2965,7 +2965,7 @@ var APP_BUILD_VER = 'v557';
     });
     html += '</div>';
 
-    var tabs = [['calc', '강화 계산기'], ['enhance', '강화'], ['open', '개방'], ['transcend', '돌파'], ['awaken', '각성']];
+    var tabs = [['calc', '강화 계산기'], ['enhance', '강화'], ['transcend', '돌파'], ['awaken', '각성']];
     html += '<div class="codex-tabs" role="tablist">';
     tabs.forEach(function (t) {
       html += '<button type="button" class="codex-tab' + (CODEX.gearTab === t[0] ? ' is-active' : '') + '" data-gear-tab="' + t[0] + '">' + t[1] + '</button>';
@@ -2974,7 +2974,6 @@ var APP_BUILD_VER = 'v557';
 
     if (CODEX.gearTab === 'calc') { html += renderGearCalc(); }
     else if (CODEX.gearTab === 'enhance') { html += renderGearEnhance(); }
-    else if (CODEX.gearTab === 'open') { html += renderGearOpen(); }
     else if (CODEX.gearTab === 'transcend') { html += renderGearTranscend(); }
     else { html += renderGearAwaken(); }
     html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
@@ -3085,7 +3084,7 @@ var APP_BUILD_VER = 'v557';
         }).join(' ') });
         ocells.push('');
         ocells.push({ raw: matInline('coin', gearNum(openCost[1])) });
-        body.push({ cells: ocells, attrs: ' class="codex-table__row--open" data-gear-goto="open"' });
+        body.push({ cells: ocells, attrs: ' class="codex-table__row--open"' });
         continue;
       }
       var r = ['+' + lv];
@@ -3205,12 +3204,6 @@ var APP_BUILD_VER = 'v557';
         CODEX.grade = btn.getAttribute('data-gear-grade');
         CODEX.from = 0;
         CODEX.to = Math.min(10, gearMaxLevel());
-        renderCodex();
-      });
-    });
-    $$('[data-gear-goto]', body).forEach(function (row) {
-      row.addEventListener('click', function () {
-        CODEX.gearTab = row.getAttribute('data-gear-goto');
         renderCodex();
       });
     });
