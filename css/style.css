@@ -7820,13 +7820,21 @@ body.pb-fs-open { overflow: hidden; }
 #codex-body .menu-card > .codex-calc__out { padding-bottom: 12px; }
 #codex-body { overflow-x: hidden; }
 .codex-mons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px; }
-.codex-mon { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: 10px;
+.codex-mon { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; border-radius: 10px;
   background: rgba(255,255,255,.04); }
-.codex-mon__ic { width: 34px; height: 34px; object-fit: contain; flex: 0 0 auto; }
-.codex-mon__fallback { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px;
-  background: rgba(127,217,198,.18); font-weight: 700; font-size: 15px; flex: 0 0 auto; }
+.codex-mon__ic { width: 30px; height: 30px; object-fit: contain; object-position: center; padding: 1px;
+  box-sizing: border-box; flex: 0 0 auto; }
+.codex-mon__fallback { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px;
+  background: rgba(127,217,198,.18); font-weight: 700; font-size: 13px; flex: 0 0 auto; }
 .codex-mon__name { flex: 1 1 auto; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; min-width: 0; }
 .codex-mon__meta { margin-left: auto; font-size: 10.5px; color: rgba(238,248,242,.62); white-space: nowrap; flex: 0 0 auto; }
+.codex-band { margin-top: 10px; }
+.codex-band__title { margin: 10px 0 4px; font-size: 12px; font-weight: 700; color: rgba(238,248,242,.8);
+  display: flex; align-items: center; gap: 6px; }
+.codex-band__note { margin: 0 0 6px; font-size: 10.5px; line-height: 1.35; color: rgba(238,248,242,.5); }
+.codex-mon__pt { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: rgba(255,216,138,.14); color: #ffd88a; white-space: nowrap; }
+.codex-mon__pt--unk { background: rgba(255,255,255,.07); color: rgba(238,248,242,.45); font-weight: 600; }
 .codex-skill.is-legend { border: 1px solid rgba(240,180,80,.55); }
 .codex-skill.is-hero { border: 1px solid rgba(180,140,240,.5); }
