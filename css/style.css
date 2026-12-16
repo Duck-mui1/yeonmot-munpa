@@ -7813,8 +7813,8 @@ body.pb-fs-open { overflow: hidden; }
 .codex-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 6px; }
 .codex-sum__cell { display: grid; place-items: center; padding: 10px 6px; border-radius: 12px;
   background: rgba(255,255,255,.05); border: 1px solid rgba(127,217,198,.14); }
-.codex-chips--scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
-.codex-chips--scroll .codex-chip { flex: 0 0 auto; }
+.codex-chips--scroll { flex-wrap: wrap; overflow-x: visible; padding-bottom: 2px; }
+.codex-chips--scroll .codex-chip { flex: 0 0 calc((100% - 12px) / 3); box-sizing: border-box; text-align: center; }
 .codex-body .filters, #codex-body .filters { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
 #codex-body .menu-card > .screen__sub,
 #codex-body .menu-card > .codex-calc,
