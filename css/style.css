@@ -7816,7 +7816,10 @@ body.pb-fs-open { overflow: hidden; }
 .codex-sum__cell { display: grid; place-items: center; padding: 10px 6px; border-radius: 12px;
   background: rgba(255,255,255,.05); border: 1px solid rgba(127,217,198,.14); }
 .codex-chips--scroll { flex-wrap: wrap; overflow-x: visible; padding-bottom: 2px; }
-.codex-chips--scroll .codex-chip { flex: 0 0 calc((100% - 12px) / 3); box-sizing: border-box; text-align: center; }
+.codex-chips--scroll { gap: 5px; }
+.codex-chips--scroll .codex-chip { flex: 0 0 calc((100% - 20px) / 5); box-sizing: border-box; text-align: center;
+  padding: 5px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.codex-chips--scroll .codex-chip .codex-count { font-size: 10px; }
 .codex-body .filters, #codex-body .filters { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
 #codex-body .menu-card > .screen__sub,
 #codex-body .menu-card > .codex-calc,

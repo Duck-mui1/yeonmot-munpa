@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v561';
+var APP_BUILD_VER = 'v562';
 
 (function () {
   'use strict';
@@ -3183,7 +3183,7 @@ var APP_BUILD_VER = 'v561';
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
       r.push(cost ? { raw: matInline('book_' + CODEX.grade, gearNum(needExp) + '권') } : '—');
       r.push('');
-      r.push(cost && cost[3] ? gearNum(cost[3]) + '개' : '');
+      r.push(cost && cost[3] ? { raw: matInline('orb_cheonghwi', gearNum(cost[3]) + '개') } : '');
       r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '');
       body.push(r);
     }
