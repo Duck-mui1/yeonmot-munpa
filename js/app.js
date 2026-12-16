@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v566';
+var APP_BUILD_VER = 'v567';
 
 (function () {
   'use strict';
@@ -2615,7 +2615,9 @@ var APP_BUILD_VER = 'v566';
     soul_diamond: './assets/mat/soul_diamond.webp',
     orb_cheonghwi: './assets/mat/orb_cheonghwi.webp',
     orb_seogwang: './assets/mat/orb_seogwang.webp',
-    orb_hagwang: './assets/mat/orb_hagwang.webp'
+    orb_hagwang: './assets/mat/orb_hagwang.webp',
+    /* 임시: 게임 화면에서 잘라낸 도술강화요령서 아이콘. 진짜 아이콘 리소스가 나오면 이 파일만 교체 */
+    tmp_dosul_manual: './assets/mat/tmp_dosul_manual.webp'
   };
 
   function matImg(key, cls) {
@@ -2923,7 +2925,7 @@ var APP_BUILD_VER = 'v566';
       if (oc || os) {
         return ['+' + lv, '', os ? { raw: matInline('soul_common', gearNum(os) + '개') } : '', gearNum(oc)];
       }
-      return ['+' + lv, book ? gearNum(book) + '권' : '', '', gearNum(coin)];
+      return ['+' + lv, book ? { raw: matInline('tmp_dosul_manual', gearNum(book) + '권') } : '', '', gearNum(coin)];
     });
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">도술 강화</h3>' +
