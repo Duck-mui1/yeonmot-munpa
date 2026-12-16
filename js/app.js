@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v546';
+var APP_BUILD_VER = 'v547';
 
 (function () {
   'use strict';
@@ -2596,7 +2596,8 @@ var APP_BUILD_VER = 'v546';
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
-  var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몹 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2726,6 +2727,23 @@ var APP_BUILD_VER = 'v546';
     return html;
   }
 
+  function codexSectionIcon(key) {
+    if (key === 'dosul') {
+      var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
+      if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 30, lazy: true, label: '도술' }); }
+      return '<span class="codex-item__emoji">🔮</span>';
+    }
+    if (key === 'monster') {
+      return '<img src="./assets/mon/mon_cmn_000073_thumb.webp" alt="" width="34" height="34">';
+    }
+    var emo = { gear: '⚔️', blessing: '🛡️', field: '🗺️' }[key] || '•';
+    return '<span class="codex-item__emoji">' + emo + '</span>';
+  }
+
+  function codexBack(label) {
+    return '<button type="button" class="screen-back" data-codex-back aria-label="도감으로">‹</button>';
+  }
+
   function renderCodex() {
     var body = $('#codex-body');
     if (!body) { return; }
@@ -2741,15 +2759,16 @@ var APP_BUILD_VER = 'v546';
 
     html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미공개」로 표시합니다.</p>';
 
-    html += '<div class="codex-grid">';
+    html += '<div class="codex-list">';
     CODEX_SECTIONS.forEach(function (sec) {
-      html += '<div class="codex-card' + (sec.ready ? ' is-ready' : '') + '" data-codex="' + esc(sec.key) + '"' +
+      html += '<div class="codex-item' + (sec.ready ? ' is-ready' : '') + '" data-codex="' + esc(sec.key) + '"' +
         (sec.ready ? ' role="button" tabindex="0"' : '') + '>' +
-        '<span class="codex-card__mark">' + esc(sec.mark || sec.title.slice(0, 1)) + '</span>' +
-        '<span class="codex-card__title">' + esc(sec.title) + '</span>' +
-        '<span class="codex-card__sub">' + esc(sec.sub) + '</span>' +
-        '<span class="codex-card__badge' + (sec.ready ? '' : ' codex-card__badge--soon') + '">' +
-        (sec.ready ? '열기' : '준비 중') + '</span>' +
+        '<span class="codex-item__ic">' + codexSectionIcon(sec.key) + '</span>' +
+        '<span class="codex-item__body">' +
+        '<span class="codex-item__title">' + esc(sec.title) + '</span>' +
+        '<span class="codex-item__sub">' + esc(sec.sub) + '</span>' +
+        '</span>' +
+        '<span class="codex-item__end">' + (sec.ready ? '›' : '<span class="codex-item__badge">준비 중</span>') + '</span>' +
         '</div>';
     });
     html += '</div>';
@@ -2777,12 +2796,12 @@ var APP_BUILD_VER = 'v546';
   function renderDosulScreen() {
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
     var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
-    var html = '<header class="screen__head">' +
-      '<p class="kicker">도감 · 도술</p>' +
+    var html = '<div class="screen-bar">' + codexBack() +
+      '<span class="screen-bar__kicker">도감 · 도술</span></div>' +
+      '<header class="screen__head">' +
       '<h2 class="screen__title">도술</h2>' +
       '<p class="screen__sub">계열별 도술 이름·등급·재사용 대기시간입니다. 아이콘은 앱에 들어 있는 도술 아이콘을 씁니다.</p>' +
       '</header>';
-    html += '<button type="button" class="btn btn--ghost" data-codex-back>← 도감으로</button>';
     if (!data || !data.skills) {
       return html + '<p class="screen__sub">도술 자료를 불러오지 못했어요.</p>';
     }
@@ -2790,7 +2809,15 @@ var APP_BUILD_VER = 'v546';
     data.skills.forEach(function (sk) { (byStyle[sk.st] = byStyle[sk.st] || []).push(sk); });
     var styleName = {};
     (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
+    html += '<div class="codex-chips codex-chips--scroll">';
+    html += '<button type="button" class="codex-chip' + (CODEX.dosulStyle === '전체' ? ' is-on' : '') + '" data-dosul-style="전체">전체 <span class="codex-count">' + data.skills.length + '</span></button>';
     Object.keys(byStyle).forEach(function (key) {
+      html += '<button type="button" class="codex-chip' + (CODEX.dosulStyle === key ? ' is-on' : '') + '" data-dosul-style="' + esc(key) + '">' +
+        esc(styleName[key] || key) + ' <span class="codex-count">' + byStyle[key].length + '</span></button>';
+    });
+    html += '</div>';
+    Object.keys(byStyle).forEach(function (key) {
+      if (CODEX.dosulStyle !== '전체' && CODEX.dosulStyle !== key) { return; }
       var list = byStyle[key].slice().sort(function (a, b) { return (a.cd || 0) - (b.cd || 0); });
       html += '<div class="menu-card">' +
         '<h3 class="menu-card__title">' + esc(styleName[key] || key) + ' <span class="codex-count">' + list.length + '종</span></h3>' +
@@ -2799,7 +2826,9 @@ var APP_BUILD_VER = 'v546';
         var icon = icons && icons.has && icons.has(sk.id)
           ? icons.html(sk.id, { size: 40, lazy: true, label: sk.n })
           : '<span class="codex-skill__fallback">' + esc((sk.n || '?').slice(0, 1)) + '</span>';
-        html += '<div class="codex-skill">' + icon +
+        var gk = String(sk.g || '');
+        var gcls = gk.indexOf('전설') >= 0 ? ' is-legend' : (gk.indexOf('영웅') >= 0 ? ' is-hero' : '');
+        html += '<div class="codex-skill' + gcls + '">' + icon +
           '<span class="codex-skill__name">' + esc(sk.n) + '</span>' +
           '<span class="codex-skill__meta">' + esc(sk.g || '') + ' · ' + (sk.cd || 0) + '초</span>' +
           '</div>';
@@ -2815,20 +2844,19 @@ var APP_BUILD_VER = 'v546';
 
   function monStatText(m) {
     if (m.hp === null || m.hp === undefined) { return '능력치 미확인'; }
-    var out = '체력 ' + gearNum(m.hp);
-    if (m.atk !== null && m.atk !== undefined) { out += ' · 공격 ' + gearNum(m.atk); }
-    if (m.def !== null && m.def !== undefined) { out += ' · 방어 ' + gearNum(m.def); }
+    var out = '체 ' + gearNum(m.hp);
+    if (m.atk !== null && m.atk !== undefined) { out += ' · 공 ' + gearNum(m.atk); }
+    if (m.def !== null && m.def !== undefined) { out += ' · 방 ' + gearNum(m.def); }
     return out;
   }
 
   function renderMonScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
     var html = '<header class="screen__head">' +
-      '<p class="kicker">도감 · 몹</p>' +
       '<h2 class="screen__title">몹</h2>' +
-      '<p class="screen__sub">클라이언트 표의 몹 이름·등급·속성·능력치입니다. 아이콘이 없는 몹은 이름 첫 글자로 표시합니다.</p>' +
+      '<p class="screen__sub">클라이언트 표의 몹 이름·속성·능력치입니다. 능력치는 체력 · 공격 · 방어 순서이고, 아이콘이 없는 몹은 이름 첫 글자로 표시합니다.</p>' +
       '</header>';
-    html += '<button type="button" class="btn btn--ghost" data-mon-back>← 도감으로</button>';
+    html = html.replace('<header class="screen__head">', '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 몹</span></div><header class="screen__head">');
     if (!list.length) { return html + '<p class="screen__sub">몹 자료를 불러오지 못했어요.</p>'; }
 
     html += '<div class="codex-chips">';
@@ -2842,14 +2870,14 @@ var APP_BUILD_VER = 'v546';
     var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
     html += '<div class="menu-card">' +
       '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>' +
-      '<div class="codex-skills">';
+      '<div class="codex-mons">';
     rows.forEach(function (m) {
       var icon = m.ic
-        ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="40" height="40">'
-        : '<span class="codex-skill__fallback">' + esc((m.n || '?').slice(0, 1)) + '</span>';
-      html += '<div class="codex-skill">' + icon +
-        '<span class="codex-skill__name">' + esc(m.n) + '</span>' +
-        '<span class="codex-skill__meta">' + esc(m.g || '') + ' · ' + esc(monStatText(m)) + '</span>' +
+        ? '<img class="codex-mon__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">'
+        : '<span class="codex-mon__fallback">' + esc((m.n || '?').slice(0, 1)) + '</span>';
+      html += '<div class="codex-mon">' + icon +
+        '<span class="codex-mon__name">' + esc(m.n) + '</span>' +
+        '<span class="codex-mon__meta">' + esc(monStatText(m)) + '</span>' +
         '</div>';
     });
     html += '</div></div>';
@@ -2875,6 +2903,18 @@ var APP_BUILD_VER = 'v546';
     if (!body) { return; }
     var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.dosulOpen = false; renderCodex(); }); }
+    $$('[data-dosul-style]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.dosulStyle = btn.getAttribute('data-dosul-style');
+        renderCodex();
+      });
+    });
+  }
+
+  function gearGradeKo(key) {
+    var out = key;
+    (GEAR ? GEAR.grades : []).forEach(function (g) { if (g.key === key) { out = g.ko; } });
+    return out;
   }
 
   function renderGearScreen() {
@@ -2884,13 +2924,12 @@ var APP_BUILD_VER = 'v546';
         '<button type="button" class="btn btn--ghost" data-gear-back>← 도감으로</button>';
     }
     var part = gearPartInfo(CODEX.part) || GEAR.parts[0];
-    var html = '<header class="screen__head">' +
-      '<p class="kicker">도감 · 장비</p>' +
+    var html = '<div class="screen-bar">' + codexBack() +
+      '<span class="screen-bar__kicker">도감 · 장비</span></div>' +
+      '<header class="screen__head">' +
       '<h2 class="screen__title">' + esc(part.ko) + ' · ' + esc(gearGradeKo(CODEX.grade)) + '</h2>' +
       '<p class="screen__sub">클라이언트 표에서 뽑은 값입니다. 강화·개방·돌파는 팬페이지 표와 대조해 일치했습니다.</p>' +
       '</header>';
-
-    html += '<button type="button" class="btn btn--ghost" data-gear-back>← 도감으로</button>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
     GEAR.grades.forEach(function (g) {
@@ -2899,29 +2938,33 @@ var APP_BUILD_VER = 'v546';
     html += '</div>';
 
     var groups = [['무기', 'Weapon'], ['방어구', 'Armor'], ['장신구', 'Accessory']];
+    html += '<div class="codex-kinds" role="group" aria-label="장비 대분류">';
     groups.forEach(function (grp) {
-      html += '<p class="codex-partgroup__label">' + grp[0] + '</p>';
-      html += '<div class="codex-parts" role="group" aria-label="장비 부위 ' + grp[0] + '">';
-      GEAR.parts.forEach(function (pt) {
-        if (pt.kind !== grp[1]) { return; }
-        html += '<button type="button" class="codex-part' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' + esc(pt.ko) + '</button>';
-      });
-      html += '</div>';
+      html += '<button type="button" class="codex-kind' + (CODEX.kind === grp[1] ? ' is-active' : '') + '" data-gear-kind="' + grp[1] + '">' + grp[0] + '</button>';
     });
+    html += '</div>';
 
-    html += renderGearCalc();
-    html += renderGearEnhance();
-    html += renderGearOpen();
-    html += renderGearTranscend();
-    html += renderGearAwaken();
+    html += '<div class="codex-parts" role="group" aria-label="장비 부위">';
+    GEAR.parts.forEach(function (pt) {
+      if (pt.kind !== CODEX.kind) { return; }
+      html += '<button type="button" class="codex-part' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' + esc(pt.ko) + '</button>';
+    });
+    html += '</div>';
+
+    var tabs = [['calc', '강화 계산기'], ['enhance', '강화'], ['open', '개방'], ['transcend', '돌파'], ['awaken', '각성']];
+    html += '<div class="codex-tabs" role="tablist">';
+    tabs.forEach(function (t) {
+      html += '<button type="button" class="codex-tab' + (CODEX.gearTab === t[0] ? ' is-active' : '') + '" data-gear-tab="' + t[0] + '">' + t[1] + '</button>';
+    });
+    html += '</div>';
+
+    if (CODEX.gearTab === 'calc') { html += renderGearCalc(); }
+    else if (CODEX.gearTab === 'enhance') { html += renderGearEnhance(); }
+    else if (CODEX.gearTab === 'open') { html += renderGearOpen(); }
+    else if (CODEX.gearTab === 'transcend') { html += renderGearTranscend(); }
+    else { html += renderGearAwaken(); }
     html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
     return html;
-  }
-
-  function gearGradeKo(key) {
-    var out = key;
-    (GEAR ? GEAR.grades : []).forEach(function (g) { if (g.key === key) { out = g.ko; } });
-    return out;
   }
 
   function renderGearCalc() {
@@ -2957,10 +3000,10 @@ var APP_BUILD_VER = 'v546';
       '<label class="codex-calc__field">지금 <select data-gear-from>' + gearLevelOptions(max, from) + '</select></label>' +
       '<label class="codex-calc__field">목표 <select data-gear-to>' + gearLevelOptions(max, to) + '</select></label>' +
       '</div>' +
-      '<div class="mat-row mat-row--calc">' +
-      matChip('coin', '엽전', gearNum(coin)) +
-      matChip('book_' + CODEX.grade, gearGradeKo(CODEX.grade) + ' 비법서', gearNum(exp) + '권') +
-      (mat ? matChip('orb_cheonghwi', '청휘의 곡옥', gearNum(mat) + '개') : '') +
+      '<div class="codex-sum">' +
+      '<div class="codex-sum__cell">' + matChip('coin', '엽전', gearNum(coin)) + '</div>' +
+      '<div class="codex-sum__cell">' + matChip('book_' + CODEX.grade, gearGradeKo(CODEX.grade) + ' 비법서', gearNum(exp) + '권') + '</div>' +
+      (mat ? '<div class="codex-sum__cell">' + matChip('orb_cheonghwi', '청휘의 곡옥', gearNum(mat) + '개') + '</div>' : '') +
       '</div>' +
       '<ul class="codex-calc__out">' +
       '<li>비법서 1권 = 경험치 1</li>' +
@@ -3010,10 +3053,24 @@ var APP_BUILD_VER = 'v546';
       r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '—');
       body.push(r);
     }
+    var ranges = [['전체', 0, 999], ['1~10강', 1, 10], ['11~50강', 11, 50], ['51~100강', 51, 100]];
+    var cur = null;
+    ranges.forEach(function (r) { if (r[0] === CODEX.enhRange) { cur = r; } });
+    if (!cur) { cur = ranges[0]; }
+    var shown = body.filter(function (row) {
+      var lv = Number(String(row[0]).replace('+', ''));
+      return lv >= cur[1] && lv <= cur[2];
+    });
+    var chips = '<div class="codex-chips">';
+    ranges.forEach(function (r) {
+      chips += '<button type="button" class="codex-chip' + (CODEX.enhRange === r[0] ? ' is-on' : '') + '" data-enh-range="' + r[0] + '">' + r[0] + '</button>';
+    });
+    chips += '</div>';
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">강화</h3>' +
       '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다.</p>' +
-      gearTable(head, body) +
+      chips +
+      gearTable(head, shown) +
       '</div>';
   }
 
@@ -3107,9 +3164,30 @@ var APP_BUILD_VER = 'v546';
         renderCodex();
       });
     });
+    $$('[data-gear-kind]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.kind = btn.getAttribute('data-gear-kind');
+        var first = null;
+        GEAR.parts.forEach(function (pt) { if (!first && pt.kind === CODEX.kind) { first = pt.key; } });
+        if (first) { CODEX.part = first; }
+        renderCodex();
+      });
+    });
     $$('[data-gear-part]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.part = btn.getAttribute('data-gear-part');
+        renderCodex();
+      });
+    });
+    $$('[data-gear-tab]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.gearTab = btn.getAttribute('data-gear-tab');
+        renderCodex();
+      });
+    });
+    $$('[data-enh-range]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.enhRange = btn.getAttribute('data-enh-range');
         renderCodex();
       });
     });
@@ -3119,9 +3197,6 @@ var APP_BUILD_VER = 'v546';
     if (toSel) { toSel.addEventListener('change', function () { CODEX.to = Number(toSel.value); renderCodex(); }); }
   }
 
-  /* ============================================================
-     앨범
-     ============================================================ */
   function renderAlbum() {
     var admin = isAdmin();
     var html = '<header class="screen__head">' +
