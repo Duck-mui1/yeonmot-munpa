@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v541';
+var APP_BUILD_VER = 'v542';
 
 (function () {
   'use strict';
@@ -2862,37 +2862,40 @@ var APP_BUILD_VER = 'v541';
     var pity = (GEAR.transcendPity && GEAR.transcendPity[CODEX.grade]) || {};
     var costs = (GEAR.transcendCost && GEAR.transcendCost[gearCostKey()]) || [];
     if (!costs.length) { return ''; }
-    var body = [];
+    var html = '<div class="menu-card">' +
+      '<h3 class="menu-card__title">돌파</h3>' +
+      '<p class="screen__sub">실패해도 단계는 그대로이고 재료만 사라집니다. 보장은 연속 실패 시 확정되는 횟수입니다.</p>' +
+      '<div class="codex-rows">';
     costs.forEach(function (c) {
       var step = c[0];
       var map = c[2] || {};
       var mats = Object.keys(map).map(function (k) { return gearTranscendLabel(Number(k)) + ' ' + gearNum(map[k]) + '개'; }).join(' · ');
-      body.push([
-        step + '단계',
-        (rates[step] !== undefined ? rates[step] + '%' : '미공개'),
-        pity[step] ? pity[step] + '회' : '—',
-        gearNum(c[1]),
-        mats || '—'
-      ]);
+      html += '<div class="codex-row">' +
+        '<div class="codex-row__head"><strong>' + step + '단계</strong>' +
+        '<span>성공 ' + (rates[step] !== undefined ? rates[step] + '%' : '미공개') +
+        (pity[step] ? ' · ' + pity[step] + '회 실패 시 확정' : '') + '</span></div>' +
+        '<div class="codex-row__body">엽전 ' + gearNum(c[1]) + (mats ? ' · ' + mats : '') + '</div>' +
+        '</div>';
     });
-    return '<div class="menu-card">' +
-      '<h3 class="menu-card__title">돌파</h3>' +
-      '<p class="screen__sub">실패해도 단계는 그대로이고 재료만 사라집니다. 보장은 연속 실패 시 확정되는 횟수입니다.</p>' +
-      gearTable(['단계', '성공 확률', '실패 보장', '엽전', '재료'], body) +
-      '</div>';
+    html += '</div></div>';
+    return html;
   }
 
   function renderGearAwaken() {
     var rows = (GEAR.awakenCost || []).filter(function (r) { return r[0] === CODEX.grade; });
     if (!rows.length) { return ''; }
-    var body = rows.map(function (r) {
-      return [r[1] + '단계', '같은 장비 ' + gearNum(r[2]) + '개', gearNum(r[3])];
-    });
-    return '<div class="menu-card">' +
+    var html = '<div class="menu-card">' +
       '<h3 class="menu-card__title">각성</h3>' +
       '<p class="screen__sub">강화하지 않은 같은 장비를 재료로 씁니다. 성공 확률은 없습니다.</p>' +
-      gearTable(['단계', '재료', '엽전'], body) +
-      '</div>';
+      '<div class="codex-rows">';
+    rows.forEach(function (r) {
+      html += '<div class="codex-row">' +
+        '<div class="codex-row__head"><strong>' + r[1] + '단계</strong><span>같은 장비 ' + gearNum(r[2]) + '개</span></div>' +
+        '<div class="codex-row__body">엽전 ' + gearNum(r[3]) + '</div>' +
+        '</div>';
+    });
+    html += '</div></div>';
+    return html;
   }
 
   function bindGearScreen() {
