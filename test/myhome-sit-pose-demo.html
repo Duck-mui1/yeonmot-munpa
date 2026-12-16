@@ -18,7 +18,7 @@
 <body>
 <div id="demo-wrap">
   <h1>🏠 마이홈 — 앉기 / 서기 (목업 데모)</h1>
-  <p id="demo-note">?who=av32 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
+  <p id="demo-note">?who=av32 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | f | m | plain · ?sit=1 로 앉은 상태부터 시작 · ?shot=1 앉기 누름</p>
   <div id="mh-body"></div>
 </div>
 <div id="demo-toast"></div>
@@ -44,6 +44,7 @@
     { id: 'av_14',               name: '흑단 모란 한복 소녀', category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_14_elegant2.png' },
     { id: 'av_15',               name: '전립 홍의 무관 소년', category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_15_elegant3.png' },
     { id: 'av_16',               name: '고양이 헤드폰 소년', category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_16_modern1.png' },
+    { id: 'av_17',               name: '연보라 유건 한복 소년', category: 'avatar', price: 5000, asset_path: A + 'avatars/av_17_modern2.png' },
     { id: 'av_32',               name: '스노우버니 산타',    category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_32_snow_bunny.png' },
     { id: 'av_18',               name: '벚꽃 아바타',        category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_18_sakura.png' },
     { id: 'av_19',               name: '나비 드레스',        category: 'avatar',    price: 5000, asset_path: A + 'avatars/av_19_butterfly.png' },
@@ -107,6 +108,7 @@
     { item_id: 'av_14', placed: false },
     { item_id: 'av_15', placed: false },
     { item_id: 'av_16', placed: false },
+    { item_id: 'av_17', placed: false },
     { item_id: 'av_32', placed: false },
     { item_id: 'av_18', placed: false },
     { item_id: 'av_19', placed: false },
@@ -163,7 +165,7 @@
   else if (who === '07') { equip('av_07_hanok_mix1', 'avatar'); }
   else if (who === '08') { equip('av_08_hanok_mix2', 'avatar'); }
   else if (who === '09') { equip('av_09_hanok_mix3', 'avatar'); }
-  else if (['10', '11', '12', '13', '14', '15', '16', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55'].indexOf(who) >= 0) { equip('av_' + who, 'avatar'); }
+  else if (['10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55'].indexOf(who) >= 0) { equip('av_' + who, 'avatar'); }
   else if (who === 'f') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_f', 'costume'); }
   else if (who === 'm') { equip('av_01_cute_1', 'avatar'); equip('costume_xmas_m', 'costume'); }
   else { equip('av_01_cute_1', 'avatar'); }
