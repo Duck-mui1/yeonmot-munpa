@@ -7878,3 +7878,7 @@ body.pb-fs-open { overflow: hidden; }
 .zone-icon img { width: 34px; height: 34px; object-fit: contain; }
 .zone-icon.is-on { border-color: rgba(127,217,198,.85); background: rgba(127,217,198,.16); }
 .zone-set__name { min-height: 16px; margin: 6px 0 0; font-size: 11px; color: rgba(180,205,199,.75); }
+
+/* v570 종류별 줄 */
+.zone-lin { margin: 6px 0 8px; }
+.zone-lin__name { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; color: rgba(255,214,140,.9); }

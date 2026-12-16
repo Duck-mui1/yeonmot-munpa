@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v569';
+var APP_BUILD_VER = 'v570';
 
 (function () {
   'use strict';
@@ -2856,6 +2856,8 @@ var APP_BUILD_VER = 'v569';
     var z = null;
     zoneList.forEach(function (x) { if (String(x.id) === String(CODEX.fieldZone)) { z = x; } });
     var nm = z ? (z.ko || z.key || ('지역 ' + z.id)) : ('지역 ' + CODEX.fieldZone);
+    var sel = CODEX.monName;
+    var selText = '';
     var html = '<div class="codex-modal" data-zone-close>' +
       '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
       '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) +
@@ -2863,26 +2865,24 @@ var APP_BUILD_VER = 'v569';
       '<button type="button" class="codex-modal__x" data-zone-close aria-label="닫기">×</button></div>';
     list.forEach(function (g, gi) {
       var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
-      var label = gradeKo + (g.lv ? ' Lv' + g.lv : '');
+      var head = gradeKo + (g.lv ? ' Lv' + g.lv : '');
       html += '<div class="zone-set">' +
-        '<p class="zone-set__line"><b>' + esc(label) + '</b>' +
-        '<span>체 ' + gearNum(g.hp) + '</span><span>공 ' + gearNum(g.atk) + '</span><span>방 —</span></p>' +
-        '<div class="zone-icons">';
-      g.mons.forEach(function (m, mi) {
-        var sel = (CODEX.monName && CODEX.monName.z === CODEX.fieldZone && CODEX.monName.g === gi && CODEX.monName.i === mi);
-        html += '<button type="button" class="zone-icon' + (sel ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
-          (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
-          '</button>';
+        '<p class="zone-set__line"><b>' + esc(head) + '</b>' +
+        '<span>체 ' + gearNum(g.hp) + '</span><span>공 ' + gearNum(g.atk) + '</span><span>방 —</span></p>';
+      g.lines.forEach(function (ln, li) {
+        html += '<div class="zone-lin"><span class="zone-lin__name">' + esc(ln.lin) + '</span><div class="zone-icons">';
+        ln.mons.forEach(function (m, mi) {
+          var on = sel && sel.z === CODEX.fieldZone && sel.g === gi && sel.l === li && sel.i === mi;
+          html += '<button type="button" class="zone-icon' + (on ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + li + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
+            (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
+            '</button>';
+          if (on) { selText = m.n; }
+        });
+        html += '</div></div>';
       });
       html += '</div>';
-      var selName = '';
-      if (CODEX.monName && CODEX.monName.z === CODEX.fieldZone && CODEX.monName.g === gi) {
-        var mm = g.mons[CODEX.monName.i];
-        if (mm) { selName = mm.n; }
-      }
-      html += '<p class="zone-set__name">' + (selName ? esc(selName) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
-      html += '</div>';
     });
+    html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
     html += '</div></div>';
     return html;
   }
@@ -3072,9 +3072,9 @@ var APP_BUILD_VER = 'v569';
     $$('[data-zone-mon-name]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         var parts = String(el.getAttribute('data-zone-mon-name')).split(':');
-        var g = Number(parts[0]), i = Number(parts[1]);
+        var g = Number(parts[0]), l = Number(parts[1]), i = Number(parts[2]);
         var cur = CODEX.monName;
-        CODEX.monName = (cur && cur.z === CODEX.fieldZone && cur.g === g && cur.i === i) ? null : { z: CODEX.fieldZone, g: g, i: i };
+        CODEX.monName = (cur && cur.z === CODEX.fieldZone && cur.g === g && cur.l === l && cur.i === i) ? null : { z: CODEX.fieldZone, g: g, l: l, i: i };
         renderCodex();
       });
     });
