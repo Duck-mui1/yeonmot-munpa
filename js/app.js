@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v539';
+var APP_BUILD_VER = 'v540';
 
 (function () {
   'use strict';
@@ -2586,14 +2586,89 @@ var APP_BUILD_VER = 'v539';
      도감 (v538 — 무기·도술·가호 강화 / 사냥터·몹 자료를 한곳에)
      ============================================================ */
   var CODEX_SECTIONS = [
-    { key: 'weapon', title: '무기 강화', sub: '등급별 강화 수치와 단계별 상승값' },
-    { key: 'dosul', title: '도술 강화', sub: '1~100강 요령서·엽전, 개방 재료' },
-    { key: 'blessing', title: '가호 강화', sub: '상한·비용·재료와 오르는 능력치' },
-    { key: 'field', title: '사냥터', sub: '36곳 권장 전투력·몹 목록·레벨 범위' },
-    { key: 'monster', title: '몹', sub: '일반·희귀·이벤트 정예·비경 계열 능력치' }
+    { key: 'gear', title: '장비', sub: '강화 · 개방 · 돌파 · 각성', ready: true },
+    { key: 'dosul', title: '도술', sub: '강화 · 개방 · 돌파 · 각성', ready: false },
+    { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', ready: false },
+    { key: 'field', title: '사냥터', sub: '36곳 권장 전투력·몹 목록·레벨 범위', ready: false },
+    { key: 'monster', title: '몹', sub: '일반·희귀·이벤트 정예·비경 계열 능력치', ready: false }
   ];
 
+  /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
+     강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
+  var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
+  var CODEX = { gearOpen: false, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
+  var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '천요석' };
+
+  function gearNum(n) {
+    if (n === null || n === undefined || n === '') { return '—'; }
+    return Number(n).toLocaleString('ko-KR');
+  }
+
+  function gearPartInfo(key) {
+    if (!GEAR) { return null; }
+    for (var i = 0; i < GEAR.parts.length; i += 1) {
+      if (GEAR.parts[i].key === key) { return GEAR.parts[i]; }
+    }
+    return null;
+  }
+
+  function gearCostKey() {
+    var part = gearPartInfo(CODEX.part);
+    return 'Cost_' + CODEX.grade + '_' + (part ? part.kind : 'Weapon');
+  }
+
+  function gearEnhanceCost() {
+    var part = gearPartInfo(CODEX.part);
+    var key = CODEX.grade + '_' + (part ? part.kind : 'Weapon');
+    return (GEAR && GEAR.enhanceCost[key]) || [];
+  }
+
+  function gearEnhanceStat() {
+    return (GEAR && GEAR.enhanceStat[CODEX.part + '_' + CODEX.grade]) || [];
+  }
+
+  function gearMaxLevel() {
+    var rows = gearEnhanceCost();
+    return rows.length ? rows[rows.length - 1][0] : 0;
+  }
+
+  /* 돌파 재료 이름 — 일반·희귀는 요혼석, 영웅·전설은 요혼석·천요석 (도깨비툴·게임라운지 표기) */
+  function gearTranscendLabel(id) {
+    if (id === 4) { return '강화 비법서'; }
+    if (id === 24) { return (CODEX.grade === 'Heroic' || CODEX.grade === 'Legendary') ? '천요석' : '요혼석'; }
+    if (id === 44) { return '요혼석'; }
+    return '재료 ' + id;
+  }
+
+  function gearMatText(map) {
+    if (!map) { return '—'; }
+    var keys = Object.keys(map);
+    if (!keys.length) { return '—'; }
+    return keys.map(function (k) {
+      var name = GEAR_MAT_KO[k] || ('재료 ' + k);
+      return name + ' ' + gearNum(map[k]) + '개';
+    }).join(' · ');
+  }
+
+  function gearTable(head, rows) {
+    var html = '<div class="codex-table-wrap"><table class="codex-table"><thead><tr>';
+    head.forEach(function (h) { html += '<th>' + esc(h) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr>';
+      r.forEach(function (c, idx) { html += '<td' + (idx === 0 ? ' class="codex-table__key"' : '') + '>' + esc(String(c)) + '</td>'; });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    return html;
+  }
+
   function renderCodex() {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
+
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
       '<h2 class="screen__title">연못 도감</h2>' +
@@ -2601,20 +2676,241 @@ var APP_BUILD_VER = 'v539';
       '</header>';
 
     html += '<div class="menu-card">' +
-      '<h3 class="menu-card__title">곧 채워집니다</h3>' +
-      '<p class="screen__sub">무기·도술·가호 강화와 사냥터·몹 자료를 값 하나씩 대조해 확인한 뒤 순서대로 열어요. 확인되지 않은 값은 「미공개」로 표시합니다.</p>' +
+      '<h3 class="menu-card__title">장비부터 열었어요</h3>' +
+      '<p class="screen__sub">값을 하나씩 대조해 확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미공개」로 표시합니다.</p>' +
       '</div>';
 
     CODEX_SECTIONS.forEach(function (sec) {
-      html += '<div class="menu-card" data-codex="' + esc(sec.key) + '">' +
+      html += '<div class="menu-card' + (sec.ready ? ' is-open' : '') + '" data-codex="' + esc(sec.key) + '">' +
         '<h3 class="menu-card__title">' + esc(sec.title) + '</h3>' +
         '<p class="screen__sub">' + esc(sec.sub) + '</p>' +
-        '<p class="screen__sub"><span class="chip">곧 열려요</span></p>' +
+        '<p class="screen__sub"><span class="chip">' + (sec.ready ? '열기' : '곧 열려요') + '</span></p>' +
         '</div>';
     });
 
+    body.innerHTML = html;
+
+    $$('[data-codex]', body).forEach(function (card) {
+      card.addEventListener('click', function () {
+        var key = card.getAttribute('data-codex');
+        if (key !== 'gear') { return; }
+        CODEX.gearOpen = true;
+        renderCodex();
+      });
+    });
+  }
+
+  function renderGearScreen() {
+    if (!GEAR) {
+      return '<header class="screen__head"><p class="kicker">도감</p><h2 class="screen__title">장비</h2>' +
+        '<p class="screen__sub">자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></header>' +
+        '<button type="button" class="btn btn--ghost" data-gear-back>← 도감으로</button>';
+    }
+    var part = gearPartInfo(CODEX.part) || GEAR.parts[0];
+    var html = '<header class="screen__head">' +
+      '<p class="kicker">도감 · 장비</p>' +
+      '<h2 class="screen__title">' + esc(part.ko) + ' · ' + esc(gearGradeKo(CODEX.grade)) + '</h2>' +
+      '<p class="screen__sub">클라이언트 표에서 뽑은 값입니다. 강화·개방·돌파는 팬페이지 표와 대조해 일치했습니다.</p>' +
+      '</header>';
+
+    html += '<button type="button" class="btn btn--ghost" data-gear-back>← 도감으로</button>';
+
+    html += '<div class="filters" role="group" aria-label="장비 등급">';
+    GEAR.grades.forEach(function (g) {
+      html += '<button type="button" class="chip' + (CODEX.grade === g.key ? ' is-active' : '') + '" data-gear-grade="' + esc(g.key) + '">' + esc(g.ko) + '</button>';
+    });
+    html += '</div>';
+
+    html += '<div class="filters" role="group" aria-label="장비 부위">';
+    GEAR.parts.forEach(function (pt) {
+      html += '<button type="button" class="chip' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' + esc(pt.ko) + '</button>';
+    });
+    html += '</div>';
+
+    html += renderGearCalc();
+    html += renderGearEnhance();
+    html += renderGearOpen();
+    html += renderGearTranscend();
+    html += renderGearAwaken();
+    return html;
+  }
+
+  function gearGradeKo(key) {
+    var out = key;
+    (GEAR ? GEAR.grades : []).forEach(function (g) { if (g.key === key) { out = g.ko; } });
+    return out;
+  }
+
+  function renderGearCalc() {
+    var max = gearMaxLevel();
+    var from = Math.max(0, Math.min(CODEX.from, max));
+    var to = Math.max(0, Math.min(CODEX.to, max));
+    var rows = gearEnhanceCost();
+    var coin = 0, mat = 0, exp = 0;
+    if (to > from) {
+      for (var lv = from + 1; lv <= to; lv += 1) {
+        var row = rows[lv - 1];
+        if (!row) { continue; }
+        coin += row[2];
+        mat += row[3];
+        exp += row[1] - (lv > 1 && rows[lv - 2] ? rows[lv - 2][1] : 0);
+      }
+    }
+    var stat = gearEnhanceStat();
+    var a = stat[from] || null;
+    var b = stat[to] || null;
+    var cols = gearStatCols();
+    var statText = '—';
+    if (a && b && cols.length) {
+      statText = cols.map(function (c) { return c.name + ' +' + gearNum(b[1 + c.idx] - a[1 + c.idx]); }).join(' · ');
+    }
+
+    var html = '<div class="menu-card is-open">' +
+      '<h3 class="menu-card__title">강화 계산기</h3>' +
+      '<p class="screen__sub">지금 강화 단계에서 목표 단계까지 드는 비용입니다.</p>' +
+      '<div class="codex-calc">' +
+      '<label class="codex-calc__field">지금 <select data-gear-from>' + gearLevelOptions(max, from) + '</select></label>' +
+      '<label class="codex-calc__field">목표 <select data-gear-to>' + gearLevelOptions(max, to) + '</select></label>' +
+      '</div>' +
+      '<ul class="codex-calc__out">' +
+      '<li>엽전 <strong>' + gearNum(coin) + '</strong></li>' +
+      '<li>강화 비법서 <strong>' + gearNum(mat) + '권</strong></li>' +
+      '<li>필요 경험치 <strong>' + gearNum(exp) + '</strong></li>' +
+      '<li>능력치 <strong>' + esc(statText) + '</strong></li>' +
+      '</ul>' +
+      '</div>';
+    return html;
+  }
+
+  function gearLevelOptions(max, sel) {
+    var out = '';
+    for (var i = 0; i <= max; i += 1) {
+      out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + (i === 0 ? '0강 (강화 전)' : '+' + i + '강') + '</option>';
+    }
+    return out;
+  }
+
+  function gearStatCols() {
+    var stat = gearEnhanceStat();
+    if (!stat.length) { return []; }
+    var last = stat[stat.length - 1];
+    var out = [];
+    for (var i = 1; i < last.length; i += 1) {
+      if (last[i]) { out.push({ idx: i - 1, name: GEAR.statCols[i - 1] }); }
+    }
+    return out;
+  }
+
+  function renderGearEnhance() {
+    var stat = gearEnhanceStat();
+    var rows = gearEnhanceCost();
+    var cols = gearStatCols();
+    if (!stat.length || !rows.length) { return ''; }
+    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['엽전', '비법서']);
+    var body = [];
+    for (var i = 0; i < stat.length; i += 1) {
+      var lv = stat[i][0];
+      var cost = rows[lv - 1];
+      var r = ['+' + lv];
+      cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
+      r.push(cost ? gearNum(cost[2]) : '—');
+      r.push(cost ? gearNum(cost[3]) + '권' : '—');
+      body.push(r);
+    }
+    return '<div class="menu-card">' +
+      '<h3 class="menu-card__title">강화</h3>' +
+      '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다.</p>' +
+      gearTable(head, body) +
+      '</div>';
+  }
+
+  function renderGearOpen() {
+    var tierKey = CODEX.grade === 'Legendary' ? 'Equip_limitbreak_Legendary' : 'Equip_limitbreak';
+    var tiers = (GEAR.openTier && GEAR.openTier[tierKey]) || [];
+    var costs = (GEAR.openCost && GEAR.openCost[gearCostKey()]) || [];
+    if (!tiers.length) { return ''; }
+    var body = [];
+    tiers.forEach(function (t) {
+      var step = t[0];
+      var cap = t[1];
+      var cost = null;
+      costs.forEach(function (c) { if (c[0] === step) { cost = c; } });
+      body.push([
+        step === 0 ? '개방 전' : '개방 ' + step + '단계',
+        '+' + cap + '강까지',
+        cost ? gearNum(cost[1]) : '—',
+        cost ? gearMatText(cost[2]) : '—'
+      ]);
+    });
+    return '<div class="menu-card">' +
+      '<h3 class="menu-card__title">개방 (강화 상한)</h3>' +
+      '<p class="screen__sub">개방마다 강화 상한이 열립니다. ' + (CODEX.grade === 'Legendary' ? '전설은 10단계까지(+100강).' : '일반·희귀·영웅은 5단계까지(+50강).') + '</p>' +
+      gearTable(['단계', '상한', '엽전', '재료'], body) +
+      '</div>';
+  }
+
+  function renderGearTranscend() {
+    var group = GEAR_RATE_GROUP[CODEX.grade];
+    var rates = (GEAR.transcendRate && GEAR.transcendRate[group]) || {};
+    var pity = (GEAR.transcendPity && GEAR.transcendPity[CODEX.grade]) || {};
+    var costs = (GEAR.transcendCost && GEAR.transcendCost[gearCostKey()]) || [];
+    if (!costs.length) { return ''; }
+    var body = [];
+    costs.forEach(function (c) {
+      var step = c[0];
+      var map = c[2] || {};
+      var mats = Object.keys(map).map(function (k) { return gearTranscendLabel(Number(k)) + ' ' + gearNum(map[k]) + '개'; }).join(' · ');
+      body.push([
+        step + '단계',
+        (rates[step] !== undefined ? rates[step] + '%' : '미공개'),
+        pity[step] ? pity[step] + '회' : '—',
+        gearNum(c[1]),
+        mats || '—'
+      ]);
+    });
+    return '<div class="menu-card">' +
+      '<h3 class="menu-card__title">돌파</h3>' +
+      '<p class="screen__sub">실패해도 단계는 그대로이고 재료만 사라집니다. 보장은 연속 실패 시 확정되는 횟수입니다.</p>' +
+      gearTable(['단계', '성공 확률', '실패 보장', '엽전', '재료'], body) +
+      '</div>';
+  }
+
+  function renderGearAwaken() {
+    var rows = (GEAR.awakenCost || []).filter(function (r) { return r[0] === CODEX.grade; });
+    if (!rows.length) { return ''; }
+    var body = rows.map(function (r) {
+      return [r[1] + '단계', '같은 장비 ' + gearNum(r[2]) + '개', gearNum(r[3])];
+    });
+    return '<div class="menu-card">' +
+      '<h3 class="menu-card__title">각성</h3>' +
+      '<p class="screen__sub">강화하지 않은 같은 장비를 재료로 씁니다. 성공 확률은 없습니다.</p>' +
+      gearTable(['단계', '재료', '엽전'], body) +
+      '</div>';
+  }
+
+  function bindGearScreen() {
     var body = $('#codex-body');
-    if (body) { body.innerHTML = html; }
+    if (!body) { return; }
+    var back = $('[data-gear-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.gearOpen = false; renderCodex(); }); }
+    $$('[data-gear-grade]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.grade = btn.getAttribute('data-gear-grade');
+        CODEX.from = 0;
+        CODEX.to = Math.min(10, gearMaxLevel());
+        renderCodex();
+      });
+    });
+    $$('[data-gear-part]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.part = btn.getAttribute('data-gear-part');
+        renderCodex();
+      });
+    });
+    var fromSel = $('[data-gear-from]', body);
+    var toSel = $('[data-gear-to]', body);
+    if (fromSel) { fromSel.addEventListener('change', function () { CODEX.from = Number(fromSel.value); renderCodex(); }); }
+    if (toSel) { toSel.addEventListener('change', function () { CODEX.to = Number(toSel.value); renderCodex(); }); }
   }
 
   /* ============================================================
