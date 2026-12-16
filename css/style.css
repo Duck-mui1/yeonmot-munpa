@@ -7859,3 +7859,6 @@ body.pb-fs-open { overflow: hidden; }
 .codex-modal__meta { margin: 6px 0 10px; font-size: 12px; line-height: 1.5; color: rgba(238,248,242,.7); }
 .codex-modal__sec { margin: 10px 0 4px; font-size: 12px; font-weight: 700; color: rgba(238,248,242,.85); }
 .codex-skill[data-skill-id] { cursor: pointer; }
+.codex-mon__cnt { flex: 0 0 auto; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: rgba(127,217,198,.16); color: rgba(160,235,215,.9); }
+.codex-mon[data-zone-mon] { cursor: pointer; }
