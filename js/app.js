@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v538';
+var APP_BUILD_VER = 'v539';
 
 (function () {
   'use strict';
@@ -1050,10 +1050,15 @@ var APP_BUILD_VER = 'v538';
     });
   }
 
+  /* v539: 도술공유 탭을 내린 동안에는 앱을 켤 때 앨범을 그리지 않습니다.
+     앨범 화면을 그리면 사진을 전부 서버에서 받아오기 때문에, 탭이 없는데도 켤 때마다 전송량이 나갑니다.
+     탭을 다시 켤 때는 이 값을 true 로 바꾸고 index.html 의 탭 버튼을 되살리면 됩니다. */
+  var ALBUM_TAB_VISIBLE = false;
+
   function renderAll() {
     renderHome();
     renderChat();
-    renderAlbum();
+    if (ALBUM_TAB_VISIBLE) { renderAlbum(); }
     renderMembers();
     renderMe();
   }
