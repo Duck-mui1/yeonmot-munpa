@@ -7708,7 +7708,8 @@ body.pb-fs-open { overflow: hidden; }
 .codex-table tbody tr.codex-table__row--open td { background: rgba(127,217,198,.07); white-space: normal; word-break: keep-all; line-height: 1.5; }
 .codex-table tbody tr.codex-table__row--open:active td { background: rgba(127,217,198,.14); }
 .codex-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.codex-table th, .codex-table td { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(127, 217, 198, .14); white-space: nowrap; font-size: 11.5px; }
+.codex-table th, .codex-table td { padding: 5px 3px; text-align: right; border-bottom: 1px solid rgba(127, 217, 198, .14); white-space: nowrap; font-size: 11px; }
+.codex-table th:nth-last-child(-n+3), .codex-table td:nth-last-child(-n+3) { text-align: center; }
 .codex-table th { position: sticky; top: 0; background: #06201f; z-index: 1; font-weight: 600; font-size: 11px; color: rgba(238, 248, 242, .7); }
 .codex-table th:first-child, .codex-table td:first-child { text-align: left; }
 .codex-table__key { font-weight: 700; }
