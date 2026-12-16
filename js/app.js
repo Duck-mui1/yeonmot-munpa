@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v573';
+var APP_BUILD_VER = 'v574';
 
 (function () {
   'use strict';
@@ -2887,33 +2887,65 @@ var APP_BUILD_VER = 'v573';
     return html;
   }
 
+  /* 강화 1~100 피해량 — 클뜯 계수 × (1+강화계수), 소수 첫째 자리 버림 */
+  function dosulDmgRows(info, facArr) {
+    var rows = [];
+    for (var L = 1; L <= 100; L++) {
+      var f = (facArr && facArr[L - 1]) || 0;
+      var cells = ['+' + L];
+      info.p.forEach(function (pr) {
+        var v = Math.floor(pr[0] * 100 * (1 + f) * 10 + 1e-9) / 10;
+        cells.push(v.toFixed(1) + '%');
+      });
+      rows.push(cells);
+    }
+    return rows;
+  }
+
   function renderDosulDetail() {
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
-    var curve = (typeof window !== 'undefined' && window.YM_DOSUL_CURVE) || null;
+    var D = (typeof window !== 'undefined' && window.YM_DOSUL_DMG) || null;
     if (!data || !data.skills || !CODEX.dosulSkill) { return ''; }
     var sk = null;
     data.skills.forEach(function (x) { if (String(x.id) === String(CODEX.dosulSkill)) { sk = x; } });
     if (!sk) { return ''; }
     var styleName = {};
     (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
+    var info = (D && D.skills) ? D.skills[String(sk.id)] : null;
+    var fac = null;
+    if (D && info) { fac = (D.facAlt && D.facAlt[String(sk.id)]) || D.fac; }
     var html = '<div class="codex-modal" data-dosul-close>' +
       '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
       '<div class="codex-modal__head">' +
       '<h3 class="codex-modal__title">' + esc(sk.n) + '</h3>' +
       '<button type="button" class="codex-modal__x" data-dosul-close aria-label="닫기">×</button>' +
-      '</div>' +
-      '<p class="codex-modal__meta">' + esc(styleName[sk.st] || sk.st || '') + ' · ' + esc(sk.g || '') +
-      ' · 재사용 ' + (sk.cd || 0) + '초' + (sk.h ? ' · 타격 ' + sk.h + '회' : '') +
-      (sk.c ? ' · 계수 ' + sk.c + '%' : '') + '</p>';
-    var cur = curve && curve.skills ? curve.skills[String(sk.id)] : null;
-    if (cur && curve.levels) {
-      var rows = curve.levels.map(function (lv, i) {
-        var v = cur[i];
-        return ['+' + lv, (v === null || v === undefined) ? '미확인' : String(v)];
-      });
-      html += '<div class="codex-modal__sec">강화 단계별 계수</div>' + gearTable(['단계', '계수'], rows);
+      '</div>';
+    var base = [];
+    base.push(['계열', styleName[sk.st] || sk.st || '']);
+    base.push(['등급', sk.g || '']);
+    base.push(['속성', 'PVE']);
+    base.push(['재사용 대기시간', (sk.cd || 0) + '초']);
+    if (info && info.r) { base.push(['사거리', String(info.r)]); }
+    if (info && info.t) { base.push(['대상 범위', info.t + '인']); }
+    if (info) { base.push(['시전 방식', info.c ? info.c + '초 시전' : '즉시 시전']); }
+    if (info && info.p && info.p.length) {
+      base.push(['타격 수', info.p.map(function (p, i) { return (i ? '추가 ' : '') + p[1] + '회'; }).join(' + ')]);
+    }
+    html += '<div class="codex-modal__sec">기본 정보</div>' + gearTable(['항목', '값'], base);
+    if (info && info.p && info.p.length && fac) {
+      var head = ['강화'];
+      info.p.forEach(function (p, i) { head.push((i ? '추가 ' : '') + p[1] + '회'); });
+      html += '<div class="codex-modal__sec">강화 1~100 피해량</div>' +
+        '<p class="codex-modal__note">소수 첫째 자리 버림입니다. 게임 화면에는 여기에 돌파·신식 배수가 더 곱해집니다.</p>' +
+        gearTable(head, dosulDmgRows(info, fac));
     } else {
-      html += '<p class="screen__sub">강화 단계별 계수는 미확인입니다.</p>';
+      html += '<p class="screen__sub">강화 단계별 피해량은 미확인입니다.</p>';
+    }
+    if (info && info.p && info.p.length) {
+      var tot = 0; var expr = [];
+      info.p.forEach(function (p) { tot += p[0] * p[1]; expr.push(p[0] + '×' + p[1]); });
+      var totTxt = (sk.c !== undefined && sk.c !== null) ? String(sk.c) : String(Math.floor(tot * 1000) / 10);
+      html += '<p class="codex-modal__note">계수 ' + totTxt + '%는 1회 시전 총합입니다 (' + expr.join(' + ') + ').</p>';
     }
     html += '</div></div>';
     return html;

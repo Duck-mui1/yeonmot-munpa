@@ -788,7 +788,8 @@
       return sk && sk.st === key;
     }).length;
     var steps = [0, 9, 19, 29];
-    if (maxLv >= 50) { steps.push(50); }   /* 50강이 확인된 마지막 값 — 51강 이상은 잠김 */
+    if (maxLv >= 50) { steps.push(50); }
+    if (maxLv >= 100) { steps.push(100); }   /* 상한 100까지 열린 뒤 100강 바로 고르기 */
     var chips = steps.map(function (n) {
       return '<button type="button" class="ds-enh__chip' + (lv === n ? ' is-on' : '') + '"' +
         ' data-enh-set="' + esc(key) + ':' + n + '">' + (n === 0 ? '0' : n + '강') + '</button>';
