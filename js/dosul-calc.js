@@ -680,7 +680,7 @@
     if (!hasValour && ultEntry && ultEntry.id === VALOUR.id) { hasValour = true; }
     if (hasValour) {
       var vMaxLv = enhanceMax();
-      var vAnchor = enhanceVerifiedMax();   /* 50강 확인값 기준 — max를 100으로 넓혀도 50강 +20%가 내려가지 않게 */
+      var vAnchor = Math.min(enhanceVerifiedMax(), 50);   /* 50강 확인값 기준 고정 — verified를 100으로 열어도 50강 +20%가 내려가지 않게 */
       var vLv = clamp(Math.round(Number(enh['sacrifice']) || 0), 0, vMaxLv);
       var vLvCalc = Math.min(vLv, vAnchor);
       var vAtkBase = (VALOUR.atk != null ? VALOUR.atk : 0.15);
