@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v555';
+var APP_BUILD_VER = 'v556';
 
 (function () {
   'use strict';
@@ -3066,7 +3066,7 @@ var APP_BUILD_VER = 'v555';
     if (!stat.length || !rows.length) { return ''; }
     var hasGem = false;
     rows.forEach(function (r) { if (r[3]) { hasGem = true; } });
-    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '요혼석']).concat(hasGem ? ['곡옥'] : []).concat(['엽전']);
+    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '요혼석', '엽전']);
     var body = [];
     for (var i = 0; i < stat.length; i += 1) {
       var lv = stat[i][0];
@@ -3078,12 +3078,11 @@ var APP_BUILD_VER = 'v555';
       if (openCost) {
         var ocells = ['+' + lv];
         cols.forEach(function (c) { ocells.push(gearNum(stat[i][1 + c.idx])); });
-        ocells.push('—');
+        ocells.push('');
         var openMap = openCost[2] || {};
         ocells.push({ raw: Object.keys(openMap).map(function (k) {
           return matInline(gearMatKey(k), gearNum(openMap[k]) + '개');
-        }).join(' ') || '—' });
-        if (hasGem) { ocells.push('—'); }
+        }).join(' ') });
         ocells.push({ raw: matInline('coin', gearNum(openCost[1])) });
         body.push({ cells: ocells, attrs: ' class="codex-table__row--open" data-gear-goto="open"' });
         continue;
@@ -3091,9 +3090,8 @@ var APP_BUILD_VER = 'v555';
       var r = ['+' + lv];
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
       r.push(cost ? { raw: matInline('book_' + CODEX.grade, gearNum(needExp) + '권') } : '—');
-      r.push('—');
-      if (hasGem) { r.push(cost && cost[3] ? { raw: matInline('orb_cheonghwi', gearNum(cost[3]) + '개') } : '—'); }
-      r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '—');
+      r.push('');
+      r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '');
       body.push(r);
     }
     var ranges = [['전체', 0, 999], ['1~10강', 1, 10], ['11~50강', 11, 50], ['51~100강', 51, 100]];
