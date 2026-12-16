@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v544';
+var APP_BUILD_VER = 'v545';
 
 (function () {
   'use strict';
@@ -2601,6 +2601,64 @@ var APP_BUILD_VER = 'v544';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
+
+  /* v545 — 재료·엽전 아이콘. 이미지는 assets/mat/*.webp (도깨비툴 아이템 사전 이름 대조). */
+  var MAT_ICON = {
+    coin: './assets/mat/coin.webp',
+    book_Normal: './assets/mat/book_normal.webp',
+    book_Rare: './assets/mat/book_rare.webp',
+    book_Heroic: './assets/mat/book_epic.webp',
+    book_Legendary: './assets/mat/book_legend.webp',
+    soul_common: './assets/mat/soul_common.webp',
+    soul_heaven: './assets/mat/soul_heaven.webp',
+    soul_diamond: './assets/mat/soul_diamond.webp',
+    orb_cheonghwi: './assets/mat/orb_cheonghwi.webp',
+    orb_seogwang: './assets/mat/orb_seogwang.webp',
+    orb_hagwang: './assets/mat/orb_hagwang.webp'
+  };
+
+  function matImg(key, cls) {
+    var src = MAT_ICON[key];
+    if (!src) { return ''; }
+    return '<img class="' + cls + '" src="' + src + '" alt="" loading="lazy">';
+  }
+
+  /* 아이콘 위 · 이름·수량 아래 */
+  function matChip(key, name, value) {
+    return '<span class="mat-chip">' + matImg(key, 'mat-chip__ic') +
+      '<span class="mat-chip__name">' + esc(name) + '</span>' +
+      (value ? '<span class="mat-chip__val">' + esc(value) + '</span>' : '') + '</span>';
+  }
+
+  /* 표 칸 안에서는 아이콘 옆에 글씨 */
+  function matInline(key, text) {
+    return '<span class="mat-inline">' + matImg(key, 'mat-inline__ic') + '<span>' + esc(text) + '</span></span>';
+  }
+
+  function gearMatKey(id) {
+    var n = String(id);
+    if (n === '110000000') { return 'soul_common'; }
+    if (n === '110000040') { return 'soul_diamond'; }
+    return null;
+  }
+
+  function gearMatChips(map) {
+    if (!map) { return '—'; }
+    var keys = Object.keys(map);
+    if (!keys.length) { return '—'; }
+    return keys.map(function (k) {
+      var name = GEAR_MAT_KO[k] || ('재료 ' + k);
+      return matInline(gearMatKey(k), name + ' ' + gearNum(map[k]) + '개');
+    }).join(' ');
+  }
+
+  function matKeyTranscend(id) {
+    if (id === 4) { return 'book_' + CODEX.grade; }
+    if (id === 24) { return (CODEX.grade === 'Heroic' || CODEX.grade === 'Legendary') ? 'soul_heaven' : 'soul_common'; }
+    if (id === 44) { return 'soul_common'; }
+    return null;
+  }
+
   function gearNum(n) {
     if (n === null || n === undefined || n === '') { return '—'; }
     return Number(n).toLocaleString('ko-KR');
@@ -2658,7 +2716,10 @@ var APP_BUILD_VER = 'v544';
     html += '</tr></thead><tbody>';
     rows.forEach(function (r) {
       html += '<tr>';
-      r.forEach(function (c, idx) { html += '<td' + (idx === 0 ? ' class="codex-table__key"' : '') + '>' + esc(String(c)) + '</td>'; });
+      r.forEach(function (c, idx) {
+        var inner = (c && typeof c === 'object' && c.raw !== undefined) ? c.raw : esc(String(c));
+        html += '<td' + (idx === 0 ? ' class="codex-table__key"' : '') + '>' + inner + '</td>';
+      });
       html += '</tr>';
     });
     html += '</tbody></table></div>';
@@ -2834,10 +2895,13 @@ var APP_BUILD_VER = 'v544';
       '<label class="codex-calc__field">지금 <select data-gear-from>' + gearLevelOptions(max, from) + '</select></label>' +
       '<label class="codex-calc__field">목표 <select data-gear-to>' + gearLevelOptions(max, to) + '</select></label>' +
       '</div>' +
+      '<div class="mat-row mat-row--calc">' +
+      matChip('coin', '엽전', gearNum(coin)) +
+      matChip('book_' + CODEX.grade, gearGradeKo(CODEX.grade) + ' 비법서', gearNum(exp) + '권') +
+      (mat ? matChip('orb_cheonghwi', '청휘의 곡옥', gearNum(mat) + '개') : '') +
+      '</div>' +
       '<ul class="codex-calc__out">' +
-      '<li>엽전 <strong>' + gearNum(coin) + '</strong></li>' +
-      '<li>' + esc(gearGradeKo(CODEX.grade)) + ' 강화 비법서 <strong>' + gearNum(exp) + '권</strong> (경험치 1 = 1권)</li>' +
-      (mat ? '<li>청휘의 곡옥 <strong>' + gearNum(mat) + '개</strong></li>' : '') +
+      '<li>비법서 1권 = 경험치 1</li>' +
       '<li>능력치 <strong>' + esc(statText) + '</strong></li>' +
       '</ul>' +
       '</div>';
@@ -2879,9 +2943,9 @@ var APP_BUILD_VER = 'v544';
       if (needExp < 0) { needExp = 0; }
       var r = ['+' + lv];
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
-      r.push(cost ? gearNum(needExp) + '권' : '—');
-      if (hasGem) { r.push(cost && cost[3] ? gearNum(cost[3]) + '개' : '—'); }
-      r.push(cost ? gearNum(needExp * cost[2]) : '—');
+      r.push(cost ? { raw: matInline('book_' + CODEX.grade, gearNum(needExp) + '권') } : '—');
+      if (hasGem) { r.push(cost && cost[3] ? { raw: matInline('orb_cheonghwi', gearNum(cost[3]) + '개') } : '—'); }
+      r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '—');
       body.push(r);
     }
     return '<div class="menu-card">' +
@@ -2896,24 +2960,31 @@ var APP_BUILD_VER = 'v544';
     var tiers = (GEAR.openTier && GEAR.openTier[tierKey]) || [];
     var costs = (GEAR.openCost && GEAR.openCost[gearCostKey()]) || [];
     if (!tiers.length) { return ''; }
-    var body = [];
+    var html = '<div class="menu-card">' +
+      '<h3 class="menu-card__title">개방 (강화 상한)</h3>' +
+      '<p class="screen__sub">개방마다 강화 상한이 열립니다. ' + (CODEX.grade === 'Legendary' ? '전설은 10단계까지(+100강).' : '일반·희귀·영웅은 5단계까지(+50강).') + '</p>' +
+      '<div class="codex-rows">';
     tiers.forEach(function (t) {
       var step = t[0];
       var cap = t[1];
       var cost = null;
       costs.forEach(function (c) { if (c[0] === step) { cost = c; } });
-      body.push([
-        step === 0 ? '개방 전' : '개방 ' + step + '단계',
-        '+' + cap + '강까지',
-        cost ? gearNum(cost[1]) : '—',
-        cost ? gearMatText(cost[2]) : '—'
-      ]);
+      var mats = '';
+      if (cost && cost[2]) {
+        var map = cost[2];
+        mats = Object.keys(map).map(function (k) {
+          var name = GEAR_MAT_KO[k] || ('재료 ' + k);
+          return matChip(gearMatKey(k), name, gearNum(map[k]) + '개');
+        }).join('');
+      }
+      html += '<div class="codex-row">' +
+        '<div class="codex-row__head"><strong>' + (step === 0 ? '개방 전' : '개방 ' + step + '단계') + '</strong>' +
+        '<span>+' + cap + '강까지</span></div>' +
+        (cost ? '<div class="codex-row__body mat-row">' + matChip('coin', '엽전', gearNum(cost[1])) + mats + '</div>' : '') +
+        '</div>';
     });
-    return '<div class="menu-card">' +
-      '<h3 class="menu-card__title">개방 (강화 상한)</h3>' +
-      '<p class="screen__sub">개방마다 강화 상한이 열립니다. ' + (CODEX.grade === 'Legendary' ? '전설은 10단계까지(+100강).' : '일반·희귀·영웅은 5단계까지(+50강).') + '</p>' +
-      gearTable(['단계', '상한', '엽전', '재료'], body) +
-      '</div>';
+    html += '</div></div>';
+    return html;
   }
 
   function renderGearTranscend() {
@@ -2934,7 +3005,10 @@ var APP_BUILD_VER = 'v544';
         '<div class="codex-row__head"><strong>' + step + '단계</strong>' +
         '<span>성공 ' + (rates[step] !== undefined ? rates[step] + '%' : '미공개') +
         (pity[step] ? ' · ' + pity[step] + '회 실패 시 확정' : '') + '</span></div>' +
-        '<div class="codex-row__body">엽전 ' + gearNum(c[1]) + (mats ? ' · ' + mats : '') + '</div>' +
+        '<div class="codex-row__body mat-row">' + matChip('coin', '엽전', gearNum(c[1])) +
+        Object.keys(map).map(function (k) {
+          return matChip(matKeyTranscend(Number(k)), gearTranscendLabel(Number(k)), gearNum(map[k]) + '개');
+        }).join('') + '</div>' +
         '</div>';
     });
     html += '</div></div>';
@@ -2951,7 +3025,7 @@ var APP_BUILD_VER = 'v544';
     rows.forEach(function (r) {
       html += '<div class="codex-row">' +
         '<div class="codex-row__head"><strong>' + r[1] + '단계</strong><span>같은 장비 ' + gearNum(r[2]) + '개</span></div>' +
-        '<div class="codex-row__body">엽전 ' + gearNum(r[3]) + '</div>' +
+        '<div class="codex-row__body mat-row">' + matChip('coin', '엽전', gearNum(r[3])) + '</div>' +
         '</div>';
     });
     html += '</div></div>';
