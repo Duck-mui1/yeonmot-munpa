@@ -7721,3 +7721,43 @@ body.pb-fs-open { overflow: hidden; }
 .codex-row__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
 .codex-row__head span { font-size: 11px; color: rgba(238, 248, 242, .65); }
 .codex-row__body { margin-top: 3px; font-size: 12px; color: rgba(238, 248, 242, .85); }
+
+/* ===== 도감 홈 카드 · 부위 그리드 (v544) ===== */
+.codex-lead { margin: 2px 0 10px; }
+.codex-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.codex-card { display: flex; flex-direction: column; gap: 5px; min-height: 108px; padding: 13px 12px; border-radius: 14px;
+  background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+  border: 1px solid rgba(127,217,198,.16); }
+.codex-card.is-ready { border-color: rgba(127,217,198,.55); background: linear-gradient(160deg, rgba(127,217,198,.16), rgba(255,255,255,.02)); }
+.codex-card__emoji { font-size: 19px; line-height: 1; }
+.codex-card__title { font-size: 15px; font-weight: 700; }
+.codex-card__sub { font-size: 11px; line-height: 1.35; color: rgba(238,248,242,.62); }
+.codex-card__badge { margin-top: auto; align-self: flex-start; font-size: 11px; padding: 2px 9px; border-radius: 999px;
+  background: rgba(127,217,198,.9); color: #0b1c19; font-weight: 700; }
+.codex-card__badge--soon { background: rgba(255,255,255,.09); color: rgba(238,248,242,.55); font-weight: 600; }
+.codex-partgroup__label { margin: 10px 0 4px; font-size: 11px; color: rgba(238,248,242,.5); }
+.codex-parts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.codex-part { padding: 8px 2px; border-radius: 10px; font-size: 12px; text-align: center; color: inherit;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(127,217,198,.14); }
+.codex-part.is-active { background: rgba(127,217,198,.2); border-color: rgba(127,217,198,.6); font-weight: 700; }
+.codex-credit { margin: 16px 6px 6px; font-size: 11px; line-height: 1.45; letter-spacing: -.01em;
+  color: rgba(226,205,170,.42); text-align: center; word-break: keep-all; }
+.codex-table tbody tr:nth-child(even) { background: rgba(255,255,255,.03); }
+
+/* ===== 도감 · 도술 목록 (v544) ===== */
+.codex-count { font-size: 11px; font-weight: 600; color: rgba(238,248,242,.5); margin-left: 4px; }
+.codex-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.codex-skill { display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  padding: 6px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.codex-skill > span:first-child, .codex-skill img { grid-row: 1 / span 2; }
+.codex-skill__fallback { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px;
+  background: rgba(127,217,198,.18); font-weight: 700; font-size: 16px; grid-row: 1 / span 2; }
+.codex-skill__name { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.codex-skill__meta { font-size: 10px; color: rgba(238,248,242,.55); }
+.codex-skill .ds-icon, .codex-skill span[class*="icon"] { grid-row: 1 / span 2; }
+
+.codex-card__mark { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px;
+  background: rgba(127,217,198,.22); color: #d9f5ec; font-size: 13px; font-weight: 700; }
+.codex-card.is-ready .codex-card__mark { background: rgba(127,217,198,.35); }
+
+.codex-card__mark { width: 30px; height: 30px; font-size: 14px; line-height: 1; overflow: visible; }

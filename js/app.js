@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v543';
+var APP_BUILD_VER = 'v544';
 
 (function () {
   'use strict';
@@ -2586,17 +2586,18 @@ var APP_BUILD_VER = 'v543';
      도감 (v538 — 무기·도술·가호 강화 / 사냥터·몹 자료를 한곳에)
      ============================================================ */
   var CODEX_SECTIONS = [
-    { key: 'gear', title: '장비', sub: '강화 · 개방 · 돌파 · 각성', ready: true },
-    { key: 'dosul', title: '도술', sub: '강화 · 개방 · 돌파 · 각성', ready: false },
-    { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', ready: false },
-    { key: 'field', title: '사냥터', sub: '36곳 권장 전투력·몹 목록·레벨 범위', ready: false },
-    { key: 'monster', title: '몹', sub: '일반·희귀·이벤트 정예·비경 계열 능력치', ready: false }
+    { key: 'gear', title: '장비', sub: '강화 · 개방 · 돌파 · 각성', mark: '검', ready: true },
+    { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
+    { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
+    { key: 'field', title: '사냥터', sub: '권장 전투력 · 몹 목록', mark: '터', ready: false },
+    { key: 'monster', title: '몹', sub: '몹 능력치 · 아이콘', mark: '몹', ready: false }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
-  var CODEX = { gearOpen: false, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var CODEX = { gearOpen: false, dosulOpen: false, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var CODEX_CREDIT = '도술·몹 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
@@ -2668,6 +2669,7 @@ var APP_BUILD_VER = 'v543';
     var body = $('#codex-body');
     if (!body) { return; }
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
+    if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
 
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
@@ -2675,27 +2677,30 @@ var APP_BUILD_VER = 'v543';
       '<p class="screen__sub">강화 재료와 사냥터·몹 자료를 한곳에 모읍니다</p>' +
       '</header>';
 
-    html += '<div class="menu-card">' +
-      '<h3 class="menu-card__title">장비부터 열었어요</h3>' +
-      '<p class="screen__sub">값을 하나씩 대조해 확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미공개」로 표시합니다.</p>' +
-      '</div>';
+    html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미공개」로 표시합니다.</p>';
 
+    html += '<div class="codex-grid">';
     CODEX_SECTIONS.forEach(function (sec) {
-      html += '<div class="menu-card' + (sec.ready ? ' is-open' : '') + '" data-codex="' + esc(sec.key) + '"' +
+      html += '<div class="codex-card' + (sec.ready ? ' is-ready' : '') + '" data-codex="' + esc(sec.key) + '"' +
         (sec.ready ? ' role="button" tabindex="0"' : '') + '>' +
-        '<h3 class="menu-card__title">' + esc(sec.title) + '</h3>' +
-        '<p class="screen__sub">' + esc(sec.sub) + '</p>' +
-        '<p class="screen__sub"><span class="chip">' + (sec.ready ? '열기' : '곧 열려요') + '</span></p>' +
+        '<span class="codex-card__mark">' + esc(sec.mark || sec.title.slice(0, 1)) + '</span>' +
+        '<span class="codex-card__title">' + esc(sec.title) + '</span>' +
+        '<span class="codex-card__sub">' + esc(sec.sub) + '</span>' +
+        '<span class="codex-card__badge' + (sec.ready ? '' : ' codex-card__badge--soon') + '">' +
+        (sec.ready ? '열기' : '준비 중') + '</span>' +
         '</div>';
     });
+    html += '</div>';
+    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
 
     body.innerHTML = html;
 
     $$('[data-codex]', body).forEach(function (card) {
       var openCard = function () {
         var key = card.getAttribute('data-codex');
-        if (key !== 'gear') { return; }
-        CODEX.gearOpen = true;
+        if (key === 'gear') { CODEX.gearOpen = true; }
+        else if (key === 'dosul') { CODEX.dosulOpen = true; }
+        else { return; }
         renderCodex();
       };
       card.addEventListener('click', openCard);
@@ -2703,6 +2708,50 @@ var APP_BUILD_VER = 'v543';
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard(); }
       });
     });
+  }
+
+  /* ── 도감 · 도술 (v544) — 이미 있는 도술 아이콘(assets/dosul)을 그대로 씁니다 ── */
+  function renderDosulScreen() {
+    var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
+    var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
+    var html = '<header class="screen__head">' +
+      '<p class="kicker">도감 · 도술</p>' +
+      '<h2 class="screen__title">도술</h2>' +
+      '<p class="screen__sub">계열별 도술 이름·등급·재사용 대기시간입니다. 아이콘은 앱에 들어 있는 도술 아이콘을 씁니다.</p>' +
+      '</header>';
+    html += '<button type="button" class="btn btn--ghost" data-codex-back>← 도감으로</button>';
+    if (!data || !data.skills) {
+      return html + '<p class="screen__sub">도술 자료를 불러오지 못했어요.</p>';
+    }
+    var byStyle = {};
+    data.skills.forEach(function (sk) { (byStyle[sk.st] = byStyle[sk.st] || []).push(sk); });
+    var styleName = {};
+    (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
+    Object.keys(byStyle).forEach(function (key) {
+      var list = byStyle[key].slice().sort(function (a, b) { return (a.cd || 0) - (b.cd || 0); });
+      html += '<div class="menu-card">' +
+        '<h3 class="menu-card__title">' + esc(styleName[key] || key) + ' <span class="codex-count">' + list.length + '종</span></h3>' +
+        '<div class="codex-skills">';
+      list.forEach(function (sk) {
+        var icon = icons && icons.has && icons.has(sk.id)
+          ? icons.html(sk.id, { size: 40, lazy: true, label: sk.n })
+          : '<span class="codex-skill__fallback">' + esc((sk.n || '?').slice(0, 1)) + '</span>';
+        html += '<div class="codex-skill">' + icon +
+          '<span class="codex-skill__name">' + esc(sk.n) + '</span>' +
+          '<span class="codex-skill__meta">' + esc(sk.g || '') + ' · ' + (sk.cd || 0) + '초</span>' +
+          '</div>';
+      });
+      html += '</div></div>';
+    });
+    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
+    return html;
+  }
+
+  function bindDosulScreen() {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var back = $('[data-codex-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.dosulOpen = false; renderCodex(); }); }
   }
 
   function renderGearScreen() {
@@ -2726,17 +2775,23 @@ var APP_BUILD_VER = 'v543';
     });
     html += '</div>';
 
-    html += '<div class="filters" role="group" aria-label="장비 부위">';
-    GEAR.parts.forEach(function (pt) {
-      html += '<button type="button" class="chip' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' + esc(pt.ko) + '</button>';
+    var groups = [['무기', 'Weapon'], ['방어구', 'Armor'], ['장신구', 'Accessory']];
+    groups.forEach(function (grp) {
+      html += '<p class="codex-partgroup__label">' + grp[0] + '</p>';
+      html += '<div class="codex-parts" role="group" aria-label="장비 부위 ' + grp[0] + '">';
+      GEAR.parts.forEach(function (pt) {
+        if (pt.kind !== grp[1]) { return; }
+        html += '<button type="button" class="codex-part' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' + esc(pt.ko) + '</button>';
+      });
+      html += '</div>';
     });
-    html += '</div>';
 
     html += renderGearCalc();
     html += renderGearEnhance();
     html += renderGearOpen();
     html += renderGearTranscend();
     html += renderGearAwaken();
+    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
     return html;
   }
 
@@ -2906,7 +2961,7 @@ var APP_BUILD_VER = 'v543';
   function bindGearScreen() {
     var body = $('#codex-body');
     if (!body) { return; }
-    var back = $('[data-gear-back]', body);
+    var back = $('[data-gear-back]', body) || $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.gearOpen = false; renderCodex(); }); }
     $$('[data-gear-grade]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
