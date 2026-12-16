@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v556';
+var APP_BUILD_VER = 'v557';
 
 (function () {
   'use strict';
@@ -3066,7 +3066,7 @@ var APP_BUILD_VER = 'v556';
     if (!stat.length || !rows.length) { return ''; }
     var hasGem = false;
     rows.forEach(function (r) { if (r[3]) { hasGem = true; } });
-    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '요혼석', '엽전']);
+    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '요혼석', '곡옥', '엽전']);
     var body = [];
     for (var i = 0; i < stat.length; i += 1) {
       var lv = stat[i][0];
@@ -3083,6 +3083,7 @@ var APP_BUILD_VER = 'v556';
         ocells.push({ raw: Object.keys(openMap).map(function (k) {
           return matInline(gearMatKey(k), gearNum(openMap[k]) + '개');
         }).join(' ') });
+        ocells.push('');
         ocells.push({ raw: matInline('coin', gearNum(openCost[1])) });
         body.push({ cells: ocells, attrs: ' class="codex-table__row--open" data-gear-goto="open"' });
         continue;
@@ -3091,6 +3092,7 @@ var APP_BUILD_VER = 'v556';
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
       r.push(cost ? { raw: matInline('book_' + CODEX.grade, gearNum(needExp) + '권') } : '—');
       r.push('');
+      r.push(cost && cost[3] ? { raw: matInline('orb_cheonghwi', gearNum(cost[3]) + '개') } : '');
       r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '');
       body.push(r);
     }
