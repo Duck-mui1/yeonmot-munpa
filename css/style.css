@@ -7862,3 +7862,6 @@ body.pb-fs-open { overflow: hidden; }
 .codex-mon__cnt { flex: 0 0 auto; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
   background: rgba(127,217,198,.16); color: rgba(160,235,215,.9); }
 .codex-mon[data-zone-mon] { cursor: pointer; }
+.codex-mons .codex-mon__name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.codex-mons .codex-mon { align-items: flex-start; }
+.codex-mons .codex-mon__ic, .codex-mons .codex-mon__fallback { margin-top: 1px; }
