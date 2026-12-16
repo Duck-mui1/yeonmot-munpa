@@ -7704,6 +7704,9 @@ body.pb-fs-open { overflow: hidden; }
 
 /* ===== 도감 · 장비 (v540) ===== */
 .codex-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; border-radius: 10px; }
+.codex-table tbody tr.codex-table__row--open { cursor: pointer; }
+.codex-table tbody tr.codex-table__row--open td { background: rgba(127,217,198,.07); white-space: normal; word-break: keep-all; line-height: 1.5; }
+.codex-table tbody tr.codex-table__row--open:active td { background: rgba(127,217,198,.14); }
 .codex-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .codex-table th, .codex-table td { padding: 6px 5px; text-align: right; border-bottom: 1px solid rgba(127, 217, 198, .14); white-space: nowrap; font-size: 11.5px; }
 .codex-table th { position: sticky; top: 0; background: #06201f; z-index: 1; font-weight: 600; font-size: 11px; color: rgba(238, 248, 242, .7); }
