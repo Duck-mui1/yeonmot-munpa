@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v548';
+var APP_BUILD_VER = 'v549';
 
 (function () {
   'use strict';
@@ -2757,7 +2757,7 @@ var APP_BUILD_VER = 'v548';
       '<p class="screen__sub">강화 재료와 사냥터·몹 자료를 한곳에 모읍니다</p>' +
       '</header>';
 
-    html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미공개」로 표시합니다.</p>';
+    html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미확인」으로 표시합니다.</p>';
 
     html += '<div class="codex-list">';
     CODEX_SECTIONS.forEach(function (sec) {
