@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v540';
+var APP_BUILD_VER = 'v541';
 
 (function () {
   'use strict';
@@ -2681,7 +2681,8 @@ var APP_BUILD_VER = 'v540';
       '</div>';
 
     CODEX_SECTIONS.forEach(function (sec) {
-      html += '<div class="menu-card' + (sec.ready ? ' is-open' : '') + '" data-codex="' + esc(sec.key) + '">' +
+      html += '<div class="menu-card' + (sec.ready ? ' is-open' : '') + '" data-codex="' + esc(sec.key) + '"' +
+        (sec.ready ? ' role="button" tabindex="0"' : '') + '>' +
         '<h3 class="menu-card__title">' + esc(sec.title) + '</h3>' +
         '<p class="screen__sub">' + esc(sec.sub) + '</p>' +
         '<p class="screen__sub"><span class="chip">' + (sec.ready ? '열기' : '곧 열려요') + '</span></p>' +
@@ -2691,11 +2692,15 @@ var APP_BUILD_VER = 'v540';
     body.innerHTML = html;
 
     $$('[data-codex]', body).forEach(function (card) {
-      card.addEventListener('click', function () {
+      var openCard = function () {
         var key = card.getAttribute('data-codex');
         if (key !== 'gear') { return; }
         CODEX.gearOpen = true;
         renderCodex();
+      };
+      card.addEventListener('click', openCard);
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard(); }
       });
     });
   }
@@ -2774,8 +2779,8 @@ var APP_BUILD_VER = 'v540';
       '</div>' +
       '<ul class="codex-calc__out">' +
       '<li>엽전 <strong>' + gearNum(coin) + '</strong></li>' +
-      '<li>강화 비법서 <strong>' + gearNum(mat) + '권</strong></li>' +
-      '<li>필요 경험치 <strong>' + gearNum(exp) + '</strong></li>' +
+      '<li>' + esc(gearGradeKo(CODEX.grade)) + ' 강화 비법서 <strong>' + gearNum(exp) + '권</strong> (경험치 1 = 1권)</li>' +
+      (mat ? '<li>추가 재료 <strong>' + gearNum(mat) + '개</strong></li>' : '') +
       '<li>능력치 <strong>' + esc(statText) + '</strong></li>' +
       '</ul>' +
       '</div>';
@@ -2806,15 +2811,17 @@ var APP_BUILD_VER = 'v540';
     var rows = gearEnhanceCost();
     var cols = gearStatCols();
     if (!stat.length || !rows.length) { return ''; }
-    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['엽전', '비법서']);
+    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '엽전']);
     var body = [];
     for (var i = 0; i < stat.length; i += 1) {
       var lv = stat[i][0];
       var cost = rows[lv - 1];
+      var needExp = cost ? (cost[1] - (lv > 1 && rows[lv - 2] ? rows[lv - 2][1] : 0)) : 0;
+      if (needExp < 0) { needExp = 0; }
       var r = ['+' + lv];
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
+      r.push(cost ? gearNum(needExp) + '권' : '—');
       r.push(cost ? gearNum(cost[2]) : '—');
-      r.push(cost ? gearNum(cost[3]) + '권' : '—');
       body.push(r);
     }
     return '<div class="menu-card">' +
