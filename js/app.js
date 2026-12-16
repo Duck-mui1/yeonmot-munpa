@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v559';
+var APP_BUILD_VER = 'v560';
 
 (function () {
   'use strict';
@@ -2597,7 +2597,7 @@ var APP_BUILD_VER = 'v559';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2808,6 +2808,33 @@ var APP_BUILD_VER = 'v559';
   }
 
   /* ── 도감 · 도술 (v544) — 이미 있는 도술 아이콘(assets/dosul)을 그대로 씁니다 ── */
+  function renderDosulEnhance() {
+    var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
+    if (!rows.length) { return '<p class="screen__sub">도술 강화 자료를 불러오지 못했어요.</p>'; }
+    var ranges = [['전체', 0, 999], ['1~10', 1, 10], ['11~50', 11, 50], ['51~100', 51, 100]];
+    var cur = ranges[0];
+    ranges.forEach(function (r) { if (r[0] === CODEX.dosulRange) { cur = r; } });
+    var shown = rows.filter(function (r) { return r[0] >= cur[1] && r[0] <= cur[2]; });
+    var chips = '<div class="codex-chips">';
+    ranges.forEach(function (r) {
+      chips += '<button type="button" class="codex-chip' + (CODEX.dosulRange === r[0] ? ' is-on' : '') + '" data-dosul-range="' + r[0] + '">' + r[0] + '</button>';
+    });
+    chips += '</div>';
+    var body = shown.map(function (r) {
+      var lv = r[0], book = r[1], coin = r[2], oc = r[3], os = r[4];
+      if (oc || os) {
+        return ['+' + lv, '', os ? gearNum(os) + '개' : '', gearNum(oc)];
+      }
+      return ['+' + lv, book ? gearNum(book) + '권' : '', '', gearNum(coin)];
+    });
+    return '<div class="menu-card">' +
+      '<h3 class="menu-card__title">도술 강화</h3>' +
+      '<p class="screen__sub">단계별로 드는 요령서와 엽전입니다. 10단위 행은 요혼석이 함께 듭니다.</p>' +
+      chips +
+      gearTable(['강화', '요령서', '요혼석', '엽전'], body) +
+      '</div>';
+  }
+
   function renderDosulScreen() {
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
     var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
@@ -2819,6 +2846,13 @@ var APP_BUILD_VER = 'v559';
       '</header>';
     if (!data || !data.skills) {
       return html + '<p class="screen__sub">도술 자료를 불러오지 못했어요.</p>';
+    }
+    html += '<div class="codex-tabs">' +
+      '<button type="button" class="codex-tab' + (CODEX.dosulTab !== 'enh' ? ' is-active' : '') + '" data-dosul-tab="info">도술 정보</button>' +
+      '<button type="button" class="codex-tab' + (CODEX.dosulTab === 'enh' ? ' is-active' : '') + '" data-dosul-tab="enh">도술 강화</button>' +
+      '</div>';
+    if (CODEX.dosulTab === 'enh') {
+      return html + renderDosulEnhance();
     }
     var byStyle = {};
     data.skills.forEach(function (sk) { (byStyle[sk.st] = byStyle[sk.st] || []).push(sk); });
@@ -2920,6 +2954,18 @@ var APP_BUILD_VER = 'v559';
     $$('[data-dosul-style]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.dosulStyle = btn.getAttribute('data-dosul-style');
+        renderCodex();
+      });
+    });
+    $$('[data-dosul-tab]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.dosulTab = btn.getAttribute('data-dosul-tab');
+        renderCodex();
+      });
+    });
+    $$('[data-dosul-range]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.dosulRange = btn.getAttribute('data-dosul-range');
         renderCodex();
       });
     });
