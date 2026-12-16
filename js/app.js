@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v558';
+var APP_BUILD_VER = 'v559';
 
 (function () {
   'use strict';
@@ -2598,7 +2598,7 @@ var APP_BUILD_VER = 'v558';
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
     gearTab: 'calc', kind: 'Weapon', enhRange: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
-  var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
+  var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
@@ -2787,7 +2787,7 @@ var APP_BUILD_VER = 'v558';
         '</div>';
     });
     html += '</div>';
-    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
 
     body.innerHTML = html;
 
@@ -2850,7 +2850,7 @@ var APP_BUILD_VER = 'v558';
       });
       html += '</div></div>';
     });
-    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
     return html;
   }
 
@@ -2895,7 +2895,7 @@ var APP_BUILD_VER = 'v558';
         '</div>';
     });
     html += '</div></div>';
-    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
     return html;
   }
 
@@ -2942,7 +2942,6 @@ var APP_BUILD_VER = 'v558';
       '<span class="screen-bar__kicker">도감 · 장비</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">' + esc(part.ko) + ' · ' + esc(gearGradeKo(CODEX.grade)) + '</h2>' +
-      '<p class="screen__sub">클라이언트 표에서 뽑은 값입니다. 강화·돌파·각성 값은 팬페이지 표와 대조해 일치했습니다.</p>' +
       '</header>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
@@ -2976,7 +2975,7 @@ var APP_BUILD_VER = 'v558';
     else if (CODEX.gearTab === 'enhance') { html += renderGearEnhance(); }
     else if (CODEX.gearTab === 'transcend') { html += renderGearTranscend(); }
     else { html += renderGearAwaken(); }
-    html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
     return html;
   }
 
@@ -3091,7 +3090,7 @@ var APP_BUILD_VER = 'v558';
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
       r.push(cost ? { raw: matInline('book_' + CODEX.grade, gearNum(needExp) + '권') } : '—');
       r.push('');
-      r.push(cost && cost[3] ? { raw: matInline('orb_cheonghwi', gearNum(cost[3]) + '개') } : '');
+      r.push(cost && cost[3] ? gearNum(cost[3]) + '개' : '');
       r.push(cost ? { raw: matInline('coin', gearNum(needExp * cost[2])) } : '');
       body.push(r);
     }
