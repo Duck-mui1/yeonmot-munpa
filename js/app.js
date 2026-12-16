@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v542';
+var APP_BUILD_VER = 'v543';
 
 (function () {
   'use strict';
@@ -2598,7 +2598,7 @@ var APP_BUILD_VER = 'v542';
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
-  var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '천요석' };
+  var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
   function gearNum(n) {
     if (n === null || n === undefined || n === '') { return '—'; }
@@ -2756,9 +2756,11 @@ var APP_BUILD_VER = 'v542';
       for (var lv = from + 1; lv <= to; lv += 1) {
         var row = rows[lv - 1];
         if (!row) { continue; }
-        coin += row[2];
+        var need = row[1] - (lv > 1 && rows[lv - 2] ? rows[lv - 2][1] : 0);
+        if (need < 0) { need = 0; }
+        exp += need;
+        coin += need * row[2];
         mat += row[3];
-        exp += row[1] - (lv > 1 && rows[lv - 2] ? rows[lv - 2][1] : 0);
       }
     }
     var stat = gearEnhanceStat();
@@ -2780,7 +2782,7 @@ var APP_BUILD_VER = 'v542';
       '<ul class="codex-calc__out">' +
       '<li>엽전 <strong>' + gearNum(coin) + '</strong></li>' +
       '<li>' + esc(gearGradeKo(CODEX.grade)) + ' 강화 비법서 <strong>' + gearNum(exp) + '권</strong> (경험치 1 = 1권)</li>' +
-      (mat ? '<li>추가 재료 <strong>' + gearNum(mat) + '개</strong></li>' : '') +
+      (mat ? '<li>청휘의 곡옥 <strong>' + gearNum(mat) + '개</strong></li>' : '') +
       '<li>능력치 <strong>' + esc(statText) + '</strong></li>' +
       '</ul>' +
       '</div>';
@@ -2811,7 +2813,9 @@ var APP_BUILD_VER = 'v542';
     var rows = gearEnhanceCost();
     var cols = gearStatCols();
     if (!stat.length || !rows.length) { return ''; }
-    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '엽전']);
+    var hasGem = false;
+    rows.forEach(function (r) { if (r[3]) { hasGem = true; } });
+    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(hasGem ? ['비법서', '곡옥', '엽전'] : ['비법서', '엽전']);
     var body = [];
     for (var i = 0; i < stat.length; i += 1) {
       var lv = stat[i][0];
@@ -2821,7 +2825,8 @@ var APP_BUILD_VER = 'v542';
       var r = ['+' + lv];
       cols.forEach(function (c) { r.push(gearNum(stat[i][1 + c.idx])); });
       r.push(cost ? gearNum(needExp) + '권' : '—');
-      r.push(cost ? gearNum(cost[2]) : '—');
+      if (hasGem) { r.push(cost && cost[3] ? gearNum(cost[3]) + '개' : '—'); }
+      r.push(cost ? gearNum(needExp * cost[2]) : '—');
       body.push(r);
     }
     return '<div class="menu-card">' +
