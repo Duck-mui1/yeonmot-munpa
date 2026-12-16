@@ -7812,6 +7812,13 @@ body.pb-fs-open { overflow: hidden; }
   background: rgba(255,255,255,.05); border: 1px solid rgba(127,217,198,.14); }
 .codex-chips--scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
 .codex-chips--scroll .codex-chip { flex: 0 0 auto; }
+.codex-body .filters, #codex-body .filters { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+#codex-body .menu-card > .screen__sub,
+#codex-body .menu-card > .codex-calc,
+#codex-body .menu-card > .codex-sum,
+#codex-body .menu-card > .codex-calc__out { padding-left: 14px; padding-right: 14px; }
+#codex-body .menu-card > .codex-calc__out { padding-bottom: 12px; }
+#codex-body { overflow-x: hidden; }
 .codex-mons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px; }
 .codex-mon { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: 10px;
   background: rgba(255,255,255,.04); }
