@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v537';
+var APP_BUILD_VER = 'v538';
 
 (function () {
   'use strict';
@@ -992,7 +992,7 @@ var APP_BUILD_VER = 'v537';
     S.user = S.user || {};
     if (loading && !S.ready) {
       S.ready = false;
-      ['home', 'album', 'members', 'me'].forEach(function (tab) {
+      ['home', 'codex', 'members', 'me'].forEach(function (tab) {
         var host = $('#' + tab + '-body');
         if (host) {
           host.innerHTML = '<div class="empty">연못을 불러오는 중이에요…</div>';
@@ -1516,6 +1516,7 @@ var APP_BUILD_VER = 'v537';
       if (tab === 'home') { renderHome(); }
       if (tab === 'contents') { renderHome(); }
       if (tab === 'members') { refreshMembers(); }
+      if (tab === 'codex') { renderCodex(); }
       if (tab === 'album') { renderAlbum(); }
       if (tab === 'me') { renderMe(); }
     }
@@ -2574,6 +2575,41 @@ var APP_BUILD_VER = 'v537';
         btn.addEventListener('click', function () { confirmDeleteMessage(btn.getAttribute('data-del-msg')); });
       });
     }
+  }
+
+  /* ============================================================
+     도감 (v538 — 무기·도술·가호 강화 / 사냥터·몹 자료를 한곳에)
+     ============================================================ */
+  var CODEX_SECTIONS = [
+    { key: 'weapon', title: '무기 강화', sub: '등급별 강화 수치와 단계별 상승값' },
+    { key: 'dosul', title: '도술 강화', sub: '1~100강 요령서·엽전, 개방 재료' },
+    { key: 'blessing', title: '가호 강화', sub: '상한·비용·재료와 오르는 능력치' },
+    { key: 'field', title: '사냥터', sub: '36곳 권장 전투력·몹 목록·레벨 범위' },
+    { key: 'monster', title: '몹', sub: '일반·희귀·이벤트 정예·비경 계열 능력치' }
+  ];
+
+  function renderCodex() {
+    var html = '<header class="screen__head">' +
+      '<p class="kicker">도감</p>' +
+      '<h2 class="screen__title">연못 도감</h2>' +
+      '<p class="screen__sub">강화 재료와 사냥터·몹 자료를 한곳에 모읍니다</p>' +
+      '</header>';
+
+    html += '<div class="menu-card">' +
+      '<h3 class="menu-card__title">곧 채워집니다</h3>' +
+      '<p class="screen__sub">무기·도술·가호 강화와 사냥터·몹 자료를 값 하나씩 대조해 확인한 뒤 순서대로 열어요. 확인되지 않은 값은 「미공개」로 표시합니다.</p>' +
+      '</div>';
+
+    CODEX_SECTIONS.forEach(function (sec) {
+      html += '<div class="menu-card" data-codex="' + esc(sec.key) + '">' +
+        '<h3 class="menu-card__title">' + esc(sec.title) + '</h3>' +
+        '<p class="screen__sub">' + esc(sec.sub) + '</p>' +
+        '<p class="screen__sub"><span class="chip">곧 열려요</span></p>' +
+        '</div>';
+    });
+
+    var body = $('#codex-body');
+    if (body) { body.innerHTML = html; }
   }
 
   /* ============================================================

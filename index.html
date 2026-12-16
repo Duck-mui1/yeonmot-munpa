@@ -280,9 +280,14 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
         </form>
       </section>
 
-      <!-- 문파앨범 -->
+      <!-- 문파앨범 (v538: 하단 탭에서 내림 — 화면·데이터 코드는 되살릴 수 있게 남겨 둡니다) -->
       <section class="screen screen--album" id="screen-album" data-screen="album" aria-label="도술공유">
         <div class="screen__inner" id="album-body"></div>
+      </section>
+
+      <!-- 도감 -->
+      <section class="screen screen--codex" id="screen-codex" data-screen="codex" aria-label="도감">
+        <div class="screen__inner" id="codex-body"></div>
       </section>
 
       <!-- 도술 계산기 -->
@@ -315,9 +320,9 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 9h8M8 12.5h8M8 16h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".8"/></svg>
         <span>컨텐츠</span>
       </button>
-      <button type="button" class="tab" data-tab="album">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="10" r="1.6" fill="currentColor" opacity=".8"/><path d="M5 17l4.6-4.4 3.2 2.8L16.4 12 19 14.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>도술공유</span>
+      <button type="button" class="tab" data-tab="codex">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4.6h9.2A2.8 2.8 0 0 1 17 7.4v12H7.8A2.8 2.8 0 0 1 5 16.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.4 8.4h5.2M8.4 11.6h5.2M8.4 14.8h3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".75"/><path d="M17 7.4h2v12h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" opacity=".5"/></svg>
+        <span>도감</span>
       </button>
       <button type="button" class="tab" data-tab="dosul">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 4v5.1L11.3 17.8H6.9v-4.4L15.6 4.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.3 19.7 8 16M3.5 15.3l5.2 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M9.4 14.6l-.9-3.6 3.5 3.5z" fill="currentColor" opacity=".55"/></svg>
