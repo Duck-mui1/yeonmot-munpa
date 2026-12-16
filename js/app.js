@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v560';
+var APP_BUILD_VER = 'v561';
 
 (function () {
   'use strict';
@@ -2597,7 +2597,7 @@ var APP_BUILD_VER = 'v560';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2808,6 +2808,38 @@ var APP_BUILD_VER = 'v560';
   }
 
   /* ── 도감 · 도술 (v544) — 이미 있는 도술 아이콘(assets/dosul)을 그대로 씁니다 ── */
+  function renderDosulDetail() {
+    var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
+    var curve = (typeof window !== 'undefined' && window.YM_DOSUL_CURVE) || null;
+    if (!data || !data.skills || !CODEX.dosulSkill) { return ''; }
+    var sk = null;
+    data.skills.forEach(function (x) { if (String(x.id) === String(CODEX.dosulSkill)) { sk = x; } });
+    if (!sk) { return ''; }
+    var styleName = {};
+    (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
+    var html = '<div class="codex-modal" data-dosul-close>' +
+      '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
+      '<div class="codex-modal__head">' +
+      '<h3 class="codex-modal__title">' + esc(sk.n) + '</h3>' +
+      '<button type="button" class="codex-modal__x" data-dosul-close aria-label="닫기">×</button>' +
+      '</div>' +
+      '<p class="codex-modal__meta">' + esc(styleName[sk.st] || sk.st || '') + ' · ' + esc(sk.g || '') +
+      ' · 재사용 ' + (sk.cd || 0) + '초' + (sk.h ? ' · 타격 ' + sk.h + '회' : '') +
+      (sk.c ? ' · 계수 ' + sk.c + '%' : '') + '</p>';
+    var cur = curve && curve.skills ? curve.skills[String(sk.id)] : null;
+    if (cur && curve.levels) {
+      var rows = curve.levels.map(function (lv, i) {
+        var v = cur[i];
+        return ['+' + lv, (v === null || v === undefined) ? '미확인' : String(v)];
+      });
+      html += '<div class="codex-modal__sec">강화 단계별 계수</div>' + gearTable(['단계', '계수'], rows);
+    } else {
+      html += '<p class="screen__sub">강화 단계별 계수는 미확인입니다.</p>';
+    }
+    html += '<p class="screen__sub">계수는 클라이언트 도술 계수 표 값입니다.</p></div></div>';
+    return html;
+  }
+
   function renderDosulEnhance() {
     var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
     if (!rows.length) { return '<p class="screen__sub">도술 강화 자료를 불러오지 못했어요.</p>'; }
@@ -2877,7 +2909,7 @@ var APP_BUILD_VER = 'v560';
           : '<span class="codex-skill__fallback">' + esc((sk.n || '?').slice(0, 1)) + '</span>';
         var gk = String(sk.g || '');
         var gcls = gk.indexOf('전설') >= 0 ? ' is-legend' : (gk.indexOf('영웅') >= 0 ? ' is-hero' : '');
-        html += '<div class="codex-skill' + gcls + '">' + icon +
+        html += '<div class="codex-skill' + gcls + '" data-skill-id="' + esc(String(sk.id)) + '" role="button" tabindex="0">' + icon +
           '<span class="codex-skill__name">' + esc(sk.n) + '</span>' +
           '<span class="codex-skill__meta">' + esc(sk.g || '') + ' · ' + (sk.cd || 0) + '초</span>' +
           '</div>';
@@ -2885,6 +2917,7 @@ var APP_BUILD_VER = 'v560';
       html += '</div></div>';
     });
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    html += renderDosulDetail();
     return html;
   }
 
@@ -2955,6 +2988,20 @@ var APP_BUILD_VER = 'v560';
       btn.addEventListener('click', function () {
         CODEX.dosulStyle = btn.getAttribute('data-dosul-style');
         renderCodex();
+      });
+    });
+    $$('[data-skill-id]', body).forEach(function (card) {
+      card.addEventListener('click', function () {
+        CODEX.dosulSkill = card.getAttribute('data-skill-id');
+        renderCodex();
+      });
+    });
+    $$('[data-dosul-close]', body).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        if (ev.target === el || el.classList.contains('codex-modal__x')) {
+          CODEX.dosulSkill = null;
+          renderCodex();
+        }
       });
     });
     $$('[data-dosul-tab]', body).forEach(function (btn) {
