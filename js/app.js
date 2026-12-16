@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v571';
+var APP_BUILD_VER = 'v572';
 
 (function () {
   'use strict';
@@ -2589,7 +2589,7 @@ var APP_BUILD_VER = 'v571';
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
-    { key: 'field', title: '사냥터', sub: '입장 기준 전투력 · 몬스터 목록', mark: '터', ready: true },
+    { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true }
   ];
 
@@ -2817,7 +2817,7 @@ var APP_BUILD_VER = 'v571';
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 사냥터</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">사냥터</h2>' +
-      '<p class="screen__sub">지역별 입장 기준 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다.</p>' +
+      '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다.</p>' +
       '</header>';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
     var byName = {};
@@ -2831,8 +2831,8 @@ var APP_BUILD_VER = 'v571';
     html += '<div class="codex-mons">';
     names.forEach(function (nm) {
       var arr = byName[nm].slice().sort(function (a, b) { return (a.power || 0) - (b.power || 0); });
-      var lo = arr[0].power || 0, hi = arr[arr.length - 1].power || 0;
-      var pw = (lo === hi) ? gearNum(lo) : gearNum(lo) + ' ~ ' + gearNum(hi);
+      var lo = arr[0].power || 0;
+      var pw = gearNum(lo);
       var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
       var ids = arr.map(function (z) { return String(z.id); }).filter(function (id) { return monMap[id]; });
       var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" role="button" tabindex="0"' : '';
