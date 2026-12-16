@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v550';
+var APP_BUILD_VER = 'v551';
 
 (function () {
   'use strict';
@@ -2841,15 +2841,6 @@ var APP_BUILD_VER = 'v550';
 
   /* ── 도감 · 몬스터 (v546) — 클라이언트 표에서 뽑은 목록. 아이콘 없는 몹은 이름 첫 글자 타일 ── */
   var MON_STYLES = ['전체', '요수', '요마', '원귀', '요물', '인간'];
-  var MON_BANDS = [
-    { label: '10점 이하', lo: 0, hi: 10 },
-    { label: '11~20점', lo: 11, hi: 20 },
-    { label: '21~40점', lo: 21, hi: 40 },
-    { label: '41~80점', lo: 41, hi: 80 },
-    { label: '81~160점', lo: 81, hi: 160 },
-    { label: '161점 이상', lo: 161, hi: 1000000000 }
-  ];
-
   function monStatText(m) {
     if (m.hp === null || m.hp === undefined) { return '능력치 미확인'; }
     var out = '체 ' + gearNum(m.hp);
@@ -2877,35 +2868,18 @@ var APP_BUILD_VER = 'v550';
 
     var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
     html += '<div class="menu-card">' +
-      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>';
-    var monRow = function (m) {
+      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>' +
+      '<div class="codex-mons">';
+    rows.forEach(function (m) {
       var icon = m.ic
         ? '<img class="codex-mon__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="30" height="30">'
         : '<span class="codex-mon__fallback">' + esc((m.n || '?').slice(0, 1)) + '</span>';
-      var pt = m.p ? '<span class="codex-mon__pt">' + gearNum(m.p) + '점</span>'
-        : '<span class="codex-mon__pt codex-mon__pt--unk">미확인</span>';
-      return '<div class="codex-mon">' + icon +
-        '<span class="codex-mon__name">' + esc(m.n) + '</span>' + pt +
+      html += '<div class="codex-mon">' + icon +
+        '<span class="codex-mon__name">' + esc(m.n) + '</span>' +
         '<span class="codex-mon__meta">' + esc(monStatText(m)) + '</span>' +
         '</div>';
-    };
-    MON_BANDS.forEach(function (band) {
-      var part = rows.filter(function (m) { return m.p && m.p >= band.lo && m.p <= band.hi; });
-      if (!part.length) { return; }
-      html += '<div class="codex-band">' +
-        '<h4 class="codex-band__title">' + esc(band.label) + ' <span class="codex-count">' + part.length + '종</span></h4>' +
-        '<div class="codex-mons">' + part.map(monRow).join('') + '</div>' +
-        '</div>';
     });
-    var unknown = rows.filter(function (m) { return !m.p; });
-    if (unknown.length) {
-      html += '<div class="codex-band">' +
-        '<h4 class="codex-band__title">전투력 미확인 <span class="codex-count">' + unknown.length + '종</span></h4>' +
-        '<p class="codex-band__note">이름에 점수가 붙어 있지 않은 몬스터입니다. 능력치에서 계산하지 않습니다.</p>' +
-        '<div class="codex-mons">' + unknown.map(monRow).join('') + '</div>' +
-        '</div>';
-    }
-    html += '</div>';
+    html += '</div></div>';
     html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
     return html;
   }
