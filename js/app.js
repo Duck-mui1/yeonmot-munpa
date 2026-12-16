@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v552';
+var APP_BUILD_VER = 'v553';
 
 (function () {
   'use strict';
@@ -3019,13 +3019,13 @@ var APP_BUILD_VER = 'v552';
 
     var html = '<div class="menu-card is-open">' +
       '<h3 class="menu-card__title">강화 계산기</h3>' +
-      '<p class="screen__sub">지금 강화 단계에서 목표 단계까지 드는 비용입니다. 10단위 구간을 넘으면 개방 비용도 함께 더합니다.</p>' +
+      '<p class="screen__sub">지금 강화 단계에서 목표 단계까지 드는 비용입니다. 10단위 구간을 넘으면 그 구간 재료도 함께 더합니다.</p>' +
       '<div class="codex-calc">' +
       '<label class="codex-calc__field">지금 <select data-gear-from>' + gearLevelOptions(max, from) + '</select></label>' +
       '<label class="codex-calc__field">목표 <select data-gear-to>' + gearLevelOptions(max, to) + '</select></label>' +
       '</div>' +
       '<div class="codex-sum">' +
-      '<div class="codex-sum__cell">' + matChip('coin', openCoin ? '엽전 (강화+개방)' : '엽전', gearNum(coin + openCoin)) + '</div>' +
+      '<div class="codex-sum__cell">' + matChip('coin', '엽전', gearNum(coin + openCoin)) + '</div>' +
       '<div class="codex-sum__cell">' + matChip('book_' + CODEX.grade, gearGradeKo(CODEX.grade) + ' 비법서', gearNum(exp) + '권') + '</div>' +
       (mat ? '<div class="codex-sum__cell">' + matChip('orb_cheonghwi', '청휘의 곡옥', gearNum(mat) + '개') + '</div>' : '') +
       Object.keys(openMats).map(function (k) {
@@ -3034,7 +3034,6 @@ var APP_BUILD_VER = 'v552';
       '</div>' +
       '<ul class="codex-calc__out">' +
       '<li>비법서 1권 = 경험치 1</li>' +
-      (openSteps.length ? '<li>개방 <strong>' + openSteps.join('·') + '단계</strong> 비용 포함 (개방 재료는 위 칸)</li>' : '') +
       '<li>능력치 <strong>' + esc(statText) + '</strong></li>' +
       '</ul>' +
       '</div>';
@@ -3079,7 +3078,7 @@ var APP_BUILD_VER = 'v552';
       if (openCost) {
         var ocells = ['+' + lv];
         cols.forEach(function (c) { ocells.push(gearNum(stat[i][1 + c.idx])); });
-        ocells.push({ raw: '<b>개방 ' + openStep + '단계</b> ' + matInline('coin', gearNum(openCost[1])) + ' ' + gearMatChips(openCost[2]), span: hasGem ? 3 : 2 });
+        ocells.push({ raw: matInline('coin', gearNum(openCost[1])) + ' ' + gearMatChips(openCost[2]), span: hasGem ? 3 : 2 });
         body.push({ cells: ocells, attrs: ' class="codex-table__row--open" data-gear-goto="open"' });
         continue;
       }
@@ -3106,7 +3105,7 @@ var APP_BUILD_VER = 'v552';
     chips += '</div>';
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">강화</h3>' +
-      '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다. 10·20·30강처럼 10단위 행은 개방 재료이고, 누르면 개방 탭으로 갑니다.</p>' +
+      '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다. 10단위 행은 엽전과 요혼석이 함께 들고, 누르면 해당 화면으로 갑니다.</p>' +
       chips +
       gearTable(head, shown) +
       '</div>';
