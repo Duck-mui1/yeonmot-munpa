@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v549';
+var APP_BUILD_VER = 'v550';
 
 (function () {
   'use strict';
@@ -2589,8 +2589,8 @@ var APP_BUILD_VER = 'v549';
     { key: 'gear', title: '장비', sub: '강화 · 개방 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
-    { key: 'field', title: '사냥터', sub: '권장 전투력 · 몹 목록', mark: '터', ready: false },
-    { key: 'monster', title: '몹', sub: '몹 능력치 · 아이콘', mark: '몹', ready: true }
+    { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: false },
+    { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
@@ -2598,7 +2598,7 @@ var APP_BUILD_VER = 'v549';
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
     gearTab: 'calc', kind: 'Weapon', enhRange: '전체', grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
-  var CODEX_CREDIT = '도술·몹 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
+  var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있으며, 권리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
@@ -2754,7 +2754,7 @@ var APP_BUILD_VER = 'v549';
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
       '<h2 class="screen__title">연못 도감</h2>' +
-      '<p class="screen__sub">강화 재료와 사냥터·몹 자료를 한곳에 모읍니다</p>' +
+      '<p class="screen__sub">강화 재료와 사냥터·몬스터 자료를 한곳에 모읍니다</p>' +
       '</header>';
 
     html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미확인」으로 표시합니다.</p>';
@@ -2839,8 +2839,16 @@ var APP_BUILD_VER = 'v549';
     return html;
   }
 
-  /* ── 도감 · 몹 (v546) — 클라이언트 표에서 뽑은 목록. 아이콘 없는 몹은 이름 첫 글자 타일 ── */
+  /* ── 도감 · 몬스터 (v546) — 클라이언트 표에서 뽑은 목록. 아이콘 없는 몹은 이름 첫 글자 타일 ── */
   var MON_STYLES = ['전체', '요수', '요마', '원귀', '요물', '인간'];
+  var MON_BANDS = [
+    { label: '10점 이하', lo: 0, hi: 10 },
+    { label: '11~20점', lo: 11, hi: 20 },
+    { label: '21~40점', lo: 21, hi: 40 },
+    { label: '41~80점', lo: 41, hi: 80 },
+    { label: '81~160점', lo: 81, hi: 160 },
+    { label: '161점 이상', lo: 161, hi: 1000000000 }
+  ];
 
   function monStatText(m) {
     if (m.hp === null || m.hp === undefined) { return '능력치 미확인'; }
@@ -2853,11 +2861,11 @@ var APP_BUILD_VER = 'v549';
   function renderMonScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
     var html = '<header class="screen__head">' +
-      '<h2 class="screen__title">몹</h2>' +
-      '<p class="screen__sub">클라이언트 표의 몹 이름·속성·능력치입니다. 능력치는 체력 · 공격 · 방어 순서이고, 아이콘이 없는 몹은 이름 첫 글자로 표시합니다.</p>' +
+      '<h2 class="screen__title">몬스터</h2>' +
+      '<p class="screen__sub">클라이언트 표의 몬스터 이름·속성·능력치입니다. 능력치는 체력 · 공격 · 방어 순서이고, 아이콘이 없는 몬스터는 이름 첫 글자로 표시합니다.</p>' +
       '</header>';
-    html = html.replace('<header class="screen__head">', '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 몹</span></div><header class="screen__head">');
-    if (!list.length) { return html + '<p class="screen__sub">몹 자료를 불러오지 못했어요.</p>'; }
+    html = html.replace('<header class="screen__head">', '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 몬스터</span></div><header class="screen__head">');
+    if (!list.length) { return html + '<p class="screen__sub">몬스터 자료를 불러오지 못했어요.</p>'; }
 
     html += '<div class="codex-chips">';
     MON_STYLES.forEach(function (st) {
@@ -2869,18 +2877,35 @@ var APP_BUILD_VER = 'v549';
 
     var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
     html += '<div class="menu-card">' +
-      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>' +
-      '<div class="codex-mons">';
-    rows.forEach(function (m) {
+      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>';
+    var monRow = function (m) {
       var icon = m.ic
-        ? '<img class="codex-mon__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">'
+        ? '<img class="codex-mon__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="30" height="30">'
         : '<span class="codex-mon__fallback">' + esc((m.n || '?').slice(0, 1)) + '</span>';
-      html += '<div class="codex-mon">' + icon +
-        '<span class="codex-mon__name">' + esc(m.n) + '</span>' +
+      var pt = m.p ? '<span class="codex-mon__pt">' + gearNum(m.p) + '점</span>'
+        : '<span class="codex-mon__pt codex-mon__pt--unk">미확인</span>';
+      return '<div class="codex-mon">' + icon +
+        '<span class="codex-mon__name">' + esc(m.n) + '</span>' + pt +
         '<span class="codex-mon__meta">' + esc(monStatText(m)) + '</span>' +
         '</div>';
+    };
+    MON_BANDS.forEach(function (band) {
+      var part = rows.filter(function (m) { return m.p && m.p >= band.lo && m.p <= band.hi; });
+      if (!part.length) { return; }
+      html += '<div class="codex-band">' +
+        '<h4 class="codex-band__title">' + esc(band.label) + ' <span class="codex-count">' + part.length + '종</span></h4>' +
+        '<div class="codex-mons">' + part.map(monRow).join('') + '</div>' +
+        '</div>';
     });
-    html += '</div></div>';
+    var unknown = rows.filter(function (m) { return !m.p; });
+    if (unknown.length) {
+      html += '<div class="codex-band">' +
+        '<h4 class="codex-band__title">전투력 미확인 <span class="codex-count">' + unknown.length + '종</span></h4>' +
+        '<p class="codex-band__note">이름에 점수가 붙어 있지 않은 몬스터입니다. 능력치에서 계산하지 않습니다.</p>' +
+        '<div class="codex-mons">' + unknown.map(monRow).join('') + '</div>' +
+        '</div>';
+    }
+    html += '</div>';
     html += '<p class="codex-credit">' + esc(CODEX_CREDIT) + '</p>';
     return html;
   }
