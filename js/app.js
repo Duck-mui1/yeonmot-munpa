@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v603';
+var APP_BUILD_VER = 'v604';
 
 (function () {
   'use strict';
@@ -2665,7 +2665,7 @@ var APP_BUILD_VER = 'v603';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3059,7 +3059,7 @@ var APP_BUILD_VER = 'v603';
   /* ── 도감 · 도술 상세 (v597) — 게임 「도술 상세」와 같은 순서·표기 ──
      자료: js/dosul-desc-data.js(클라 설명문·등급·도술 조각) + js/dosul-dmg-data.js(계수·사거리·시전)
      숫자는 강화 단계에 따라 설명문 안에서 바로 바뀝니다. */
-  var DSD_TABS = [['info', '정보'], ['enh', '증강']];
+  var DSD_TABS = [['info', '정보'], ['enh', '증강'], ['trans', '돌파']];
   var DSD_ICO = {
     target: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="3.2" fill="currentColor"/></svg>',
     cast: '<svg viewBox="0 0 20 20"><path d="M5.5 3h9M5.5 17h9M6.5 3c0 3.6 7 3.9 7 7s-7 3.4-7 7M13.5 3c0 3.6-7 3.9-7 7s7 3.4 7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
@@ -3142,7 +3142,7 @@ var APP_BUILD_VER = 'v603';
     var styleName = {};
     (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
     var L = Math.max(0, Math.min(100, CODEX.dosulLv || 0));
-    var tab = CODEX.dosulDetailTab === 'enh' ? 'enh' : 'info';
+    var tab = CODEX.dosulDetailTab === 'enh' ? 'enh' : (CODEX.dosulDetailTab === 'trans' ? 'trans' : 'info');
     var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
     var icon = (icons && icons.has && icons.has(sk.id))
       ? icons.html(sk.id, { size: 64, label: sk.n })
@@ -3174,6 +3174,34 @@ var APP_BUILD_VER = 'v603';
       (rec && rec.hy ? '<span class="dsd-badge dsd-badge--hyun">현신</span>' : '') +
       '<span class="dsd-badge dsd-badge--pve"><i></i>PVE</span>' +
       '</div></div></div>';
+    if (tab === 'trans') {
+      /* 돌파 — 클라 fbdataskilltranscendparts 의 1~10단계 파츠. 자료 없는 도술은 「미확인」. */
+      var trRows = (rec && rec.tr) || null;
+      var hxsegs = (rec && rec.hx) || null;
+      html += '<p class="dsd-translead">1단계부터 10단계까지, 그 단계까지 누적된 효과입니다.</p>';
+      html += '<div class="dsd-trans">';
+      if (trRows) {
+        for (var ti = 0; ti < trRows.length; ti++) {
+          var st = trRows[ti];
+          var ef = st ? esc(st[0] || '') : '';
+          if (st && st[1]) {
+            ef += (ef ? '<br>' : '') + '<span class="dsd-trans__b">' + esc(st[1]) + '</span>';
+          }
+          html += '<div class="dsd-trans__row"><span class="dsd-trans__st">' + (ti + 1) + '단계</span>' +
+            '<span class="dsd-trans__ef">' + (ef || '미확인') + '</span></div>';
+        }
+      } else {
+        html += '<div class="dsd-trans__row"><span class="dsd-trans__st">1~10단계</span>' +
+          '<span class="dsd-trans__ef">미확인</span></div>';
+      }
+      html += '</div>';
+      if (hxsegs) {
+        html += '<div class="dsd-t6"><div class="dsd-t6__k">신식 개방</div>' +
+          '<div class="dsd-t6__v">' + dsdSegsHtml(hxsegs, id, tab === 'enh') + '</div></div>';
+      }
+      html += '</div></div>';
+      return html;
+    }
     if (tab === 'enh') {
       html += '<div class="dsd-lv">' +
         '<button type="button" class="dsd-lv__b" data-dsd-lv="-10" aria-label="10 내리기">◀◀</button>' +
@@ -3183,9 +3211,35 @@ var APP_BUILD_VER = 'v603';
         '<button type="button" class="dsd-lv__b" data-dsd-lv="10" aria-label="10 올리기">▶</button>' +
         '</div>';
     }
-    html += '<p class="dsd__desc">' + dsdDescHtml(rec, id, tab === 'enh') + '</p>';
+    var TR = Math.max(0, Math.min(10, CODEX.dosulTrans || 0));
+    var trRow = (rec && rec.tr && TR >= 1) ? rec.tr[TR - 1] : null;
+    var tgtBonus = trRow ? (trRow[2] || 0) : 0;
+    if (tab === 'info') {
+      html += '<div class="dsd-translv">' +
+        '<span class="dsd-translv__k">돌파</span>' +
+        '<button type="button" class="dsd-lv__b" data-dsd-tr="-1" aria-label="1 내리기">−</button>' +
+        '<span class="dsd-translv__n">' + TR + '단계</span>' +
+        '<button type="button" class="dsd-lv__b" data-dsd-tr="1" aria-label="1 올리기">+</button>' +
+        (rec && rec.d6 ? '<span class="dsd-translv__hint">6단계에서 효과가 바뀝니다</span>' : '') +
+        '</div>';
+    }
+    var descRec = rec;
+    if (tab === 'info' && TR >= 6 && rec && rec.d6) {
+      descRec = { d: rec.d6 };
+    }
+    html += '<p class="dsd__desc">' + dsdDescHtml(descRec, id, tab === 'enh') + '</p>';
+    if (tab === 'info' && TR >= 1 && trRow) {
+      var tl = [];
+      if (trRow[3] !== null && trRow[3] !== undefined) { tl.push('모든 피해량 +' + dsdFmt(Number(trRow[3])) + '%'); }
+      if (trRow[4] !== null && trRow[4] !== undefined) { tl.push('재사용 대기시간 −' + dsdFmt(Number(trRow[4])) + '초'); }
+      if (trRow[1]) { tl.push(trRow[1]); }
+      if (tl.length) {
+        html += '<p class="dsd-transnote">돌파 ' + TR + '단계 기준 · ' + esc(tl.join(' · ')) + '</p>';
+      }
+    }
+    var tgtN = (t ? Number(t) : 1) + tgtBonus;
     html += '<div class="dsd__facts">' +
-      dsdFact(DSD_ICO.target, '대상', (!t || Number(t) === 1) ? '단일' : (t + '명')) +
+      dsdFact(DSD_ICO.target, '대상', (!tgtN || tgtN === 1) ? '단일' : (tgtN + '명')) +
       dsdFact(DSD_ICO.cast, '시전 방식', pcv > 0 ? dsdFmt(pcv) + '초 시전' : '즉시 시전') +
       dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(Number(cdv) || 0) + '초') +
       dsdFact(DSD_ICO.range, '사거리', dsdFmt(Number(rgv) || 0)) +
@@ -3219,18 +3273,7 @@ var APP_BUILD_VER = 'v603';
       ? esc(rec.pc_name) + (rec.pc_desc ? '<br><span class="dsd__sub">' + esc(rec.pc_desc) + '</span>' : '')
       : '미확인') + '</dd></div>';
     html += '</dl></div>';
-    /* 6돌파 — 돌파 효과(각성 보너스 파츠 4 / 돌파 6단계) + 설명문의 신식 개방 블록 */
-    var t6segs = (rec && rec.t6) || null;
-    var hxsegs = (rec && rec.hx) || null;
-    if (t6segs || hxsegs || grade === '특별') {
-      html += '<div class="dsd__sec">6돌파</div>';
-      html += '<div class="dsd-t6"><div class="dsd-t6__k">돌파 효과</div>' +
-        '<div class="dsd-t6__v">' + (t6segs ? dsdSegsHtml(t6segs, id, tab === 'enh') : '미확인') + '</div></div>';
-      if (hxsegs) {
-        html += '<div class="dsd-t6"><div class="dsd-t6__k">신식 개방</div>' +
-          '<div class="dsd-t6__v">' + dsdSegsHtml(hxsegs, id, tab === 'enh') + '</div></div>';
-      }
-    }
+
     if (info && info.p && info.p.length) {
       var fac = dsdFacArr(id, 'd');
       var head = ['강화'];
@@ -3502,6 +3545,13 @@ var APP_BUILD_VER = 'v603';
         var d = parseInt(btn.getAttribute('data-dsd-lv'), 10) || 0;
         CODEX.dosulLv = Math.max(0, Math.min(100, (CODEX.dosulLv || 0) + d));
         dsdRefresh(btn.closest('.dsd__card'));
+      });
+    });
+    $$('[data-dsd-tr]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var d = parseInt(btn.getAttribute('data-dsd-tr'), 10) || 0;
+        CODEX.dosulTrans = Math.max(0, Math.min(10, (CODEX.dosulTrans || 0) + d));
+        renderCodex();
       });
     });
   }
