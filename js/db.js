@@ -1195,8 +1195,14 @@
           return rpc('myhome_my_points', { p_token: t, p_limit: limit || 5, p_offset: Math.max(0, Math.floor(Number(offset) || 0)) });
         });
       },
-      // 상점 카탈로그: 공개 테이블(shop_items)이라 로그인 없이 읽을 수 있어요
+      /* 상점 카탈로그 — v578: 정적 목록(js/shop-items-data.js)에서 읽습니다.
+         앱을 열 때마다 서버에서 157개(약 36KB)를 받지 않게 하려는 것입니다.
+         아이템을 추가·수정·가격 변경하면 tools/gen-shop-items.py 로 파일을 다시 만들고 배포해야 합니다.
+         (혜민님 결정 2026-12-17) 정적 파일을 못 읽은 기기에서는 예전처럼 서버에서 받습니다. */
       shopItems: function () {
+        if (window.YM_SHOP_ITEMS && window.YM_SHOP_ITEMS.length) {
+          return Promise.resolve(window.YM_SHOP_ITEMS);
+        }
         return select('shop_items', 'select=*&order=price.asc');
       },
       // 방 보기: 공개 방은 비로그인도 가능, 내 방은 토큰을 같이 보내요
