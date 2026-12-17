@@ -1,0 +1,28 @@
+const puppeteer = require('puppeteer-core');
+(async () => {
+  const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome', args:['--no-sandbox','--disable-dev-shm-usage']});
+  const fs=require('fs');
+  const tok=fs.readFileSync('/tmp/stokB','utf8').trim();
+  const p = await b.newPage();
+  await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+  const errs=[]; p.on('pageerror', e=>errs.push(e.message));
+  await p.evaluateOnNewDocument((t)=>{ try{ localStorage.setItem('ym.live.session', JSON.stringify({token:t})); }catch(e){} }, tok);
+  await p.goto('https://duck-mui1.github.io/yeonmot-munpa/', {waitUntil:'networkidle2'});
+  await new Promise(r=>setTimeout(r,1500));
+  await new Promise(r=>setTimeout(r,4500));
+  console.log('ver:', (await p.evaluate(()=>document.body.innerText)).slice(0,40).replace(/\n/g,' '));
+  await p.evaluate(()=>document.querySelector('.tab[data-tab=codex]').click());
+  await new Promise(r=>setTimeout(r,600));
+  await p.evaluate(()=>document.querySelector('[data-codex="dosul"]').click());
+  await new Promise(r=>setTimeout(r,700));
+  await p.evaluate(()=>{ const c=document.querySelector('.codex-skill[data-skill-id="1010080"]'); if(c) c.click(); });
+  await new Promise(r=>setTimeout(r,700));
+  console.log('chain row:', await p.evaluate(()=>{ const d=document.querySelector('.dsd-chain'); return d? d.innerText.replace(/\n/g,' | '):'(none)'; }));
+  await p.screenshot({path:'/downloads/chain_closed.png'});
+  await p.evaluate(()=>{ const b2=document.querySelector('[data-dsd-chain="1"]'); if(b2) b2.click(); });
+  await new Promise(r=>setTimeout(r,700));
+  console.log('expanded:', await p.evaluate(()=>{ const d=document.querySelector('.dsd-chain'); return d? d.innerText.replace(/\n/g,' | '):'(none)'; }));
+  await p.screenshot({path:'/downloads/chain_open.png'});
+  console.log('errors:', errs.slice(0,3).join(';')||'(none)');
+  await b.close();
+})();

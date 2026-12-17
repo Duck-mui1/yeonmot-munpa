@@ -1,0 +1,26 @@
+const puppeteer = require('puppeteer-core');
+(async () => {
+  const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome', args:['--no-sandbox','--disable-dev-shm-usage']});
+  const p = await b.newPage();
+  await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+  const errs=[]; p.on('pageerror', e=>errs.push(e.message));
+  await p.goto('http://127.0.0.1:8899/', {waitUntil:'networkidle2'});
+  await new Promise(r=>setTimeout(r,1500));
+  await p.evaluate(()=>{ const t=document.getElementById('trial-btn'); if(t) t.click(); });
+  await new Promise(r=>setTimeout(r,1200));
+  await p.evaluate(()=>{ const a=document.getElementById('auth-view'); if(a) a.style.display='none'; const m=document.getElementById('main-view'); if(m){m.hidden=false;m.style.display='block';} });
+  await p.evaluate(()=>document.querySelector('.tab[data-tab=codex]').click());
+  await new Promise(r=>setTimeout(r,600));
+  await p.evaluate(()=>document.querySelector('[data-codex="dosul"]').click());
+  await new Promise(r=>setTimeout(r,700));
+  await p.evaluate(()=>{ const c=document.querySelector('.codex-skill[data-skill-id="1010080"]'); if(c) c.click(); });
+  await new Promise(r=>setTimeout(r,700));
+  console.log('chain row:', await p.evaluate(()=>{ const d=document.querySelector('.dsd-chain'); return d? d.innerText.replace(/\n/g,' | '):'(none)'; }));
+  await p.screenshot({path:'/downloads/chain_closed.png'});
+  await p.evaluate(()=>{ const b2=document.querySelector('[data-dsd-chain="1"]'); if(b2) b2.click(); });
+  await new Promise(r=>setTimeout(r,700));
+  console.log('expanded:', await p.evaluate(()=>{ const d=document.querySelector('.dsd-chain'); return d? d.innerText.replace(/\n/g,' | '):'(none)'; }));
+  await p.screenshot({path:'/downloads/chain_open.png'});
+  console.log('errors:', errs.slice(0,3).join(';')||'(none)');
+  await b.close();
+})();
