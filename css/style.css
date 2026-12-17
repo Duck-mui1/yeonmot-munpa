@@ -8031,8 +8031,8 @@ body.pb-fs-open { overflow: hidden; }
 /* v624: 문파컨텐츠 4칸 2×2 + 배경 그림 */
 .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pc__card { position: relative; overflow: hidden; min-height: 112px; padding: 12px; border-radius: 14px; background: rgba(6,32,31,.62); border: 1px solid rgba(127,217,198,.28); display: flex; flex-direction: column; }
-.pc__bg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: .5; }
-.pc__card::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(6,32,31,.30), rgba(6,32,31,.88)); }
+.pc__bg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: .45; }
+.pc__card::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(6,32,31,.55), rgba(6,32,31,.93)); }
 .pc__card > *:not(.pc__bg) { position: relative; z-index: 1; }
 .pc__card.is-open { grid-column: 1 / -1; }
 .pc__card .pc__title { font-size: 13px; }
