@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v630';
+var APP_BUILD_VER = 'v631';
 
 (function () {
   'use strict';
@@ -3910,6 +3910,17 @@ var APP_BUILD_VER = 'v630';
     return keys[0] + ' ' + blVal(keys[0], cv.base[keys[0]]);
   }
 
+  /* v631 (오즈 대조 확인 12/17): 실제로 돌파할 수 있는 최대 단계는 등급마다 다릅니다.
+     능력치 표에는 전 등급 0~10 행이 있지만 확률표 행이 있는 단계까지만 도달할 수 있어,
+     일반 1 · 희귀 3 · 영웅 5 · 전설 10 까지만 씁니다. */
+  var BLESS_TR_MAX = { '일반': 1, '희귀': 3, '영웅': 5, '전설': 10 };
+  function blessTrMax(it, cv) {
+    var g = it && it.grade;
+    if (BLESS_TR_MAX[g] != null) { return BLESS_TR_MAX[g]; }
+    var ks = cv ? Object.keys(cv.tr || {}).map(Number) : [];
+    return ks.length ? Math.max.apply(null, ks) : 0;
+  }
+
   function renderBlessingScreen() {
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 가호</span></div>' +
       '<header class="screen__head">' +
@@ -3996,7 +4007,7 @@ var APP_BUILD_VER = 'v630';
       var cost = BLESS.cost || {};
       var isTop = it.grade === '전설';
       /* 범위 칩은 그 등급에 값이 있는 단계까지만 — 강화 일반·희귀·영웅 50, 전설 100 / 돌파 일반·희귀·영웅 5, 전설 10 */
-      var maxStep = CODEX.blessTab === 'enh' ? (isTop ? 100 : 50) : (isTop ? 10 : 5);
+      var maxStep = CODEX.blessTab === 'enh' ? (isTop ? 100 : 50) : (BLESS_TR_MAX[it.grade] != null ? BLESS_TR_MAX[it.grade] : (isTop ? 10 : 5));
       var rangeList = [['전체', 0, 999]];
       if (maxStep > 10) { rangeList.push(['1~10', 1, 10]); }
       if (maxStep > 50) { rangeList.push(['11~50', 11, 50], ['51~100', 51, 100]); }
@@ -4058,7 +4069,7 @@ var APP_BUILD_VER = 'v630';
     });
     /* v618 (준형님 지시 12/17): 돌파도 단계를 올려 볼 수 있게 하고, 그 단계까지의 상승분을 기본 능력치에 더합니다.
        돌파 값은 원본이 단계별 누적값이라 그 단계 값 하나만 더합니다. 등급마다 값이 다릅니다. */
-    var trMax = trKeys.length ? Number(trKeys[trKeys.length - 1]) : 0;
+    var trMax = blessTrMax(it, cv);
     var trLv = Math.max(0, Math.min(trMax, CODEX.blessingTr || 0));
     var trObj = trLv > 0 ? (cv.tr[String(trLv)] || {}) : {};
     var enhSum = {};
@@ -4137,8 +4148,7 @@ var APP_BUILD_VER = 'v630';
       btn.addEventListener('click', function () {
         var d = parseInt(btn.getAttribute('data-bless-tr'), 10) || 0;
         var it3 = blItem(CODEX.blessingId); var cv3 = blCurve(it3);
-        var ks = cv3 ? Object.keys(cv3.tr || {}).map(Number) : [];
-        var mx = ks.length ? Math.max.apply(null, ks) : 0;
+        var mx = blessTrMax(it3, cv3);
         CODEX.blessingTr = Math.max(0, Math.min(mx, (CODEX.blessingTr || 0) + d));
         renderCodex();
       });
