@@ -660,7 +660,9 @@ button.gm-card__chip:active { transform: scale(.95); }
   scrollbar-width: none;
 }
 .screen::-webkit-scrollbar { display: none; }
-.screen.is-active { display: block; animation: screenIn .34s ease both; }
+.screen.is-active { display: block; animation: screenIn .34s ease backwards; }
+/* fill-mode both 였을 때 종료 뒤 transform: matrix(1,0,0,1,0,0) 이 남아
+   스크롤 컨테이너가 position:fixed 자식(도감 상세·모달)의 containing block 이 되던 문제 (v603) */
 .screen--chat.is-active { display: flex; flex-direction: column; overflow: hidden; padding: 16px 12px 0; }
 
 @keyframes screenIn {
