@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v623';
+var APP_BUILD_VER = 'v624';
 
 (function () {
   'use strict';
@@ -1894,6 +1894,102 @@ var APP_BUILD_VER = 'v623';
     return html;
   }
 
+
+  /* ── 숙제 칸 (v624, 준형님 지시 12/17) — 컨텐츠 화면 맨 위에 일일·주간 숙제 목록 ── */
+  var HW_STORE = 'ym.hw.v1';
+  var HWS = { seg: 'daily' };
+  function hwData() {
+    return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [] };
+  }
+  function hwNow() { return new Date(Date.now() + 9 * 3600000); } /* KST 벽시계 */
+  function hwPeriodKey(seg) {
+    /* 일일은 매일 05시, 주간은 매주 수요일 05시에 새로 시작합니다(원본 event 표 문구). */
+    var d = hwNow();
+    d.setUTCHours(d.getUTCHours() - 5);
+    if (seg === 'daily') {
+      return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+    }
+    var back = (d.getUTCDay() - 3 + 7) % 7;
+    var wed = new Date(d.getTime() - back * 86400000);
+    return wed.getUTCFullYear() + '-' + (wed.getUTCMonth() + 1) + '-' + wed.getUTCDate();
+  }
+  function hwLoad() {
+    var st = { daily: { key: '', done: {} }, weekly: { key: '', done: {} } };
+    try {
+      var raw = window.localStorage.getItem(HW_STORE);
+      if (raw) {
+        var o = JSON.parse(raw);
+        ['daily', 'weekly'].forEach(function (k) {
+          if (o && o[k] && typeof o[k] === 'object') {
+            st[k] = { key: String(o[k].key || ''), done: o[k].done || {} };
+          }
+        });
+      }
+    } catch (e) { /* 저장소를 못 쓰면 체크 없이 보여 줍니다 */ }
+    ['daily', 'weekly'].forEach(function (k) {
+      var cur = hwPeriodKey(k);
+      if (st[k].key !== cur) { st[k] = { key: cur, done: {} }; }
+    });
+    return st;
+  }
+  function hwSave(st) {
+    try { window.localStorage.setItem(HW_STORE, JSON.stringify(st)); } catch (e) { /* 무시 */ }
+  }
+  function homeworkHtml() {
+    var D = hwData();
+    var st = hwLoad();
+    var seg = HWS.seg === 'weekly' ? 'weekly' : 'daily';
+    var list = D[seg] || [];
+    var done = st[seg].done || {};
+    var count = list.filter(function (x) { return done[x.n]; }).length;
+    var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
+      '<div class="section__head"><h3 class="section__title" id="hw-title">숙제</h3>' +
+      '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
+      '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
+      '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
+      '<button type="button" class="hw__segbtn' + (seg === 'weekly' ? ' is-on' : '') + '" data-hw-seg="weekly" aria-pressed="' + (seg === 'weekly' ? 'true' : 'false') + '">주간 ' + (D.weekly || []).length + '</button>' +
+      '</div><div class="hw__list">';
+    list.forEach(function (it) {
+      var on = !!done[it.n];
+      html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(it.n) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="hw__box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+        '<span class="hw__main"><span class="hw__name">' + esc(it.n) + '</span>' +
+        '<span class="hw__goal">' + esc(it.g) + '</span></span></button>';
+    });
+    html += '</div>';
+    html += '<p class="hw__note">' + (seg === 'daily'
+      ? '일일 숙제는 매일 05시에 새로 시작해요. 체크는 이 기기에만 저장돼요.'
+      : '주간 숙제는 매주 새로 시작해요. 체크는 이 기기에만 저장돼요.') + '</p>';
+    html += '</section>';
+    return html;
+  }
+  function hwRerender() {
+    var el = $('#sec-homework');
+    if (!el) { return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = homeworkHtml();
+    el.parentNode.replaceChild(tmp.firstChild, el);
+    wireHomework();
+  }
+  function wireHomework() {
+    var root = $('#sec-homework');
+    if (!root) { return; }
+    $$('[data-hw-seg]', root).forEach(function (btn) {
+      if (btn.classList.contains('hw__row')) { return; }
+      btn.addEventListener('click', function () { HWS.seg = btn.getAttribute('data-hw-seg'); hwRerender(); });
+    });
+    $$('[data-hw-item]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var seg = btn.getAttribute('data-hw-seg') === 'weekly' ? 'weekly' : 'daily';
+        var name = btn.getAttribute('data-hw-item');
+        var st = hwLoad();
+        if (st[seg].done[name]) { delete st[seg].done[name]; } else { st[seg].done[name] = 1; }
+        hwSave(st);
+        hwRerender();
+      });
+    });
+  }
+
   function pinnedHtml() {
     var html = '<section class="section" id="sec-pinned" aria-labelledby="pinned-title">' +
       '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
@@ -1909,6 +2005,7 @@ var APP_BUILD_VER = 'v623';
       var run = pcRunFor(def.key);
       var isOpen = PC.open === def.key;
       html += '<article class="pc__card' + (isOpen ? ' is-open' : '') + '" data-pc-card="' + def.key + '">' +
+        '<span class="pc__bg" aria-hidden="true" style="background-image:url(./assets/content/' + esc(def.key) + '.webp)"></span>' +
         '<div class="pc__head"><span class="pc__icon" aria-hidden="true">' + def.icon + '</span>' +
         '<div class="pc__title">' + esc(def.title) + '</div></div>' +
         '<div class="pc__sum">' + (run ? esc(pcSummary(def, run)) : esc(msg || (runs.length ? '이 주에는 기록이 아직 없어요.' : '아직 올라온 기록이 없어요.'))) + '</div>';
@@ -2113,7 +2210,7 @@ var APP_BUILD_VER = 'v623';
 
     /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) → v81: 컨텐츠 탭으로 이동 */
     var homeA = html;
-    html = pinnedHtml();
+    html = homeworkHtml() + pinnedHtml();
     var cRec = html;
     html = '';
 
@@ -2282,6 +2379,7 @@ var APP_BUILD_VER = 'v623';
     paintPoints(); loadPoints();
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();
+    wireHomework();
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
       b.addEventListener('click', function () { setContentsSeg(b.getAttribute('data-cseg')); });
     });
