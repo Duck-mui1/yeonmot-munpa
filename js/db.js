@@ -569,6 +569,9 @@
     },
     /* --- 운영진 전용 관리 (초안, 서버 함수 적용 전엔 PGRST202) --- */
     // 문파 주간보고(운영진 전용, 주별 저장). 서버: migration mig-weekly-report-20.sql
+    adminMgLog: function (days) {
+      return withToken(function (t) { return rpc('admin_mg_log', { p_token: t, p_days: days || 30 }); });
+    },
     adminWeeklyList: function () {
       return withToken(function (t) { return rpc('admin_weekly_report_list', { p_token: t }); });
     },

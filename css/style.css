@@ -8129,3 +8129,8 @@ body.is-pc-modal { overflow: hidden; }
 .ds-dmg__coeff { text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
 .ds-dmg__val { text-align: right; font-variant-numeric: tabular-nums; }
 .ds-dmg__note { margin-top: 8px; font-size: 12px; line-height: 1.55; opacity: .72; }
+
+/* v642 — 운영진 관리: 만귀비경 품앗이 로그 */
+.adm__mglog { margin-top: 16px; }
+.adm__mglog-tbl { max-height: 420px; overflow: auto; }
+.adm__mglog-tbl .adm__wt td { white-space: nowrap; font-size: 12px; }
