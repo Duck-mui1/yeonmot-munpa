@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v574';
+var APP_BUILD_VER = 'v575';
 
 (function () {
   'use strict';
@@ -850,12 +850,9 @@ var APP_BUILD_VER = 'v574';
         DB.listAbsences().then(function (rows) {
           S.absences = (rows || []).map(mapAbsence);
         }, function () { S.absences = []; }),
-        DB.listAlbum(12).then(function (rows) {
-          S.album = (rows || []).map(mapAlbum);
-        }, function () { S.album = []; }),
-        DB.listChat(50).then(function (rows) {
-          S.chat = (rows || []).map(mapChat).sort(function (a, b) { return a.id - b.id; });
-        }, function () { S.chat = []; })
+        /* v575: 앨범·채팅은 화면이 없어(도술공유 탭 내림, v81 채팅 탭 대체) 부팅 때 받지 않습니다.
+           전송량만 쓰고 보여 줄 곳이 없어 뺐습니다. 필요해지면 그때 다시 넣습니다. */
+        Promise.resolve()
       ]);
     }).then(function () {
       S.notices = (S.noticeRows || []).map(mapNotice);
@@ -1454,9 +1451,25 @@ var APP_BUILD_VER = 'v574';
       live: isLive(),
       nickname: isLive() ? myNick() : '',
       api: isLive() ? {
-        list: function () { return DB.listDosulBuilds(40); },
-        save: function (build) { return DB.saveDosulBuild(build); },
-        remove: function (id) { return DB.deleteDosulBuild(id); }
+        list: function () {
+          /* v575: 공유 조합은 5분 캐시 — 계산기 탭을 오갈 때마다 다시 받지 않습니다 */
+          if (S.dosulBuilds && (Date.now() - (S.dosulBuildsAt || 0)) < 5 * 60 * 1000) {
+            return Promise.resolve(S.dosulBuilds);
+          }
+          return DB.listDosulBuilds(40).then(function (rows) {
+            S.dosulBuilds = rows || [];
+            S.dosulBuildsAt = Date.now();
+            return S.dosulBuilds;
+          });
+        },
+        save: function (build) {
+          S.dosulBuildsAt = 0;
+          return DB.saveDosulBuild(build);
+        },
+        remove: function (id) {
+          S.dosulBuildsAt = 0;
+          return DB.deleteDosulBuild(id);
+        }
       } : null,
       toast: toast
     });
@@ -4116,8 +4129,15 @@ var APP_BUILD_VER = 'v574';
   /* ============================================================
      문파원
      ============================================================ */
-  function refreshMembers() {
+  /* v575: 문파원 목록은 5분 캐시 — 탭을 오갈 때마다 11KB씩 다시 받지 않습니다.
+     더 빨리 갱신하려면 문파원 화면의 새로고침 버튼을 누르거나 앱을 다시 엽니다. */
+  var MEMBERS_CACHE_MS = 5 * 60 * 1000;
+  function refreshMembers(force) {
     if (!isLive()) { renderMembers(); return; }
+    if (!force && S.membersAt && (Date.now() - S.membersAt) < MEMBERS_CACHE_MS && (S.members || []).length) {
+      renderMembers();
+      return;
+    }
     var numbers = (DB.pinballNumbers ? DB.pinballNumbers() : Promise.resolve(null)).then(function (map) {
       if (map) { S.pnoMap = map; }
     }, function () {});
@@ -4126,7 +4146,7 @@ var APP_BUILD_VER = 'v574';
         S.members = (rows || []).map(function (m) { return mapMember(m, false); });
       });
     });
-    job.then(renderMembers).catch(function (err) {
+    job.then(function () { S.membersAt = Date.now(); }).then(renderMembers).catch(function (err) {
       toast(errorMessage(err));
       renderMembers();
     });
