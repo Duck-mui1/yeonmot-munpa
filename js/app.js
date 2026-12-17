@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v617';
+var APP_BUILD_VER = 'v618';
 
 (function () {
   'use strict';
@@ -2666,7 +2666,7 @@ var APP_BUILD_VER = 'v617';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3883,14 +3883,27 @@ var APP_BUILD_VER = 'v617';
       var o = cv.lb[String(k)] || {};
       Object.keys(o).forEach(function (ak) { merged[ak] = (Number(merged[ak]) || 0) + (Number(o[ak]) || 0); });
     });
+    /* v618 (준형님 지시 12/17): 돌파도 단계를 올려 볼 수 있게 하고, 그 단계까지의 상승분을 기본 능력치에 더합니다.
+       돌파 값은 원본이 단계별 누적값이라 그 단계 값 하나만 더합니다. 등급마다 값이 다릅니다. */
+    var trMax = trKeys.length ? Number(trKeys[trKeys.length - 1]) : 0;
+    var trLv = Math.max(0, Math.min(trMax, CODEX.blessingTr || 0));
+    var trObj = trLv > 0 ? (cv.tr[String(trLv)] || {}) : {};
+    var enhSum = {};
+    Object.keys(merged).forEach(function (k) { enhSum[k] = Number(merged[k]) || 0; });
+    Object.keys(trObj).forEach(function (k) { merged[k] = (Number(merged[k]) || 0) + (Number(trObj[k]) || 0); });
     var baseRows = blRows(merged).map(function (r) {
-      var add = (Number(merged[r[0]]) || 0) - (Number(baseObj[r[0]]) || 0);
-      if (!add) { return r; }
-      return [r[0], { raw: esc(r[1]) + ' <span class="dsd-add">(+' + esc(blVal(r[0], add)) + ')</span>' }];
+      var add = (Number(enhSum[r[0]]) || 0) - (Number(baseObj[r[0]]) || 0);
+      var tadd = Number(trObj[r[0]]) || 0;
+      if (!add && !tadd) { return r; }
+      var cell = esc(r[1]);
+      if (add) { cell += ' <span class="dsd-add">(+' + esc(blVal(r[0], add)) + ')</span>'; }
+      if (tadd) { cell += ' <span class="dsd-add-tr">(+' + esc(blVal(r[0], tadd)) + ')</span>'; }
+      return [r[0], { raw: cell }];
     });
     var addNote = [];
     if (lv > 0) { addNote.push('강화 +' + lv); }
     if (lbOn.length) { addNote.push('개방 ' + lbOn.length + '단계'); }
+    if (trLv > 0) { addNote.push('돌파 +' + trLv); }
     html += '<div class="dsd__sec">기본 능력치' + (addNote.length ? ' <span class="dsd__sub">' + addNote.join(' · ') + ' 반영</span>' : '') + '</div>' +
       gearTable(['능력치', '값'], baseRows);
     html += '<div class="dsd-lv">' +
@@ -3900,6 +3913,14 @@ var APP_BUILD_VER = 'v617';
       '<button type="button" class="dsd-lv__b" data-bless-lv="1" aria-label="1 올리기">+</button>' +
       '<button type="button" class="dsd-lv__b" data-bless-lv="10" aria-label="10 올리기">▶</button>' +
       '</div>';
+    if (trMax > 0) {
+      html += '<div class="dsd-lv dsd-lv--tr">' +
+        '<span class="dsd-lv__k">돌파</span>' +
+        '<button type="button" class="dsd-lv__b" data-bless-tr="-1" aria-label="돌파 1 내리기">−</button>' +
+        '<span class="dsd-lv__n">' + (trLv > 0 ? '+' + trLv : '돌파 0') + '</span>' +
+        '<button type="button" class="dsd-lv__b" data-bless-tr="1" aria-label="돌파 1 올리기">+</button>' +
+        '</div>';
+    }
     if (!lv) {
       html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 기본 능력치에 더해져 나옵니다(1~' + maxEnh + '단계).</p>';
     }
@@ -3926,6 +3947,7 @@ var APP_BUILD_VER = 'v617';
       card.addEventListener('click', function () {
         CODEX.blessingId = card.getAttribute('data-bless');
         CODEX.blessingLv = 0;
+        CODEX.blessingTr = 0;
         renderCodex();
       });
     });
@@ -3935,6 +3957,16 @@ var APP_BUILD_VER = 'v617';
         var it2 = blItem(CODEX.blessingId); var cv2 = blCurve(it2);
         var mx = (cv2 && cv2.maxEnh) || 50;
         CODEX.blessingLv = Math.max(0, Math.min(mx, (CODEX.blessingLv || 0) + d));
+        renderCodex();
+      });
+    });
+    $$('[data-bless-tr]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var d = parseInt(btn.getAttribute('data-bless-tr'), 10) || 0;
+        var it3 = blItem(CODEX.blessingId); var cv3 = blCurve(it3);
+        var ks = cv3 ? Object.keys(cv3.tr || {}).map(Number) : [];
+        var mx = ks.length ? Math.max.apply(null, ks) : 0;
+        CODEX.blessingTr = Math.max(0, Math.min(mx, (CODEX.blessingTr || 0) + d));
         renderCodex();
       });
     });
