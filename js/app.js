@@ -1896,6 +1896,9 @@ var APP_BUILD_VER = 'v626';
 
 
   /* ── 숙제 칸 (v624, 준형님 지시 12/17) — 컨텐츠 화면 맨 위에 일일·주간 숙제 목록 ── */
+  /* 숙제 칸 표시 스위치 — false 면 화면에서 숙제 칸이 통째로 빠집니다. 되살리려면 true 로 바꾸면 됩니다.
+     숙제 데이터(js/homework-data.js)와 그리는 코드는 그대로 두었습니다. */
+  var HW_ON = false;
   var HW_STORE = 'ym.hw.v1';
   var HWS = { seg: 'daily' };
   function hwData() {
@@ -1936,6 +1939,7 @@ var APP_BUILD_VER = 'v626';
     try { window.localStorage.setItem(HW_STORE, JSON.stringify(st)); } catch (e) { /* 무시 */ }
   }
   function homeworkHtml() {
+    if (!HW_ON) { return ''; }
     var D = hwData();
     var st = hwLoad();
     var seg = HWS.seg === 'weekly' ? 'weekly' : 'daily';
