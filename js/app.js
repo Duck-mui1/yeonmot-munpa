@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v649';
+var APP_BUILD_VER = 'v650';
 
 (function () {
   'use strict';
@@ -4784,8 +4784,10 @@ var APP_BUILD_VER = 'v649';
         html += '<p class="gear-info__sub">세트 ' + sets.length + '종 · ' + esc(((d.setInfo || {}).compositionNote) || '') + '</p>';
         sets.forEach(function (st) {
           var nm = (st.items || {})[part.key] || '';
+          var noSet = ((d.setInfo || {}).noSetOption || []).indexOf(st.key) >= 0;
           html += '<div class="gear-set"><b>' + esc(st.label) + '</b>' +
             '<span class="gear-item__tag">' + st.parts + '부위</span>' +
+            (noSet ? '<span class="gear-item__tag">세트 옵션 없음</span>' : '') +
             (nm ? '<p class="gear-info__note">이 부위: ' + esc(nm) + '</p>' : '') + '</div>';
         });
         html += '<p class="gear-info__note">' + esc(((d.setInfo || {}).effectNote) || '') + '</p>';
