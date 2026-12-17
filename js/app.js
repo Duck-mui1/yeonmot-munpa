@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v588';
+var APP_BUILD_VER = 'v589';
 
 (function () {
   'use strict';
@@ -2910,11 +2910,12 @@ var APP_BUILD_VER = 'v588';
       '</header>';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
     /* v588 (준형님 12/17): 사냥터를 필드 · 비경 · 낙화로 나눕니다. 클라 존 타입이 기준입니다. */
-    var CATS = [['field', '필드'], ['dungeon', '비경'], ['nakwha', '낙화']];
+    var CATS = [['field', '필드'], ['dungeon', '비경'], ['abyss', '이면'], ['nakwha', '낙화']];
     function catOf(z) {
       var t = String(z.type || '');
       if (t === 'INTERSERVERBOSS') { return 'nakwha'; }
       if (t === 'TIMEDUNGEON' || t === 'SecretDen') { return 'dungeon'; }
+      if (t === 'HUNTINGFIELD') { return 'abyss'; }
       return 'field';
     }
     if (!CODEX.fieldCat) { CODEX.fieldCat = 'field'; }
@@ -2924,10 +2925,13 @@ var APP_BUILD_VER = 'v588';
     });
     html += '</div>';
     var byName = {};
+    var isAbyss = CODEX.fieldCat === 'abyss';
     list.forEach(function (z) {
       if (catOf(z) !== CODEX.fieldCat) { return; }
       /* 이름이 표에서 확인되지 않은 지역은 임의로 이름을 붙이지 않고 「미확인」으로 표시합니다. */
-      var nm = z.ko || ('미확인 지역 (' + (z.key || z.id) + ')');
+      var base = z.ko || ('미확인 지역 (' + (z.key || z.id) + ')');
+      /* v589 (준형님 12/17): 이면은 단계가 붙은 별개 목록입니다. */
+      var nm = isAbyss ? ('이면 ' + (z.step || '?') + '단계: ' + base) : base;
       (byName[nm] = byName[nm] || []).push(z);
     });
     /* v582 (준형님 12/17): 권장 전투력 내림차순으로 전체를 한 줄로 정렬합니다.
@@ -2952,7 +2956,7 @@ var APP_BUILD_VER = 'v588';
           if (k && monMap[k] && ids.indexOf(k) < 0) { ids.push(k); }
         });
       });
-      var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" role="button" tabindex="0"' : '';
+      var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0"' : '';
       html += '<div class="codex-mon"' + attr + '>' +
         '<span class="codex-mon__name">' + esc(nm) + '</span>' +
         (ids.length ? '<span class="codex-mon__cnt">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">몬스터 자료 없음</span>') +
@@ -2973,12 +2977,14 @@ var APP_BUILD_VER = 'v588';
     var z = null;
     zoneList.forEach(function (x) { if (String(x.id) === String(CODEX.fieldZone)) { z = x; } });
     var nm = z ? (z.ko || z.key || ('지역 ' + z.id)) : ('지역 ' + CODEX.fieldZone);
+    if (CODEX.fieldTitle) { nm = CODEX.fieldTitle; }
+    var powerTxt = CODEX.fieldPower || (z ? gearNum(z.power) : '');
     var sel = CODEX.monName;
     var selText = '';
     var html = '<div class="codex-modal" data-zone-close>' +
       '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
       '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) +
-      (z ? '<span class="codex-modal__power">' + gearNum(z.power) + '</span>' : '') + '</h3>' +
+      (z ? '<span class="codex-modal__power">' + powerTxt + '</span>' : '') + '</h3>' +
       '<button type="button" class="codex-modal__x" data-zone-close aria-label="닫기">×</button></div>';
     list.forEach(function (g, gi) {
       var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
@@ -3223,6 +3229,9 @@ var APP_BUILD_VER = 'v588';
     $$('[data-zone-mon]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.fieldZone = el.getAttribute('data-zone-mon');
+        /* v589: 이면처럼 단계가 붙은 줄은 상세 창 제목·전투력을 그 줄 값으로 보여 줍니다. */
+        CODEX.fieldTitle = el.getAttribute('data-zone-title') || null;
+        CODEX.fieldPower = el.getAttribute('data-zone-power') || null;
         renderCodex();
       });
     });
