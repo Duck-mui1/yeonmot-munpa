@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v614';
+var APP_BUILD_VER = 'v615';
 
 (function () {
   'use strict';
@@ -3866,7 +3866,23 @@ var APP_BUILD_VER = 'v614';
       html += '</div></div>';
       return html;
     }
-    html += '<div class="dsd__sec">기본 능력치</div>' + gearTable(['능력치', '값'], blRows(cv.base));
+    /* v615 (준형님 지시 12/17, 오즈 경유): 강화 단계를 올리면 기본 능력치에 강화분이 더해진 값으로 보이게 합니다.
+       더한 값 뒤에 (+강화분)을 붙여 어디서 온 값인지 남깁니다. */
+    var baseObj = cv.base || {};
+    var merged = {};
+    Object.keys(baseObj).forEach(function (k) { merged[k] = baseObj[k]; });
+    var hasEnh = lv > 0 && Object.keys(enhObj).length > 0;
+    if (hasEnh) {
+      Object.keys(enhObj).forEach(function (k) {
+        merged[k] = (Number(baseObj[k]) || 0) + (Number(enhObj[k]) || 0);
+      });
+    }
+    var baseRows = blRows(merged).map(function (r) {
+      if (!hasEnh || enhObj[r[0]] == null || baseObj[r[0]] == null) { return r; }
+      return [r[0], { raw: esc(r[1]) + ' <span class="dsd-add">(+' + esc(blVal(r[0], enhObj[r[0]])) + ')</span>' }];
+    });
+    html += '<div class="dsd__sec">기본 능력치' + (hasEnh ? ' <span class="dsd__sub">강화 +' + lv + ' 반영</span>' : '') + '</div>' +
+      gearTable(['능력치', '값'], baseRows);
     html += '<div class="dsd-lv">' +
       '<button type="button" class="dsd-lv__b" data-bless-lv="-10" aria-label="10 내리기">◀◀</button>' +
       '<button type="button" class="dsd-lv__b" data-bless-lv="-1" aria-label="1 내리기">−</button>' +
@@ -3875,7 +3891,7 @@ var APP_BUILD_VER = 'v614';
       '<button type="button" class="dsd-lv__b" data-bless-lv="10" aria-label="10 올리기">▶</button>' +
       '</div>';
     if (lv > 0 && Object.keys(enhObj).length) {
-      html += '<div class="dsd__sec">강화 옵션 +' + lv + '</div>' + gearTable(['능력치', '값'], blRows(enhObj));
+      html += '<div class="dsd__sec">강화 옵션 +' + lv + ' <span class="dsd__sub">위 기본 능력치에 더한 값</span></div>' + gearTable(['능력치', '값'], blRows(enhObj));
     } else {
       html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 나옵니다(1~' + maxEnh + '단계).</p>';
     }
