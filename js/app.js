@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v596';
+var APP_BUILD_VER = 'v597';
 
 (function () {
   'use strict';
@@ -2665,7 +2665,7 @@ var APP_BUILD_VER = 'v596';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3050,46 +3050,159 @@ var APP_BUILD_VER = 'v596';
     return rows;
   }
 
+  /* ── 도감 · 도술 상세 (v597) — 게임 「도술 상세」와 같은 순서·표기 ──
+     자료: js/dosul-desc-data.js(클라 설명문·등급·도술 조각) + js/dosul-dmg-data.js(계수·사거리·시전)
+     숫자는 강화 단계에 따라 설명문 안에서 바로 바뀝니다. */
+  var DSD_TABS = [['info', '정보'], ['enh', '증강']];
+  var DSD_ICO = {
+    target: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="3.2" fill="currentColor"/></svg>',
+    cast: '<svg viewBox="0 0 20 20"><path d="M5.5 3h9M5.5 17h9M6.5 3c0 3.6 7 3.9 7 7s-7 3.4-7 7M13.5 3c0 3.6-7 3.9-7 7s7 3.4 7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    cd: '<svg viewBox="0 0 20 20"><path d="M3.6 10a6.4 6.4 0 1 1 2 4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.4 6.2v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10 6.4v3.9l2.8 1.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    range: '<svg viewBox="0 0 20 20"><path d="M3 10h3.4M13.6 10H17M10 3v3.4M10 13.6V17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10 6.6l1.5 2.6h-3z" fill="currentColor"/></svg>'
+  };
+
+  function dsdFacArr(id, kind) {
+    var D = (typeof window !== 'undefined' && window.YM_DOSUL_DMG) || null;
+    var DS = (typeof window !== 'undefined' && window.YM_DOSUL_DESC) || null;
+    if (kind === 'h') { return (DS && DS.healFac) || null; }
+    if (!D) { return null; }
+    return (D.facAlt && D.facAlt[String(id)]) || D.fac || null;
+  }
+  /* 강화 0 = 기본값, 1~100 = 기본값 × (1+계수), 소수 첫째 자리 버림 */
+  function dsdVal(base, kind, id, L) {
+    if (!kind) { return base; }
+    var a = dsdFacArr(id, kind);
+    var f = (a && L >= 1) ? (a[L - 1] || 0) : 0;
+    return Math.floor(base * (1 + f) * 10 + 1e-9) / 10;
+  }
+  function dsdFmt(v) {
+    var s = (Math.round(v * 10) / 10).toFixed(1);
+    return s.replace(/\.0$/, '');
+  }
+  function dsdDelta(v, base) {
+    var d = Math.round((v - base) * 10) / 10;
+    return d ? '(▲' + dsdFmt(d) + '%)' : '';
+  }
+
+  function dsdDescHtml(rec, id, enh) {
+    if (!rec || !rec.d) { return '도술 설명은 아직 확인하지 못했습니다.'; }
+    var L = CODEX.dosulLv || 0;
+    var segs = rec.d.map(function (s) { return s.slice(); });
+    var out = '';
+    for (var i = 0; i < segs.length; i++) {
+      var seg = segs[i];
+      if (seg[0] === 'n') {
+        var base = Number(seg[1]);
+        var kind = seg[2] || '';
+        var v = dsdVal(base, kind, id, L);
+        var pct = '';
+        var nxt = segs[i + 1];
+        if (nxt && nxt[0] === 't' && String(nxt[1]).charAt(0) === '%') {
+          pct = '<span class="dsd-hl">%</span>';
+          segs[i + 1] = ['t', String(nxt[1]).slice(1), nxt[2]];
+        }
+        out += '<span class="dsd-n" data-b="' + base + '" data-f="' + kind + '">' +
+          '<span class="dsd-num">' + dsdFmt(v) + '</span>' + pct +
+          (pct && enh ? '<span class="dsd-delta">' + (L > 0 ? dsdDelta(v, base) : '') + '</span>' : '') +
+          '</span>';
+        continue;
+      }
+      var txt = esc(String(seg[1] == null ? '' : seg[1])).replace(/\n/g, '<br>');
+      out += seg[2] ? '<span class="dsd-hl">' + txt + '</span>' : txt;
+    }
+    return out;
+  }
+
+  function dsdFact(ico, k, v) {
+    return '<div class="dsd-fact"><span class="dsd-fact__ico">' + ico + '</span><span>' +
+      '<span class="dsd-fact__k">' + esc(k) + '</span><br><span class="dsd-fact__v">' + esc(v) + '</span></span></div>';
+  }
+
   function renderDosulDetail() {
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
     var D = (typeof window !== 'undefined' && window.YM_DOSUL_DMG) || null;
-    if (!data || !data.skills || !CODEX.dosulSkill) { return ''; }
+    var DS = (typeof window !== 'undefined' && window.YM_DOSUL_DESC) || null;
+    if (!data || !data.skills || !CODEX.dosulSkill || !DS) { return ''; }
     var sk = null;
     data.skills.forEach(function (x) { if (String(x.id) === String(CODEX.dosulSkill)) { sk = x; } });
     if (!sk) { return ''; }
+    var id = String(sk.id);
+    var rec = DS.skills[id] || null;
+    var info = (D && D.skills) ? D.skills[id] : null;
     var styleName = {};
     (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
-    var info = (D && D.skills) ? D.skills[String(sk.id)] : null;
-    var fac = null;
-    if (D && info) { fac = (D.facAlt && D.facAlt[String(sk.id)]) || D.fac; }
-    var html = '<div class="codex-modal" data-dosul-close>' +
-      '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
-      '<div class="codex-modal__head">' +
-      '<h3 class="codex-modal__title">' + esc(sk.n) + '</h3>' +
-      '<button type="button" class="codex-modal__x" data-dosul-close aria-label="닫기">×</button>' +
-      '</div>';
-    var base = [];
-    base.push(['계열', styleName[sk.st] || sk.st || '']);
-    base.push(['등급', sk.g || '']);
-    base.push(['속성', 'PVE']);
-    base.push(['재사용 대기시간', (sk.cd || 0) + '초']);
-    if (info && info.r) { base.push(['사거리', String(info.r)]); }
-    if (info && info.t) { base.push(['대상 범위', info.t + '인']); }
-    if (info) { base.push(['시전 방식', info.c ? info.c + '초 시전' : '즉시 시전']); }
+    var L = Math.max(0, Math.min(100, CODEX.dosulLv || 0));
+    var tab = CODEX.dosulDetailTab === 'enh' ? 'enh' : 'info';
+    var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
+    var icon = (icons && icons.has && icons.has(sk.id))
+      ? icons.html(sk.id, { size: 64, label: sk.n })
+      : '<span class="dsd-ico__fallback">' + esc((sk.n || '?').slice(0, 1)) + '</span>';
+    var grade = (rec && rec.g) || sk.g || '';
+    var t = info ? info.t : null;
+    var cdv = (rec && parseFloat(rec.cd)) || sk.cd || 0;
+    var rgv = (rec && parseFloat(rec.r)) || (info && info.r) || 0;
+    var pcv = rec ? (parseFloat(rec.pc) || 0) : 0;
+    if (!pcv && info && info.c) { pcv = Number(info.c) || 0; }
+    var hits = '';
     if (info && info.p && info.p.length) {
-      base.push(['타격 수', info.p.map(function (p, i) { return (i ? '추가 ' : '') + p[1] + '회'; }).join(' + ')]);
+      hits = info.p.map(function (p, i) { return (i ? '추가 ' : '') + p[1] + '회'; }).join(' + ');
     }
-    html += '<div class="codex-modal__sec">기본 정보</div>' + gearTable(['항목', '값'], base);
-    if (info && info.p && info.p.length && fac) {
+    var html = '<div class="dsd" data-dosul-close>' +
+      '<div class="dsd__card" role="dialog" aria-modal="true" aria-label="' + esc(sk.n) + ' 상세">' +
+      '<div class="dsd__top">' +
+      '<div class="dsd__tabs">';
+    DSD_TABS.forEach(function (tb) {
+      html += '<button type="button" class="dsd__tab' + (tab === tb[0] ? ' is-on' : '') + '" data-dsd-tab="' + tb[0] + '">' + tb[1] + '</button>';
+    });
+    html += '</div><button type="button" class="dsd__x" data-dosul-close aria-label="닫기">×</button></div>' +
+      '<div class="dsd__head">' +
+      '<div class="dsd__ico">' + icon + '</div>' +
+      '<div class="dsd__id">' +
+      '<h3 class="dsd__name">' + esc(sk.n) + '</h3>' +
+      '<div class="dsd__badges">' +
+      '<span class="dsd-badge dsd-badge--grade' + (grade === '특별' ? ' is-top' : '') + '">' + esc(grade) + '</span>' +
+      (rec && rec.hy ? '<span class="dsd-badge dsd-badge--hyun">현신</span>' : '') +
+      '<span class="dsd-badge dsd-badge--pve"><i></i>PVE</span>' +
+      '</div></div></div>';
+    if (tab === 'enh') {
+      html += '<div class="dsd-lv">' +
+        '<button type="button" class="dsd-lv__b" data-dsd-lv="-10" aria-label="10 내리기">◀◀</button>' +
+        '<button type="button" class="dsd-lv__b" data-dsd-lv="-1" aria-label="1 내리기">−</button>' +
+        '<span class="dsd-lv__n">' + L + '</span>' +
+        '<button type="button" class="dsd-lv__b" data-dsd-lv="1" aria-label="1 올리기">+</button>' +
+        '<button type="button" class="dsd-lv__b" data-dsd-lv="10" aria-label="10 올리기">▶</button>' +
+        '</div>';
+    }
+    html += '<p class="dsd__desc">' + dsdDescHtml(rec, id, tab === 'enh') + '</p>';
+    html += '<div class="dsd__facts">' +
+      dsdFact(DSD_ICO.target, '대상', (!t || Number(t) === 1) ? '단일' : (t + '명')) +
+      dsdFact(DSD_ICO.cast, '시전 방식', pcv > 0 ? dsdFmt(pcv) + '초 시전' : '즉시 시전') +
+      dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(Number(cdv) || 0) + '초') +
+      dsdFact(DSD_ICO.range, '사거리', dsdFmt(Number(rgv) || 0)) +
+      '</div>';
+    html += '<div class="dsd__awake">' +
+      '<div class="dsd__awake-bar"><span>각성 보유 효과</span></div>' +
+      '<p class="dsd__awake-empty">미 각성 상태로 보유효과 없음.</p>' +
+      '</div>';
+    /* 사전 — 이름·설명·수치에 더해 어디서 나오는지까지 붙입니다 */
+    html += '<div class="dsd__dict"><div class="dsd__dict-t">사전</div><dl class="dsd__rows">';
+    html += '<div><dt>계열</dt><dd>' + esc(styleName[sk.st] || sk.st || '미확인') + '</dd></div>';
+    html += '<div><dt>등급</dt><dd>' + esc(grade) + (rec && rec.gn && rec.gn !== grade ? ' <span class="dsd__sub">(' + esc(rec.gn) + ')</span>' : '') + '</dd></div>';
+    if (hits) { html += '<div><dt>타격 수</dt><dd>' + esc(hits) + '</dd></div>'; }
+    html += '<div><dt>획득</dt><dd>' + (rec && rec.pc_name
+      ? esc(rec.pc_name) + (rec.pc_desc ? '<br><span class="dsd__sub">' + esc(rec.pc_desc) + '</span>' : '')
+      : '미확인') + '</dd></div>';
+    if (rec && rec.t6) {
+      html += '<div><dt>돌파 효과</dt><dd>' + esc(rec.t6).replace(/\n/g, '<br>') + '</dd></div>';
+    }
+    html += '</dl></div>';
+    if (info && info.p && info.p.length) {
+      var fac = dsdFacArr(id, 'd');
       var head = ['강화'];
       info.p.forEach(function (p, i) { head.push((i ? '추가 ' : '') + p[1] + '회'); });
-      html += '<div class="codex-modal__sec">강화 1~100 피해량</div>' +
+      html += '<div class="dsd__sec">강화 1~100 수치</div>' +
         '<p class="codex-modal__note">소수 첫째 자리 버림입니다. 게임 화면에는 여기에 돌파·신식 배수가 더 곱해집니다.</p>' +
         gearTable(head, dosulDmgRows(info, fac));
-    } else {
-      html += '<p class="screen__sub">강화 단계별 피해량은 미확인입니다.</p>';
-    }
-    if (info && info.p && info.p.length) {
       var tot = 0; var expr = [];
       info.p.forEach(function (p) { tot += p[0] * p[1]; expr.push(p[0] + '×' + p[1]); });
       var totTxt = (sk.c !== undefined && sk.c !== null) ? String(sk.c) : String(Math.floor(tot * 1000) / 10);
@@ -3097,6 +3210,25 @@ var APP_BUILD_VER = 'v596';
     }
     html += '</div></div>';
     return html;
+  }
+
+  function dsdRefresh(card) {
+    if (!card) { return; }
+    var L = Math.max(0, Math.min(100, CODEX.dosulLv || 0));
+    var id = String(CODEX.dosulSkill || '');
+    var out = card.querySelector('.dsd-lv__n');
+    if (out) { out.textContent = String(L); }
+    var list = card.querySelectorAll('.dsd-n');
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i];
+      var base = Number(n.getAttribute('data-b'));
+      var kind = n.getAttribute('data-f') || '';
+      var v = dsdVal(base, kind, id, L);
+      var num = n.querySelector('.dsd-num');
+      if (num) { num.textContent = dsdFmt(v); }
+      var dl = n.querySelector('.dsd-delta');
+      if (dl) { dl.textContent = (L > 0 && kind) ? dsdDelta(v, base) : ''; }
+    }
   }
 
   function renderDosulEnhance() {
@@ -3299,7 +3431,7 @@ var APP_BUILD_VER = 'v596';
     });
     $$('[data-dosul-close]', body).forEach(function (el) {
       el.addEventListener('click', function (ev) {
-        if (ev.target === el || el.classList.contains('codex-modal__x')) {
+        if (ev.target === el || el.classList.contains('codex-modal__x') || el.classList.contains('dsd__x')) {
           CODEX.dosulSkill = null;
           renderCodex();
         }
@@ -3315,6 +3447,19 @@ var APP_BUILD_VER = 'v596';
       btn.addEventListener('click', function () {
         CODEX.dosulRange = btn.getAttribute('data-dosul-range');
         renderCodex();
+      });
+    });
+    $$('[data-dsd-tab]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.dosulDetailTab = btn.getAttribute('data-dsd-tab');
+        renderCodex();
+      });
+    });
+    $$('[data-dsd-lv]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var d = parseInt(btn.getAttribute('data-dsd-lv'), 10) || 0;
+        CODEX.dosulLv = Math.max(0, Math.min(100, (CODEX.dosulLv || 0) + d));
+        dsdRefresh(btn.closest('.dsd__card'));
       });
     });
   }
