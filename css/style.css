@@ -8057,3 +8057,7 @@ body.is-pc-modal { overflow: hidden; }
 .tbx__pic { display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
 .tbx__loc { font-size: 12px; font-weight: 600; line-height: 1.25; }
 .tbx__meta { font-size: 10px; opacity: .72; }
+
+/* v630: 보물상자 지역 목록 한 줄 */
+.codex-mon--oneline .codex-mon__name { flex: 0 0 auto; }
+.codex-mon--oneline .codex-mon__sub--inline { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
