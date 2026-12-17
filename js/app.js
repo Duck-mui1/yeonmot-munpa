@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v629';
+var APP_BUILD_VER = 'v630';
 
 (function () {
   'use strict';
@@ -3104,10 +3104,10 @@ var APP_BUILD_VER = 'v629';
         var cnt = {};
         x.boxes.forEach(function (b) { cnt[b.g] = (cnt[b.g] || 0) + 1; });
         var sum = Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
-        html += '<button type="button" class="codex-mon" data-treasure="' + x.i + '">' +
-          '<span class="codex-mon__body" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;text-align:left;">' +
+        html += '<button type="button" class="codex-mon codex-mon--oneline" data-treasure="' + x.i + '">' +
+          '<span class="codex-mon__body" style="display:flex;flex-direction:row;align-items:baseline;gap:6px;flex:1 1 auto;min-width:0;text-align:left;">' +
           '<span class="codex-mon__name">' + esc(x.name) + '</span>' +
-          '<span class="codex-mon__sub">상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
+          '<span class="codex-mon__sub codex-mon__sub--inline">· 상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
           '</span><span class="codex-item__end">›</span></button>';
       });
       html += '</div>';
@@ -3126,24 +3126,20 @@ var APP_BUILD_VER = 'v629';
     });
     html += '</div>';
     html += '<p class="codex-credit" style="margin-bottom:10px;">상자 색은 지도 범례와 같습니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. 등급은 상자 표 등급 칸 기준입니다.</p>';
-    html += '<div class="tbxgrid">';
-    cur.boxes.forEach(function (b) {
-      var col = treasureGradeColor(b.g);
-      html += '<div class="tbx">' +
-        '<span class="tbx__pic" aria-hidden="true"><svg viewBox="0 0 48 40" width="34" height="28" focusable="false">' +
-        '<rect x="3" y="13" width="42" height="24" rx="4" fill="' + col + '"></rect>' +
-        '<path d="M3 17a21 13 0 0 1 42 0z" fill="' + col + '" opacity=".75"></path>' +
-        '<rect x="3" y="21" width="42" height="4" fill="rgba(0,0,0,.35)"></rect>' +
-        '<rect x="20" y="19" width="8" height="11" rx="2" fill="#f3e3b4"></rect>' +
-        '</svg></span>' +
-        '<span class="tbx__loc">' + esc(cur.name) + '</span>' +
-        '<span class="tbx__meta">' + b.no + '번 · ' + esc(b.g) + '</span>' +
-        '</div>';
-    });
-    html += '</div>';
     return html;
   }
   function bindTreasureScreen() {
+    var body = $('#codex-body');
+    /* v630 (준형님 지시 12/17): 보물상자 화면에서 뒤로가기가 반응하지 않던 문제 —
+       지도 화면이면 지역 목록으로, 목록 화면이면 도감으로 돌아갑니다. */
+    var back = body ? $('[data-codex-back]', body) : null;
+    if (back) {
+      back.addEventListener('click', function () {
+        if (CODEX.treasureRegion) { CODEX.treasureRegion = null; renderCodex(); return; }
+        CODEX.treasureOpen = false;
+        renderCodex();
+      });
+    }
     $$('[data-treasure]').forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.treasureRegion = parseInt(el.getAttribute('data-treasure'), 10) || null;
