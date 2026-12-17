@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v648';
+var APP_BUILD_VER = 'v649';
 
 (function () {
   'use strict';
@@ -3169,7 +3169,7 @@ var APP_BUILD_VER = 'v648';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -4734,9 +4734,7 @@ var APP_BUILD_VER = 'v648';
     /* 고른 장비 — 강화 게이지와 능력치 */
     html += '<div class="gear-info__head">' +
       '<div><p class="ds-block__title">' + esc(sel ? sel.name : part.ko) + ' <span class="gear-item__tag">' + esc(gearInfoTag(sel)) + '</span></p>' +
-      '<p class="screen__sub">' + esc(gearEnhNote(part.kind)) + '</p></div></div>' +
-      '<label class="gear-info__range">강화 <b data-gear-enhlab>+' + enh + '</b> / +' + max +
-      '<input type="range" min="0" max="' + max + '" step="1" value="' + enh + '" data-gear-enh></label>';
+      '<p class="screen__sub">' + esc(gearEnhNote(part.kind)) + '</p></div></div>';
 
     var keys = [];
     Object.keys(base).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
@@ -4751,6 +4749,33 @@ var APP_BUILD_VER = 'v648';
     }).join('');
     html += '<div class="gear-info__tbl"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th>합계</th></tr></thead><tbody>' +
       rows + '</tbody></table></div>';
+
+    /* 강화 게이지 — 능력치 아래 */
+    html += '<label class="gear-info__range">강화 <b data-gear-enhlab>+' + enh + '</b> / +' + max +
+      '<input type="range" min="0" max="' + max + '" step="1" value="' + enh + '" data-gear-enh></label>';
+
+    /* 돌파 게이지 — 강화 아래 */
+    var trSteps = (GEAR.transcendCost && GEAR.transcendCost[gearCostKey()]) || [];
+    var trMax = trSteps.length;
+    var tr = Math.max(0, Math.min(Number(CODEX.gearTr) || 0, trMax));
+    if (trMax) {
+      var trRow = null;
+      trSteps.forEach(function (c) { if (Number(c[0]) === tr) { trRow = c; } });
+      var trGroup = GEAR_RATE_GROUP[CODEX.grade];
+      var trRates = (GEAR.transcendRate && GEAR.transcendRate[trGroup]) || {};
+      var trPity = (GEAR.transcendPity && GEAR.transcendPity[CODEX.grade]) || {};
+      html += '<label class="gear-info__range">돌파 <b data-gear-trlab>+' + tr + '</b> / +' + trMax +
+        '<input type="range" min="0" max="' + trMax + '" step="1" value="' + tr + '" data-gear-tr></label>';
+      if (trRow) {
+        var tmap = trRow[2] || {};
+        var tmats = Object.keys(tmap).map(function (k) { return gearTranscendLabel(Number(k)) + ' ' + gearNum(tmap[k]) + '개'; }).join(' · ');
+        html += '<p class="gear-info__note">' + tr + '단계 — 성공 ' + (trRates[tr] !== undefined ? trRates[tr] + '%' : '미공개') +
+          (trPity[tr] ? ' · ' + trPity[tr] + '회 실패 시 확정' : '') + '<br>재료: 엽전 ' + gearNum(trRow[1]) + (tmats ? ' · ' + tmats : '') + '</p>';
+      } else {
+        html += '<p class="gear-info__note">돌파 전입니다.</p>';
+      }
+      html += '<p class="gear-info__note">돌파로 오르는 능력치 값은 원본 표에서 확인 중이라 아직 표에 넣지 않았습니다.</p>';
+    }
 
     /* 세트 — 방어구·장신구의 영웅·전설 */
     if (part.kind !== 'Weapon' && (CODEX.grade === 'Heroic' || CODEX.grade === 'Legendary')) {
@@ -4771,7 +4796,7 @@ var APP_BUILD_VER = 'v648';
       html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
     }
     html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.<br>' +
-      '돌파·각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>';
+      '각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>';
     html += '</div>';
     return html;
   }
@@ -5032,6 +5057,18 @@ var APP_BUILD_VER = 'v648';
       };
       enhRange.addEventListener('input', onSlide);
       enhRange.addEventListener('change', onSlide);
+    }
+    var trRange = $('[data-gear-tr]', body);
+    if (trRange) {
+      var onTr = function () {
+        CODEX.gearTr = Math.max(0, Math.round(Number(trRange.value) || 0));
+        renderCodex();
+      };
+      trRange.addEventListener('change', onTr);
+      trRange.addEventListener('input', function () {
+        var lab = $('[data-gear-trlab]', body);
+        if (lab) { lab.textContent = '+' + Math.max(0, Math.round(Number(trRange.value) || 0)); }
+      });
     }
     $$('[data-gear-item]', body).forEach(function (b) {
       b.addEventListener('click', function () {
