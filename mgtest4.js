@@ -1,0 +1,43 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,4500));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>x.getAttribute('data-tab')==='contents');if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2500));
+ await p.evaluate(()=>{document.querySelector('[data-mg-open]').click();});
+ await new Promise(r=>setTimeout(r,1800));
+ const s1=await p.evaluate(()=>{
+   const d=document.querySelector('#mg-modal .pc__dialog');
+   const btn=document.querySelector('[data-mg-create]');
+   return {hint:document.querySelector('.mg-hint')?document.querySelector('.mg-hint').innerText:'', disabled:btn?btn.disabled:null, anyChecked:[...document.querySelectorAll('[data-mg-grade]')].some(r=>r.checked)};
+ });
+ console.log('initial:', JSON.stringify(s1));
+ await p.evaluate(()=>{const r=document.querySelector('[data-mg-grade="rare"]'); if(r)r.click();});
+ await new Promise(r=>setTimeout(r,500));
+ const s2=await p.evaluate(()=>{const h=document.querySelector('.mg-hint'); const b=document.querySelector('[data-mg-create]'); return {hint:h?h.innerText:'', disabled:b?b.disabled:null};});
+ console.log('after grade:', JSON.stringify(s2));
+ await p.evaluate(()=>{const c=document.querySelector('[data-mg-myticket]'); if(c)c.click();});
+ await new Promise(r=>setTimeout(r,500));
+ const s3=await p.evaluate(()=>{const h=document.querySelector('.mg-hint'); const b=document.querySelector('[data-mg-create]'); return {hint:h?h.innerText:'', disabled:b?b.disabled:null};});
+ console.log('after ticket:', JSON.stringify(s3));
+ await p.evaluate(()=>{document.querySelector('[data-mg-create]').click();});
+ await new Promise(r=>setTimeout(r,2600));
+ const s4=await p.evaluate(()=>{const d=document.querySelector('#mg-modal .pc__dialog'); return d.innerText.replace(/\n/g,' | ').slice(0,420);});
+ console.log('created:', s4);
+ await p.screenshot({path:process.argv[3]});
+ // 티켓 사용 체크
+ const used=await p.evaluate(()=>{const b=document.querySelector('[data-mg-used]'); if(b){b.click(); return 'used-click';} return 'none';});
+ await new Promise(r=>setTimeout(r,2200));
+ const s5=await p.evaluate(()=>{const d=document.querySelector('#mg-modal .pc__dialog'); return d.innerText.replace(/\n/g,' | ').slice(0,320);});
+ console.log('used:',used,'=>',s5);
+ await p.screenshot({path:process.argv[3].replace('.png','_used.png')});
+ await p.evaluate(()=>{const c=document.querySelector('[data-mg-cancel]'); if(c)c.click();});
+ await new Promise(r=>setTimeout(r,2200));
+ console.log('errors:',errs.slice(0,3).join(';')||'(none)');
+ await b.close();
+})();

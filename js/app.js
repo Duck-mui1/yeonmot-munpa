@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v637';
+var APP_BUILD_VER = 'v638';
 
 (function () {
   'use strict';
@@ -1899,7 +1899,7 @@ var APP_BUILD_VER = 'v637';
   /* ── 만귀비경 품앗이 (v635, 준형님 지시 12/17 · 오즈 총괄) ──
      한 사람이 파티를 만들면 다른 문파원이 신청하고, 파티장이 신청자의 티켓 여부를 보고 받습니다.
      4명 파티, 매일 한 번, 매일 05시에 새로 시작합니다(서버가 날짜 계산). */
-  var MG = { status: 'idle', day: '', today: '', me: '', parties: [], open: false, busy: false, err: '', ticket: true, grade: 'normal' };
+  var MG = { status: 'idle', day: '', today: '', me: '', parties: [], open: false, busy: false, err: '', ticket: false, grade: null };
   var MG_GRADE = [['normal', '일반'], ['rare', '희귀'], ['legend', '전설']];
   function mgGradeName(g) {
     var f = MG_GRADE.filter(function (x) { return x[0] === g; })[0];
@@ -1991,12 +1991,16 @@ var APP_BUILD_VER = 'v637';
     html += '<div class="mg-rows">' +
       '<div class="mg-row is-me"><span class="mg-row__name">' + esc(p.host_name || '문파원') + ' <small>파티장</small></span>' +
       mgGradeIcon(p.host_grade, p.host_ticket) +
-      (isHost ? '<button type="button" class="mg-ticket' + (p.host_ticket ? ' is-on' : '') + '" data-mg-ticket="' + esc(p.id) + '" data-mg-ticket-val="' + (p.host_ticket ? '0' : '1') + '">' + (p.host_ticket ? '준비 취소' : '준비 체크') + '</button>' : '') + '</div>';
+      (isHost
+        ? '<button type="button" class="mg-used' + (p.host_used ? ' is-on' : '') + '" data-mg-used="' + esc(p.id) + '" data-mg-used-m="' + esc(p.host_id) + '" data-mg-used-val="' + (p.host_used ? '0' : '1') + '">' + (p.host_used ? '티켓 사용함' : '티켓 사용 체크') + '</button>'
+        : (p.host_used ? '<span class="mg-used is-on">티켓 사용함</span>' : '')) + '</div>';
     accepted.forEach(function (a) {
       var meRow = a.member_id === MG.me;
       html += '<div class="mg-row' + (meRow ? ' is-me' : '') + '"><span class="mg-row__name">' + esc(a.nickname || '문파원') + '</span>' +
         mgGradeIcon(a.ticket_grade, a.ticket_ready) +
-        (meRow ? '<button type="button" class="mg-ticket' + (a.ticket_ready ? ' is-on' : '') + '" data-mg-ticket="' + esc(p.id) + '" data-mg-ticket-val="' + (a.ticket_ready ? '0' : '1') + '">' + (a.ticket_ready ? '준비 취소' : '준비 체크') + '</button>' : '') + '</div>';
+        (isHost
+          ? '<button type="button" class="mg-used' + (a.ticket_used ? ' is-on' : '') + '" data-mg-used="' + esc(p.id) + '" data-mg-used-m="' + esc(a.member_id) + '" data-mg-used-val="' + (a.ticket_used ? '0' : '1') + '">' + (a.ticket_used ? '티켓 사용함' : '티켓 사용 체크') + '</button>'
+          : (a.ticket_used ? '<span class="mg-used is-on">티켓 사용함</span>' : '')) + '</div>';
     });
     html += '</div>';
     if (pending.length) {
@@ -2019,8 +2023,8 @@ var APP_BUILD_VER = 'v637';
           ? '<span class="mg-join__wait">신청함 · 파티장 확인을 기다려요</span>' +
             '<button type="button" class="mg-btn mg-btn--sm mg-btn--ghost" data-mg-cancel="' + esc(p.id) + '">신청 취소</button>'
           : '<div class="mg-grades">' + mgGradePick() +
-            '<label class="mg-check"><input type="checkbox" data-mg-myticket="1"' + (MG.ticket ? ' checked' : '') + '> 준비됨</label></div>' +
-            '<button type="button" class="mg-btn mg-btn--sm" data-mg-join="' + esc(p.id) + '">이 파티에 신청</button>') +
+            '<label class="mg-check"><input type="checkbox" data-mg-myticket="1"' + (MG.ticket ? ' checked' : '') + '> 내 티켓 있음</label></div>' +
+            '<button type="button" class="mg-btn mg-btn--sm" data-mg-join="' + esc(p.id) + '"' + (MG.grade && MG.ticket ? '' : ' disabled') + '>이 파티에 신청</button>') +
         '</div>';
     }
     var full = (1 + accepted.length) >= 4;
@@ -2056,9 +2060,10 @@ var APP_BUILD_VER = 'v637';
     }
     if (!mine && !app) {
       html += '<div class="mg-actions mg-actions--col">' +
-        '<div class="mg-grades"><span class="mg-grades__t">내 티켓</span>' + mgGradePick() +
-        '<label class="mg-check"><input type="checkbox" data-mg-myticket="1"' + (MG.ticket ? ' checked' : '') + '> 준비됨</label></div>' +
-        '<button type="button" class="mg-btn" data-mg-create="1">파티 만들기</button></div>';
+        '<div class="mg-grades"><span class="mg-grades__t">어떤 티켓 파티인가요</span>' + mgGradePick() +
+        '<label class="mg-check"><input type="checkbox" data-mg-myticket="1"' + (MG.ticket ? ' checked' : '') + '> 내 티켓 있음</label></div>' +
+        '<p class="mg-hint">' + (MG.grade && MG.ticket ? '이 티켓으로 파티를 만들 수 있어요.' : '티켓 등급을 고르고 내 티켓을 체크해야 만들 수 있어요.') + '</p>' +
+        '<button type="button" class="mg-btn" data-mg-create="1"' + (MG.grade && MG.ticket ? '' : ' disabled') + '>파티 만들기</button></div>';
     }
     if (!MG.parties.length) {
       html += '<p class="pc__note">아직 열린 파티가 없어요. 첫 파티를 만들어 보세요.</p>';
@@ -2128,10 +2133,10 @@ var APP_BUILD_VER = 'v637';
       b.addEventListener('click', function () { MG.open = false; mgModalUpdate(); });
     });
     $$('[data-mg-myticket]', root).forEach(function (cb) {
-      cb.addEventListener('change', function () { MG.ticket = !!cb.checked; });
+      cb.addEventListener('change', function () { MG.ticket = !!cb.checked; mgModalUpdate(); });
     });
     $$('[data-mg-grade]', root).forEach(function (r) {
-      r.addEventListener('change', function () { if (r.checked) { MG.grade = r.getAttribute('data-mg-grade'); } });
+      r.addEventListener('change', function () { if (r.checked) { MG.grade = r.getAttribute('data-mg-grade'); mgModalUpdate(); } });
     });
     var create = $('[data-mg-create]', root);
     if (create) { create.addEventListener('click', function () { mgAct(DB.mgCreate(mgTicketVal(root), MG.grade)); }); }
@@ -2149,6 +2154,11 @@ var APP_BUILD_VER = 'v637';
     $$('[data-mg-ticket]', root).forEach(function (b) {
       b.addEventListener('click', function () {
         mgAct(DB.mgTicket(b.getAttribute('data-mg-ticket'), b.getAttribute('data-mg-ticket-val') === '1', MG.grade));
+      });
+    });
+    $$('[data-mg-used]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        mgAct(DB.mgUsed(b.getAttribute('data-mg-used'), b.getAttribute('data-mg-used-m'), b.getAttribute('data-mg-used-val') === '1'));
       });
     });
     $$('[data-mg-depart]', root).forEach(function (b) {
