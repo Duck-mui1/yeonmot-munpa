@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v594';
+var APP_BUILD_VER = 'v595';
 
 (function () {
   'use strict';
@@ -2977,7 +2977,8 @@ var APP_BUILD_VER = 'v594';
     var list = groups[CODEX.fieldZone];
     if (!CODEX.fieldZone || !list || !list.length) { return ''; }
     var z = null;
-    zoneList.forEach(function (x) { if (String(x.id) === String(CODEX.fieldZone)) { z = x; } });
+    /* v595: 심처처럼 맵 번호(mk)로 연결된 지역도 제목 옆 값을 그대로 보여 줍니다. */
+    zoneList.forEach(function (x) { if (String(x.id) === String(CODEX.fieldZone) || String(x.mk) === String(CODEX.fieldZone)) { z = x; } });
     var nm = z ? (z.ko || z.key || ('지역 ' + z.id)) : ('지역 ' + CODEX.fieldZone);
     if (CODEX.fieldTitle) { nm = CODEX.fieldTitle; }
     var powerTxt = CODEX.fieldPower || (z ? gearNum(z.power) : '');
@@ -2988,7 +2989,27 @@ var APP_BUILD_VER = 'v594';
       '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) +
       (z ? '<span class="codex-modal__power">' + powerTxt + '</span>' : '') + '</h3>' +
       '<button type="button" class="codex-modal__x" data-zone-close aria-label="닫기">×</button></div>';
+    /* v595 (준형님 12/17): 낙화의 전장·심처는 화면에서 확인한 몬스터 목록을 그대로 보여 줍니다.
+       rows 형식이면 등급 묶음 대신 이름·전투력·점수 한 줄씩 적습니다. */
+    var rowsMode = (list.length === 1 && list[0].rows && list[0].rows.length);
+    if (rowsMode) {
+      html += '<div class="zone-rows">';
+      list[0].rows.forEach(function (m) {
+        var meta = [];
+        if (m.pw) { meta.push('전투력 ' + gearNum(m.pw)); }
+        if (m.sc) { meta.push(m.sc + '점'); }
+        if (!m.pw && m.hp !== null && m.hp !== undefined) { meta.push('체 ' + gearNum(m.hp) + ' · 공 ' + gearNum(m.atk)); }
+        html += '<div class="zone-row">' +
+          (m.ic ? '<img class="zone-row__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="28" height="28">'
+                : '<span class="zone-row__ic zone-row__ic--none">' + esc((m.n || '?').slice(0, 1)) + '</span>') +
+          '<span class="zone-row__name">' + esc(m.n) + '</span>' +
+          '<span class="zone-row__meta">' + esc(meta.join(' · ')) + '</span>' +
+          '</div>';
+      });
+      html += '</div>';
+    }
     list.forEach(function (g, gi) {
+      if (rowsMode) { return; }
       var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
       var head = gradeKo + (g.lv ? ' Lv' + g.lv : '');
       html += '<div class="zone-set">' +
@@ -3007,7 +3028,9 @@ var APP_BUILD_VER = 'v594';
       });
       html += '</div>';
     });
-    html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
+    if (!rowsMode) {
+      html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
+    }
     html += '</div></div>';
     return html;
   }

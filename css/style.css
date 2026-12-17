@@ -7891,3 +7891,11 @@ body.pb-fs-open { overflow: hidden; }
 .field-cat { flex: 1 1 0; padding: 9px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
   background: rgba(255,255,255,.05); color: inherit; font-size: 13px; font-weight: 700; }
 .field-cat.is-on { background: #8fd6c0; border-color: #8fd6c0; color: #0d2b23; }
+
+/* v595 낙화의 전장·심처 — 화면에서 확인한 몬스터 목록(이름 · 전투력 · 점수) */
+.zone-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.zone-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.04); }
+.zone-row__ic { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; flex: 0 0 28px; }
+.zone-row__ic--none { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.08); font-size: 13px; color: #cfe; }
+.zone-row__name { flex: 1 1 auto; font-size: 14px; }
+.zone-row__meta { flex: 0 0 auto; font-size: 13px; color: #9fd6c4; white-space: nowrap; }
