@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v616';
+var APP_BUILD_VER = 'v617';
 
 (function () {
   'use strict';
@@ -3871,17 +3871,27 @@ var APP_BUILD_VER = 'v616';
     var baseObj = cv.base || {};
     var merged = {};
     Object.keys(baseObj).forEach(function (k) { merged[k] = baseObj[k]; });
-    var hasEnh = lv > 0 && Object.keys(enhObj).length > 0;
-    if (hasEnh) {
+    if (lv > 0) {
       Object.keys(enhObj).forEach(function (k) {
-        merged[k] = (Number(baseObj[k]) || 0) + (Number(enhObj[k]) || 0);
+        merged[k] = (Number(merged[k]) || 0) + (Number(enhObj[k]) || 0);
       });
     }
-    var baseRows = blRows(merged).map(function (r) {
-      if (!hasEnh || enhObj[r[0]] == null || baseObj[r[0]] == null) { return r; }
-      return [r[0], { raw: esc(r[1]) + ' <span class="dsd-add">(+' + esc(blVal(r[0], enhObj[r[0]])) + ')</span>' }];
+    /* v617 (준형님 지시 12/17): 개방은 따로 표로 보여 주지 않고, 10단위에 닿으면 자동으로 열리며
+       그 상승분이 기본 능력치에 함께 더해집니다. 강화분과 개방분을 합쳐 (+N)으로 표시합니다. */
+    var lbOn = lbKeys.filter(function (k) { return lv >= Number(k) * 10; });
+    lbOn.forEach(function (k) {
+      var o = cv.lb[String(k)] || {};
+      Object.keys(o).forEach(function (ak) { merged[ak] = (Number(merged[ak]) || 0) + (Number(o[ak]) || 0); });
     });
-    html += '<div class="dsd__sec">기본 능력치' + (hasEnh ? ' <span class="dsd__sub">강화 +' + lv + ' 반영</span>' : '') + '</div>' +
+    var baseRows = blRows(merged).map(function (r) {
+      var add = (Number(merged[r[0]]) || 0) - (Number(baseObj[r[0]]) || 0);
+      if (!add) { return r; }
+      return [r[0], { raw: esc(r[1]) + ' <span class="dsd-add">(+' + esc(blVal(r[0], add)) + ')</span>' }];
+    });
+    var addNote = [];
+    if (lv > 0) { addNote.push('강화 +' + lv); }
+    if (lbOn.length) { addNote.push('개방 ' + lbOn.length + '단계'); }
+    html += '<div class="dsd__sec">기본 능력치' + (addNote.length ? ' <span class="dsd__sub">' + addNote.join(' · ') + ' 반영</span>' : '') + '</div>' +
       gearTable(['능력치', '값'], baseRows);
     html += '<div class="dsd-lv">' +
       '<button type="button" class="dsd-lv__b" data-bless-lv="-10" aria-label="10 내리기">◀◀</button>' +
@@ -3890,20 +3900,18 @@ var APP_BUILD_VER = 'v616';
       '<button type="button" class="dsd-lv__b" data-bless-lv="1" aria-label="1 올리기">+</button>' +
       '<button type="button" class="dsd-lv__b" data-bless-lv="10" aria-label="10 올리기">▶</button>' +
       '</div>';
-    if (lv > 0 && Object.keys(enhObj).length) {
-      html += '<div class="dsd__sec">강화 옵션 +' + lv + ' <span class="dsd__sub">위 기본 능력치에 더한 값</span></div>' + gearTable(['능력치', '값'], blRows(enhObj));
-    } else {
-      html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 나옵니다(1~' + maxEnh + '단계).</p>';
-    }
-    if (lbKeys.length) {
-      var lbRowsOut = [];
-      lbKeys.forEach(function (k) { lbRowsOut.push(['+' + k, blRows(cv.lb[k]).map(function (r) { return r[0] + ' ' + r[1]; }).join(' · ')]); });
-      html += '<div class="dsd__sec">개방 ' + lbKeys.length + '단계</div>' + gearTable(['단계', '능력치'], lbRowsOut);
+    if (!lv) {
+      html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 기본 능력치에 더해져 나옵니다(1~' + maxEnh + '단계).</p>';
     }
     if (trKeys.length) {
+      /* v617: 능력치가 길어 오른쪽이 잘리던 문제 — 한 줄에 하나씩 줄바꿈해 전부 보이게 합니다. */
       var trRowsOut = [];
-      trKeys.forEach(function (k) { trRowsOut.push(['+' + k, blRows(cv.tr[k]).map(function (r) { return r[0] + ' ' + r[1]; }).join(' · ')]); });
-      html += '<div class="dsd__sec">돌파 옵션 ' + trKeys.length + '단계</div>' + gearTable(['단계', '능력치'], trRowsOut);
+      trKeys.forEach(function (k) {
+        trRowsOut.push(['+' + k, { raw: blRows(cv.tr[k]).map(function (r) { return esc(r[0] + ' ' + r[1]); }).join('<br>') }]);
+      });
+      html += '<div class="dsd__sec">돌파 옵션 ' + trKeys.length + '단계</div>' +
+        '<p class="codex-modal__note">원본(fbdataattributeblessingtranscen)에서도 일반 등급은 +1~+4의 체력·공격력·방어력·체력 자연 회복이 같은 값이고 탈것 이동 속도만 늘어납니다. 화면 값은 원본과 같습니다.</p>' +
+        gearTable(['단계', '능력치'], trRowsOut);
     }
     html += '</div></div>';
     return html;
