@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v610';
+var APP_BUILD_VER = 'v611';
 
 (function () {
   'use strict';
@@ -2658,14 +2658,15 @@ var APP_BUILD_VER = 'v610';
     { key: 'dosul', title: '도술', sub: '도술 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '가호 장식 100종 · 강화 · 개방 · 돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
-    { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true }
+    { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true },
+    { key: 'treasure', title: '보물상자', sub: '지역 19곳 · 상자 91개', mark: '상', ready: true }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2832,7 +2833,7 @@ var APP_BUILD_VER = 'v610';
   /* v580 (준형님 12/17 신고): 도감 하위 화면에서 폰 뒤로가기가 도감이 아니라 홈으로 튀던 문제.
      하위 화면과 그 위 상세 창을 단계로 세어, 뒤로가기가 한 단계 위로 가게 합니다. */
   function codexDepth() {
-    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen)) { return 0; }
+    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen)) { return 0; }
     var n = 1;                                   /* 하위 화면 자체 */
     if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
     if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
@@ -2847,6 +2848,8 @@ var APP_BUILD_VER = 'v610';
     if (CODEX.dosulOpen) { CODEX.dosulOpen = false; renderCodex(); return true; }
     if (CODEX.monOpen) { CODEX.monOpen = false; renderCodex(); return true; }
     if (CODEX.fieldOpen) { CODEX.fieldOpen = false; renderCodex(); return true; }
+    if (CODEX.treasureRegion) { CODEX.treasureRegion = null; renderCodex(); return true; }
+    if (CODEX.treasureOpen) { CODEX.treasureOpen = false; renderCodex(); return true; }
     return false;
   }
 
@@ -2858,6 +2861,7 @@ var APP_BUILD_VER = 'v610';
     if (CODEX.blessingOpen) { body.innerHTML = renderBlessingScreen(); bindBlessingScreen(); return; }
     if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
     if (CODEX.fieldOpen) { body.innerHTML = renderFieldScreen(); bindFieldScreen(); return; }
+    if (CODEX.treasureOpen) { body.innerHTML = renderTreasureScreen(); bindTreasureScreen(); return; }
 
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
@@ -2896,12 +2900,83 @@ var APP_BUILD_VER = 'v610';
         else if (key === 'blessing') { CODEX.blessingOpen = true; }
         else if (key === 'monster') { CODEX.monOpen = true; }
         else if (key === 'field') { CODEX.fieldOpen = true; }
+        else if (key === 'treasure') { CODEX.treasureOpen = true; }
         else { return; }
         renderCodex();
       };
       card.addEventListener('click', openCard);
       card.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard(); }
+      });
+    });
+  }
+
+  /* ── 도감 · 보물상자 (v611) — 오즈 추출 상자 지도 19지역·91개 ── */
+  /* 점 색은 원본 상자 지도 이미지의 범례를 그대로 따릅니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. */
+  function treasureGradeColor(g) {
+    if (g === '전설') { return '#f050c0'; }
+    if (g === '희귀') { return '#f0b020'; }
+    return '#60c0f0';
+  }
+  function renderTreasureScreen() {
+    var list = (typeof window !== 'undefined' && window.CODEX_TREASURE) || [];
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 보물상자</span></div>';
+    if (!list.length) { return html + '<p class="screen__sub">상자 지도 자료를 불러오지 못했어요.</p>'; }
+    var cur = null;
+    if (CODEX.treasureRegion) {
+      list.forEach(function (x) { if (x.i === CODEX.treasureRegion) { cur = x; } });
+    }
+    if (!cur) {
+      var tot = 0;
+      list.forEach(function (x) { tot += x.boxes.length; });
+      html += '<header class="screen__head">' +
+        '<h2 class="screen__title">보물상자</h2>' +
+        '<p class="screen__sub">지역 ' + list.length + '곳 · 상자 ' + tot + '개. 지역을 고르면 지도에 상자 자리가 나옵니다.</p>' +
+        '</header>';
+      html += '<div class="codex-mons">';
+      list.forEach(function (x) {
+        var cnt = {};
+        x.boxes.forEach(function (b) { cnt[b.g] = (cnt[b.g] || 0) + 1; });
+        var sum = Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
+        html += '<button type="button" class="codex-mon" data-treasure="' + x.i + '">' +
+          '<span class="codex-mon__body" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;text-align:left;">' +
+          '<span class="codex-mon__name">' + esc(x.name) + '</span>' +
+          '<span class="codex-mon__sub">상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
+          '</span><span class="codex-item__end">›</span></button>';
+      });
+      html += '</div>';
+      return html;
+    }
+    html += '<header class="screen__head">' +
+      '<h2 class="screen__title">' + esc(cur.name) + '</h2>' +
+      '<p class="screen__sub">상자 ' + cur.boxes.length + '개 · 지도 위 점이 상자 자리입니다.</p>' +
+      '</header>';
+    html += '<div style="position:relative;width:100%;max-width:520px;margin:0 auto 12px;">' +
+      '<img src="./assets/treasure/' + cur.img + '" alt="' + esc(cur.name) + ' 지도" style="width:100%;display:block;border-radius:12px;">';
+    cur.boxes.forEach(function (b) {
+      html += '<span style="position:absolute;left:' + (b.x * 100) + '%;top:' + (b.y * 100) + '%;transform:translate(-50%,-50%);' +
+        'width:20px;height:20px;border-radius:50%;background:' + treasureGradeColor(b.g) + ';color:#fff;font-size:10px;font-weight:700;' +
+        'display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);">' + b.no + '</span>';
+    });
+    html += '</div>';
+    html += '<p class="codex-credit" style="margin-bottom:10px;">점 색은 지도 범례와 같습니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. 등급은 상자 표 등급 칸 기준입니다.</p>';
+    html += '<div class="codex-mons">';
+    cur.boxes.forEach(function (b) {
+      var diff = b.g !== b.gn ? ' · 스폰 이름 기준 ' + b.gn : '';
+      html += '<div class="codex-mon" style="cursor:default;">' +
+        '<span class="codex-mon__body" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;text-align:left;">' +
+        '<span class="codex-mon__name">' + b.no + '번 · ' + esc(b.g + diff) + '</span>' +
+        '<span class="codex-mon__sub">지도 위치 ' + (b.x * 100).toFixed(1) + '% · ' + (b.y * 100).toFixed(1) + '%</span>' +
+        '</span></div>';
+    });
+    html += '</div>';
+    return html;
+  }
+  function bindTreasureScreen() {
+    $$('[data-treasure]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        CODEX.treasureRegion = parseInt(el.getAttribute('data-treasure'), 10) || null;
+        renderCodex();
       });
     });
   }
