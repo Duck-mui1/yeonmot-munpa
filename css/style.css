@@ -1086,13 +1086,8 @@ button.gm-card__chip:active { transform: scale(.95); }
   letter-spacing: -0.01em;
   color: #e9f5ef;
 }
-.section__title::before {
-  content: "";
-  width: 3px;
-  height: 13px;
-  border-radius: 2px;
-  background: linear-gradient(to bottom, var(--gold-soft), rgba(217, 184, 120, .15));
-}
+/* v621 (준형님 지시 12/17): 제목 앞 세로 막대 장식을 없앴습니다. 글자 조각처럼 보였습니다. */
+.section__title::before { content: none; }
 .section__more { font-size: 10.5px; color: var(--muted); }
 .section__note { margin: 8px 2px 0; font-size: 10px; color: rgba(147, 183, 174, .7); line-height: 1.6; }
 
@@ -7094,7 +7089,7 @@ body.is-trial-link .ds-head__sub, body.is-trial-link .ds-lead, body.is-trial-lin
 body.is-trial-link #ds-shared, body.is-trial-link #ds-tune, body.is-trial-link #ds-hunt-sec,
 body.is-trial-link #ds-result-sec > *, body.is-trial-link .ds-share { display: none !important; }
 body.is-trial-link #ds-result-sec { display: block; text-align: center; border: 1px dashed rgba(240,217,165,.45); }
-body.is-trial-link #ds-result-sec::before { content: "🔒 계산 결과는 문파원에게만 열려요\A 체험에서는 도술 고르기 · 장착 · 사용 순서까지 해 볼 수 있어요. 피해량 · 초당 피해 · 분당 처치 결과는 가입 후에 확인해요."; white-space: pre-line; display: block; padding: 6px 4px; font-size: 12.5px; line-height: 1.7; color: var(--gold-soft); }
+body.is-trial-link #ds-result-sec::before { content: "※ 계산 결과는 문파원에게만 열려요\A 체험에서는 도술 고르기 · 장착 · 사용 순서까지 해 볼 수 있어요. 피해량 · 초당 피해 · 분당 처치 결과는 가입 후에 확인해요."; white-space: pre-line; display: block; padding: 6px 4px; font-size: 12.5px; line-height: 1.7; color: var(--gold-soft); }
 body.is-trial-link .tabbar { grid-template-columns: repeat(2, 1fr); }
 body.is-trial-link #sec-events, body.is-trial-link #sec-coupons, body.is-trial-link #sec-guides,
 body.is-trial-link #sec-absences, body.is-trial-link .install-banner { display: none !important; }
@@ -7111,7 +7106,7 @@ body.is-trial .topbar__game--exit { display: inline-flex; }
 body.is-trial .ds-sticky, body.is-trial .ds-mode,
 body.is-trial #ds-order-sec, body.is-trial #ds-enhance-sec, body.is-trial #ds-tune,
 body.is-trial #ds-result-sec, body.is-trial #ds-hunt-sec, body.is-trial .ds-share { display: none !important; }
-body.is-trial #ds-slots-sec::after { content: "🔒 사용 순서 설정 · 강화·돌파 · 계산 결과는 문파원으로 들어오면 볼 수 있어요."; display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(240,217,165,.45); font-size: 12px; line-height: 1.6; color: var(--gold-soft); text-align: center; }
+body.is-trial #ds-slots-sec::after { content: "※ 사용 순서 설정 · 강화·돌파 · 계산 결과는 문파원으로 들어오면 볼 수 있어요."; display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(240,217,165,.45); font-size: 12px; line-height: 1.6; color: var(--gold-soft); text-align: center; }
 
 /* v186 — 「체험 모드로 둘러보기」: 🎮 미니게임 목록(드롭다운)은 어떤 경우에도 펼쳐지지 않습니다.
    누르면 js/app.js 의 trialMiniGameNotice() 가 로그인(가입) 안내를 띄웁니다.
