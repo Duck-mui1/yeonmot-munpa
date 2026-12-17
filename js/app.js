@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v642';
+var APP_BUILD_VER = 'v643';
 
 (function () {
   'use strict';
@@ -3185,8 +3185,10 @@ var APP_BUILD_VER = 'v642';
     soul_common: './assets/mat/soul_common.webp',
     soul_heaven: './assets/mat/soul_heaven.webp',
     soul_diamond: './assets/mat/soul_diamond.webp',
-    orb_cheonghwi: './assets/mat/orb_cheonghwi.webp',
-    orb_seogwang: './assets/mat/orb_seogwang.webp',
+    /* v643 — 12/18 오전 패치로 서광·청휘·하광의 곡옥이 「초승달 곡옥」 한 종류로 합쳐졌습니다.
+       그림은 기존 곡옥 세 장 중 은색(하광) 그림을 임시로 씁니다 — 색은 아직 확인 전(추정)입니다. */
+    orb_cheonghwi: './assets/mat/orb_hagwang.webp',
+    orb_seogwang: './assets/mat/orb_hagwang.webp',
     orb_hagwang: './assets/mat/orb_hagwang.webp',
     /* 임시: 게임 화면에서 잘라낸 도술강화요령서 아이콘. 진짜 아이콘 리소스가 나오면 이 파일만 교체 */
     tmp_dosul_manual: './assets/mat/tmp_dosul_manual.webp'
@@ -3954,7 +3956,7 @@ var APP_BUILD_VER = 'v642';
       chips += '<button type="button" class="codex-chip' + (CODEX.dosulRange === r[0] ? ' is-on' : '') + '" data-dosul-range="' + r[0] + '">' + r[0] + '</button>';
     });
     chips += '</div>';
-    /* v612 (오즈 대조 확인 12/17): 51~99단계에는 서광의 곡옥(원본 110000030)이 함께 듭니다.
+    /* v612 (오즈 대조 확인 12/17): 51~99단계에는 초승달 곡옥(원본 110000030)이 함께 듭니다.
        수량은 원본 f9 그대로이고 51~99 합이 2,484개입니다. */
     /* v629 (오즈 대조 확인 12/17): 10단위 개방 행은 4번째 값이 엽전, 5번째 값이 요혼석 개수입니다.
        (10단계 200,000 / 20단계 600,000 / 30단계 1,200,000 / 40단계 2,000,000 / 50단계 3,000,000 /
@@ -3977,7 +3979,7 @@ var APP_BUILD_VER = 'v642';
     });
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">도술 강화</h3>' +
-      '<p class="screen__sub">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 개방 비용으로 요혼석과 엽전이 함께 들고, 51~99단계는 서광의 곡옥이 함께 듭니다.</p>' +
+      '<p class="screen__sub">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 개방 비용으로 요혼석과 엽전이 함께 들고, 51~99단계는 초승달 곡옥이 함께 듭니다.</p>' +
       chips +
       gearTable(['강화', '요령서', '재료', '엽전'], body) +
       '</div>';
@@ -4367,8 +4369,8 @@ var APP_BUILD_VER = 'v642';
         });
         html += '<div class="dsd__sec">강화 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
           '<p class="codex-modal__note">가호 강화는 도술과 달리 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급에서 단계와 상관없이 같은 값입니다. ' +
-          (isTop ? '전설은 51단계부터 하광의 곡옥이 함께 듭니다.' : '곡옥은 들지 않습니다.') + '</p>' +
-          chips + (isTop ? gearTable(['강화', '경험치', '하광의 곡옥', '엽전'], eBody) : gearTable(['강화', '경험치', '엽전'], eBody));
+          (isTop ? '전설은 51단계부터 초승달 곡옥이 함께 듭니다.' : '초승달 곡옥은 들지 않습니다.') + '</p>' +
+          chips + (isTop ? gearTable(['강화', '경험치', '초승달 곡옥', '엽전'], eBody) : gearTable(['강화', '경험치', '엽전'], eBody));
       } else {
         var lRows = ((cost.lb || {})[it.grade] || []).filter(function (r) { return r[0] >= curR[1] && r[0] <= curR[2]; });
         var lBody = lRows.map(function (r) {
@@ -4636,7 +4638,7 @@ var APP_BUILD_VER = 'v642';
       '<div class="codex-sum">' +
       '<div class="codex-sum__cell">' + matChip('coin', '엽전', gearNum(coin + openCoin)) + '</div>' +
       '<div class="codex-sum__cell">' + matChip('book_' + CODEX.grade, gearGradeKo(CODEX.grade) + ' 비법서', gearNum(exp) + '권') + '</div>' +
-      (mat ? '<div class="codex-sum__cell">' + matChip('orb_cheonghwi', '청휘의 곡옥', gearNum(mat) + '개') + '</div>' : '') +
+      (mat ? '<div class="codex-sum__cell">' + matChip('orb_cheonghwi', '초승달 곡옥', gearNum(mat) + '개') + '</div>' : '') +
       Object.keys(openMats).map(function (k) {
         return '<div class="codex-sum__cell">' + matChip(gearMatKey(k), GEAR_MAT_KO[k] || ('재료 ' + k), gearNum(openMats[k]) + '개') + '</div>';
       }).join('') +
@@ -4675,7 +4677,7 @@ var APP_BUILD_VER = 'v642';
     if (!stat.length || !rows.length) { return ''; }
     var hasGem = false;
     rows.forEach(function (r) { if (r[3]) { hasGem = true; } });
-    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '요혼석', '곡옥', '엽전']);
+    var head = ['강화'].concat(cols.map(function (c) { return c.name; })).concat(['비법서', '요혼석', '초승달 곡옥', '엽전']);
     var body = [];
     for (var i = 0; i < stat.length; i += 1) {
       var lv = stat[i][0];
