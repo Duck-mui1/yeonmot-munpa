@@ -8086,3 +8086,11 @@ body.is-pc-modal { overflow: hidden; }
 .mg-ticket[disabled] { opacity: .6; }
 .mg-row__done { font-size: 10px; opacity: .8; }
 .mg-err { color: #f0a0a0; }
+
+/* v635: 품앗이 파티 만들기·신청·받기 */
+.mg-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.mg-pending { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(127,217,198,.25); display: flex; flex-direction: column; gap: 6px; }
+.mg-pending__t { font-size: 11px; opacity: .8; }
+.mg-join { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.mg-join__wait { font-size: 11px; opacity: .8; }
+.mg-row__name small { font-size: 10px; opacity: .7; font-weight: 400; }

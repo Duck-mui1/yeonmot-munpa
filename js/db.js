@@ -612,18 +612,24 @@
       return withToken(function (t) { return rpc('get_content_run', { p_token: t, p_run: runId }); });
     },
 
-    /* --- 만귀비경 품앗이 (v634) — 문파원만. 매일 05시 초기화 --- */
+    /* --- 만귀비경 품앗이 (v635) — 문파원만. 파티 만들기·신청·받기. 매일 05시 초기화 --- */
     mgList: function () {
       return withToken(function (t) { return rpc('list_mg_potluck', { p_token: t }); });
     },
-    mgJoin: function () {
-      return withToken(function (t) { return rpc('join_mg_potluck', { p_token: t }); });
+    mgCreate: function (ticket) {
+      return withToken(function (t) { return rpc('create_mg_party', { p_token: t, p_ticket: !!ticket }); });
     },
-    mgLeave: function () {
-      return withToken(function (t) { return rpc('leave_mg_potluck', { p_token: t }); });
+    mgJoin: function (party, ticket) {
+      return withToken(function (t) { return rpc('join_mg_party', { p_token: t, p_party: party, p_ticket: !!ticket }); });
     },
-    mgTicket: function (ready) {
-      return withToken(function (t) { return rpc('set_mg_ticket', { p_token: t, p_ready: !!ready }); });
+    mgCancel: function (party) {
+      return withToken(function (t) { return rpc('cancel_mg_party', { p_token: t, p_party: party }); });
+    },
+    mgAccept: function (app, ok) {
+      return withToken(function (t) { return rpc('accept_mg_app', { p_token: t, p_app: app, p_ok: !!ok }); });
+    },
+    mgTicket: function (party, ready) {
+      return withToken(function (t) { return rpc('set_mg_ticket', { p_token: t, p_party: party, p_ready: !!ready }); });
     },
     mgPartyDone: function (party, done) {
       return withToken(function (t) { return rpc('set_mg_party_done', { p_token: t, p_party: party, p_done: !!done }); });
