@@ -1,0 +1,26 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:900,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto('https://duck-mui1.github.io/yeonmot-munpa/?cb='+Date.now(),{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,5000));
+ const ver=await p.evaluate(()=>window.APP_BUILD_VER||'?');
+ const logged=await p.evaluate(()=>!!document.querySelector('.tab'));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>x.getAttribute('data-tab')==='codex');if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2500));
+ await p.evaluate(()=>{const el=document.querySelector('[data-codex="gear"]');if(el)el.click();});
+ await new Promise(r=>setTimeout(r,3000));
+ await p.evaluate(()=>{const r=document.querySelector('[data-gear-enh]');if(r){r.value=30;r.dispatchEvent(new Event('input',{bubbles:true}));}});
+ await new Promise(r=>setTimeout(r,1200));
+ const txt=await p.evaluate(()=>{const s=document.querySelector('.gear-info');return s?s.innerText.replace(/\n+/g,' | ').slice(0,420):'NO INFO';});
+ console.log('ver',ver,'logged',logged);
+ console.log('LIVE:',txt);
+ await p.evaluate(()=>{const s=document.querySelector('.gear-info');if(s)s.scrollIntoView({block:'start'});});
+ await new Promise(r=>setTimeout(r,400));
+ await p.screenshot({path:'/downloads/v645_live_gearinfo.png'});
+ console.log('errors:',errs.slice(0,2).join(';')||'(none)');
+ await b.close();
+})();
