@@ -1,0 +1,33 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,4500));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>x.getAttribute('data-tab')==='contents');if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2500));
+ await p.evaluate(()=>{document.querySelector('[data-mg-open]').click();});
+ await new Promise(r=>setTimeout(r,1600));
+ const list=await p.evaluate(()=>{const d=document.querySelector('#mg-modal .pc__dialog');return d?d.innerText.replace(/\n/g,' | ').slice(0,400):'NONE';});
+ console.log('list view:', JSON.stringify(list));
+ await p.evaluate(()=>{const b=document.querySelector('[data-mg-openjoin]'); if(b)b.click();});
+ await new Promise(r=>setTimeout(r,900));
+ const jv=await p.evaluate(()=>{
+   const d=document.querySelector('#mg-modal .pc__dialog');
+   const btn=document.querySelector('[data-mg-join]');
+   const offs=[...document.querySelectorAll('.mg-gpick')].map(l=>({txt:l.innerText.trim(),off:l.classList.contains('is-off'),dis:!!l.querySelector('input').disabled,checked:!!l.querySelector('input').checked}));
+   return {txt:d?d.innerText.replace(/\n/g,' | ').slice(0,420):'NONE', disabled:btn?btn.disabled:null, grades:offs};
+ });
+ console.log('join view(before check):', JSON.stringify(jv));
+ await p.screenshot({path:process.argv[3]});
+ await p.evaluate(()=>{const cb=document.querySelector('[data-mg-ticket="join"]'); if(cb){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));}});
+ await new Promise(r=>setTimeout(r,700));
+ const after=await p.evaluate(()=>{const btn=document.querySelector('[data-mg-join]');const d=document.querySelector('#mg-modal .pc__dialog');return {disabled:btn?btn.disabled:null, hint:(d?d.innerText:'').split('\n').filter(x=>x.indexOf('티켓')>=0).join(' / ').slice(0,200)};});
+ console.log('join view(after check):', JSON.stringify(after));
+ await p.screenshot({path:process.argv[4]});
+ console.log('errors:',errs.slice(0,2).join(';')||'(none)');
+ await b.close();
+})();

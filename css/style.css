@@ -8105,6 +8105,7 @@ body.is-pc-modal { overflow: hidden; }
 .mg-grades__t { opacity: .8; }
 .mg-gpick { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 3px; border-radius: 999px; border: 1px solid rgba(127,217,198,.3); }
 .mg-gpick img { width: 18px; height: 18px; object-fit: contain; }
+.mg-gpick.is-off { opacity: .35; }
 
 /* v637: 품앗이 출발일 */
 .mg-depart { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 6px 10px; border-radius: 10px; background: rgba(217,183,101,.16); border: 1px solid rgba(217,183,101,.35); }
