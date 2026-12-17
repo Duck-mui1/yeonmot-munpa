@@ -8061,3 +8061,28 @@ body.is-pc-modal { overflow: hidden; }
 /* v630: 보물상자 지역 목록 한 줄 */
 .codex-mon--oneline .codex-mon__name { flex: 0 0 auto; }
 .codex-mon--oneline .codex-mon__sub--inline { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v634: 만귀비경 품앗이 */
+.mg-card { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px; border-radius: 14px; border: 1px solid rgba(127,217,198,.28); background: linear-gradient(180deg, rgba(12,52,50,.85), rgba(6,32,31,.9)); color: inherit; font: inherit; text-align: left; }
+.mg-card__t { font-size: 14px; font-weight: 700; }
+.mg-card__s { font-size: 12px; opacity: .85; }
+.mg-card__tag { margin-top: 4px; align-self: flex-start; font-size: 11px; padding: 3px 10px; border-radius: 999px; background: rgba(217,183,101,.92); color: #14210f; font-weight: 700; }
+.mg-actions { display: flex; gap: 8px; margin: 4px 0 12px; }
+.mg-btn { font: inherit; font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 999px; border: 0; background: #d9b765; color: #14210f; }
+.mg-btn--ghost { background: transparent; color: inherit; border: 1px solid rgba(127,217,198,.45); font-weight: 600; }
+.mg-btn--sm { font-size: 11px; padding: 4px 10px; font-weight: 600; background: rgba(127,217,198,.18); color: inherit; border: 1px solid rgba(127,217,198,.4); }
+.mg-btn--sm.is-on { background: rgba(127,217,198,.5); }
+.mg-party { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(6,32,31,.55); border: 1px solid rgba(127,217,198,.22); }
+.mg-party.is-done { border-color: rgba(127,217,198,.55); }
+.mg-party__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.mg-party__no { font-size: 13px; font-weight: 700; }
+.mg-party__meta { font-size: 11px; opacity: .75; flex: 1 1 auto; }
+.mg-rows { display: flex; flex-direction: column; gap: 6px; }
+.mg-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.mg-row.is-me .mg-row__name { font-weight: 700; }
+.mg-row__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-ticket { font: inherit; font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(127,217,198,.35); background: transparent; color: inherit; }
+.mg-ticket.is-on { background: rgba(127,217,198,.3); border-color: rgba(127,217,198,.6); }
+.mg-ticket[disabled] { opacity: .6; }
+.mg-row__done { font-size: 10px; opacity: .8; }
+.mg-err { color: #f0a0a0; }

@@ -612,6 +612,23 @@
       return withToken(function (t) { return rpc('get_content_run', { p_token: t, p_run: runId }); });
     },
 
+    /* --- 만귀비경 품앗이 (v634) — 문파원만. 매일 05시 초기화 --- */
+    mgList: function () {
+      return withToken(function (t) { return rpc('list_mg_potluck', { p_token: t }); });
+    },
+    mgJoin: function () {
+      return withToken(function (t) { return rpc('join_mg_potluck', { p_token: t }); });
+    },
+    mgLeave: function () {
+      return withToken(function (t) { return rpc('leave_mg_potluck', { p_token: t }); });
+    },
+    mgTicket: function (ready) {
+      return withToken(function (t) { return rpc('set_mg_ticket', { p_token: t, p_ready: !!ready }); });
+    },
+    mgPartyDone: function (party, done) {
+      return withToken(function (t) { return rpc('set_mg_party_done', { p_token: t, p_party: party, p_done: !!done }); });
+    },
+
     listGyeongdanRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_gyeongdan_ranking', { p_token: t, p_limit: limit || 20 });
