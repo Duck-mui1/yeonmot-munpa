@@ -8028,17 +8028,32 @@ body.pb-fs-open { overflow: hidden; }
 .hw__goal { font-size: 11px; opacity: .72; }
 .hw__note { margin: 8px 0 0; font-size: 11px; opacity: .6; line-height: 1.5; }
 
-/* v624: 문파컨텐츠 4칸 2×2 + 배경 그림 */
+/* v626: 문파컨텐츠 카드 — 1단계 사진+제목, 2단계 주차·참여인원 */
 .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pc__card { position: relative; overflow: hidden; min-height: 112px; padding: 12px; border-radius: 14px; background: rgba(6,32,31,.62); border: 1px solid rgba(127,217,198,.28); display: flex; flex-direction: column; }
-.pc__bg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: .45; }
-.pc__card::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(6,32,31,.55), rgba(6,32,31,.93)); }
-.pc__card > *:not(.pc__bg) { position: relative; z-index: 1; }
-.pc__card.is-open { grid-column: 1 / -1; }
-.pc__card .pc__title { font-size: 13px; }
-.pc__card .pc__sum { font-size: 11px; margin: 4px 0 6px; }
-.pc__card .pc__open { margin-top: auto; align-self: flex-start; font-size: 11px; padding: 4px 10px; }
-.contents-segs[data-seg="events"] #sec-homework, .contents-segs[data-seg="guides"] #sec-homework { display: none; }
-/* v624: 펼친 카드는 표를 읽기 쉽게 배경을 덮습니다 */
-.pc__card.is-open::after { background: rgba(6,32,31,.93); }
-.pc__card.is-open .pc__bg { opacity: .22; }
+.pc__card { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid rgba(127,217,198,.28); background: #06201f; color: #fff; aspect-ratio: 1 / 1; }
+.pc__bg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: 1; }
+.pc__card::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(4,20,20,.50) 0%, rgba(4,20,20,0) 30%, rgba(4,20,20,0) 58%, rgba(4,20,20,.72) 100%); }
+.pc__face { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.pc__head { position: absolute; top: 8px; left: 9px; right: 9px; display: flex; align-items: center; gap: 6px; }
+.pc__card .pc__icon { font-size: 11px; opacity: .95; text-shadow: 0 1px 3px rgba(0,0,0,.85); }
+.pc__card .pc__title { font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.7); }
+.pc__meta { position: absolute; left: 10px; right: 10px; bottom: 34px; display: flex; flex-direction: column; gap: 1px; }
+.pc__week { font-size: 12px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.95); }
+.pc__who { font-size: 12px; opacity: .95; text-shadow: 0 1px 4px rgba(0,0,0,.95); }
+.pc__more { position: absolute; left: 10px; right: 10px; bottom: 8px; display: block; padding: 4px 0; text-align: center; font-size: 11px; border-radius: 999px; background: rgba(217,183,101,.92); color: #14210f; font-weight: 700; }
+
+/* v626: 카드를 누르면 뜨는 상세창 */
+body.is-pc-modal { overflow: hidden; }
+.pc__backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(3,14,14,.66); }
+.pc__dialog { position: fixed; z-index: 71; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100% - 20px)); max-height: 86vh; overflow: auto; padding: 14px 14px 16px; border-radius: 16px; background: #072422; border: 1px solid rgba(127,217,198,.35); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+.pc__dhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pc__dtitle { margin: 0; font-size: 16px; }
+.pc__dclose { font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(127,217,198,.45); background: transparent; color: inherit; }
+.pc__dsum { margin: 6px 0 10px; font-size: 12px; opacity: .85; line-height: 1.5; }
+
+/* v626: 보물상자 — 그림 + 아래 위치, 좌표 없음 */
+.tbxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 10px; }
+.tbx { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px 9px; border-radius: 12px; background: rgba(6,32,31,.55); border: 1px solid rgba(127,217,198,.2); text-align: center; }
+.tbx__pic { display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.tbx__loc { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.tbx__meta { font-size: 10px; opacity: .72; }
