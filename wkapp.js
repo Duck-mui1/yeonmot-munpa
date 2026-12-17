@@ -1,0 +1,35 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:1100,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,5000));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>/내정보/.test(x.innerText));if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2500));
+ const c1=await p.evaluate(()=>{
+  const rows=[...document.querySelectorAll('.row, button, [data-staff], .menu-card button')].filter(e=>/주간보고 · 참석 현황 보기/.test(e.innerText||''));
+  if(!rows.length) return 'no-row';
+  const el=rows[rows.length-1];
+  el.click();
+  return 'clicked:'+el.className+'/'+el.tagName;
+});
+ await new Promise(r=>setTimeout(r,3000));
+ const body=await p.evaluate(()=>document.body.innerText);
+ const i=body.indexOf('주간보고');
+ console.log('click',c1,'| around:',i>=0?body.slice(i,i+500).replace(/\n+/g,' | '):'(없음)');
+ const cand=await p.evaluate(()=>[...document.querySelectorAll('button,summary,div,details')].filter(e=>/^주간보고/.test((e.innerText||'').trim())).map(e=>e.tagName+'.'+e.className).slice(0,6));
+ console.log('cands:',cand.join(' , '));
+ await p.evaluate(()=>{const list=[...document.querySelectorAll('button,summary,div,details')].filter(e=>/^주간보고/.test((e.innerText||'').trim()));const el=list[list.length-1];if(el){if(el.tagName==='DETAILS'){el.open=true;}else{el.click();}}});
+ await new Promise(r=>setTimeout(r,2000));
+ await new Promise(r=>setTimeout(r,2500));
+ const t2=await p.evaluate(()=>{const b=document.body.innerText;const i=b.indexOf('주간보고');return i>=0?b.slice(i,i+700).replace(/\n+/g,' | '):'(none)';});
+ console.log('AFTER:',t2);
+ await p.evaluate(()=>{const el=[...document.querySelectorAll('button,summary,div')].find(e=>/^주간보고/.test((e.innerText||'').trim()));if(el)el.scrollIntoView({block:'start'});});
+ await new Promise(r=>setTimeout(r,600));
+ await p.screenshot({path:process.argv[3]});
+ console.log('errors:',errs.slice(0,2).join(';')||'(none)');
+ await b.close();
+})();
