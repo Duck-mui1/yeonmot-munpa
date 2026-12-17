@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v604';
+var APP_BUILD_VER = 'v606';
 
 (function () {
   'use strict';
@@ -2665,7 +2665,7 @@ var APP_BUILD_VER = 'v604';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3179,6 +3179,10 @@ var APP_BUILD_VER = 'v604';
       var trRows = (rec && rec.tr) || null;
       var hxsegs = (rec && rec.hx) || null;
       html += '<p class="dsd-translead">1단계부터 10단계까지, 그 단계까지 누적된 효과입니다.</p>';
+      if (rec && rec.bp) {
+        html += '<div class="dsd-t6"><div class="dsd-t6__k">돌파 보너스</div>' +
+          '<div class="dsd-t6__v">' + esc(rec.bp) + '</div></div>';
+      }
       html += '<div class="dsd-trans">';
       if (trRows) {
         for (var ti = 0; ti < trRows.length; ti++) {
@@ -3233,6 +3237,7 @@ var APP_BUILD_VER = 'v604';
       if (trRow[3] !== null && trRow[3] !== undefined) { tl.push('모든 피해량 +' + dsdFmt(Number(trRow[3])) + '%'); }
       if (trRow[4] !== null && trRow[4] !== undefined) { tl.push('재사용 대기시간 −' + dsdFmt(Number(trRow[4])) + '초'); }
       if (trRow[1]) { tl.push(trRow[1]); }
+      if (TR >= 6 && rec && rec.bp) { tl.push(rec.bp); }
       if (tl.length) {
         html += '<p class="dsd-transnote">돌파 ' + TR + '단계 기준 · ' + esc(tl.join(' · ')) + '</p>';
       }
@@ -3609,8 +3614,31 @@ var APP_BUILD_VER = 'v604';
     if (!BLESS || !BLESS.items) {
       return html + '<p class="screen__sub">가호 자료를 불러오지 못했어요.</p>';
     }
+    var GR = ['전체', '전설', '영웅', '희귀', '일반'];
+    var SL = ['전체', '1', '2', '3', '4', '5'];
+    var MO = ['전체', '봉황', '도깨비', '나비', '연꽃', '토끼'];
+    function chipRow(label, list, cur, kind) {
+      var out = '<div class="bless-filter"><span class="bless-filter__k">' + label + '</span><div class="codex-chips">';
+      list.forEach(function (v) {
+        out += '<button type="button" class="codex-chip' + (cur === v ? ' is-on' : '') + '" data-bless-filter="' + kind + '" data-bless-value="' + esc(v) + '">' + esc(v) + '</button>';
+      });
+      return out + '</div></div>';
+    }
+    html += chipRow('등급', GR, CODEX.blessGrade, 'grade');
+    html += chipRow('칸', SL, CODEX.blessSlot, 'slot');
+    html += chipRow('종류', MO, CODEX.blessMoon, 'moon');
+    var items = BLESS.items.filter(function (it) {
+      if (CODEX.blessGrade !== '전체' && it.grade !== CODEX.blessGrade) { return false; }
+      if (CODEX.blessSlot !== '전체' && String(it.slot) !== String(CODEX.blessSlot)) { return false; }
+      if (CODEX.blessMoon !== '전체' && it.moon !== CODEX.blessMoon) { return false; }
+      return true;
+    });
+    html += '<p class="codex-count bless-count">' + items.length + '종 표시</p>';
+    if (!items.length) {
+      html += '<p class="screen__sub">조건에 맞는 가호가 없습니다.</p>';
+    }
     var bySlot = {};
-    BLESS.items.forEach(function (it) { (bySlot[it.slot] = bySlot[it.slot] || []).push(it); });
+    items.forEach(function (it) { (bySlot[it.slot] = bySlot[it.slot] || []).push(it); });
     Object.keys(bySlot).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (slot) {
       var list = bySlot[slot].slice().sort(function (a, b) {
         var g = ['일반', '희귀', '영웅', '전설'];
@@ -3646,7 +3674,11 @@ var APP_BUILD_VER = 'v604';
     var trKeys = Object.keys(cv.tr || {}).sort(function (a, b) { return Number(a) - Number(b); });
     var html = '<div class="dsd" data-bless-close>' +
       '<div class="dsd__card" role="dialog" aria-modal="true" aria-label="' + esc(it.name) + ' 상세">' +
-      '<div class="dsd__top"><div class="dsd__tabs dsd__tabs--one"><span class="dsd__tab is-on">가호 정보</span></div>' +
+      '<div class="dsd__top"><div class="dsd__tabs">' +
+      [['info', '정보'], ['enh', '강화 비용'], ['trans', '돌파 비용']].map(function (tb) {
+        return '<button type="button" class="dsd__tab' + (CODEX.blessTab === tb[0] ? ' is-on' : '') + '" data-bless-tab="' + tb[0] + '">' + tb[1] + '</button>';
+      }).join('') +
+      '</div>' +
       '<button type="button" class="dsd__x" data-bless-close aria-label="닫기">×</button></div>' +
       '<div class="dsd__head"><div class="dsd__ico"><img src="./assets/blessing/' + esc(it.id) + '.webp" alt="" width="62" height="62"></div>' +
       '<div class="dsd__id"><h3 class="dsd__name">' + esc(it.name) + '</h3>' +
@@ -3655,6 +3687,40 @@ var APP_BUILD_VER = 'v604';
       '<span class="dsd-badge dsd-badge--moon">' + esc(it.moon) + '</span>' +
       '<span class="dsd-badge dsd-badge--pve"><i></i>' + esc(it.slot) + '번 칸</span>' +
       '</div></div></div>';
+    if (CODEX.blessTab === 'enh' || CODEX.blessTab === 'trans') {
+      var cost = BLESS.cost || {};
+      var matName = function (id) { return (cost.mat && cost.mat[id]) || id || '재료'; };
+      var rangeList = [['전체', 0, 999], ['1~10', 1, 10], ['11~50', 11, 50], ['51~100', 51, 100]];
+      var curR = rangeList[0];
+      rangeList.forEach(function (r) { if (r[0] === CODEX.blessRange) { curR = r; } });
+      var chips = '<div class="codex-chips">';
+      rangeList.forEach(function (r) {
+        chips += '<button type="button" class="codex-chip' + (CODEX.blessRange === r[0] ? ' is-on' : '') + '" data-bless-range="' + r[0] + '">' + r[0] + '</button>';
+      });
+      chips += '</div>';
+      if (CODEX.blessTab === 'enh') {
+        var eRows = ((cost.enh || {})[it.grade] || []).filter(function (r) { return r[0] >= curR[1] && r[0] <= curR[2]; });
+        var eBody = eRows.map(function (r) {
+          return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[2])];
+        });
+        html += '<div class="dsd__sec">강화 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
+          '<p class="codex-modal__note">가호 강화는 도술과 달리 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급 고정입니다. ' +
+          (it.grade === '전설' ? '전설은 51단계부터 하광의 곡옥이 함께 듭니다.' : '일반·희귀·영웅은 곡옥이 들지 않습니다.') + '</p>' +
+          chips + gearTable(['강화', '경험치', '하광의 곡옥', '엽전'], eBody);
+      } else {
+        var lRows = ((cost.lb || {})[it.grade] || []).filter(function (r) { return r[0] >= curR[1] && r[0] <= curR[2]; });
+        var lBody = lRows.map(function (r) {
+          var isA = r[2] === '110000000';
+          return ['+' + r[0], isA && r[3] ? gearNum(r[3]) + '개' : '', !isA && r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[1])];
+        });
+        html += '<div class="dsd__sec">돌파 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
+          '<p class="codex-modal__note">개방과 돌파가 같은 재료표를 씁니다(클라 BlessingCost_' + esc(it.grade) + '). ' +
+          '엽전과 요혼석이 들고, 전설은 6단계부터 금강 요혼석으로 바뀝니다. 표에 있는 단계까지만 값이 있습니다.</p>' +
+          chips + gearTable(['단계', '요혼석', '금강 요혼석', '엽전'], lBody);
+      }
+      html += '</div></div>';
+      return html;
+    }
     html += '<div class="dsd__sec">기본 능력치</div>' + gearTable(['능력치', '값'], blRows(cv.base));
     html += '<div class="dsd-lv">' +
       '<button type="button" class="dsd-lv__b" data-bless-lv="-10" aria-label="10 내리기">◀◀</button>' +
@@ -3664,7 +3730,7 @@ var APP_BUILD_VER = 'v604';
       '<button type="button" class="dsd-lv__b" data-bless-lv="10" aria-label="10 올리기">▶</button>' +
       '</div>';
     if (lv > 0 && Object.keys(enhObj).length) {
-      html += '<div class="dsd__sec">강화 +' + lv + ' 능력치</div>' + gearTable(['능력치', '값'], blRows(enhObj));
+      html += '<div class="dsd__sec">강화 옵션 +' + lv + '</div>' + gearTable(['능력치', '값'], blRows(enhObj));
     } else {
       html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 나옵니다(1~' + maxEnh + '단계).</p>';
     }
@@ -3676,7 +3742,7 @@ var APP_BUILD_VER = 'v604';
     if (trKeys.length) {
       var trRowsOut = [];
       trKeys.forEach(function (k) { trRowsOut.push(['+' + k, blRows(cv.tr[k]).map(function (r) { return r[0] + ' ' + r[1]; }).join(' · ')]); });
-      html += '<div class="dsd__sec">돌파 ' + trKeys.length + '단계</div>' + gearTable(['단계', '능력치'], trRowsOut);
+      html += '<div class="dsd__sec">돌파 옵션 ' + trKeys.length + '단계</div>' + gearTable(['단계', '능력치'], trRowsOut);
     }
     html += '</div></div>';
     return html;
@@ -3700,6 +3766,28 @@ var APP_BUILD_VER = 'v604';
         var it2 = blItem(CODEX.blessingId); var cv2 = blCurve(it2);
         var mx = (cv2 && cv2.maxEnh) || 50;
         CODEX.blessingLv = Math.max(0, Math.min(mx, (CODEX.blessingLv || 0) + d));
+        renderCodex();
+      });
+    });
+    $$('[data-bless-filter]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var kind = btn.getAttribute('data-bless-filter');
+        var val = btn.getAttribute('data-bless-value');
+        if (kind === 'grade') { CODEX.blessGrade = val; }
+        else if (kind === 'slot') { CODEX.blessSlot = val; }
+        else if (kind === 'moon') { CODEX.blessMoon = val; }
+        renderCodex();
+      });
+    });
+    $$('[data-bless-tab]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.blessTab = btn.getAttribute('data-bless-tab');
+        renderCodex();
+      });
+    });
+    $$('[data-bless-range]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.blessRange = btn.getAttribute('data-bless-range');
         renderCodex();
       });
     });
