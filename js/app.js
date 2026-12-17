@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v612';
+var APP_BUILD_VER = 'v613';
 
 (function () {
   'use strict';
@@ -2987,17 +2987,24 @@ var APP_BUILD_VER = 'v612';
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 사냥터</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">사냥터</h2>' +
-      '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다.</p>' +
+      '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다. 권장 전투력이 확인되지 않은 지역은 「권장 전투력 미확인」으로 적습니다.</p>' +
       '</header>';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
     /* v588 (준형님 12/17): 사냥터를 필드 · 비경 · 낙화로 나눕니다. 클라 존 타입이 기준입니다. */
-    var CATS = [['field', '필드'], ['dungeon', '비경'], ['abyss', '이면'], ['nakwha', '낙화']];
+    /* v613: 원본 존 타입을 그대로 카테고리로 나눕니다. 퀘스트 던전·승천의 탑·레이드가
+       필드에 섞이지 않게 타입별로 갈랐습니다. */
+    var CATS = [['field', '필드'], ['dungeon', '비경'], ['abyss', '이면'], ['nakwha', '낙화'],
+      ['quest', '퀘스트'], ['tower', '승천탑'], ['raid', '레이드'], ['etc', '기타']];
     function catOf(z) {
       var t = String(z.type || '');
       if (t === 'INTERSERVERBOSS') { return 'nakwha'; }
-      if (t === 'TIMEDUNGEON' || t === 'SecretDen') { return 'dungeon'; }
       if (t === 'HUNTINGFIELD') { return 'abyss'; }
-      return 'field';
+      if (t === 'TIMEDUNGEON' || t === 'SecretDen') { return 'dungeon'; }
+      if (t === 'QUESTDUNGEON') { return 'quest'; }
+      if (t === 'ASCENSIONTOWER') { return 'tower'; }
+      if (t === 'RAID' || t === 'FIELDBOSS') { return 'raid'; }
+      if (t === 'FIELD') { return 'field'; }
+      return 'etc';
     }
     if (!CODEX.fieldCat) { CODEX.fieldCat = 'field'; }
     html += '<div class="field-cats">';
@@ -3024,7 +3031,8 @@ var APP_BUILD_VER = 'v612';
       return { nm: nm, arr: arr, lo: arr[0].power || 0 };
     }).sort(function (a, b) {
       if ((b.lo || 0) !== (a.lo || 0)) { return (b.lo || 0) - (a.lo || 0); }
-      return a.nm.localeCompare(b.nm, 'ko');
+      /* v613: 숫자가 든 이름(승천의 탑 2층, 10층)은 숫자 크기 순으로 정렬합니다. */
+      return a.nm.localeCompare(b.nm, 'ko', { numeric: true });
     });
     html += '<div class="codex-mons">';
     rows.forEach(function (row) {
