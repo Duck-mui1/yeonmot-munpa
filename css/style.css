@@ -8094,3 +8094,14 @@ body.is-pc-modal { overflow: hidden; }
 .mg-join { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .mg-join__wait { font-size: 11px; opacity: .8; }
 .mg-row__name small { font-size: 10px; opacity: .7; font-weight: 400; }
+
+/* v636: 만귀비경 티켓 등급 */
+.mg-grade { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px 2px 3px; border-radius: 999px; background: rgba(127,217,198,.12); border: 1px solid rgba(127,217,198,.3); }
+.mg-grade img { width: 18px; height: 18px; object-fit: contain; }
+.mg-grade--rare { background: rgba(170,140,240,.18); border-color: rgba(170,140,240,.45); }
+.mg-grade--legend { background: rgba(240,200,110,.18); border-color: rgba(240,200,110,.5); }
+.mg-actions--col { flex-direction: column; align-items: flex-start; }
+.mg-grades { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.mg-grades__t { opacity: .8; }
+.mg-gpick { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 3px; border-radius: 999px; border: 1px solid rgba(127,217,198,.3); }
+.mg-gpick img { width: 18px; height: 18px; object-fit: contain; }

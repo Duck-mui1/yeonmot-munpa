@@ -616,11 +616,11 @@
     mgList: function () {
       return withToken(function (t) { return rpc('list_mg_potluck', { p_token: t }); });
     },
-    mgCreate: function (ticket) {
-      return withToken(function (t) { return rpc('create_mg_party', { p_token: t, p_ticket: !!ticket }); });
+    mgCreate: function (ticket, grade) {
+      return withToken(function (t) { return rpc('create_mg_party', { p_token: t, p_ticket: !!ticket, p_grade: grade || null }); });
     },
-    mgJoin: function (party, ticket) {
-      return withToken(function (t) { return rpc('join_mg_party', { p_token: t, p_party: party, p_ticket: !!ticket }); });
+    mgJoin: function (party, ticket, grade) {
+      return withToken(function (t) { return rpc('join_mg_party', { p_token: t, p_party: party, p_ticket: !!ticket, p_grade: grade || null }); });
     },
     mgCancel: function (party) {
       return withToken(function (t) { return rpc('cancel_mg_party', { p_token: t, p_party: party }); });
@@ -628,8 +628,8 @@
     mgAccept: function (app, ok) {
       return withToken(function (t) { return rpc('accept_mg_app', { p_token: t, p_app: app, p_ok: !!ok }); });
     },
-    mgTicket: function (party, ready) {
-      return withToken(function (t) { return rpc('set_mg_ticket', { p_token: t, p_party: party, p_ready: !!ready }); });
+    mgTicket: function (party, ready, grade) {
+      return withToken(function (t) { return rpc('set_mg_ticket', { p_token: t, p_party: party, p_ready: !!ready, p_grade: grade || null }); });
     },
     mgPartyDone: function (party, done) {
       return withToken(function (t) { return rpc('set_mg_party_done', { p_token: t, p_party: party, p_done: !!done }); });
