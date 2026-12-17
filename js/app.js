@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v578';
+var APP_BUILD_VER = 'v579';
 
 (function () {
   'use strict';
@@ -6520,8 +6520,20 @@ var APP_BUILD_VER = 'v578';
   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 비정기적으로 여는 아이템 당첨.
      라이브는 앱 안 화면(A안)으로 확정: 진행되는 핀볼 판이 그대로 보이고 끝나면 다시보기로 같은 기록을 재생합니다.
      지급 스위치는 꺼진 채로 두고(화면은 당첨 기록까지만), 켜는 일은 준형 님 최종 확인 뒤에 합니다. */
+  /* v579 (준형님 지시 12/17, 오즈 전달): 트래픽(전송량) 문제로 핀볼 개발 중지.
+     카드는 남겨 두고, 누르면 안내만 띄우고 화면은 열지 않습니다. 서버 접근 스위치는 그대로 꺼 둡니다.
+     ▶ 다시 열 때: 아래 PINBALL_HALTED 를 false 로 바꾸고, index.html 의 핀볼 카드 문구(개발 중지 …)를
+       원래 문구로 되돌린 뒤 배포하면 됩니다. 핀볼 코드(js/pinball.js 등)는 지우지 않았습니다. */
+  var PINBALL_HALTED = true;
   function openPinball() {
     if (isTrialBrowse()) { trialMiniGameNotice(); return; }
+    if (PINBALL_HALTED) {
+      openModal(modalTitle('🎯 핀볼 이벤트') +
+        '<p class="lightbox__meta">핀볼은 개발이 중지되었습니다. 트래픽(전송량) 문제로 멈췄어요.</p>' +
+        '<p class="lightbox__meta">다시 열게 되면 공지로 알려 드릴게요.</p>' +
+        '<div class="lightbox__actions"><button type="button" class="btn btn--primary" data-close="1">확인</button></div>');
+      return;
+    }
     var P = window.YM_PINBALL;
     if (!P) { toast('핀볼 이벤트 화면을 불러오지 못했어요. 새로고침해 주세요.'); return; }
     if (!isLive()) { toast('로그인하면 핀볼 이벤트를 볼 수 있어요.'); return; }
