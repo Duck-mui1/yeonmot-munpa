@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v581';
+var APP_BUILD_VER = 'v582';
 
 (function () {
   'use strict';
@@ -2911,17 +2911,23 @@ var APP_BUILD_VER = 'v581';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
     var byName = {};
     list.forEach(function (z) {
-      var nm = z.ko || z.key || ('지역 ' + z.id);
+      /* 이름이 표에서 확인되지 않은 지역은 임의로 이름을 붙이지 않고 「미확인」으로 표시합니다. */
+      var nm = z.ko || ('미확인 지역 (' + (z.key || z.id) + ')');
       (byName[nm] = byName[nm] || []).push(z);
     });
-    var names = Object.keys(byName).sort(function (a, b) {
-      return (byName[b][0].power || 0) - (byName[a][0].power || 0);
+    /* v582 (준형님 12/17): 권장 전투력 내림차순으로 전체를 한 줄로 정렬합니다.
+       같은 값이면 이름 가나다순. 묶음 구분 없이 전체 기준입니다. */
+    var rows = Object.keys(byName).map(function (nm) {
+      var arr = byName[nm].slice().sort(function (a, b) { return (a.power || 0) - (b.power || 0); });
+      return { nm: nm, arr: arr, lo: arr[0].power || 0 };
+    }).sort(function (a, b) {
+      if ((b.lo || 0) !== (a.lo || 0)) { return (b.lo || 0) - (a.lo || 0); }
+      return a.nm.localeCompare(b.nm, 'ko');
     });
     html += '<div class="codex-mons">';
-    names.forEach(function (nm) {
-      var arr = byName[nm].slice().sort(function (a, b) { return (a.power || 0) - (b.power || 0); });
-      var lo = arr[0].power || 0;
-      var pw = gearNum(lo);
+    rows.forEach(function (row) {
+      var nm = row.nm, arr = row.arr;
+      var pw = gearNum(row.lo);
       var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
       /* v581: 몬스터 목록은 지역 id 또는 그 지역의 맵 번호(mk)로 찾습니다.
          낙화의 전장 심처처럼 맵 번호로만 연결된 지역도 목록이 나오게 하려는 것입니다. */
