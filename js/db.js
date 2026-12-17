@@ -631,6 +631,9 @@
     mgTicket: function (party, ready, grade) {
       return withToken(function (t) { return rpc('set_mg_ticket', { p_token: t, p_party: party, p_ready: !!ready, p_grade: grade || null }); });
     },
+    mgUsed: function (party, member, used) {
+      return withToken(function (t) { return rpc('set_mg_used', { p_token: t, p_party: party, p_member: member, p_used: !!used }); });
+    },
     mgDepart: function (party, dateIso) {
       return withToken(function (t) { return rpc('set_mg_depart', { p_token: t, p_party: party, p_depart: dateIso }); });
     },
