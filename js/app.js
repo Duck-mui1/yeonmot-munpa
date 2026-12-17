@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v643';
+var APP_BUILD_VER = 'v644';
 
 (function () {
   'use strict';
@@ -4544,6 +4544,10 @@ var APP_BUILD_VER = 'v643';
     });
   }
 
+  /* v644 — 장비 부위 아이콘 (준형 님 지시: 장비마다 아이콘). 원본 아이콘 그림을 받으면
+     part 키 → ./assets/gear/<파일>.webp 로 채웁니다. 비어 있으면 화면에는 글자만 나옵니다. */
+  var GEAR_PART_ICON = {};
+
   function renderGearScreen() {
     if (!GEAR) {
       return '<header class="screen__head"><p class="kicker">도감</p><h2 class="screen__title">장비</h2>' +
@@ -4558,7 +4562,8 @@ var APP_BUILD_VER = 'v643';
       '</header>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
-    GEAR.grades.forEach(function (g) {
+    /* v644 — 준형 님 지시: 등급은 전설이 먼저 보이게 (가호·도술과 같은 순서) */
+    GEAR.grades.slice().reverse().forEach(function (g) {
       html += '<button type="button" class="chip' + (CODEX.grade === g.key ? ' is-active' : '') + '" data-gear-grade="' + esc(g.key) + '">' + esc(g.ko) + '</button>';
     });
     html += '</div>';
@@ -4573,7 +4578,11 @@ var APP_BUILD_VER = 'v643';
     html += '<div class="codex-parts" role="group" aria-label="장비 부위">';
     GEAR.parts.forEach(function (pt) {
       if (pt.kind !== CODEX.kind) { return; }
-      html += '<button type="button" class="codex-part' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' + esc(pt.ko) + '</button>';
+      /* v644 — 부위 아이콘 자리. 아이콘 그림이 준비된 부위만 넣고, 없으면 글자만 보입니다. */
+      var gico = GEAR_PART_ICON[pt.key];
+      html += '<button type="button" class="codex-part' + (CODEX.part === pt.key ? ' is-active' : '') + '" data-gear-part="' + esc(pt.key) + '">' +
+        (gico ? '<img class="codex-part__ico" src="' + gico + '" alt="" loading="lazy">' : '') +
+        esc(pt.ko) + '</button>';
     });
     html += '</div>';
 

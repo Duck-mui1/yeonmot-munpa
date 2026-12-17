@@ -8134,3 +8134,7 @@ body.is-pc-modal { overflow: hidden; }
 .adm__mglog { margin-top: 16px; }
 .adm__mglog-tbl { max-height: 420px; overflow: auto; }
 .adm__mglog-tbl .adm__wt td { white-space: nowrap; font-size: 12px; }
+
+/* v644 — 장비 부위 아이콘 */
+.codex-part { display: inline-flex; align-items: center; gap: 4px; }
+.codex-part__ico { width: 20px; height: 20px; object-fit: contain; }
