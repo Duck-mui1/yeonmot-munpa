@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v602';
+var APP_BUILD_VER = 'v603';
 
 (function () {
   'use strict';
@@ -2655,7 +2655,7 @@ var APP_BUILD_VER = 'v602';
      ============================================================ */
   var CODEX_SECTIONS = [
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
-    { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
+    { key: 'dosul', title: '도술', sub: '도술 아이콘·등급·쿨', mark: '술', ready: true },
     { key: 'blessing', title: '가호', sub: '가호 장식 100종 · 강화 · 개방 · 돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true }
@@ -2868,13 +2868,17 @@ var APP_BUILD_VER = 'v602';
     html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미확인」으로 표시합니다.</p>';
 
     html += '<div class="codex-list">';
+    var dosulCnt = (typeof window !== 'undefined' && window.YM_DOSUL_DATA && window.YM_DOSUL_DATA.skills)
+      ? window.YM_DOSUL_DATA.skills.length : 0;
     CODEX_SECTIONS.forEach(function (sec) {
+      var secSub = sec.key === 'dosul' && dosulCnt
+        ? ('도술 ' + dosulCnt + '종 아이콘·등급·쿨') : sec.sub;
       html += '<div class="codex-item' + (sec.ready ? ' is-ready' : '') + '" data-codex="' + esc(sec.key) + '"' +
         (sec.ready ? ' role="button" tabindex="0"' : '') + '>' +
         '<span class="codex-item__ic">' + codexSectionIcon(sec.key) + '</span>' +
         '<span class="codex-item__body">' +
         '<span class="codex-item__title">' + esc(sec.title) + '</span>' +
-        '<span class="codex-item__sub">' + esc(sec.sub) + '</span>' +
+        '<span class="codex-item__sub">' + esc(secSub) + '</span>' +
         '</span>' +
         '<span class="codex-item__end">' + (sec.ready ? '›' : '<span class="codex-item__badge">준비 중</span>') + '</span>' +
         '</div>';
