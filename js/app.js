@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v639';
+var APP_BUILD_VER = 'v640';
 
 (function () {
   'use strict';
@@ -1910,10 +1910,15 @@ var APP_BUILD_VER = 'v639';
     return '<span class="mg-grade mg-grade--' + esc(g) + '"><img src="./assets/ticket/' + esc(g) + '.webp" alt="" loading="lazy">' +
       esc(mgGradeName(g)) + '</span>';
   }
+  function mgJoinTarget() {
+    return MG.parties.filter(function (x) { return x.id === MG.joinParty; })[0] || null;
+  }
   function mgGradePick(area) {
+    var lock = area === 'join' ? (mgJoinTarget() || {}).host_grade : null;
     return MG_GRADE.map(function (g) {
-      return '<label class="mg-gpick"><input type="radio" name="mg-grade-' + area + '" data-mg-grade="' + g[0] + '"' +
-        (MG.grade === g[0] ? ' checked' : '') + '><img src="./assets/ticket/' + g[0] + '.webp" alt="" loading="lazy">' + g[1] + '</label>';
+      var on = lock ? (g[0] === lock) : (MG.grade === g[0]);
+      return '<label class="mg-gpick' + (lock && g[0] !== lock ? ' is-off' : '') + '"><input type="radio" name="mg-grade-' + area + '" data-mg-grade="' + g[0] + '"' +
+        (on ? ' checked' : '') + (lock && g[0] !== lock ? ' disabled' : '') + '><img src="./assets/ticket/' + g[0] + '.webp" alt="" loading="lazy">' + g[1] + '</label>';
     }).join('');
   }
   function mgLoad(force) {
@@ -2073,7 +2078,7 @@ var APP_BUILD_VER = 'v639';
       var jAcc = jp.accepted || [];
       html += '<div class="pc__dhead"><h3 class="pc__dtitle" id="mg-modal-title">' + esc(jp.host_name || '문파원') + ' 파티에 신청</h3>' +
         '<button type="button" class="pc__dclose" data-mg-close="1">닫기</button></div>' +
-        '<p class="pc__dsum">' + (1 + jAcc.length) + '/4명 · 내 티켓 등급을 고르고 티켓이 있음을 체크해야 신청할 수 있어요.</p>' +
+        '<p class="pc__dsum">' + (1 + jAcc.length) + '/4명 · ' + (jp.host_grade ? '같은 등급 티켓이 있으면 신청할 수 있어요.' : '내 티켓 등급을 고르고 티켓이 있음을 체크해야 신청할 수 있어요.') + '</p>' +
         '<div class="mg-rows">' +
         '<div class="mg-row"><span class="mg-row__name">' + esc(jp.host_name || '문파원') + ' <small>파티장</small></span>' + mgGradeIcon(jp.host_grade, jp.host_ticket) + '</div>';
       jAcc.forEach(function (a) {
@@ -2081,7 +2086,7 @@ var APP_BUILD_VER = 'v639';
       });
       html += '</div><div class="mg-grades">' + mgGradePick('join') +
         '<label class="mg-check"><input type="checkbox" data-mg-ticket="join"' + (MG.ticket ? ' checked' : '') + '> 내 티켓 있음</label></div>' +
-        '<p class="mg-hint">' + (MG.grade && MG.ticket ? '이 티켓으로 신청할 수 있어요.' : '티켓 등급을 고르고 내 티켓을 체크해야 신청할 수 있어요.') + '</p>' +
+        '<p class="mg-hint">' + (jp.host_grade ? ('이 파티는 ' + mgGradeName(jp.host_grade) + ' 티켓 파티예요. 같은 등급 티켓이 있어야 신청할 수 있어요.') : '티켓 등급을 고르고 티켓이 있음을 체크해야 신청할 수 있어요.') + '</p>' +
         '<div class="mg-actions">' +
         '<button type="button" class="mg-btn mg-btn--ghost" data-mg-back="1">뒤로</button>' +
         '<button type="button" class="mg-btn" data-mg-join="' + esc(jp.id) + '"' + (MG.grade && MG.ticket ? '' : ' disabled') + '>이 파티에 신청</button></div>';
@@ -2174,9 +2179,15 @@ var APP_BUILD_VER = 'v639';
       r.addEventListener('change', function () { if (r.checked) { MG.grade = r.getAttribute('data-mg-grade'); mgModalUpdate(); } });
     });
     var nw = $('[data-mg-new]', root);
-    if (nw) { nw.addEventListener('click', function () { MG.view = 'create'; MG.err = ''; mgModalUpdate(); }); }
+    if (nw) { nw.addEventListener('click', function () { MG.view = 'create'; MG.err = ''; MG.grade = null; MG.ticket = false; mgModalUpdate(); }); }
     $$('[data-mg-openjoin]', root).forEach(function (b) {
-      b.addEventListener('click', function () { MG.view = 'join'; MG.joinParty = b.getAttribute('data-mg-openjoin'); MG.err = ''; mgModalUpdate(); });
+      b.addEventListener('click', function () {
+        var pid = b.getAttribute('data-mg-openjoin');
+        var p = MG.parties.filter(function (x) { return x.id === pid; })[0];
+        MG.view = 'join'; MG.joinParty = pid; MG.err = '';
+        MG.grade = (p && p.host_grade) || null; MG.ticket = false;
+        mgModalUpdate();
+      });
     });
     $$('[data-mg-back]', root).forEach(function (b) {
       b.addEventListener('click', function () { MG.view = 'list'; MG.joinParty = null; MG.err = ''; mgModalUpdate(); });
@@ -2184,7 +2195,11 @@ var APP_BUILD_VER = 'v639';
     var create = $('[data-mg-create]', root);
     if (create) { create.addEventListener('click', function () { mgAct(DB.mgCreate(mgTicketVal(root), MG.grade)); }); }
     $$('[data-mg-join]', root).forEach(function (b) {
-      b.addEventListener('click', function () { mgAct(DB.mgJoin(b.getAttribute('data-mg-join'), mgTicketVal(root), MG.grade)); });
+      b.addEventListener('click', function () {
+        var pid = b.getAttribute('data-mg-join');
+        var p = MG.parties.filter(function (x) { return x.id === pid; })[0];
+        mgAct(DB.mgJoin(pid, mgTicketVal(root), (p && p.host_grade) || MG.grade));
+      });
     });
     $$('[data-mg-cancel]', root).forEach(function (b) {
       b.addEventListener('click', function () { mgAct(DB.mgCancel(b.getAttribute('data-mg-cancel'))); });
