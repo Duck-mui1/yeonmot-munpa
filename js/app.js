@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v647';
+var APP_BUILD_VER = 'v648';
 
 (function () {
   'use strict';
@@ -4672,7 +4672,7 @@ var APP_BUILD_VER = 'v647';
   }
   function gearInfoTag(it) {
     if (!it) { return '기본'; }
-    if (it.variant) { return (it.series || '') + ' 계열'; }
+    if (it.series) { return it.series + ' 계열'; }
     if (it.set) { return (it.setLabel || '') + ' 세트'; }
     return '기본';
   }
@@ -4767,7 +4767,7 @@ var APP_BUILD_VER = 'v647';
       }
     }
 
-    if (sel && sel.variant) {
+    if (sel && sel.series) {
       html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
     }
     html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.<br>' +

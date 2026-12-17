@@ -1,0 +1,30 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage(); await p.setViewport({width:390,height:900,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,4500));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>x.getAttribute('data-tab')==='codex');if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2000));
+ await p.evaluate(()=>{const el=document.querySelector('[data-codex="gear"]');if(el)el.click();});
+ await new Promise(r=>setTimeout(r,2000));
+ const armor=await p.evaluate(()=>{const k=[...document.querySelectorAll('[data-gear-kind]')].find(x=>x.getAttribute('data-gear-kind')==='Armor');if(k)k.click();return true;});
+ await new Promise(r=>setTimeout(r,1500));
+ const parts=await p.evaluate(()=>[...document.querySelectorAll('[data-gear-part]')].map(e=>e.innerText.trim()).join(','));
+ const acc=await p.evaluate(()=>{const k=[...document.querySelectorAll('[data-gear-kind]')].find(x=>x.getAttribute('data-gear-kind')==='Accessory');if(k)k.click();return true;});
+ await new Promise(r=>setTimeout(r,1500));
+ const parts2=await p.evaluate(()=>[...document.querySelectorAll('[data-gear-part]')].map(e=>e.innerText.trim()).join(','));
+ console.log('방어구:',parts);
+ console.log('장신구:',parts2);
+ // 허리띠 화면
+ await p.evaluate(()=>{const k=[...document.querySelectorAll('[data-gear-kind]')].find(x=>x.getAttribute('data-gear-kind')==='Armor');if(k)k.click();});
+ await new Promise(r=>setTimeout(r,1200));
+ await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-gear-part]')].find(e=>e.getAttribute('data-gear-part')==='Belt');if(x)x.click();});
+ await new Promise(r=>setTimeout(r,1500));
+ console.log('허리띠 화면:',await p.evaluate(()=>{const s=document.querySelector('.gear-info');return s?s.innerText.replace(/\n+/g,' | ').slice(0,240):'none';}));
+ await p.screenshot({path:'/downloads/v648_local_belt.png'});
+ console.log('errors:',errs.slice(0,2).join(';')||'(none)');
+ await b.close();
+})();
