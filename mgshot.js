@@ -1,0 +1,34 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,4500));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>x.getAttribute('data-tab')==='contents');if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2500));
+ const sec=await p.evaluate(()=>{const s=document.querySelector('#sec-mg'); return s? s.innerText.replace(/\n/g,' | '):'MISSING';});
+ console.log('section:', sec);
+ await p.evaluate(()=>{const s=document.querySelector('#sec-mg'); if(s)s.scrollIntoView({block:'start'});});
+ await new Promise(r=>setTimeout(r,700));
+ await p.screenshot({path:process.argv[3].replace('.png','_card.png')});
+ await p.evaluate(()=>{document.querySelector('[data-mg-open]').click();});
+ await new Promise(r=>setTimeout(r,1800));
+ const modal=await p.evaluate(()=>{const d=document.querySelector('#mg-modal .pc__dialog'); return d? d.innerText.replace(/\n/g,' | ').slice(0,500):'NO MODAL';});
+ console.log('modal:', modal);
+ await p.screenshot({path:process.argv[3].replace('.png','_modal.png')});
+ // 신청 -> 취소 흐름
+ const joined=await p.evaluate(()=>{const b=document.querySelector('[data-mg-join]'); if(b){b.click(); return 'joined-click';} return document.querySelector('[data-mg-leave]')?'already':'no-btn';});
+ await new Promise(r=>setTimeout(r,2500));
+ const after=await p.evaluate(()=>{const d=document.querySelector('#mg-modal .pc__dialog'); return d? d.innerText.replace(/\n/g,' | ').slice(0,400):'NO MODAL';});
+ console.log('join:', joined, '=>', after);
+ await p.screenshot({path:process.argv[3].replace('.png','_joined.png')});
+ const left=await p.evaluate(()=>{const b=document.querySelector('[data-mg-leave]'); if(b){b.click(); return 'leave-click';} return 'no-leave';});
+ await new Promise(r=>setTimeout(r,2500));
+ const back=await p.evaluate(()=>{const d=document.querySelector('#mg-modal .pc__dialog'); return d? d.innerText.replace(/\n/g,' | ').slice(0,300):'NO MODAL';});
+ console.log('leave:', left, '=>', back);
+ console.log('errors:',errs.slice(0,3).join(';')||'(none)');
+ await b.close();
+})();

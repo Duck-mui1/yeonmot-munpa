@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v633';
+var APP_BUILD_VER = 'v634';
 
 (function () {
   'use strict';
@@ -1895,6 +1895,177 @@ var APP_BUILD_VER = 'v633';
   }
 
 
+
+  /* ── 만귀비경 품앗이 (v634, 준형님 지시 12/17 · 오즈 총괄) ──
+     하루 한 번 4명 파티로 도는 콘텐츠라 신청·티켓·파티·완료를 한 화면에서 봅니다.
+     매일 05시에 새 날짜로 비어 있는 상태가 됩니다(서버가 날짜를 계산). */
+  var MG = { status: 'idle', day: '', me: '', rows: [], open: false, busy: false, err: '' };
+  function mgLoad(force) {
+    if (!isLive()) { MG.status = 'local'; return; }
+    if (!force && (MG.status === 'loading' || MG.status === 'ok')) { return; }
+    MG.status = 'loading';
+    DB.mgList().then(function (res) {
+      MG.day = (res && res.day) || '';
+      MG.me = (res && res.me) || '';
+      MG.rows = (res && res.rows) || [];
+      MG.status = 'ok';
+      mgRerender();
+    }).catch(function (err) {
+      MG.status = (err && (err.code === 'PGRST202' || err.status === 404)) ? 'none' : 'error';
+      mgRerender();
+    });
+  }
+  function mgParties() {
+    var by = {};
+    MG.rows.forEach(function (r) { (by[r.party] = by[r.party] || []).push(r); });
+    return Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (n) { return { no: n, rows: by[n] }; });
+  }
+  function mgMine() {
+    return MG.rows.filter(function (r) { return r.member_id === MG.me; })[0] || null;
+  }
+  function mgDayLabel() {
+    var d = MG.day || '';
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+    return m ? (Number(m[2]) + '월 ' + Number(m[3]) + '일') : '오늘';
+  }
+  function mgSectionHtml() {
+    var mine = mgMine();
+    var parties = mgParties().length;
+    var sub;
+    if (!isLive()) { sub = '문파원으로 로그인하면 신청할 수 있어요'; }
+    else if (MG.status === 'loading' || MG.status === 'idle') { sub = '명단을 불러오는 중이에요…'; }
+    else if (MG.status === 'none') { sub = '품앗이 명단은 준비 중이에요'; }
+    else if (MG.status === 'error') { sub = '명단을 불러오지 못했어요'; }
+    else { sub = mgDayLabel() + ' · 신청 ' + MG.rows.length + '명 · 파티 ' + parties + '개'; }
+    return '<section class="section" id="sec-mg" aria-labelledby="mg-title">' +
+      '<div class="section__head"><h3 class="section__title" id="mg-title">만귀비경 품앗이</h3>' +
+      '<span class="section__hadd"><span class="section__more">매일 05시 초기화</span></span></div>' +
+      '<button type="button" class="mg-card" data-mg-open="1">' +
+      '<span class="mg-card__t">오늘 품앗이</span>' +
+      '<span class="mg-card__s">' + esc(sub) + '</span>' +
+      '<span class="mg-card__tag">' + (mine ? '신청함 · 파티 ' + mine.party : '명단 보기') + '</span>' +
+      '</button></section>';
+  }
+  function mgModalHtml() {
+    if (!MG.open) { return ''; }
+    var mine = mgMine();
+    var parties = mgParties();
+    var html = '<div class="pc__backdrop" data-mg-close="1"></div>' +
+      '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="mg-modal-title">' +
+      '<div class="pc__dhead"><h3 class="pc__dtitle" id="mg-modal-title">만귀비경 품앗이</h3>' +
+      '<button type="button" class="pc__dclose" data-mg-close="1">닫기</button></div>' +
+      '<p class="pc__dsum">' + esc(mgDayLabel()) + ' · 신청 ' + MG.rows.length + '명 · 파티 ' + parties.length +
+      '개 · 매일 05시에 새로 시작해요</p>';
+    if (!isLive()) {
+      html += '<p class="pc__note">체험 모드에서는 신청할 수 없어요. 문파원으로 로그인해 주세요.</p></div>';
+      return html;
+    }
+    html += '<div class="mg-actions">' +
+      (mine
+        ? '<button type="button" class="mg-btn mg-btn--ghost" data-mg-leave="1">신청 취소</button>'
+        : '<button type="button" class="mg-btn" data-mg-join="1">오늘 신청하기</button>') +
+      '</div>';
+    if (!MG.rows.length) {
+      html += '<p class="pc__note">아직 신청한 사람이 없어요.</p>';
+    } else {
+      parties.forEach(function (pt) {
+        var allReady = pt.rows.every(function (r) { return r.ticket_ready; });
+        var doneAll = pt.rows.every(function (r) { return r.done; });
+        html += '<div class="mg-party' + (doneAll ? ' is-done' : '') + '">' +
+          '<div class="mg-party__head"><span class="mg-party__no">' + pt.no + '번 파티</span>' +
+          '<span class="mg-party__meta">' + pt.rows.length + '/4명' + (allReady ? ' · 티켓 준비 완료' : '') + '</span>' +
+          '<button type="button" class="mg-btn mg-btn--sm' + (doneAll ? ' is-on' : '') + '" data-mg-done="' + pt.no + '" data-mg-done-val="' + (doneAll ? '0' : '1') + '">' +
+          (doneAll ? '완료 취소' : '완료 체크') + '</button></div>' +
+          '<div class="mg-rows">';
+        pt.rows.forEach(function (r) {
+          var isMe = r.member_id === MG.me;
+          html += '<div class="mg-row' + (isMe ? ' is-me' : '') + '">' +
+            '<span class="mg-row__name">' + esc(r.nickname || '문파원') + '</span>' +
+            '<button type="button" class="mg-ticket' + (r.ticket_ready ? ' is-on' : '') + '"' +
+            (isMe ? ' data-mg-ticket="' + (r.ticket_ready ? '0' : '1') + '"' : ' disabled') + '>' +
+            (r.ticket_ready ? '티켓 준비' : '티켓 없음') + '</button>' +
+            (r.done ? '<span class="mg-row__done">완료</span>' : '') +
+            '</div>';
+        });
+        html += '</div></div>';
+      });
+      html += '<p class="pc__note">티켓 준비는 본인 줄에서 본인만 체크할 수 있어요. 4명 묶기는 신청 순서대로 자동입니다.</p>';
+    }
+    if (MG.err) { html += '<p class="pc__note mg-err">' + esc(MG.err) + '</p>'; }
+    html += '</div>';
+    return html;
+  }
+  function mgModalUpdate() {
+    var el = document.getElementById('mg-modal');
+    var html = mgModalHtml();
+    if (!html) {
+      if (el) { el.parentNode.removeChild(el); }
+      document.body.classList.remove('is-pc-modal');
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'mg-modal';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = html;
+    document.body.classList.add('is-pc-modal');
+    wireMgModal();
+  }
+  function mgRerender() {
+    var el = $('#sec-mg');
+    if (el) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = mgSectionHtml();
+      el.parentNode.replaceChild(tmp.firstChild, el);
+      wireMgSection();
+    }
+    mgModalUpdate();
+  }
+  function mgAct(promise) {
+    MG.busy = true;
+    MG.err = '';
+    promise.then(function () {
+      MG.busy = false;
+      MG.status = 'idle';
+      mgLoad(true);
+    }).catch(function (err) {
+      MG.busy = false;
+      MG.err = (err && (err.message || err.error_description)) || '처리하지 못했어요.';
+      mgModalUpdate();
+    });
+  }
+  function wireMgSection() {
+    var root = $('#sec-mg');
+    if (!root) { return; }
+    $$('[data-mg-open]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        MG.open = true;
+        mgLoad();
+        mgModalUpdate();
+      });
+    });
+  }
+  function wireMgModal() {
+    var root = document.getElementById('mg-modal');
+    if (!root) { return; }
+    $$('[data-mg-close]', root).forEach(function (b) {
+      b.addEventListener('click', function () { MG.open = false; mgModalUpdate(); });
+    });
+    var join = $('[data-mg-join]', root);
+    if (join) { join.addEventListener('click', function () { mgAct(DB.mgJoin()); }); }
+    var leave = $('[data-mg-leave]', root);
+    if (leave) { leave.addEventListener('click', function () { mgAct(DB.mgLeave()); }); }
+    $$('[data-mg-ticket]', root).forEach(function (b) {
+      b.addEventListener('click', function () { mgAct(DB.mgTicket(b.getAttribute('data-mg-ticket') === '1')); });
+    });
+    $$('[data-mg-done]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        mgAct(DB.mgPartyDone(Number(b.getAttribute('data-mg-done')), b.getAttribute('data-mg-done-val') === '1'));
+      });
+    });
+  }
+
   /* ── 숙제 칸 (v624, 준형님 지시 12/17) — 컨텐츠 화면 맨 위에 일일·주간 숙제 목록 ── */
   /* 숙제 칸 표시 스위치 — false 면 화면에서 숙제 칸이 통째로 빠집니다. 되살리려면 true 로 바꾸면 됩니다.
      숙제 데이터(js/homework-data.js)와 그리는 코드는 그대로 두었습니다. */
@@ -2277,7 +2448,7 @@ var APP_BUILD_VER = 'v633';
 
     /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) → v81: 컨텐츠 탭으로 이동 */
     var homeA = html;
-    html = homeworkHtml() + pinnedHtml();
+    html = homeworkHtml() + mgSectionHtml() + pinnedHtml();
     var cRec = html;
     html = '';
 
@@ -2447,6 +2618,8 @@ var APP_BUILD_VER = 'v633';
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();
     wireHomework();
+    wireMgSection();
+    mgLoad();
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
       b.addEventListener('click', function () { setContentsSeg(b.getAttribute('data-cseg')); });
     });
