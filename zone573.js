@@ -1,0 +1,23 @@
+const puppeteer = require('puppeteer-core');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-dev-shm-usage','--hide-scrollbars'] });
+  const p = await b.newPage();
+  const TOK = require('fs').readFileSync('/tmp/tok.txt','utf8').trim();
+  await p.evaluateOnNewDocument((tok) => { localStorage.setItem('ym.live.session', JSON.stringify({ token: tok, member: { nickname: 'AI오리1' } })); }, TOK);
+  await p.setViewport({ width: 390, height: 1000, deviceScaleFactor: 2, isMobile: true });
+  p.on('pageerror', e => console.log('PAGEERR', e.message));
+  await p.goto('http://127.0.0.1:8910/index.html?cb=z573', { waitUntil: 'domcontentloaded', timeout: 40000 });
+  await p.waitForSelector('[data-tab="codex"]', { timeout: 40000 });
+  await sleep(900);
+  await p.evaluate(() => document.querySelector('[data-tab="codex"]').click()); await sleep(500);
+  await p.evaluate(() => document.querySelector('[data-codex="field"]').click()); await sleep(1000);
+  const list = await p.evaluate(() => Array.from(document.querySelectorAll('.codex-mon')).slice(0,12).map(e => e.innerText.replace(/\n/g,' | ')));
+  console.log('LIST', JSON.stringify(list));
+  await p.screenshot({ path: '/downloads/g573-field-list.png' });
+  await p.evaluate(() => { const r = Array.from(document.querySelectorAll('[data-zone-mon]')).find(x => x.innerText.includes('음산한 폐광')); if (r) r.click(); }); await sleep(900);
+  const info = await p.evaluate(() => { const m=document.querySelector('.codex-modal__card'); return m ? { title:(m.querySelector('.codex-modal__title')||{}).innerText.replace(/\n/g,' '), line:(m.querySelector('.zone-set__line')||{}).innerText.replace(/\n/g,' '), cardW:[m.scrollWidth,m.clientWidth], bodyW:[document.body.scrollWidth,document.body.clientWidth] } : { modal:false }; });
+  console.log('MODAL', JSON.stringify(info));
+  await p.screenshot({ path: '/downloads/g573-zone-modal.png' });
+  await b.close();
+})().catch(e => { console.error('ERR', e.message); process.exit(1); });

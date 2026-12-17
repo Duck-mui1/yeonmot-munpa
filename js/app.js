@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v606';
+var APP_BUILD_VER = 'v607';
 
 (function () {
   'use strict';
@@ -3689,34 +3689,47 @@ var APP_BUILD_VER = 'v606';
       '</div></div></div>';
     if (CODEX.blessTab === 'enh' || CODEX.blessTab === 'trans') {
       var cost = BLESS.cost || {};
-      var matName = function (id) { return (cost.mat && cost.mat[id]) || id || '재료'; };
-      var rangeList = [['전체', 0, 999], ['1~10', 1, 10], ['11~50', 11, 50], ['51~100', 51, 100]];
+      var isTop = it.grade === '전설';
+      /* 범위 칩은 그 등급에 값이 있는 단계까지만 — 강화 일반·희귀·영웅 50, 전설 100 / 돌파 일반·희귀·영웅 5, 전설 10 */
+      var maxStep = CODEX.blessTab === 'enh' ? (isTop ? 100 : 50) : (isTop ? 10 : 5);
+      var rangeList = [['전체', 0, 999]];
+      if (maxStep > 10) { rangeList.push(['1~10', 1, 10]); }
+      if (maxStep > 50) { rangeList.push(['11~50', 11, 50], ['51~100', 51, 100]); }
+      else if (maxStep > 10) { rangeList.push(['11~' + maxStep, 11, maxStep]); }
       var curR = rangeList[0];
       rangeList.forEach(function (r) { if (r[0] === CODEX.blessRange) { curR = r; } });
-      var chips = '<div class="codex-chips">';
-      rangeList.forEach(function (r) {
-        chips += '<button type="button" class="codex-chip' + (CODEX.blessRange === r[0] ? ' is-on' : '') + '" data-bless-range="' + r[0] + '">' + r[0] + '</button>';
-      });
-      chips += '</div>';
+      var chips = '';
+      if (rangeList.length > 1) {
+        chips = '<div class="codex-chips">';
+        rangeList.forEach(function (r) {
+          chips += '<button type="button" class="codex-chip' + (CODEX.blessRange === r[0] ? ' is-on' : '') + '" data-bless-range="' + r[0] + '">' + r[0] + '</button>';
+        });
+        chips += '</div>';
+      }
       if (CODEX.blessTab === 'enh') {
         var eRows = ((cost.enh || {})[it.grade] || []).filter(function (r) { return r[0] >= curR[1] && r[0] <= curR[2]; });
         var eBody = eRows.map(function (r) {
-          return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[2])];
+          if (isTop) { return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[2])]; }
+          return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), gearNum(r[2])];
         });
         html += '<div class="dsd__sec">강화 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
-          '<p class="codex-modal__note">가호 강화는 도술과 달리 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급 고정입니다. ' +
-          (it.grade === '전설' ? '전설은 51단계부터 하광의 곡옥이 함께 듭니다.' : '일반·희귀·영웅은 곡옥이 들지 않습니다.') + '</p>' +
-          chips + gearTable(['강화', '경험치', '하광의 곡옥', '엽전'], eBody);
+          '<p class="codex-modal__note">가호 강화는 도술과 달리 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급에서 단계와 상관없이 같은 값입니다. ' +
+          (isTop ? '전설은 51단계부터 하광의 곡옥이 함께 듭니다.' : '곡옥은 들지 않습니다.') + '</p>' +
+          chips + (isTop ? gearTable(['강화', '경험치', '하광의 곡옥', '엽전'], eBody) : gearTable(['강화', '경험치', '엽전'], eBody));
       } else {
         var lRows = ((cost.lb || {})[it.grade] || []).filter(function (r) { return r[0] >= curR[1] && r[0] <= curR[2]; });
         var lBody = lRows.map(function (r) {
           var isA = r[2] === '110000000';
-          return ['+' + r[0], isA && r[3] ? gearNum(r[3]) + '개' : '', !isA && r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[1])];
+          if (isTop) {
+            return ['+' + r[0], isA && r[3] ? gearNum(r[3]) + '개' : '', !isA && r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[1])];
+          }
+          return ['+' + r[0], r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[1])];
         });
         html += '<div class="dsd__sec">돌파 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
           '<p class="codex-modal__note">개방과 돌파가 같은 재료표를 씁니다(클라 BlessingCost_' + esc(it.grade) + '). ' +
-          '엽전과 요혼석이 들고, 전설은 6단계부터 금강 요혼석으로 바뀝니다. 표에 있는 단계까지만 값이 있습니다.</p>' +
-          chips + gearTable(['단계', '요혼석', '금강 요혼석', '엽전'], lBody);
+          (isTop ? '엽전과 요혼석이 들고, 6단계부터 금강 요혼석으로 바뀝니다.' : '엽전과 요혼석이 듭니다.') +
+          ' 표에 있는 단계까지만 값이 있습니다.</p>' +
+          chips + (isTop ? gearTable(['단계', '요혼석', '금강 요혼석', '엽전'], lBody) : gearTable(['단계', '요혼석', '엽전'], lBody));
       }
       html += '</div></div>';
       return html;

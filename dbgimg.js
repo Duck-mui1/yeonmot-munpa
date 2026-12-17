@@ -1,0 +1,20 @@
+const puppeteer = require('puppeteer-core');
+(async () => {
+  const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome', args:['--no-sandbox','--disable-dev-shm-usage']});
+  const p = await b.newPage();
+  await p.setViewport({width:390,height:844});
+  p.on('requestfailed', r=>console.log('FAIL', r.url().slice(-40), r.failure() && r.failure().errorText));
+  p.on('response', r=>{ if(r.url().includes('assets/blessing')) console.log('RES', r.status(), r.url().slice(-20)); });
+  await p.goto('http://127.0.0.1:8899/', {waitUntil:'networkidle2'});
+  await new Promise(r=>setTimeout(r,1500));
+  await p.evaluate(()=>{ const t=document.getElementById('trial-btn'); if(t) t.click(); });
+  await new Promise(r=>setTimeout(r,1200));
+  await p.evaluate(()=>{ const a=document.getElementById('auth-view'); if(a) a.style.display='none'; const m=document.getElementById('main-view'); if(m){m.hidden=false;m.style.display='block';} });
+  await p.evaluate(()=>document.querySelector('.tab[data-tab=codex]').click());
+  await new Promise(r=>setTimeout(r,600));
+  await p.evaluate(()=>document.querySelector('[data-codex="blessing"]').click());
+  await new Promise(r=>setTimeout(r,2500));
+  console.log(await p.evaluate(()=>{ const i=document.querySelector('.codex-skill__ic img'); if(!i) return 'no img';
+    return JSON.stringify({src:i.getAttribute('src'), abs:i.src, complete:i.complete, nw:i.naturalWidth}); }));
+  await b.close();
+})();
