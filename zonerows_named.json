@@ -1,0 +1,3170 @@
+[
+{
+"id": 701,
+"key": "Prologue1",
+"mapkey": "mapname701",
+"type": "QUESTDUNGEON",
+"scene": null,
+"name": "타바로 왕궁 외부"
+},
+{
+"id": 702,
+"key": "Prologue2",
+"mapkey": "mapname702",
+"type": "QUESTDUNGEON",
+"scene": null,
+"name": "타바로 왕궁 내부"
+},
+{
+"id": 703,
+"key": "Prologue3",
+"mapkey": "mapname703",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_dungeon_visionisland_envso.asset",
+"name": "봉연도"
+},
+{
+"id": 704,
+"key": "Prologue4",
+"mapkey": "mapname704",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_timeline_heaven_envso.asset",
+"name": "무의식의 공간"
+},
+{
+"id": 705,
+"key": "Prologue5",
+"mapkey": "mapname705",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_timeline_goblingarden_envso.asset",
+"name": "도깨비 뜰"
+},
+{
+"id": 706,
+"key": "Prologue6",
+"mapkey": "mapname706",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_timeline_prologuetuto_envso.asset",
+"name": "타바로 숲"
+},
+{
+"id": 707,
+"key": "Prologue7",
+"mapkey": "mapname707",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_timeline_clanoutside_envso.asset",
+"name": null
+},
+{
+"id": 900,
+"key": "TestMap",
+"mapkey": "MapName100001",
+"type": "FIELD",
+"scene": null,
+"name": "테스트존"
+},
+{
+"id": 910,
+"key": "TestHousing",
+"mapkey": "MapName910",
+"type": "HOUSING",
+"scene": null,
+"name": "하우징 맵"
+},
+{
+"id": 101001,
+"key": "DomesticCity",
+"mapkey": "MapName101001",
+"type": "TOWN",
+"scene": "maps/scene/time/dkb_town_100_snow_envso.asset",
+"name": "타바로 성"
+},
+{
+"id": 101002,
+"key": "BeginnerHuntingGround",
+"mapkey": "MapName101002",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_dungeon_beginner_envso.asset",
+"name": "연무림"
+},
+{
+"id": 101003,
+"key": "RatCave",
+"mapkey": "MapName101003",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "우물동굴"
+},
+{
+"id": 101018,
+"key": "RatCave",
+"mapkey": "MapName101018",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "우물동굴 깊은 곳"
+},
+{
+"id": 101004,
+"key": "SnakeCave",
+"mapkey": "MapName101004",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_envso.asset",
+"name": "황무지마을"
+},
+{
+"id": 101017,
+"key": "SnakeCave",
+"mapkey": "MapName101017",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_envso.asset",
+"name": "황무지마을 깊은 곳"
+},
+{
+"id": 101005,
+"key": "HolyGreenMountain",
+"mapkey": "MapName101005",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sm_deer_envso.asset",
+"name": "신령의 연못"
+},
+{
+"id": 101006,
+"key": "HolyGreenMountain",
+"mapkey": "MapName101006",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sm_bear_envso.asset",
+"name": "암석 계곡"
+},
+{
+"id": 101007,
+"key": "HolyGreenMountain",
+"mapkey": "MapName101007",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sm_pig_envso.asset",
+"name": "메마른 늪"
+},
+{
+"id": 101008,
+"key": "HolyGreenMountain",
+"mapkey": "MapName101008",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sm_fox_envso.asset",
+"name": "안개 기슭"
+},
+{
+"id": 101009,
+"key": "HolyGreenMountain",
+"mapkey": "MapName101009",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_envso.asset",
+"name": "산신의 영역"
+},
+{
+"id": 101010,
+"key": "ScreamingCave",
+"mapkey": "MapName101010",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_envso.asset",
+"name": "음산한 폐광"
+},
+{
+"id": 101019,
+"key": "ScreamingCave",
+"mapkey": "MapName101019",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_envso.asset",
+"name": "음산한 폐광 깊은 곳"
+},
+{
+"id": 101011,
+"key": "ScreamingCave",
+"mapkey": "MapName101011",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_envso.asset",
+"name": "독기 지대"
+},
+{
+"id": 101020,
+"key": "ScreamingCave",
+"mapkey": "MapName101020",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_envso.asset",
+"name": "독기 지대 깊은 곳"
+},
+{
+"id": 101012,
+"key": "ScreamingCave",
+"mapkey": "MapName101012",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_envso.asset",
+"name": "역병의 부화장"
+},
+{
+"id": 101013,
+"key": "GhostVillage",
+"mapkey": "MapName101013",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_envso.asset",
+"name": "마을 어귀"
+},
+{
+"id": 101021,
+"key": "GhostVillage",
+"mapkey": "MapName101021",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_envso.asset",
+"name": "마을 어귀 깊은 곳"
+},
+{
+"id": 101014,
+"key": "GhostVillage",
+"mapkey": "MapName101014",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "마을 폐허"
+},
+{
+"id": 101015,
+"key": "GhostVillage",
+"mapkey": "MapName101015",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_envso.asset",
+"name": "동구밖"
+},
+{
+"id": 101022,
+"key": "GhostVillage",
+"mapkey": "MapName101022",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_envso.asset",
+"name": "동구밖 깊은 곳"
+},
+{
+"id": 101016,
+"key": "GhostVillage",
+"mapkey": "MapName101016",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackskull_envso.asset",
+"name": "고갯마루"
+},
+{
+"id": 101103,
+"key": "undercave_fox",
+"mapkey": "MapName101103",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "안개 기슭 지하 동굴"
+},
+{
+"id": 101104,
+"key": "undercave_tiger",
+"mapkey": "MapName101104",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "산신의 영역 지하 동굴"
+},
+{
+"id": 101105,
+"key": "undercave_scorpion",
+"mapkey": "MapName101105",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "요기의 동굴"
+},
+{
+"id": 101106,
+"key": "undercave_spider",
+"mapkey": "MapName101106",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "비탄의 울림"
+},
+{
+"id": 101107,
+"key": "undercave_skull",
+"mapkey": "MapName101107",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "숨겨진 해골 동굴"
+},
+{
+"id": 101108,
+"key": "undercave_blackghost",
+"mapkey": "MapName101108",
+"type": "FIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "주술 결계 동굴"
+},
+{
+"id": 101114,
+"key": "undercave_tiger",
+"mapkey": "MapName101104",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "산신의 영역 지하 동굴"
+},
+{
+"id": 101115,
+"key": "undercave_scorpion",
+"mapkey": "MapName101115",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "뒤틀린 자서귀의 방"
+},
+{
+"id": 101118,
+"key": "undercave_blackghost",
+"mapkey": "MapName101118",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "신목의 구렁이의 방"
+},
+{
+"id": 102000,
+"key": "SkillPreview",
+"mapkey": "MapName102000",
+"type": "DokkaebiTrainingGround",
+"scene": "maps/scene/time/dkb_system_skillpreview_envso.asset",
+"name": "도깨비 수련장"
+},
+{
+"id": 102010,
+"key": "HolyGreenMountain",
+"mapkey": "MapName103004",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sm_deer_envso.asset",
+"name": "사슴왕의 제단"
+},
+{
+"id": 102011,
+"key": "HolyGreenMountain",
+"mapkey": "MapName103005",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sm_bear_envso.asset",
+"name": "버려진 주둔지"
+},
+{
+"id": 102012,
+"key": "HolyGreenMountain",
+"mapkey": "MapName103006",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sm_pig_envso.asset",
+"name": "적아저의 제단"
+},
+{
+"id": 102013,
+"key": "HolyGreenMountain",
+"mapkey": "MapName103007",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sm_fox_envso.asset",
+"name": "황요호의 제단"
+},
+{
+"id": 102014,
+"key": "HolyGreenMountain",
+"mapkey": "MapName103008",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sm_tiger_envso.asset",
+"name": "산군대호의 거처"
+},
+{
+"id": 102022,
+"key": "GhostVillage",
+"mapkey": "MapName102022",
+"type": "FIELDBOSS",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "해골장군의 거처"
+},
+{
+"id": 102051,
+"key": "ScreamingCave",
+"mapkey": "MapName102021",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sp_mantis_envso.asset",
+"name": "비명 언덕"
+},
+{
+"id": 102052,
+"key": "ScreamingCave",
+"mapkey": "MapName103009",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_sp_spider_envso.asset",
+"name": "여왕의 암굴"
+},
+{
+"id": 102053,
+"key": "GhostVillage",
+"mapkey": "MapName102023",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "향묘의 거처"
+},
+{
+"id": 102054,
+"key": "GhostVillage",
+"mapkey": "MapName102022",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "해골장군의 거처"
+},
+{
+"id": 102055,
+"key": "GhostVillage",
+"mapkey": "MapName102024",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_envso.asset",
+"name": "해골원수의 거처"
+},
+{
+"id": 102056,
+"key": "GhostVillage",
+"mapkey": "MapName103010",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_group_hh_haunted_envso.asset",
+"name": "절규하는 숲"
+},
+{
+"id": 102062,
+"key": "SaintMountainBattle",
+"mapkey": "MapName106001",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_raid_saintmountainbattle_envso.asset",
+"name": "산신마루"
+},
+{
+"id": 103008,
+"key": "HolyGreenMountain",
+"mapkey": "MapName103008",
+"type": "FIELDBOSS",
+"scene": "maps/scene/time/dkb_group_sm_tiger_envso.asset",
+"name": "산군대호의 거처"
+},
+{
+"id": 103101,
+"key": "ClanBoss1",
+"mapkey": "ClanBoss1",
+"type": "GUILDBOSSCOMPETITION",
+"scene": "maps/scene/time/dkb_clan_competition01_envso.asset",
+"name": "요신 토벌령"
+},
+{
+"id": 103102,
+"key": "ClanBoss2",
+"mapkey": "ClanBoss1",
+"type": "GUILDBOSSCOMPETITION",
+"scene": "maps/scene/time/dkb_clan_competition01_envso.asset",
+"name": "요신 토벌령"
+},
+{
+"id": 103103,
+"key": "ClanBoss3",
+"mapkey": "ClanBoss1",
+"type": "GUILDBOSSCOMPETITION",
+"scene": "maps/scene/time/dkb_clan_competition01_envso.asset",
+"name": "요신 토벌령"
+},
+{
+"id": 103104,
+"key": "ClanBoss4",
+"mapkey": "ClanBoss1",
+"type": "GUILDBOSSCOMPETITION",
+"scene": "maps/scene/time/dkb_clan_competition01_envso.asset",
+"name": "요신 토벌령"
+},
+{
+"id": 103105,
+"key": "ClanTreasureBattle",
+"mapkey": "MapName103001",
+"type": "GUILDTREASUREBATTLE",
+"scene": "maps/scene/time/dkb_town_100_envso.asset",
+"name": "너구리왕의 처소"
+},
+{
+"id": 103107,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_1",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 1층"
+},
+{
+"id": 103108,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_2",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 2층"
+},
+{
+"id": 103109,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_3",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 3층"
+},
+{
+"id": 103110,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_4",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 4층"
+},
+{
+"id": 103111,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_5",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 5층"
+},
+{
+"id": 103112,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_6",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 6층"
+},
+{
+"id": 103113,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_7",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 7층"
+},
+{
+"id": 103114,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_8",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 8층"
+},
+{
+"id": 103115,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_9",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 9층"
+},
+{
+"id": 103116,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_10",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 10층"
+},
+{
+"id": 103117,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_11",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 11층"
+},
+{
+"id": 103118,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_12",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 12층"
+},
+{
+"id": 103119,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_13",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 13층"
+},
+{
+"id": 103120,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_14",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 14층"
+},
+{
+"id": 103121,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_15",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 15층"
+},
+{
+"id": 103122,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_16",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 16층"
+},
+{
+"id": 103123,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_17",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 17층"
+},
+{
+"id": 103124,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_18",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 18층"
+},
+{
+"id": 103125,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_19",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 19층"
+},
+{
+"id": 103126,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_20",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 20층"
+},
+{
+"id": 103132,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_21",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 21층"
+},
+{
+"id": 103133,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_22",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 22층"
+},
+{
+"id": 103134,
+"key": "ascension_tower2",
+"mapkey": "ascension_tower_23",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss15_envso.asset",
+"name": "승천의 탑 23층"
+},
+{
+"id": 103135,
+"key": "ascension_tower3",
+"mapkey": "ascension_tower_24",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss07_envso.asset",
+"name": "승천의 탑 24층"
+},
+{
+"id": 103136,
+"key": "ascension_tower",
+"mapkey": "ascension_tower_25",
+"type": "ASCENSIONTOWER",
+"scene": "maps/scene/time/dkb_abyss_boss11_envso.asset",
+"name": "승천의 탑 25층"
+},
+{
+"id": 103201,
+"key": "GuildLabyrinth",
+"mapkey": "GuildLabyrinth",
+"type": "GUILDLABYRINTH",
+"scene": "maps/scene/time/oq_clan_labyrinth_envso.asset",
+"name": "미혹의 정원"
+},
+{
+"id": 103210,
+"key": "interserver_field",
+"mapkey": "MapName103200",
+"type": "INTERSERVERBOSS",
+"scene": "maps/scene/time/oq_dungeon_interserver_envso.asset",
+"name": "낙화의 전장"
+},
+{
+"id": 103220,
+"key": "interserver_field2",
+"mapkey": "MapName103210",
+"type": "INTERSERVERBOSS",
+"scene": "maps/scene/time/oq_dungeon_interserver02_envso.asset",
+"name": "낙화의 전장 심처"
+},
+{
+"id": 103900,
+"key": "GuildWar",
+"mapkey": "GuildWar",
+"type": "GUILDWAR",
+"scene": "maps/scene/time/oq_clan_conquest01_envso.asset",
+"name": "신기 쟁탈전"
+},
+{
+"id": 104002,
+"key": "RatCave",
+"mapkey": "MapName103002",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "화미공의 성소"
+},
+{
+"id": 104003,
+"key": "SnakeCave",
+"mapkey": "MapName103003",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/dkb_dungeon_snake_envso.asset",
+"name": "왕구렁이 출몰지"
+},
+{
+"id": 104004,
+"key": "oxquiz",
+"mapkey": "MapName104004",
+"type": "OXQUIZ",
+"scene": null,
+"name": "OX 퀴즈장"
+},
+{
+"id": 105001,
+"key": "DomesticCityInn",
+"mapkey": "MapName105001",
+"type": "TOWN",
+"scene": null,
+"name": "복분이네"
+},
+{
+"id": 105002,
+"key": "fairytale",
+"mapkey": "MapName105013",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_evenet_fairytale01a_envso.asset",
+"name": "[비경] 팥쥐네 들녘"
+},
+{
+"id": 105003,
+"key": "fairytale2",
+"mapkey": "MapName105014",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_evenet_fairytale01b_envso.asset",
+"name": "[비경] 원님 고개"
+},
+{
+"id": 105004,
+"key": "Kingdom",
+"mapkey": "MapName105004",
+"type": "TOWN",
+"scene": null,
+"name": "타바로 궁궐 내부"
+},
+{
+"id": 105005,
+"key": "fairytale_field",
+"mapkey": "MapName105015",
+"type": "FIELD",
+"scene": "maps/scene/time/oq_evenet_fairytale01a_envso.asset",
+"name": "팥쥐네 들녘"
+},
+{
+"id": 105006,
+"key": "fairytale_field",
+"mapkey": "MapName105016",
+"type": "FIELD",
+"scene": "maps/scene/time/oq_evenet_fairytale01b_envso.asset",
+"name": "원님 고개"
+},
+{
+"id": 105007,
+"key": "Mercery",
+"mapkey": "MapName105007",
+"type": "TOWN",
+"scene": null,
+"name": "직물점"
+},
+{
+"id": 105008,
+"key": "fairytale_field",
+"mapkey": "MapName105017",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_evenet_fairytale01b_envso.asset",
+"name": "장설독섬의 집"
+},
+{
+"id": 105011,
+"key": "DomesticCityArchive",
+"mapkey": "MapName105011",
+"type": "TOWN",
+"scene": null,
+"name": "기록 보관소"
+},
+{
+"id": 106001,
+"key": "SaintMountainBattle",
+"mapkey": "MapName106001",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_raid_saintmountainbattle_envso.asset",
+"name": "산신마루"
+},
+{
+"id": 106002,
+"key": "SaintMountainBattle",
+"mapkey": "MapName106001",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_raid_saintmountainbattle_envso.asset",
+"name": "산신마루"
+},
+{
+"id": 106003,
+"key": "SaintMountainBattle",
+"mapkey": "MapName106001",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_raid_saintmountainbattle_envso.asset",
+"name": "산신마루"
+},
+{
+"id": 106004,
+"key": "SaintMountainBattle",
+"mapkey": "MapName106001",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_raid_saintmountainbattle_envso.asset",
+"name": "산신마루"
+},
+{
+"id": 106005,
+"key": "SaintMountainBattle",
+"mapkey": "MapName106001",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_raid_saintmountainbattle_envso.asset",
+"name": "산신마루"
+},
+{
+"id": 107096,
+"key": "Storage",
+"mapkey": "MapName107096",
+"type": "FIELD",
+"scene": null,
+"name": "고관대작의창고"
+},
+{
+"id": 108001,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108002,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108003,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108004,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108005,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108006,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108007,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108008,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108009,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108010,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108011,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108012,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108013,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108014,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108015,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108016,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108017,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108018,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108019,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108020,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108021,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108022,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108023,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108024,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108025,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108026,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108027,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108028,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108029,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 108030,
+"key": "guild_defence",
+"mapkey": "GuildDefence",
+"type": "GUILDDEFENCECOMPETITION",
+"scene": "maps/scene/time/dkb_clan_defense_envso.asset",
+"name": "결계지 방어"
+},
+{
+"id": 109001,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_a1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109002,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_a2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109003,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_a3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109004,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_a4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109005,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_a5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109006,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_a6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109007,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_a7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109008,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_a8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109009,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_a9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109010,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_a10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109011,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_b1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109012,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_b2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109013,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_b3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109014,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_b4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109015,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_b5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109016,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_b6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109017,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_b7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109018,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_b8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109019,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_b9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109020,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_b10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109021,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_c1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109022,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_c2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109023,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_c3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109024,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_c4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109025,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_c5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109026,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_c6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109027,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_c7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109028,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_c8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109029,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_c9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109030,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_c10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109031,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_d1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109032,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_d2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109033,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_d3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109034,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_d4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109035,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_d5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109036,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_d6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109037,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_d7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109038,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_d8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109039,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_d9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109040,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_d10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109041,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_e1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109042,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_e2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109043,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_e3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109044,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_e4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109045,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_e5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109046,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_e6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109047,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_e7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109048,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_e8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109049,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_e9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109050,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_e10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109051,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_f1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109052,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_f2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109053,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_f3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109054,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_f4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109055,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_f5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109056,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_f6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109057,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_f7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109058,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_f8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109059,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_f9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109060,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_f10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109061,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_g1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109062,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_g2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109063,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_g3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109064,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_g4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109065,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_g5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109066,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_g6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109067,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_g7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109068,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_g8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109069,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_g9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109070,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_g10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109071,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_h1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109072,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_h2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109073,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_h3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109074,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_h4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109075,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_h5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109076,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_h6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109077,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_h7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109078,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_h8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109079,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_h9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109080,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_h10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109081,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_i1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109082,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_i2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109083,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_i3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109084,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_i4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109085,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_i5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109086,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_i6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109087,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_i7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109088,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_i8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109089,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_i9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109090,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_i10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109091,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_j1",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109092,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_j2",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109093,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_j3",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109094,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_j4",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109095,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_j5",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109096,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_j6",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109097,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_j7",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 109098,
+"key": "ServerDomination2",
+"mapkey": "server_domination_tile_name_j8",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_02_envso.asset",
+"name": null
+},
+{
+"id": 109099,
+"key": "ServerDomination3",
+"mapkey": "server_domination_tile_name_j9",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_03_envso.asset",
+"name": null
+},
+{
+"id": 109100,
+"key": "ServerDomination",
+"mapkey": "server_domination_tile_name_j10",
+"type": "ServerDomination",
+"scene": "maps/scene/time/oq_dungeon_serverwar_01_envso.asset",
+"name": null
+},
+{
+"id": 135011,
+"key": "DungeonDayTime1",
+"mapkey": "MapName135010",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_sp_mantis_envso.asset",
+"name": "[비경] 영험한 청산 지하동굴"
+},
+{
+"id": 135111,
+"key": "DungeonDayTime2",
+"mapkey": "MapName135110",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "[비경] 망자의 마을"
+},
+{
+"id": 136011,
+"key": "DungeonWeekTime1",
+"mapkey": "MapName136010",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_hh_haunted_envso.asset",
+"name": "[비경] 옛 귀족 지구"
+},
+{
+"id": 110010,
+"key": "SecretDen1",
+"mapkey": "SecretDen",
+"type": "SecretDen",
+"scene": "maps/scene/time/oq_dungeon_secretden_01_envso.asset",
+"name": null
+},
+{
+"id": 110011,
+"key": "SecretDen2",
+"mapkey": "SecretDen",
+"type": "SecretDen",
+"scene": "maps/scene/time/oq_dungeon_secretden_02_envso.asset",
+"name": null
+},
+{
+"id": 110012,
+"key": "SecretDen3",
+"mapkey": "SecretDen",
+"type": "SecretDen",
+"scene": "maps/scene/time/oq_dungeon_secretden_03_envso.asset",
+"name": null
+},
+{
+"id": 103131,
+"key": "DuelGround",
+"mapkey": "MapName103131",
+"type": "DuelGround",
+"scene": "maps/scene/time/oq_pvp_duel_snow_envso.asset",
+"name": "대련장"
+},
+{
+"id": 105012,
+"key": "fairytale_always1",
+"mapkey": "MapNameAlways105012",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_evenet_fairytale01a_envso.asset",
+"name": "[상시 비경] 팥쥐네 들녘"
+},
+{
+"id": 105014,
+"key": "fairytale_always3",
+"mapkey": "MapNameAlways105014",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_evenet_fairytale01b_envso.asset",
+"name": "[상시 비경] 원님 고개"
+},
+{
+"id": 135025,
+"key": "DungeonDayTime2",
+"mapkey": "MapName135025",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "[상시 비경] 고독한 마을"
+},
+{
+"id": 135028,
+"key": "DungeonWeekTime1",
+"mapkey": "MapName135028",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_hh_haunted_envso.asset",
+"name": "[상시 비경] 고독한 귀족 지구"
+},
+{
+"id": 135012,
+"key": "DungeonDayTime1",
+"mapkey": "MapName135010",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_sp_mantis_envso.asset",
+"name": "[비경] 영험한 청산 지하동굴"
+},
+{
+"id": 135113,
+"key": "DungeonDayTime2",
+"mapkey": "MapName135110",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "[비경] 망자의 마을"
+},
+{
+"id": 136013,
+"key": "DungeonWeekTime1",
+"mapkey": "MapName136010",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_hh_haunted_envso.asset",
+"name": "[비경] 옛 귀족 지구"
+},
+{
+"id": 106011,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 106012,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 106013,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 106014,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 106015,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 106101,
+"key": "HardDungeonMouse",
+"mapkey": "MapName106101",
+"type": "HardModeDungeon",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hard_envso.asset",
+"name": null
+},
+{
+"id": 106102,
+"key": "HardDungeonSecretDen",
+"mapkey": "MapName106101",
+"type": "HardModeDungeon",
+"scene": "maps/scene/time/dkb_dungeon_secretden_hard_envso.asset",
+"name": null
+},
+{
+"id": 106016,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 105023,
+"key": "fairytale2_1",
+"mapkey": "MapName105023",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "[주간 비경] 어두운 밤의 산길"
+},
+{
+"id": 105024,
+"key": "fairytale2_2",
+"mapkey": "MapName105024",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "[주간 비경] 위험한 산 중턱"
+},
+{
+"id": 105021,
+"key": "fairytale2_field",
+"mapkey": "MapName105021",
+"type": "FIELD",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "어두운 밤의 산길"
+},
+{
+"id": 105022,
+"key": "fairytale2_field",
+"mapkey": "MapName105022",
+"type": "FIELD",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "위험한 산 중턱"
+},
+{
+"id": 105027,
+"key": "fairytale2_field",
+"mapkey": "MapName105027",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105025,
+"key": "fairytale2_always1",
+"mapkey": "MapName105025",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "[상시 비경] 어두운 밤의 산길"
+},
+{
+"id": 105026,
+"key": "fairytale2_always2",
+"mapkey": "MapName105026",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "[상시 비경] 위험한 산 중턱"
+},
+{
+"id": 105028,
+"key": "fairytale2_field",
+"mapkey": "MapName105028",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "위험한 산 중턱"
+},
+{
+"id": 105041,
+"key": "fairytale2_field",
+"mapkey": "MapName105041",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105042,
+"key": "fairytale2_field",
+"mapkey": "MapName105042",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105043,
+"key": "fairytale2_field",
+"mapkey": "MapName105043",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105044,
+"key": "fairytale2_field",
+"mapkey": "MapName105044",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105045,
+"key": "fairytale2_field",
+"mapkey": "MapName105045",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105046,
+"key": "fairytale2_field",
+"mapkey": "MapName105046",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105047,
+"key": "fairytale2_field",
+"mapkey": "MapName105047",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105048,
+"key": "fairytale2_field",
+"mapkey": "MapName105048",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105049,
+"key": "fairytale2_field",
+"mapkey": "MapName105049",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 105050,
+"key": "fairytale2_field",
+"mapkey": "MapName105050",
+"type": "QUESTDUNGEON",
+"scene": "maps/scene/time/oq_event_fairytale02_envso.asset",
+"name": "호랑이의 왕좌"
+},
+{
+"id": 106017,
+"key": "CradleOfNightmare",
+"mapkey": "MapName106011",
+"type": "RAID",
+"scene": "maps/scene/time/dkb_dungeon_cradleofnightmare_envso.asset",
+"name": "악몽의 요람"
+},
+{
+"id": 101122,
+"key": "GuildAgitInterior01",
+"mapkey": "guild_agit_zone_name_01",
+"type": "GuildAgit",
+"scene": null,
+"name": null
+},
+{
+"id": 101124,
+"key": "GuildAgitInterior02",
+"mapkey": "guild_agit_zone_name_02",
+"type": "GuildAgit",
+"scene": null,
+"name": null
+},
+{
+"id": 101126,
+"key": "GuildAgitInterior03",
+"mapkey": "guild_agit_zone_name_03",
+"type": "GuildAgit",
+"scene": null,
+"name": null
+},
+{
+"id": 135031,
+"key": "DungeonDayTime2",
+"mapkey": "MapName135031",
+"type": "TIMEDUNGEON",
+"scene": "maps/scene/time/dkb_group_ht_skull_envso.asset",
+"name": "[이벤트] 도깨비 비경"
+},
+{
+"id": 104005,
+"key": "SnowballFight",
+"mapkey": "MapName104005",
+"type": "SnowballFight",
+"scene": "maps/scene/time/oq_event_snowballfight_envso.asset",
+"name": "8대8 눈싸움 대전"
+},
+{
+"id": 140001,
+"key": "HuntingField3",
+"mapkey": "MapName140001",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_fox_envso.asset",
+"name": "이면 1단계 : 안개 기슭"
+},
+{
+"id": 140002,
+"key": "HuntingField13",
+"mapkey": "MapName140002",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 2단계 : 안개 기슭 지하 동굴"
+},
+{
+"id": 140003,
+"key": "HuntingField3",
+"mapkey": "MapName140003",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_envso.asset",
+"name": "이면 3단계 : 산신의 영역"
+},
+{
+"id": 140004,
+"key": "HuntingField3",
+"mapkey": "MapName140004",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_envso.asset",
+"name": "이면 4단계 : 산신의 영역"
+},
+{
+"id": 140005,
+"key": "HuntingField4",
+"mapkey": "MapName140005",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_hunting_envso.asset",
+"name": "이면 5단계 : 산신의 영역"
+},
+{
+"id": 140006,
+"key": "HuntingField14",
+"mapkey": "MapName140006",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 6단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140007,
+"key": "HuntingField14",
+"mapkey": "MapName140007",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 7단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140008,
+"key": "HuntingField14",
+"mapkey": "MapName140008",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 8단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140009,
+"key": "HuntingField14",
+"mapkey": "MapName140009",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 9단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140010,
+"key": "HuntingField5",
+"mapkey": "MapName140010",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_envso.asset",
+"name": "이면 10단계 : 황무지마을"
+},
+{
+"id": 140011,
+"key": "HuntingField5",
+"mapkey": "MapName140011",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_envso.asset",
+"name": "이면 11단계 : 황무지마을 깊은 곳"
+},
+{
+"id": 140012,
+"key": "HuntingField6",
+"mapkey": "MapName140012",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_hunting_envso.asset",
+"name": "이면 12단계 : 황무지마을 깊은 곳"
+},
+{
+"id": 140013,
+"key": "HuntingField8",
+"mapkey": "MapName140013",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_envso.asset",
+"name": "이면 13단계 : 우물동굴"
+},
+{
+"id": 140014,
+"key": "HuntingField8",
+"mapkey": "MapName140014",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_envso.asset",
+"name": "이면 14단계 : 우물동굴"
+},
+{
+"id": 140015,
+"key": "HuntingField7",
+"mapkey": "MapName140015",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "이면 15단계 : 우물동굴"
+},
+{
+"id": 140016,
+"key": "HuntingField8",
+"mapkey": "MapName140016",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_envso.asset",
+"name": "이면 16단계 : 우물동굴"
+},
+{
+"id": 140017,
+"key": "HuntingField8",
+"mapkey": "MapName140017",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_envso.asset",
+"name": "이면 17단계 : 우물동굴"
+},
+{
+"id": 140018,
+"key": "HuntingField7",
+"mapkey": "MapName140018",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "이면 18단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140019,
+"key": "HuntingField8",
+"mapkey": "MapName140019",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_envso.asset",
+"name": "이면 19단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140020,
+"key": "HuntingField7",
+"mapkey": "MapName140020",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "이면 20단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140021,
+"key": "HuntingField7",
+"mapkey": "MapName140021",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_envso.asset",
+"name": "이면 21단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140022,
+"key": "HuntingField9",
+"mapkey": "MapName140022",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_envso.asset",
+"name": "이면 22단계 : 음산한 폐광"
+},
+{
+"id": 140023,
+"key": "HuntingField10",
+"mapkey": "MapName140023",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_envso.asset",
+"name": "이면 23단계 : 음산한 폐광"
+},
+{
+"id": 140024,
+"key": "HuntingField10",
+"mapkey": "MapName140024",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_envso.asset",
+"name": "이면 24단계 : 음산한 폐광"
+},
+{
+"id": 140025,
+"key": "HuntingField10",
+"mapkey": "MapName140025",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_envso.asset",
+"name": "이면 25단계 : 음산한 폐광 깊은 곳"
+},
+{
+"id": 140026,
+"key": "HuntingField10",
+"mapkey": "MapName140026",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_envso.asset",
+"name": "이면 26단계 : 음산한 폐광 깊은 곳"
+},
+{
+"id": 140027,
+"key": "HuntingField9",
+"mapkey": "MapName140027",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_envso.asset",
+"name": "이면 27단계 : 독기 지대"
+},
+{
+"id": 140028,
+"key": "HuntingField10",
+"mapkey": "MapName140028",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_hunting_envso.asset",
+"name": "이면 28단계 : 독기 지대"
+},
+{
+"id": 140029,
+"key": "HuntingField10",
+"mapkey": "MapName140029",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_hunting_envso.asset",
+"name": "이면 29단계 : 독기 지대"
+},
+{
+"id": 140030,
+"key": "HuntingField10",
+"mapkey": "MapName140030",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_hunting_envso.asset",
+"name": "이면 30단계 : 독기 지대 깊은 곳"
+},
+{
+"id": 140031,
+"key": "HuntingField10",
+"mapkey": "MapName140031",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_hunting_envso.asset",
+"name": "이면 31단계 : 독기 지대 깊은 곳"
+},
+{
+"id": 140032,
+"key": "HuntingField15",
+"mapkey": "MapName140032",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 32단계 : 요기의 동굴"
+},
+{
+"id": 140033,
+"key": "HuntingField15",
+"mapkey": "MapName140033",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 33단계 : 요기의 동굴"
+},
+{
+"id": 140034,
+"key": "HuntingField15",
+"mapkey": "MapName140034",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 34단계 : 요기의 동굴"
+},
+{
+"id": 140035,
+"key": "HuntingField10",
+"mapkey": "MapName140035",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_hunting_envso.asset",
+"name": "이면 35단계 : 역병의 부화장"
+},
+{
+"id": 140036,
+"key": "HuntingField9",
+"mapkey": "MapName140036",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_envso.asset",
+"name": "이면 36단계 : 역병의 부화장"
+},
+{
+"id": 140037,
+"key": "HuntingField10",
+"mapkey": "MapName140037",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_hunting_envso.asset",
+"name": "이면 37단계 : 역병의 부화장"
+},
+{
+"id": 140038,
+"key": "HuntingField10",
+"mapkey": "MapName140038",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_hunting_envso.asset",
+"name": "이면 38단계 : 역병의 부화장"
+},
+{
+"id": 140039,
+"key": "HuntingField9",
+"mapkey": "MapName140039",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_envso.asset",
+"name": "이면 39단계 : 역병의 부화장"
+},
+{
+"id": 140040,
+"key": "HuntingField9",
+"mapkey": "MapName140040",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_envso.asset",
+"name": "이면 40단계 : 역병의 부화장"
+},
+{
+"id": 140041,
+"key": "HuntingField16",
+"mapkey": "MapName140041",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 41단계 : 비탄의 울림"
+},
+{
+"id": 140042,
+"key": "HuntingField16",
+"mapkey": "MapName140042",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 42단계 : 비탄의 울림"
+},
+{
+"id": 140043,
+"key": "HuntingField16",
+"mapkey": "MapName140043",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 43단계 : 비탄의 울림"
+},
+{
+"id": 140044,
+"key": "HuntingField16",
+"mapkey": "MapName140044",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 44단계 : 비탄의 울림"
+},
+{
+"id": 140045,
+"key": "HuntingField12",
+"mapkey": "MapName140045",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_hunting_envso.asset",
+"name": "이면 45단계 : 마을 어귀"
+},
+{
+"id": 140046,
+"key": "HuntingField11",
+"mapkey": "MapName140046",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_envso.asset",
+"name": "이면 46단계 : 마을 어귀"
+},
+{
+"id": 140047,
+"key": "HuntingField11",
+"mapkey": "MapName140047",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_envso.asset",
+"name": "이면 47단계 : 마을 어귀"
+},
+{
+"id": 140048,
+"key": "HuntingField12",
+"mapkey": "MapName140048",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_hunting_envso.asset",
+"name": "이면 48단계 : 마을 어귀 깊은 곳"
+},
+{
+"id": 140049,
+"key": "HuntingField12",
+"mapkey": "MapName140049",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_ghost_hunting_envso.asset",
+"name": "이면 49단계 : 마을 어귀 깊은 곳"
+},
+{
+"id": 140050,
+"key": "HuntingField12",
+"mapkey": "MapName140050",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_skull_hunting_envso.asset",
+"name": "이면 50단계 : 마을 폐허"
+},
+{
+"id": 140051,
+"key": "HuntingField12",
+"mapkey": "MapName140051",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_skull_hunting_envso.asset",
+"name": "이면 51단계 : 마을 폐허"
+},
+{
+"id": 140052,
+"key": "HuntingField17",
+"mapkey": "MapName140052",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 52단계 : 숨겨진 해골 동굴"
+},
+{
+"id": 140053,
+"key": "HuntingField17",
+"mapkey": "MapName140053",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 53단계 : 숨겨진 해골 동굴"
+},
+{
+"id": 140054,
+"key": "HuntingField17",
+"mapkey": "MapName140054",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 54단계 : 숨겨진 해골 동굴"
+},
+{
+"id": 140055,
+"key": "HuntingField17",
+"mapkey": "MapName140055",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 55단계 : 숨겨진 해골 동굴"
+},
+{
+"id": 140056,
+"key": "HuntingField12",
+"mapkey": "MapName140056",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_hunting_envso.asset",
+"name": "이면 56단계 : 동구밖"
+},
+{
+"id": 140057,
+"key": "HuntingField12",
+"mapkey": "MapName140057",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_hunting_envso.asset",
+"name": "이면 57단계 : 동구밖"
+},
+{
+"id": 140058,
+"key": "HuntingField12",
+"mapkey": "MapName140058",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_hunting_envso.asset",
+"name": "이면 58단계 : 동구밖 깊은 곳"
+},
+{
+"id": 140059,
+"key": "HuntingField12",
+"mapkey": "MapName140059",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_hunting_envso.asset",
+"name": "이면 59단계 : 동구밖 깊은 곳"
+},
+{
+"id": 140060,
+"key": "HuntingField12",
+"mapkey": "MapName140060",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_hunting_envso.asset",
+"name": "이면 60단계 : 동구밖 깊은 곳"
+},
+{
+"id": 140061,
+"key": "HuntingField12",
+"mapkey": "MapName140061",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackghost_hunting_envso.asset",
+"name": "이면 61단계 : 동구밖 깊은 곳"
+},
+{
+"id": 140062,
+"key": "HuntingField18",
+"mapkey": "MapName140062",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 62단계 : 주술 결계 동굴"
+},
+{
+"id": 140063,
+"key": "HuntingField18",
+"mapkey": "MapName140063",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 63단계 : 주술 결계 동굴"
+},
+{
+"id": 140064,
+"key": "HuntingField18",
+"mapkey": "MapName140064",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 64단계 : 주술 결계 동굴"
+},
+{
+"id": 140065,
+"key": "HuntingField18",
+"mapkey": "MapName140065",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 65단계 : 주술 결계 동굴"
+},
+{
+"id": 140066,
+"key": "HuntingField18",
+"mapkey": "MapName140066",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 66단계 : 주술 결계 동굴"
+},
+{
+"id": 140067,
+"key": "HuntingField18",
+"mapkey": "MapName140067",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 67단계 : 주술 결계 동굴"
+},
+{
+"id": 140068,
+"key": "HuntingField18",
+"mapkey": "MapName140068",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_envso.asset",
+"name": "이면 68단계 : 주술 결계 동굴"
+},
+{
+"id": 140069,
+"key": "HuntingField12",
+"mapkey": "MapName140069",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackskull_hunting_envso.asset",
+"name": "이면 69단계 : 고갯마루"
+},
+{
+"id": 140070,
+"key": "HuntingField11",
+"mapkey": "MapName140070",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackskull_envso.asset",
+"name": "이면 70단계 : 고갯마루"
+},
+{
+"id": 140071,
+"key": "HuntingField11",
+"mapkey": "MapName140071",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_ht_blackskull_envso.asset",
+"name": "이면 71단계 : 고갯마루"
+},
+{
+"id": 140072,
+"key": "HuntingField22",
+"mapkey": "MapName140072",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_beginner_hunting_snow_envso.asset",
+"name": "이면 72단계 : 연무림"
+},
+{
+"id": 140073,
+"key": "HuntingField24",
+"mapkey": "MapName140073",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_deer_hunting_snow_envso.asset",
+"name": "이면 73단계 : 신령의 연못"
+},
+{
+"id": 140074,
+"key": "HuntingField24",
+"mapkey": "MapName140074",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_bear_hunting_snow_envso.asset",
+"name": "이면 74단계 : 암석 계곡"
+},
+{
+"id": 140075,
+"key": "HuntingField24",
+"mapkey": "MapName140075",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_pig_hunting_snow_envso.asset",
+"name": "이면 75단계 : 메마른 늪"
+},
+{
+"id": 140076,
+"key": "HuntingField24",
+"mapkey": "MapName140076",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_fox_hunting_snow_envso.asset",
+"name": "이면 76단계 : 안개 기슭"
+},
+{
+"id": 140077,
+"key": "HuntingField13",
+"mapkey": "MapName140077",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 77단계 : 안개 기슭 지하 동굴"
+},
+{
+"id": 140078,
+"key": "HuntingField23",
+"mapkey": "MapName140078",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_snow_envso.asset",
+"name": "이면 78단계 : 산신의 영역"
+},
+{
+"id": 140079,
+"key": "HuntingField23",
+"mapkey": "MapName140079",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_snow_envso.asset",
+"name": "이면 79단계 : 산신의 영역"
+},
+{
+"id": 140080,
+"key": "HuntingField24",
+"mapkey": "MapName140080",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sm_tiger_hunting_snow_envso.asset",
+"name": "이면 80단계 : 산신의 영역"
+},
+{
+"id": 140081,
+"key": "HuntingField14",
+"mapkey": "MapName140081",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 81단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140082,
+"key": "HuntingField14",
+"mapkey": "MapName140082",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 82단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140083,
+"key": "HuntingField14",
+"mapkey": "MapName140083",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 83단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140084,
+"key": "HuntingField14",
+"mapkey": "MapName140084",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 84단계 : 산신의 영역 지하 동굴"
+},
+{
+"id": 140085,
+"key": "HuntingField25",
+"mapkey": "MapName140085",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_hunting_snow_envso.asset",
+"name": "이면 85단계 : 황무지마을"
+},
+{
+"id": 140086,
+"key": "HuntingField25",
+"mapkey": "MapName140086",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_hunting_snow_envso.asset",
+"name": "이면 86단계 : 황무지마을 깊은 곳"
+},
+{
+"id": 140087,
+"key": "HuntingField25",
+"mapkey": "MapName140087",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_snake_hunting_snow_envso.asset",
+"name": "이면 87단계 : 황무지마을 깊은 곳"
+},
+{
+"id": 140088,
+"key": "HuntingField8",
+"mapkey": "MapName140088",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_yogi_envso.asset",
+"name": "이면 88단계 : 우물동굴"
+},
+{
+"id": 140089,
+"key": "HuntingField7",
+"mapkey": "MapName140089",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_yogi_envso.asset",
+"name": "이면 89단계 : 우물동굴"
+},
+{
+"id": 140090,
+"key": "HuntingField7",
+"mapkey": "MapName140090",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_yogi_envso.asset",
+"name": "이면 90단계 : 우물동굴"
+},
+{
+"id": 140091,
+"key": "HuntingField8",
+"mapkey": "MapName140091",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_yogi_envso.asset",
+"name": "이면 91단계 : 우물동굴"
+},
+{
+"id": 140092,
+"key": "HuntingField7",
+"mapkey": "MapName140092",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_yogi_envso.asset",
+"name": "이면 92단계 : 우물동굴"
+},
+{
+"id": 140093,
+"key": "HuntingField7",
+"mapkey": "MapName140093",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_yogi_envso.asset",
+"name": "이면 93단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140094,
+"key": "HuntingField8",
+"mapkey": "MapName140094",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_yogi_envso.asset",
+"name": "이면 94단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140095,
+"key": "HuntingField8",
+"mapkey": "MapName140095",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_hunting_yogi_envso.asset",
+"name": "이면 95단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140096,
+"key": "HuntingField7",
+"mapkey": "MapName140096",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_dungeon_mouse_yogi_envso.asset",
+"name": "이면 96단계 : 우물동굴 깊은 곳"
+},
+{
+"id": 140097,
+"key": "HuntingField10",
+"mapkey": "MapName140097",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_yogi_envso.asset",
+"name": "이면 97단계 : 음산한 폐광"
+},
+{
+"id": 140098,
+"key": "HuntingField9",
+"mapkey": "MapName140098",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_yogi_envso.asset",
+"name": "이면 98단계 : 음산한 폐광"
+},
+{
+"id": 140099,
+"key": "HuntingField10",
+"mapkey": "MapName140099",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_yogi_envso.asset",
+"name": "이면 99단계 : 음산한 폐광"
+},
+{
+"id": 140100,
+"key": "HuntingField10",
+"mapkey": "MapName140100",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_hunting_yogi_envso.asset",
+"name": "이면 100단계 : 음산한 폐광 깊은 곳"
+},
+{
+"id": 140101,
+"key": "HuntingField9",
+"mapkey": "MapName140101",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_mantis_yogi_envso.asset",
+"name": "이면 101단계 : 음산한 폐광 깊은 곳"
+},
+{
+"id": 140102,
+"key": "HuntingField10",
+"mapkey": "MapName140102",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_hunting_yogi_envso.asset",
+"name": "이면 102단계 : 독기 지대"
+},
+{
+"id": 140103,
+"key": "HuntingField9",
+"mapkey": "MapName140103",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_yogi_envso.asset",
+"name": "이면 103단계 : 독기 지대"
+},
+{
+"id": 140104,
+"key": "HuntingField9",
+"mapkey": "MapName140104",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_yogi_envso.asset",
+"name": "이면 104단계 : 독기 지대"
+},
+{
+"id": 140105,
+"key": "HuntingField10",
+"mapkey": "MapName140105",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_hunting_yogi_envso.asset",
+"name": "이면 105단계 : 독기 지대 깊은 곳"
+},
+{
+"id": 140106,
+"key": "HuntingField9",
+"mapkey": "MapName140106",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_scorpion_yogi_envso.asset",
+"name": "이면 106단계 : 독기 지대 깊은 곳"
+},
+{
+"id": 140107,
+"key": "HuntingField15",
+"mapkey": "MapName140107",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 107단계 : 요기의 동굴"
+},
+{
+"id": 140108,
+"key": "HuntingField15",
+"mapkey": "MapName140108",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 108단계 : 요기의 동굴"
+},
+{
+"id": 140109,
+"key": "HuntingField15",
+"mapkey": "MapName140109",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_commoncave_hunting_envso.asset",
+"name": "이면 109단계 : 요기의 동굴"
+},
+{
+"id": 140110,
+"key": "HuntingField9",
+"mapkey": "MapName140110",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_yogi_envso.asset",
+"name": "이면 110단계 : 역병의 부화장"
+},
+{
+"id": 140111,
+"key": "HuntingField9",
+"mapkey": "MapName140111",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_yogi_envso.asset",
+"name": "이면 111단계 : 역병의 부화장"
+},
+{
+"id": 140112,
+"key": "HuntingField9",
+"mapkey": "MapName140112",
+"type": "HUNTINGFIELD",
+"scene": "maps/scene/time/dkb_group_sp_spider_yogi_envso.asset",
+"name": "이면 112단계 : 역병의 부화장"
+},
+{
+"id": 111001,
+"key": "IllusionDuel",
+"mapkey": "MapName111001",
+"type": "IllusionDuel",
+"scene": "maps/scene/time/dkb_system_illusionduel01_envso.asset",
+"name": "환영비무"
+}
+]
