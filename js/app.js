@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v575';
+var APP_BUILD_VER = 'v576';
 
 (function () {
   'use strict';
@@ -6470,6 +6470,9 @@ var APP_BUILD_VER = 'v575';
   }
 
   /* 핀볼 화면이 쓰는 서버 연결 묶음 — 미니게임 화면을 열 때 입구 노출 판단에도 같이 씁니다 */
+  /* v575: 핀볼 다시보기 녹화 캐시 (앱 실행 중에만 유지) */
+  var PINBALL_REC_CACHE = {};
+
   function pinballApi() {
     return {
         isStaff: function () {
@@ -6520,7 +6523,19 @@ var APP_BUILD_VER = 'v575';
         remove: function (id, note, force) { return DB.pinballEventDelete(id, note, force); },
         recAppend: function (id, chunk, tMs, frames, ballCount) { return DB.pinballRecAppend(id, chunk, tMs, frames, ballCount); },
         recFinish: function (id, complete) { return DB.pinballRecFinish(id, complete); },
-        recording: function (id) { return DB.pinballRecording(id); }
+        /* v575: 다시보기 녹화 로컬 캐시 — 같은 판을 다시 열 때 서버에서 또 받지 않습니다.
+           완료된 녹화만 캐시하고(진행 중은 캐시 안 함) 재생 결과는 그대로 씁니다. */
+        recording: function (id) {
+          var key = String(id);
+          var hit = PINBALL_REC_CACHE[key];
+          if (hit) { return Promise.resolve(hit); }
+          return DB.pinballRecording(id).then(function (rec) {
+            if (rec && rec.status === 'complete' && rec.chunks && rec.chunks.length) {
+              PINBALL_REC_CACHE[key] = rec;
+            }
+            return rec;
+          });
+        }
     };
   }
 

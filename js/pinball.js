@@ -532,6 +532,8 @@
     if (s.timer || s.replaying) { return; }
     s.timer = window.setInterval(function () {
       if (S().replaying) { return; }
+      /* v575: 화면이 백그라운드면 상태 폴링을 건너뜁니다. 돌아오면 아래 visibilitychange가 한 번 따라잡습니다. */
+      if (typeof document !== 'undefined' && document.hidden) { return; }
       var fn = api().state;
       if (typeof fn !== 'function' || !S().ev) { return; }
       fn(S().ev.id, S().lastSeq).then(function (data) {
@@ -553,6 +555,18 @@
         if (S().fsOpen) { fsPaint(); }
       }, function () { /* 폴링 실패는 다음 주기에 */ });
     }, POLL_MS);
+  }
+  /* v575: 앱으로 돌아오면 상태 폴링을 한 번만 즉시 돌려 따라잡습니다 */
+  if (typeof document !== 'undefined' && !window.__pbVisBound) {
+    window.__pbVisBound = true;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { return; }
+      var st2 = S();
+      if (!st2.timer || st2.replaying) { return; }
+      var fn = api().state;
+      if (typeof fn !== 'function' || !st2.ev) { return; }
+      fn(st2.ev.id, st2.lastSeq).then(function (data) { applyState(data, false); if (st2.view === 'event' || st2.view === 'host') { render(); } }, function () {});
+    });
   }
   function stopPoll() {
     var s = S();
