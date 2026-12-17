@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v625';
+var APP_BUILD_VER = 'v626';
 
 (function () {
   'use strict';
@@ -1761,7 +1761,7 @@ var APP_BUILD_VER = 'v625';
     { key: 'singi',  title: '신기 쟁탈전', icon: '▲', split: false, valueLabel: '기여 점수' },
     { key: 'mihok',  title: '미혹의 정원', icon: '●', split: false, valueLabel: '기여 점수' }
   ];
-  var PC = { status: 'idle', runs: [], open: null, week: '', runId: {}, filter: {}, detail: {}, detailErr: {} };
+  var PC = { status: 'idle', runs: [], open: null, modal: null, week: '', runId: {}, filter: {}, detail: {}, detailErr: {} };
 
   function pcRunsOf(key) { return PC.runs.filter(function (r) { return r.key === key; }); }
   function pcMd(d) { var p = String(d || '').split('-'); return p.length === 3 ? Number(p[1]) + '.' + Number(p[2]) : ''; }
@@ -1995,45 +1995,114 @@ var APP_BUILD_VER = 'v625';
       '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
       '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>';
     var msg = '';
-    if (!isLive()) { msg = '체험 모드에서는 참여자 기록이 보이지 않아요. 문파원으로 로그인하면 볼 수 있어요.'; }
-    else if (PC.status === 'loading' || PC.status === 'idle') { msg = '참여 기록을 불러오는 중이에요…'; }
-    else if (PC.status === 'none') { msg = '참여 기록은 준비 중이에요.'; }
-    else if (PC.status === 'error') { msg = '참여 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; }
+    if (!isLive()) { msg = '체험 모드에서는 기록이 보이지 않아요'; }
+    else if (PC.status === 'loading' || PC.status === 'idle') { msg = '기록을 불러오는 중이에요…'; }
+    else if (PC.status === 'none') { msg = '기록 준비 중이에요'; }
+    else if (PC.status === 'error') { msg = '기록을 불러오지 못했어요'; }
     html += '<div class="pc">';
     PINNED.forEach(function (def) {
-      var runs = pcRunsOf(def.key);
       var run = pcRunFor(def.key);
-      var isOpen = PC.open === def.key;
-      html += '<article class="pc__card' + (isOpen ? ' is-open' : '') + '" data-pc-card="' + def.key + '">' +
+      var open = PC.open === def.key;
+      html += '<div class="pc__card' + (open ? ' is-open' : '') + '">' +
         '<span class="pc__bg" aria-hidden="true" style="background-image:url(./assets/content/' + esc(def.key) + '.webp)"></span>' +
-        '<div class="pc__head"><span class="pc__icon" aria-hidden="true">' + def.icon + '</span>' +
-        '<div class="pc__title">' + esc(def.title) + '</div></div>' +
-        '<div class="pc__sum">' + (run ? esc(pcSummary(def, run)) : esc(msg || (runs.length ? '이 주에는 기록이 아직 없어요.' : '아직 올라온 기록이 없어요.'))) + '</div>';
-      if (run || (runs.length && PC.status === 'ok')) {
-        html += '<button type="button" class="tool tool--edit pc__open" data-pc-open="' + def.key + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
-          (isOpen ? '참여자 접기' : '참여자 보기') + '</button>';
-        if (isOpen) {
-          html += pcTabsHtml();
-          var rows = run && PC.detail[run.id];
-          if (!run) { html += '<p class="pc__note">이 주에는 기록이 아직 없어요.</p>'; }
-          else if (rows) { html += pcTable(def, run, rows); }
-          else if (PC.detailErr[run.id]) { html += '<p class="pc__note">참여자를 불러오지 못했어요. 다시 눌러 주세요.</p>'; }
-          else { html += '<p class="pc__note">불러오는 중이에요…</p>'; }
-        }
-      }
-      html += '</article>';
+        '<button type="button" class="pc__face" data-pc-open="' + def.key + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<span class="pc__head"><span class="pc__icon" aria-hidden="true">' + def.icon + '</span>' +
+        '<span class="pc__title">' + esc(def.title) + '</span></span>' +
+        (open
+          ? '<span class="pc__meta">' +
+            '<span class="pc__week">' + esc(run ? pcWeekOnly(run) : (msg ? msg : '이 주에는 기록 없음')) + '</span>' +
+            '<span class="pc__who">' + (run ? '참여 ' + (run.total || 0) + '명' : '') + '</span>' +
+            '</span>' +
+            '<span class="pc__more" data-pc-more="' + def.key + '">상세보기</span>'
+          : '') +
+        '</button></div>';
     });
     html += '</div></section>';
     return html;
   }
 
+  function pcWeekOnly(r) {
+    var w = pcWeekOf(r);
+    if (!w) { return pcPeriod(r); }
+    return String(w).split(' · ')[0];
+  }
+
+  function pcModalHtml() {
+    if (!PC.modal) { return ''; }
+    var def = PINNED.filter(function (d) { return d.key === PC.modal; })[0];
+    if (!def) { return ''; }
+    var run = pcRunFor(def.key);
+    var rows = run && PC.detail[run.id];
+    var body;
+    if (!run) { body = '<p class="pc__note">이 주에는 기록이 아직 없어요.</p>'; }
+    else if (rows) { body = pcTable(def, run, rows); }
+    else if (PC.detailErr[run.id]) { body = '<p class="pc__note">참여자를 불러오지 못했어요. 다시 열어 주세요.</p>'; }
+    else { body = '<p class="pc__note">불러오는 중이에요…</p>'; }
+    return '<div class="pc__backdrop" data-pc-close="1"></div>' +
+      '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="pc-modal-title">' +
+      '<div class="pc__dhead"><h3 class="pc__dtitle" id="pc-modal-title">' + esc(def.title) + '</h3>' +
+      '<button type="button" class="pc__dclose" data-pc-close="1">닫기</button></div>' +
+      (run ? '<p class="pc__dsum">' + esc(pcSummary(def, run)) + '</p>' : '') +
+      pcTabsHtml() + body + '</div>';
+  }
+
+  function pcModalUpdate() {
+    var el = document.getElementById('pc-modal');
+    var html = pcModalHtml();
+    if (!html) {
+      if (el) { el.parentNode.removeChild(el); }
+      document.body.classList.remove('is-pc-modal');
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pc-modal';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = html;
+    document.body.classList.add('is-pc-modal');
+    wirePcModal();
+  }
+
+  function wirePcModal() {
+    var root = document.getElementById('pc-modal');
+    if (!root) { return; }
+    $$('[data-pc-close]', root).forEach(function (b) {
+      b.addEventListener('click', function () { PC.modal = null; pcRerender(); });
+    });
+    $$('[data-pc-filter]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        PC.filter[btn.getAttribute('data-pc-filter')] = btn.getAttribute('data-v');
+        pcRerender();
+      });
+    });
+    $$('[data-pc-week]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        PC.week = btn.getAttribute('data-pc-week');
+        var rr = pcRunFor(PC.modal); pcLoadDetail(rr && rr.id);
+        pcRerender();
+      });
+    });
+    $$('[data-pc-month]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var m = btn.getAttribute('data-pc-month');
+        var ws = pcWeekList().filter(function (w) { return w.slice(5, 7) === m; });
+        PC.week = ws[ws.length - 1] || PC.week;
+        var rr = pcRunFor(PC.modal); pcLoadDetail(rr && rr.id);
+        pcRerender();
+      });
+    });
+  }
+
   function pcRerender() {
     var el = $('#sec-pinned');
-    if (!el) { return; }
-    var tmp = document.createElement('div');
-    tmp.innerHTML = pinnedHtml();
-    el.parentNode.replaceChild(tmp.firstChild, el);
-    wirePinned();
+    if (el) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = pinnedHtml();
+      el.parentNode.replaceChild(tmp.firstChild, el);
+      wirePinned();
+    }
+    pcModalUpdate();
   }
 
   function pcLoadRuns() {
@@ -2072,32 +2141,18 @@ var APP_BUILD_VER = 'v625';
       btn.addEventListener('click', function () {
         var key = btn.getAttribute('data-pc-open');
         PC.open = PC.open === key ? null : key;
-        if (PC.open) {
-          var rr = pcRunFor(key);
-          pcLoadDetail(rr && rr.id);
-        }
+        PC.modal = null;
         pcRerender();
       });
     });
-    $$('[data-pc-filter]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        PC.filter[btn.getAttribute('data-pc-filter')] = btn.getAttribute('data-v');
-        pcRerender();
-      });
-    });
-    $$('[data-pc-week]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        PC.week = btn.getAttribute('data-pc-week');
-        if (PC.open) { var rr = pcRunFor(PC.open); pcLoadDetail(rr && rr.id); }
-        pcRerender();
-      });
-    });
-    $$('[data-pc-month]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var m = btn.getAttribute('data-pc-month');
-        var ws = pcWeekList().filter(function (w) { return w.slice(5, 7) === m; });
-        PC.week = ws[ws.length - 1] || PC.week;
-        if (PC.open) { var rr = pcRunFor(PC.open); pcLoadDetail(rr && rr.id); }
+    $$('[data-pc-more]', root).forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var key = btn.getAttribute('data-pc-more');
+        PC.open = key;
+        PC.modal = key;
+        var rr = pcRunFor(key);
+        pcLoadDetail(rr && rr.id);
         pcRerender();
       });
     });
@@ -3048,7 +3103,7 @@ var APP_BUILD_VER = 'v625';
     }
     html += '<header class="screen__head">' +
       '<h2 class="screen__title">' + esc(cur.name) + '</h2>' +
-      '<p class="screen__sub">상자 ' + cur.boxes.length + '개 · 지도 위 점이 상자 자리입니다.</p>' +
+      '<p class="screen__sub">상자 ' + cur.boxes.length + '개 · 등급 색으로 구분합니다.</p>' +
       '</header>';
     html += '<div style="position:relative;width:100%;max-width:520px;margin:0 auto 12px;">' +
       '<img src="./assets/treasure/' + cur.img + '" alt="' + esc(cur.name) + ' 지도" style="width:100%;display:block;border-radius:12px;">';
@@ -3058,15 +3113,20 @@ var APP_BUILD_VER = 'v625';
         'display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);">' + b.no + '</span>';
     });
     html += '</div>';
-    html += '<p class="codex-credit" style="margin-bottom:10px;">점 색은 지도 범례와 같습니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. 등급은 상자 표 등급 칸 기준입니다.</p>';
-    html += '<div class="codex-mons">';
+    html += '<p class="codex-credit" style="margin-bottom:10px;">상자 색은 지도 범례와 같습니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. 등급은 상자 표 등급 칸 기준입니다.</p>';
+    html += '<div class="tbxgrid">';
     cur.boxes.forEach(function (b) {
-      var diff = b.g !== b.gn ? ' · 스폰 이름 기준 ' + b.gn : '';
-      html += '<div class="codex-mon" style="cursor:default;">' +
-        '<span class="codex-mon__body" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;text-align:left;">' +
-        '<span class="codex-mon__name">' + b.no + '번 · ' + esc(b.g + diff) + '</span>' +
-        '<span class="codex-mon__sub">지도 위치 ' + (b.x * 100).toFixed(1) + '% · ' + (b.y * 100).toFixed(1) + '%</span>' +
-        '</span></div>';
+      var col = treasureGradeColor(b.g);
+      html += '<div class="tbx">' +
+        '<span class="tbx__pic" aria-hidden="true"><svg viewBox="0 0 48 40" width="34" height="28" focusable="false">' +
+        '<rect x="3" y="13" width="42" height="24" rx="4" fill="' + col + '"></rect>' +
+        '<path d="M3 17a21 13 0 0 1 42 0z" fill="' + col + '" opacity=".75"></path>' +
+        '<rect x="3" y="21" width="42" height="4" fill="rgba(0,0,0,.35)"></rect>' +
+        '<rect x="20" y="19" width="8" height="11" rx="2" fill="#f3e3b4"></rect>' +
+        '</svg></span>' +
+        '<span class="tbx__loc">' + esc(cur.name) + '</span>' +
+        '<span class="tbx__meta">' + b.no + '번 · ' + esc(b.g) + '</span>' +
+        '</div>';
     });
     html += '</div>';
     return html;
