@@ -8011,3 +8011,9 @@ body.pb-fs-open { overflow: hidden; }
 
 /* v615: 가호 기본 능력치에 강화분을 더한 값 뒤에 붙는 표기 */
 .dsd-add { color: #7fd6a6; font-size: 0.86em; font-weight: 600; margin-left: 4px; }
+
+/* v618: 상승분 색 구분 — 강화·개방은 노랑, 돌파는 주황 */
+.dsd-add { color: #7fd6a6 !important; font-size: 0.86em; font-weight: 600; margin-left: 4px; }
+.dsd-add-tr { color: #f0c04a; font-size: 0.86em; font-weight: 600; margin-left: 2px; }
+.dsd-lv--tr { margin-top: 6px; }
+.dsd-lv__k { font-size: 12px; font-weight: 700; color: #f09040; margin-right: 6px; }
