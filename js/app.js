@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v580';
+var APP_BUILD_VER = 'v581';
 
 (function () {
   'use strict';
@@ -2923,12 +2923,19 @@ var APP_BUILD_VER = 'v580';
       var lo = arr[0].power || 0;
       var pw = gearNum(lo);
       var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
-      var ids = arr.map(function (z) { return String(z.id); }).filter(function (id) { return monMap[id]; });
+      /* v581: 몬스터 목록은 지역 id 또는 그 지역의 맵 번호(mk)로 찾습니다.
+         낙화의 전장 심처처럼 맵 번호로만 연결된 지역도 목록이 나오게 하려는 것입니다. */
+      var ids = [];
+      arr.forEach(function (z) {
+        [String(z.id), z.mk ? String(z.mk) : ''].forEach(function (k) {
+          if (k && monMap[k] && ids.indexOf(k) < 0) { ids.push(k); }
+        });
+      });
       var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" role="button" tabindex="0"' : '';
       html += '<div class="codex-mon"' + attr + '>' +
         '<span class="codex-mon__name">' + esc(nm) + '</span>' +
-        (ids.length ? '<span class="codex-mon__cnt">몬스터</span>' : '') +
-        '<span class="codex-mon__pt">' + pw + '</span>' +
+        (ids.length ? '<span class="codex-mon__cnt">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">몬스터 자료 없음</span>') +
+        '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
         '</div>';
     });
     html += '</div>';
