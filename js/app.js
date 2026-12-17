@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v607';
+var APP_BUILD_VER = 'v608';
 
 (function () {
   'use strict';
@@ -3409,7 +3409,7 @@ var APP_BUILD_VER = 'v607';
     var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
     var html = '<header class="screen__head">' +
       '<h2 class="screen__title">몬스터</h2>' +
-      '<p class="screen__sub">몬스터 이름·속성·능력치입니다. 능력치는 체력 · 공격 · 방어 순서이고, 아이콘이 없는 몬스터는 이름 첫 글자로 표시합니다.</p>' +
+      '<p class="screen__sub">몬스터 이름·속성·능력치입니다. 능력치는 체력 · 공격 순서이고, 방어력은 원본 표에서 칸이 확정되지 않아 표시하지 않습니다. 아이콘이 없는 몬스터는 이름 첫 글자로 표시합니다.</p>' +
       '</header>';
     html = html.replace('<header class="screen__head">', '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 몬스터</span></div><header class="screen__head">');
     if (!list.length) { return html + '<p class="screen__sub">몬스터 자료를 불러오지 못했어요.</p>'; }
