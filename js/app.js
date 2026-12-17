@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v576';
+var APP_BUILD_VER = 'v577';
 
 (function () {
   'use strict';
@@ -813,6 +813,61 @@ var APP_BUILD_VER = 'v576';
     };
   }
 
+  /* v577: 공지·공략 10분 로컬 캐시
+     앱을 다시 열 때마다 같은 목록을 서버에서 또 받지 않습니다.
+     · 새 글은 실시간 구독(onRealtimeClan)과 글쓰기·수정·삭제 직후 강제 조회로 바로 반영됩니다.
+     · 캐시가 남아 있어도 10분이 지나면 서버에서 다시 받습니다.
+     · 빈 목록은 캐시하지 않습니다(첫 공지를 기다리는 기기가 10분을 기다리지 않게). */
+  var CLAN_CACHE_MS = 10 * 60 * 1000;
+  var CLAN_CACHE_KEYS = { notices: 'ym.cache.notices.v1', guides: 'ym.cache.guides.v1' };
+
+  function clanCacheRead(key) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (!raw) { return null; }
+      var box = JSON.parse(raw);
+      if (!box || !box.at || !box.rows || !box.rows.length) { return null; }
+      if (Date.now() - box.at > CLAN_CACHE_MS) { return null; }
+      return box.rows;
+    } catch (e) { return null; }
+  }
+
+  function clanCacheWrite(key, rows) {
+    try {
+      if (!rows || !rows.length) { window.localStorage.removeItem(key); return; }
+      window.localStorage.setItem(key, JSON.stringify({ at: Date.now(), rows: rows }));
+    } catch (e) {}
+  }
+
+  function clanCacheClear() {
+    try {
+      window.localStorage.removeItem(CLAN_CACHE_KEYS.notices);
+      window.localStorage.removeItem(CLAN_CACHE_KEYS.guides);
+    } catch (e) {}
+  }
+
+  function fetchNotices(force) {
+    if (!force) {
+      var hit = clanCacheRead(CLAN_CACHE_KEYS.notices);
+      if (hit) { return Promise.resolve(hit); }
+    }
+    return DB.listNotices().then(function (rows) {
+      clanCacheWrite(CLAN_CACHE_KEYS.notices, rows || []);
+      return rows || [];
+    });
+  }
+
+  function fetchGuides(force) {
+    if (!force) {
+      var hit = clanCacheRead(CLAN_CACHE_KEYS.guides);
+      if (hit) { return Promise.resolve(hit); }
+    }
+    return DB.listGuides().then(function (rows) {
+      clanCacheWrite(CLAN_CACHE_KEYS.guides, rows || []);
+      return rows || [];
+    });
+  }
+
   function loadLiveAll() {
     return DB.overview().then(function (data) {
       S.clan = data.clan;
@@ -833,7 +888,7 @@ var APP_BUILD_VER = 'v576';
             S.members = (rows || []).map(function (m) { return mapMember(m, false); });
           }, function () { S.members = []; });
         }),
-        DB.listNotices().then(function (rows) {
+        fetchNotices(false).then(function (rows) {
           S.noticeRows = rows || [];
         }, function () { S.noticeRows = []; }),
         DB.listEvents().then(function (rows) {
@@ -844,7 +899,7 @@ var APP_BUILD_VER = 'v576';
             return { id: c.id, code: c.code, title: c.title, reward: c.reward, expires_on: c.expires_on, tone: c.tone || 'lotus' };
           });
         }, function () { S.coupons = []; }),
-        DB.listGuides().then(function (rows) {
+        fetchGuides(false).then(function (rows) {
           S.guides = (rows || []).map(mapGuide);
         }, function () { S.guides = []; }),
         DB.listAbsences().then(function (rows) {
@@ -871,8 +926,8 @@ var APP_BUILD_VER = 'v576';
   /** 공지 · 문파컨텐츠는 공개 테이블에서 읽고, 작성자 닉네임은 문파원 목록으로 맞춥니다. */
   function reloadClanContent() {
     return Promise.all([
-      DB.listGuides().then(function (rows) { S.guides = (rows || []).map(mapGuide); }, function () {}),
-      DB.listNotices().then(function (rows) { S.noticeRows = rows || []; }, function () {}),
+      fetchGuides(true).then(function (rows) { S.guides = (rows || []).map(mapGuide); }, function () {}),
+      fetchNotices(true).then(function (rows) { S.noticeRows = rows || []; }, function () {}),
       DB.listEvents().then(function (rows) { S.events = mapEvents(rows); }, function () {})
     ]).then(function () {
       S.notices = (S.noticeRows || []).map(mapNotice);
@@ -4532,6 +4587,7 @@ var APP_BUILD_VER = 'v576';
     var n = S.notices.filter(function (x) { return x.id === id; })[0];
     confirmAction('공지를 지울까요?', '“' + (n ? n.title : '공지') + '”이 바로 내려가요. 되돌릴 수 없습니다.', '지우기', function () {
       return DB.admin.deleteNotice(id).then(function () {
+        clanCacheClear();
         S.notices = S.notices.filter(function (x) { return x.id !== id; });
         S.noticeRows = (S.noticeRows || []).filter(function (x) { return x.id !== id; });
         renderHome();
@@ -4546,6 +4602,7 @@ var APP_BUILD_VER = 'v576';
     if (!row) { return; }
     row.pinned = !pinned;
     DB.rpc('admin_pin_notice', { p_token: DB.token(), p_notice_id: id, p_pinned: !pinned }).then(function () {
+      clanCacheClear();
       S.notices = (S.noticeRows || []).map(mapNotice);
       renderHome();
       toast(!pinned ? '공지를 위로 고정했어요.' : '고정을 풀었어요.');
@@ -4676,6 +4733,7 @@ var APP_BUILD_VER = 'v576';
 
       job.then(function () {
         closeModal();
+        clanCacheClear();
         toast(editing ? '공지를 고쳤어요.' : '공지를 올렸어요.');
         if (!isLive()) { renderHome(); return; }
         return reloadClanContent().then(function () { renderHome(); });
@@ -5055,7 +5113,8 @@ var APP_BUILD_VER = 'v576';
       job.then(function () {
         closeModal();
         toast(editing ? '공략을 고쳤어요.' : '공략 영상을 올렸어요');
-        return DB.listGuides().then(function (rows) { S.guides = (rows || []).map(mapGuide); });
+        clanCacheClear();
+        return fetchGuides(true).then(function (rows) { S.guides = (rows || []).map(mapGuide); });
       }).then(function () {
         renderHome();
       }).catch(function (err) {
@@ -5073,6 +5132,7 @@ var APP_BUILD_VER = 'v576';
       '공략 지우기',
       function () {
         return DB.deleteGuide(id).then(function () {
+          clanCacheClear();
           S.guides = S.guides.filter(function (g) { return g.id !== id; });
           renderHome();
           toast('공략을 지웠어요.');
@@ -5525,7 +5585,7 @@ var APP_BUILD_VER = 'v576';
       DB.backup.notices().then(function (rows) { data.notices = rows || []; }),
       DB.backup.events().then(function (rows) { data.events = rows || []; }),
       DB.listCoupons().then(function (rows) { data.coupons = rows || []; }),
-      DB.listGuides().then(function (rows) { data.guides = rows || []; }),
+      fetchGuides(true).then(function (rows) { data.guides = rows || []; }),
       DB.listAbsences().then(function (rows) { data.absences = rows || []; })
     ]).then(function () {
       return Promise.all([
