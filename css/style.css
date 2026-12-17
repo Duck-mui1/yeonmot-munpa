@@ -8008,3 +8008,6 @@ body.pb-fs-open { overflow: hidden; }
 .bless-filter__k { flex: 0 0 34px; font-size: 11px; font-weight: 800; color: rgba(240,212,154,.8); }
 .bless-filter .codex-chips { margin: 0; }
 .bless-count { display: block; margin: 8px 0 2px; }
+
+/* v615: 가호 기본 능력치에 강화분을 더한 값 뒤에 붙는 표기 */
+.dsd-add { color: #7fd6a6; font-size: 0.86em; font-weight: 600; margin-left: 4px; }
