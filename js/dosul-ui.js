@@ -154,6 +154,8 @@
       /* 무기·장비 — 전체 도술 피해 +% · 계열별 도술 피해 +% (계열 key → %) */
       allDosulDmgPct: 0,
       styleDmgPct: {},
+      /* v641 — 예상 대미지 입력 (실측식): 공격력 · 요귀/속성 피해 증가 · 계열 피해 증가 · 치명타 피해 증가 */
+      dmgIn: { atk: 0, normal: 0, line: 0, crit: 0 },
       castMode: 'delay',
       chargeFull: true,
       ultFirst: true,
@@ -315,7 +317,7 @@
         enhance: S.enhance, trans: S.trans, tr6: S.tr6, chain: S.chain, mig: S.mig,
         debuffOn: S.debuffOn, hunt: S.hunt,
         mode: S.mode,
-        allDosulDmgPct: S.allDosulDmgPct, styleDmgPct: S.styleDmgPct
+        allDosulDmgPct: S.allDosulDmgPct, styleDmgPct: S.styleDmgPct, dmgIn: S.dmgIn
       };
       global.localStorage.setItem(SAVE_KEY, JSON.stringify(out));
     } catch (e) { /* 저장은 선택 */ }
@@ -2744,6 +2746,100 @@
       '</div>';
   }
 
+  /* v641 — 실측으로 확인된 대미지 식 (준형 님 12/18 실측 · 오즈 검증)
+     대미지 = 공격력 × 계수 × 0.1 × (1+요귀/속성 피해 증가) × (1+계열 피해 증가) × (1+치명타 피해 증가, 크리 시)
+     · 계수는 표시 계수(원본 계수 × (1+강화 계수) × (1+돌파 피해 증가))입니다.
+     · 기본공격 계수는 실측값 0.6(60%)입니다 — 위 「평타 1회 계수」 칸은 DPS 비중용이라 다릅니다.
+     · 방어력 감소는 확정 전이라 넣지 않습니다(자사는 일반 필드몹이라 없이 계산). */
+  var DMG_AUTO_COEFF = 60;
+  function dmgInputs() {
+    var d = (S.dmgIn && typeof S.dmgIn === 'object') ? S.dmgIn : {};
+    return {
+      atk: Math.max(0, Number(d.atk) || 0),
+      normal: Math.max(0, Number(d.normal) || 0),
+      line: Math.max(0, Number(d.line) || 0),
+      crit: Math.max(0, Number(d.crit) || 0),
+      style: String(d.style || '')
+    };
+  }
+  /* linePct — 그 대상에 붙는 계열 피해 증가(%). 기본공격은 0(계열이 없음)입니다. */
+  /* 노크리 기준값. 크리는 이 값에 (1+치명타 피해)를 곱해 따로 표시합니다.
+     · 표시는 노크리 내림 · 크리 반올림 — 준형 님 12/18 실측값(2,918 / 3,595 · 6,357 / 7,832)과
+       네 값이 모두 맞는 조합입니다(게임 표시와 같은 자리). */
+  function dmgValue(coeffPct, linePct) {
+    var d = dmgInputs();
+    if (!(d.atk > 0) || !(coeffPct > 0)) { return null; }
+    return d.atk * (coeffPct / 100) * 0.1 * (1 + d.normal / 100) * (1 + (Number(linePct) || 0) / 100);
+  }
+  function displayCoeffOf(sk) {
+    var o = S.override[sk.id] || {};
+    var base = (Number(o.c) > 0) ? Number(o.c) : (Number(sk.c) || 0);
+    var enh = C.enhanceBonus(enhLevelOf(sk.st), sk.id) || 0;
+    var tr = C.transInfo(sk.id, S.trans[sk.id], S.tr6) || {};
+    var trPct = Number(tr.dmgPct) || 0;
+    return { base: base, enh: enh, trans: trPct, coeff: base * (1 + enh / 100) * (1 + trPct / 100) };
+  }
+  function dmgCellText(v) { return v == null ? '–' : group(Math.floor(v)); }
+  function dmgCellCrit(v) {
+    if (v == null) { return '–'; }
+    return group(Math.round(v * (1 + dmgInputs().crit / 100)));
+  }
+  function refreshDmgOut() {
+    if (!el.result) { return; }
+    var tbl = el.result.querySelector('.ds-dmg__tbl');
+    if (!tbl) { return; }
+    var rows = tbl.querySelectorAll('.ds-dmg__row[data-coeff]');
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var coeff = Number(row.getAttribute('data-coeff')) || 0;
+      var line = Number(row.getAttribute('data-line')) || 0;
+      var cells = row.querySelectorAll('.ds-dmg__val');
+      var baseV = dmgValue(coeff, line);
+      if (cells[0]) { cells[0].textContent = dmgCellText(baseV); }
+      if (cells[1]) { cells[1].textContent = dmgCellCrit(baseV); }
+    }
+  }
+  function dmgHtml() {
+    var d = dmgInputs();
+    var linePct = (d.style && d.line > 0) ? d.line : 0;
+    var rows = [{ name: '기본공격', coeff: DMG_AUTO_COEFF, sub: '계수 60% (실측값) · 계열 없음', line: 0 }];
+    S.slots.forEach(function (id, i) {
+      var sk = id ? C.skillById(id) : null;
+      if (!sk) { return; }
+      var dc = displayCoeffOf(sk);
+      var on = !!(d.style && sk.st === d.style);
+      var sub = (dc.enh || dc.trans)
+        ? ('원본 ' + num(dc.base, 1) + '% · 강화 +' + num(dc.enh, 1) + '% · 돌파 +' + num(dc.trans, 1) + '%')
+        : '';
+      if (on && linePct > 0) { sub = (sub ? sub + ' · ' : '') + '계열 +' + num(linePct, 2) + '% 적용'; }
+      rows.push({ name: (i + 1) + '. ' + sk.n, coeff: dc.coeff, sub: sub, line: on ? linePct : 0 });
+    });
+    var body = rows.map(function (x) {
+      return '<div class="ds-dmg__row" data-coeff="' + num(x.coeff, 4) + '" data-line="' + num(x.line || 0, 4) + '">' +
+        '<span class="ds-dmg__name">' + esc(x.name) + (x.sub ? '<em>' + esc(x.sub) + '</em>' : '') + '</span>' +
+        '<span class="ds-dmg__coeff">' + num(x.coeff, 1) + '%</span>' +
+        '<span class="ds-dmg__val">' + dmgCellText(dmgValue(x.coeff, x.line)) + '</span>' +
+        '<span class="ds-dmg__val">' + dmgCellCrit(dmgValue(x.coeff, x.line)) + '</span>' +
+        '</div>';
+    }).join('');
+    var styleOpts = C.styles().map(function (st) {
+      return '<option value="' + esc(st.key) + '"' + (d.style === st.key ? ' selected' : '') + '>' + esc(st.name) + '</option>';
+    }).join('');
+    return '<div class="ds-block ds-dmg"><p class="ds-block__title">예상 대미지 (실측식)</p>' +
+      '<div class="ds-dmg__in">' +
+      '<label>공격력<input type="number" min="0" step="100" inputmode="numeric" data-dmg="atk" value="' + (d.atk > 0 ? num(d.atk, 0) : '') + '" placeholder="예: 47122"></label>' +
+      '<label>요귀·속성 피해 증가 (%)<input type="number" min="0" step="0.01" inputmode="decimal" data-dmg="normal" value="' + (d.normal > 0 ? num(d.normal, 2) : '') + '" placeholder="예: 3.24"></label>' +
+      '<label>계열 피해 증가 (%)<input type="number" min="0" step="0.01" inputmode="decimal" data-dmg="line" value="' + (d.line > 0 ? num(d.line, 2) : '') + '" placeholder="예: 10"></label>' +
+      '<label>적용 계열<select data-dmg="style"><option value=""' + (d.style ? '' : ' selected') + '>계열 없음</option>' + styleOpts + '</select></label>' +
+      '<label>치명타 피해 증가 (%)<input type="number" min="0" step="0.01" inputmode="decimal" data-dmg="crit" value="' + (d.crit > 0 ? num(d.crit, 2) : '') + '" placeholder="예: 23.19"></label>' +
+      '</div>' +
+      '<div class="ds-dmg__tbl">' +
+      '<div class="ds-dmg__row ds-dmg__row--head"><span class="ds-dmg__name">대상</span><span class="ds-dmg__coeff">계수</span><span class="ds-dmg__val">노크리</span><span class="ds-dmg__val">크리</span></div>' +
+      body + '</div>' +
+      '<p class="ds-dmg__note">공격력 × 계수 × 0.1 × (1+요귀·속성 피해 증가) × (1+계열 피해 증가) × (1+치명타 피해 증가, 크리 시)로 계산합니다. 계수는 표시 계수(원본 × (1+강화) × (1+돌파 피해 증가))이고, 기본공격 계수는 실측값 60%입니다. 계열 피해 증가는 위에서 고른 계열의 도술에만 붙고 기본공격에는 붙지 않습니다. 방어력 감소는 확정 전이라 넣지 않았습니다.</p>' +
+      '</div>';
+  }
+
   function renderResult() {
     if (!el.result) { return; }
     var r = C.simulate(config());
@@ -2756,6 +2852,7 @@
     el.result.innerHTML = [
       heroHtml(r),
       statsHtml(r),
+      dmgHtml(),
       footHtml(r),
       '<div class="ds-block"><p class="ds-block__title">도술별 발동 · 기여 피해</p>' + tableHtml(r) + '</div>',
       '<div class="ds-block">' + timelineHtml(r) + '</div>',
@@ -3257,6 +3354,21 @@
         S.opt = null;
         updateTuneSum();
         recomputeSoon();
+        return;
+      }
+      var dmKey = t.getAttribute && t.getAttribute('data-dmg');
+      if (dmKey) {
+        if (!S.dmgIn || typeof S.dmgIn !== 'object') { S.dmgIn = {}; }
+        if (dmKey === 'style') {
+          S.dmgIn.style = t.value || '';
+          save();
+          recomputeSoon();
+          return;
+        }
+        var dmv = Number(t.value);
+        S.dmgIn[dmKey] = (t.value === '' || !isFinite(dmv) || dmv < 0) ? 0 : dmv;
+        save();
+        refreshDmgOut();
         return;
       }
       var ov = t.getAttribute && t.getAttribute('data-ov');
