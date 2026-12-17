@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v618';
+var APP_BUILD_VER = 'v619';
 
 (function () {
   'use strict';
@@ -3931,7 +3931,7 @@ var APP_BUILD_VER = 'v618';
         trRowsOut.push(['+' + k, { raw: blRows(cv.tr[k]).map(function (r) { return esc(r[0] + ' ' + r[1]); }).join('<br>') }]);
       });
       html += '<div class="dsd__sec">돌파 옵션 ' + trKeys.length + '단계</div>' +
-        '<p class="codex-modal__note">원본(fbdataattributeblessingtranscen)에서도 일반 등급은 +1~+4의 체력·공격력·방어력·체력 자연 회복이 같은 값이고 탈것 이동 속도만 늘어납니다. 화면 값은 원본과 같습니다.</p>' +
+        '<p class="codex-modal__note">일반 등급은 1~4단계의 체력·공격력·방어력·체력 자연 회복이 같고 탈것 이동 속도만 늘어납니다. 원본 값과 같습니다.</p>' +
         gearTable(['단계', '능력치'], trRowsOut);
     }
     html += '</div></div>';
