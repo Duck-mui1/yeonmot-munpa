@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v626';
+var APP_BUILD_VER = 'v627';
 
 (function () {
   'use strict';
@@ -1898,11 +1898,11 @@ var APP_BUILD_VER = 'v626';
   /* ── 숙제 칸 (v624, 준형님 지시 12/17) — 컨텐츠 화면 맨 위에 일일·주간 숙제 목록 ── */
   /* 숙제 칸 표시 스위치 — false 면 화면에서 숙제 칸이 통째로 빠집니다. 되살리려면 true 로 바꾸면 됩니다.
      숙제 데이터(js/homework-data.js)와 그리는 코드는 그대로 두었습니다. */
-  var HW_ON = false;
+  var HW_ON = true;
   var HW_STORE = 'ym.hw.v1';
   var HWS = { seg: 'daily' };
   function hwData() {
-    return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [] };
+    return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [], server: [] };
   }
   function hwNow() { return new Date(Date.now() + 9 * 3600000); } /* KST 벽시계 */
   function hwPeriodKey(seg) {
@@ -1917,19 +1917,19 @@ var APP_BUILD_VER = 'v626';
     return wed.getUTCFullYear() + '-' + (wed.getUTCMonth() + 1) + '-' + wed.getUTCDate();
   }
   function hwLoad() {
-    var st = { daily: { key: '', done: {} }, weekly: { key: '', done: {} } };
+    var st = { daily: { key: '', done: {} }, weekly: { key: '', done: {} }, server: { key: '', done: {} } };
     try {
       var raw = window.localStorage.getItem(HW_STORE);
       if (raw) {
         var o = JSON.parse(raw);
-        ['daily', 'weekly'].forEach(function (k) {
+        ['daily', 'weekly', 'server'].forEach(function (k) {
           if (o && o[k] && typeof o[k] === 'object') {
             st[k] = { key: String(o[k].key || ''), done: o[k].done || {} };
           }
         });
       }
     } catch (e) { /* 저장소를 못 쓰면 체크 없이 보여 줍니다 */ }
-    ['daily', 'weekly'].forEach(function (k) {
+    ['daily', 'weekly', 'server'].forEach(function (k) {
       var cur = hwPeriodKey(k);
       if (st[k].key !== cur) { st[k] = { key: cur, done: {} }; }
     });
@@ -1942,9 +1942,9 @@ var APP_BUILD_VER = 'v626';
     if (!HW_ON) { return ''; }
     var D = hwData();
     var st = hwLoad();
-    var seg = HWS.seg === 'weekly' ? 'weekly' : 'daily';
+    var seg = HWS.seg === 'server' ? 'server' : (HWS.seg === 'weekly' ? 'weekly' : 'daily');
     var list = D[seg] || [];
-    var done = st[seg].done || {};
+    var done = (st[seg] && st[seg].done) || {};
     var count = list.filter(function (x) { return done[x.n]; }).length;
     var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
       '<div class="section__head"><h3 class="section__title" id="hw-title">숙제</h3>' +
@@ -1952,7 +1952,15 @@ var APP_BUILD_VER = 'v626';
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
       '<button type="button" class="hw__segbtn' + (seg === 'weekly' ? ' is-on' : '') + '" data-hw-seg="weekly" aria-pressed="' + (seg === 'weekly' ? 'true' : 'false') + '">주간 ' + (D.weekly || []).length + '</button>' +
-      '</div><div class="hw__list">';
+      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">서버매칭</button>' +
+      '</div>';
+    if (!list.length) {
+      html += '<p class="hw__note" style="margin:0 0 8px;">' + (seg === 'server'
+        ? '원본 임무 표에는 일일·주간 구분만 있고 서버매칭 구분이 없어, 여기에 넣을 항목을 아직 확인하지 못했어요.'
+        : '표시할 항목이 없어요.') + '</p></section>';
+      return html;
+    }
+    html += '<div class="hw__list">';
     list.forEach(function (it) {
       var on = !!done[it.n];
       html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(it.n) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
