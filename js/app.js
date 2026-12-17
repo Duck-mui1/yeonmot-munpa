@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v597';
+var APP_BUILD_VER = 'v598';
 
 (function () {
   'use strict';
@@ -3179,10 +3179,6 @@ var APP_BUILD_VER = 'v597';
       dsdFact(DSD_ICO.cast, '시전 방식', pcv > 0 ? dsdFmt(pcv) + '초 시전' : '즉시 시전') +
       dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(Number(cdv) || 0) + '초') +
       dsdFact(DSD_ICO.range, '사거리', dsdFmt(Number(rgv) || 0)) +
-      '</div>';
-    html += '<div class="dsd__awake">' +
-      '<div class="dsd__awake-bar"><span>각성 보유 효과</span></div>' +
-      '<p class="dsd__awake-empty">미 각성 상태로 보유효과 없음.</p>' +
       '</div>';
     /* 사전 — 이름·설명·수치에 더해 어디서 나오는지까지 붙입니다 */
     html += '<div class="dsd__dict"><div class="dsd__dict-t">사전</div><dl class="dsd__rows">';
