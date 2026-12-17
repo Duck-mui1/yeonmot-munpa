@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v628';
+var APP_BUILD_VER = 'v629';
 
 (function () {
   'use strict';
@@ -3623,22 +3623,28 @@ var APP_BUILD_VER = 'v628';
     chips += '</div>';
     /* v612 (오즈 대조 확인 12/17): 51~99단계에는 서광의 곡옥(원본 110000030)이 함께 듭니다.
        수량은 원본 f9 그대로이고 51~99 합이 2,484개입니다. */
-    var OC_NAMES = { '200000': '요혼석', '110000030': '서광의 곡옥' };
+    /* v629 (오즈 대조 확인 12/17): 10단위 개방 행은 4번째 값이 엽전, 5번째 값이 요혼석 개수입니다.
+       (10단계 200,000 / 20단계 600,000 / 30단계 1,200,000 / 40단계 2,000,000 / 50단계 3,000,000 /
+        60단계 10,500,000 / 70단계 29,000,000 / 80단계 64,000,000 / 90단계 125,000,000 / 100단계 210,000,000)
+       그 전에는 이 엽전이 화면에서 빠져 있었습니다. */
     var body = shown.map(function (r) {
       var lv = r[0], book = r[1], coin = r[2], oc = r[3], os = r[4];
       var matCell = '';
-      if (oc && os) {
-        var nm = OC_NAMES[String(oc)] || null;
-        matCell = nm
-          ? { raw: esc(nm + ' ' + gearNum(os) + '개') }
+      var coinVal = coin;
+      if (lv % 10 === 0 && !coin && oc && os) {
+        matCell = { raw: matInline('soul_common', gearNum(os) + '개') };
+        coinVal = oc;
+      } else if (oc && os) {
+        matCell = String(oc) === '110000030'
+          ? { raw: matInline('orb_seogwang', gearNum(os) + '개') }
           : { raw: matInline('soul_common', gearNum(os) + '개') };
       }
       var bookCell = book ? { raw: matInline('tmp_dosul_manual', gearNum(book) + '권') } : '';
-      return ['+' + lv, bookCell, matCell, gearNum(coin)];
+      return ['+' + lv, bookCell, matCell, gearNum(coinVal)];
     });
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">도술 강화</h3>' +
-      '<p class="screen__sub">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 요혼석, 51~99단계는 서광의 곡옥이 함께 듭니다.</p>' +
+      '<p class="screen__sub">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 개방 비용으로 요혼석과 엽전이 함께 들고, 51~99단계는 서광의 곡옥이 함께 듭니다.</p>' +
       chips +
       gearTable(['강화', '요령서', '재료', '엽전'], body) +
       '</div>';
