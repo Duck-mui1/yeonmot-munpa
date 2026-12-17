@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v608';
+var APP_BUILD_VER = 'v609';
 
 (function () {
   'use strict';
@@ -3214,6 +3214,7 @@ var APP_BUILD_VER = 'v608';
         '<button type="button" class="dsd-lv__b" data-dsd-lv="1" aria-label="1 올리기">+</button>' +
         '<button type="button" class="dsd-lv__b" data-dsd-lv="10" aria-label="10 올리기">▶</button>' +
         '</div>';
+      html += '<div data-enheff="1">' + dsdEnhEffHtml(id, L) + '</div>';
     }
     var TR = Math.max(0, Math.min(10, CODEX.dosulTrans || 0));
     var trRow = (rec && rec.tr && TR >= 1) ? rec.tr[TR - 1] : null;
@@ -3295,6 +3296,39 @@ var APP_BUILD_VER = 'v608';
     return html;
   }
 
+  /* v609 — 강화 효과(공격력 증가·주는 피해 증가) 확인값 표시.
+     규칙을 추정하지 않습니다. 확인점은 확정, 그 사이 레벨은 아래 확인점 값을 쓰고 「추정」으로 표시합니다. */
+  function dsdEnhEffHtml(id, L) {
+    var EFF = (typeof window !== 'undefined' && window.YM_ENH_EFFECT) || null;
+    var rec = (EFF && EFF.skills) ? EFF.skills[String(id)] : null;
+    if (!rec) { return ''; }
+    var pick = function (map, lv) {
+      var ks = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+      var best = null;
+      for (var i = 0; i < ks.length; i++) { if (ks[i] <= lv) { best = ks[i]; } }
+      if (best === null) { return null; }
+      return { v: map[best], exact: (map[lv] !== undefined), at: best };
+    };
+    /* 1~50강은 계산기 규칙으로 확정, 51강 이상은 확인점만 확정하고 그 사이는 추정 */
+    var pickAtk = function (map, lv) {
+      if (lv <= 50 && typeof EFF.rule50 === 'function') { return { v: EFF.rule50(lv), exact: true, rule: true }; }
+      return pick(map, lv);
+    };
+    var tag = function (o) {
+      if (!o) { return '미확인'; }
+      return dsdFmt(o.v) + '%' + (o.exact ? '' : ' <span class="dsd__sub">추정 · ' + o.at + '강 값</span>');
+    };
+    var rows = [];
+    rows.push([{ raw: '공격력 증가' }, { raw: tag(pickAtk(rec.atk, L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
+    rows.push([{ raw: '주는 피해 증가' }, { raw: tag(pickAtk(rec.dmg, L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
+    if (rec.open) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tag(pick(rec.open, L)) }]); }
+    var ks = Object.keys(rec.atk).map(Number).sort(function (a, b) { return a - b; });
+    return '<div class="dsd__sec">강화 효과 <span class="dsd__sub">' + L + '강 기준</span></div>' +
+      '<p class="codex-modal__note">1~50강은 자사 계산기 규칙으로 계산한 값입니다(준형님 화면 확인값 11점과 전부 일치). 51강 이상은 확인한 단계만 확정이고 그 사이는 아래 확인점 값을 쓰며 「추정」으로 표시합니다. 확인한 강화 단계: ' +
+      ks.join('·') + '강. ' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
+      gearTable(['효과', '값'], rows);
+  }
+
   function dsdRefresh(card) {
     if (!card) { return; }
     var L = Math.max(0, Math.min(100, CODEX.dosulLv || 0));
@@ -3312,6 +3346,8 @@ var APP_BUILD_VER = 'v608';
       var dl = n.querySelector('.dsd-delta');
       if (dl) { dl.textContent = (L > 0 && kind) ? dsdDelta(v, base) : ''; }
     }
+    var effBox = card.querySelector('[data-enheff]');
+    if (effBox) { effBox.innerHTML = dsdEnhEffHtml(id, L); }
   }
 
   function renderDosulEnhance() {
