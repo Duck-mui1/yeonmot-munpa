@@ -50,5 +50,7 @@
    서버매칭 구분이 없어 항목을 비워 두었습니다. 확인되는 항목이 생기면 여기에 넣습니다. */
   var SERVER = [];
 
-  global.YM_HOMEWORK = { daily: DAILY, weekly: WEEKLY, server: SERVER };
+  /* 일일 항목은 2026-12-17 준형님 지시로 화면에서 비웠습니다.
+     원래 목록은 DAILY 에 그대로 남아 있으니, 되살리려면 아래 daily 값을 DAILY 로 바꾸면 됩니다. */
+  global.YM_HOMEWORK = { daily: [], weekly: WEEKLY, server: SERVER, dailyAll: DAILY };
 })(typeof window !== 'undefined' ? window : this);

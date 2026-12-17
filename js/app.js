@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v627';
+var APP_BUILD_VER = 'v628';
 
 (function () {
   'use strict';
@@ -1957,7 +1957,7 @@ var APP_BUILD_VER = 'v627';
     if (!list.length) {
       html += '<p class="hw__note" style="margin:0 0 8px;">' + (seg === 'server'
         ? '원본 임무 표에는 일일·주간 구분만 있고 서버매칭 구분이 없어, 여기에 넣을 항목을 아직 확인하지 못했어요.'
-        : '표시할 항목이 없어요.') + '</p></section>';
+        : '아직 항목이 없어요.') + '</p></section>';
       return html;
     }
     html += '<div class="hw__list">';
