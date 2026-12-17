@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v632';
+var APP_BUILD_VER = 'v633';
 
 (function () {
   'use strict';
@@ -4109,6 +4109,8 @@ var APP_BUILD_VER = 'v632';
       html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 기본 능력치에 더해져 나옵니다(1~' + maxEnh + '단계).</p>';
     }
     if (trKeys.length) {
+      /* v633: 도달할 수 없는 단계 행은 표에서도 뺍니다(등급별 실제 최대까지만). */
+      trKeys = trKeys.filter(function (k) { return Number(k) <= trMax; });
       /* v617: 능력치가 길어 오른쪽이 잘리던 문제 — 한 줄에 하나씩 줄바꿈해 전부 보이게 합니다. */
       var trRowsOut = [];
       trKeys.forEach(function (k) {
