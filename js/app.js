@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v600';
+var APP_BUILD_VER = 'v601';
 
 (function () {
   'use strict';
@@ -2665,7 +2665,7 @@ var APP_BUILD_VER = 'v600';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3182,6 +3182,26 @@ var APP_BUILD_VER = 'v600';
       dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(Number(cdv) || 0) + '초') +
       dsdFact(DSD_ICO.range, '사거리', dsdFmt(Number(rgv) || 0)) +
       '</div>';
+    var ch = (DS.chain || {})[id] || null;
+    if (ch) {
+      var secs = ch.ms ? (ch.ms / 1000) : (ch.window || 0);
+      var cnt = ch.count || ch.uses || 1;
+      html += '<div class="dsd__sec">연계 도술</div>' +
+        '<div class="dsd-chain">' +
+        '<button type="button" class="dsd-chain__name" data-dsd-chain="' + (CODEX.dosulChainOpen ? '0' : '1') + '">' +
+        esc(ch.name || '연계') + (CODEX.dosulChainOpen ? ' ▴' : ' ▾') + '</button>' +
+        '<span class="dsd-chain__cond">' + esc(sk.n) + ' 사용 후 ' + dsdFmt(secs) + '초 안에 다시 쓰면 이어집니다 · 최대 ' + cnt + '회</span>' +
+        '</div>';
+      if (CODEX.dosulChainOpen) {
+        var rows2 = [];
+        rows2.push(['조건', esc(sk.n) + ' 사용 후 ' + dsdFmt(secs) + '초 이내 재사용']);
+        rows2.push(['최대 연계', cnt + '회']);
+        if (ch.per && ch.per.length) { rows2.push(['연계 계수', ch.per.join(' / ') + '%']); }
+        if (ch.hits) { rows2.push(['연계 타격', ch.hits + '회']); }
+        if (ch.cool) { rows2.push(['연계 후 대기', dsdFmt(ch.cool) + '초']); }
+        html += gearTable(['항목', '값'], rows2);
+      }
+    }
     /* 사전 — 이름·설명·수치에 더해 어디서 나오는지까지 붙입니다 */
     html += '<div class="dsd__dict"><div class="dsd__dict-t">사전</div><dl class="dsd__rows">';
     html += '<div><dt>계열</dt><dd>' + esc(styleName[sk.st] || sk.st || '미확인') + '</dd></div>';
@@ -3424,6 +3444,7 @@ var APP_BUILD_VER = 'v600';
     $$('[data-skill-id]', body).forEach(function (card) {
       card.addEventListener('click', function () {
         CODEX.dosulSkill = card.getAttribute('data-skill-id');
+        CODEX.dosulChainOpen = false;
         renderCodex();
       });
     });
@@ -3444,6 +3465,12 @@ var APP_BUILD_VER = 'v600';
     $$('[data-dosul-range]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.dosulRange = btn.getAttribute('data-dosul-range');
+        renderCodex();
+      });
+    });
+    $$('[data-dsd-chain]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.dosulChainOpen = btn.getAttribute('data-dsd-chain') === '1';
         renderCodex();
       });
     });
