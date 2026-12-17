@@ -1,57 +1,30 @@
-const puppeteer = require('puppeteer-core');
-(async () => {
-  const b = await puppeteer.launch({executablePath:'/usr/bin/google-chrome', args:['--no-sandbox','--disable-dev-shm-usage']});
-  const p = await b.newPage();
-  await p.setViewport({width:390, height:844, deviceScaleFactor:2});
-  const errs=[]; p.on('pageerror', e=>errs.push(e.message));
-  await p.evaluateOnNewDocument((t)=>{ try{ localStorage.setItem('ym.live.session', JSON.stringify({token:t})); }catch(e){} }, require('fs').readFileSync('/tmp/stokB','utf8').trim());
-  await p.goto('https://duck-mui1.github.io/yeonmot-munpa/', {waitUntil:'networkidle2'});
-  await new Promise(r=>setTimeout(r,4500));
-  await p.evaluate(()=>document.querySelector('.tab[data-tab=codex]').click());
-  await new Promise(r=>setTimeout(r,900));
-  await p.evaluate(()=>document.querySelector('[data-codex="dosul"]').click());
-  await new Promise(r=>setTimeout(r,1200));
-
-  async function open(id){
-    await p.evaluate((sid)=>document.querySelector('.codex-skill[data-skill-id="'+sid+'"]').click(), id);
-    await new Promise(r=>setTimeout(r,700));
-  }
-  async function shot(name){
-    await p.evaluate(()=>window.scrollTo(0,0));
-    await new Promise(r=>setTimeout(r,200));
-    await p.screenshot({path:'/downloads/'+name+'.png'});
-  }
-  async function text(){
-    return await p.evaluate(()=>{
-      const d=document.querySelector('.dsd__desc'); const f=document.querySelector('.dsd__facts');
-      const n=document.querySelector('.dsd-transnote'); const t=document.querySelector('.dsd-trans');
-      const lv=document.querySelector('.dsd-translv');
-      return {lv: lv?lv.innerText.replace(/\n/g,' '):'', desc: d?d.innerText.replace(/\n/g,' '):'', note: n?n.innerText.replace(/\n/g,' '):'', facts: f?f.innerText.replace(/\n/g,' '):'', trans: t?t.innerText.replace(/\n/g,' | ').slice(0,300):''};
-    });
-  }
-
-  // 특별 도술: 6돌파 전
-  await open('1120055');
-  console.log('황천의 부름 0단계:', JSON.stringify(await text()));
-  await shot('live_tr55_before');
-  // 6단계로 올리기
-  for (let i=0;i<6;i++){ await p.evaluate(()=>{ const b=document.querySelector('[data-dsd-tr="1"]'); if(b) b.click(); }); await new Promise(r=>setTimeout(r,250)); }
-  console.log('황천의 부름 6단계:', JSON.stringify(await text()));
-  await shot('live_tr55_after');
-  // 돌파 탭
-  await p.evaluate(()=>{ const t=document.querySelector('[data-dsd-tab="trans"]'); if(t) t.click(); });
-  await new Promise(r=>setTimeout(r,700));
-  console.log('돌파 탭:', JSON.stringify(await text()));
-  await shot('live_tr_tab');
-  await p.evaluate(()=>{ const x=document.querySelector('.dsd__x'); if(x) x.click(); });
-  await new Promise(r=>setTimeout(r,400));
-
-  // 일반 도술 돌파 탭
-  await open('1030010');
-  await p.evaluate(()=>{ const t=document.querySelector('[data-dsd-tab="trans"]'); if(t) t.click(); });
-  await new Promise(r=>setTimeout(r,600));
-  console.log('일반(휘둘러 내려치기) 돌파 탭:', JSON.stringify(await text()));
-  await shot('live_tr_normal');
-  console.log('errors:', errs.slice(0,4).join(' ; ')||'(none)');
-  await b.close();
+const puppeteer=require('puppeteer-core');
+const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{ try{ localStorage.setItem('ym.live.session', JSON.stringify({token:t})); }catch(e){} }, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto('https://duck-mui1.github.io/yeonmot-munpa/',{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,3500));
+ console.log('auth:', await p.evaluate(()=>{const a=document.querySelector('#auth-view'); const m=document.querySelector('#main-view'); return 'authHidden='+(a?getComputedStyle(a).display==='none':'?')+' mainHidden='+(m?m.hidden:'?');}));
+ await new Promise(r=>setTimeout(r,500));
+ await p.evaluate(()=>document.querySelector('.tab[data-tab=codex]').click());
+ await new Promise(r=>setTimeout(r,900));
+ console.log('ver:', await p.evaluate(()=>{const e=document.querySelector('.build-ver,.app-ver'); return e?e.innerText:'(none)';}));
+ console.log('cards:', await p.evaluate(()=>[...document.querySelectorAll('[data-codex]')].map(x=>x.getAttribute('data-codex')).join(',')));
+ await p.evaluate(()=>{const it=[...document.querySelectorAll('[data-codex]')].find(x=>x.getAttribute('data-codex')==='treasure'); it.click();});
+ await new Promise(r=>setTimeout(r,900));
+ console.log('list:', await p.evaluate(()=>{const c=[...document.querySelectorAll('.codex-mon')]; return c.length+' | '+c.slice(0,3).map(x=>x.innerText.replace(/\n/g,' ')).join(' // ');}));
+ await p.screenshot({path:'/downloads/v611_live_treasure_list.png'});
+ await p.evaluate(()=>{const it=document.querySelector('[data-treasure="1"]'); it.click();});
+ await new Promise(r=>setTimeout(r,1500));
+ console.log('region:', await p.evaluate(()=>{const t=document.querySelector('.screen__title'); const im=document.querySelector('.screen__head + div img'); const dots=document.querySelectorAll('.screen__head + div span').length; return (t?t.innerText:'?')+' | img:'+(im?im.getAttribute('src')+' w'+im.naturalWidth:'none')+' | dots:'+dots;}));
+ await p.screenshot({path:'/downloads/v611_live_treasure_town.png', fullPage:false});
+ await p.evaluate(()=>window.scrollTo(0,600));
+ await new Promise(r=>setTimeout(r,400));
+ await p.screenshot({path:'/downloads/v611_live_treasure_town2.png'});
+ console.log('errors:',errs.slice(0,3).join(';')||'(none)');
+ await b.close();
 })();

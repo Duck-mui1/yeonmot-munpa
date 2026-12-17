@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v611';
+var APP_BUILD_VER = 'v612';
 
 (function () {
   'use strict';
@@ -3437,18 +3437,26 @@ var APP_BUILD_VER = 'v611';
       chips += '<button type="button" class="codex-chip' + (CODEX.dosulRange === r[0] ? ' is-on' : '') + '" data-dosul-range="' + r[0] + '">' + r[0] + '</button>';
     });
     chips += '</div>';
+    /* v612 (오즈 대조 확인 12/17): 51~99단계에는 서광의 곡옥(원본 110000030)이 함께 듭니다.
+       수량은 원본 f9 그대로이고 51~99 합이 2,484개입니다. */
+    var OC_NAMES = { '200000': '요혼석', '110000030': '서광의 곡옥' };
     var body = shown.map(function (r) {
       var lv = r[0], book = r[1], coin = r[2], oc = r[3], os = r[4];
-      if (oc || os) {
-        return ['+' + lv, '', os ? { raw: matInline('soul_common', gearNum(os) + '개') } : '', gearNum(oc)];
+      var matCell = '';
+      if (oc && os) {
+        var nm = OC_NAMES[String(oc)] || null;
+        matCell = nm
+          ? { raw: esc(nm + ' ' + gearNum(os) + '개') }
+          : { raw: matInline('soul_common', gearNum(os) + '개') };
       }
-      return ['+' + lv, book ? { raw: matInline('tmp_dosul_manual', gearNum(book) + '권') } : '', '', gearNum(coin)];
+      var bookCell = book ? { raw: matInline('tmp_dosul_manual', gearNum(book) + '권') } : '';
+      return ['+' + lv, bookCell, matCell, gearNum(coin)];
     });
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">도술 강화</h3>' +
-      '<p class="screen__sub">단계별로 드는 요령서와 엽전입니다. 10단위 행은 요혼석이 함께 듭니다.</p>' +
+      '<p class="screen__sub">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 요혼석, 51~99단계는 서광의 곡옥이 함께 듭니다.</p>' +
       chips +
-      gearTable(['강화', '요령서', '요혼석', '엽전'], body) +
+      gearTable(['강화', '요령서', '재료', '엽전'], body) +
       '</div>';
   }
 
