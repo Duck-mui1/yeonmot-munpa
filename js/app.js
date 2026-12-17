@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v579';
+var APP_BUILD_VER = 'v580';
 
 (function () {
   'use strict';
@@ -2827,6 +2827,27 @@ var APP_BUILD_VER = 'v579';
 
   function codexBack(label) {
     return '<button type="button" class="screen-back" data-codex-back aria-label="도감으로">‹</button>';
+  }
+
+  /* v580 (준형님 12/17 신고): 도감 하위 화면에서 폰 뒤로가기가 도감이 아니라 홈으로 튀던 문제.
+     하위 화면과 그 위 상세 창을 단계로 세어, 뒤로가기가 한 단계 위로 가게 합니다. */
+  function codexDepth() {
+    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen)) { return 0; }
+    var n = 1;                                   /* 하위 화면 자체 */
+    if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
+    if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
+    if (CODEX.monName) { n += 1; }               /* 사냥터 몬스터 상세 창 */
+    return n;
+  }
+  function codexBackOne() {
+    if (CODEX.monName) { CODEX.monName = null; renderCodex(); return true; }
+    if (CODEX.fieldZone) { CODEX.fieldZone = null; renderCodex(); return true; }
+    if (CODEX.dosulSkill) { CODEX.dosulSkill = null; renderCodex(); return true; }
+    if (CODEX.gearOpen) { CODEX.gearOpen = false; renderCodex(); return true; }
+    if (CODEX.dosulOpen) { CODEX.dosulOpen = false; renderCodex(); return true; }
+    if (CODEX.monOpen) { CODEX.monOpen = false; renderCodex(); return true; }
+    if (CODEX.fieldOpen) { CODEX.fieldOpen = false; renderCodex(); return true; }
+    return false;
   }
 
   function renderCodex() {
@@ -6780,9 +6801,11 @@ var APP_BUILD_VER = 'v579';
       return ids.filter(function (id) { var n = document.getElementById(id); return n && !n.hidden; });
     }
     function tabLayer() { return (S && S.tab && S.tab !== 'home') ? 1 : 0; }
+    /* v580: 도감 하위 화면(장비·도술·사냥터·몬스터와 그 상세 창)도 기록 한 칸으로 셉니다 */
+    function codexLayer() { return (S && S.tab === 'codex') ? codexDepth() : 0; }
     function sync() {
       watch();
-      var n = openIds().length + tabLayer() + 1;   // +1 = 홈 바닥 칸 (홈에서 뒤로가기 한 번은 안내만, 두 번째에 종료)
+      var n = openIds().length + tabLayer() + codexLayer() + 1;   // +1 = 홈 바닥 칸 (홈에서 뒤로가기 한 번은 안내만, 두 번째에 종료)
       while (depth < n) { window.history.pushState({ ymGuard: depth + 1 }, ''); depth += 1; }
       if (depth > n) {
         var back = depth - n;
@@ -6796,6 +6819,12 @@ var APP_BUILD_VER = 'v579';
       if (ignore > 0) { ignore -= 1; return; }
       var open = openIds();
       depth = Math.max(0, depth - 1);
+      /* v580: 도감 하위 화면·상세 창이 열려 있으면 홈이 아니라 한 단계 위 화면으로 */
+      if (!open.length && codexLayer() > 0) {
+        codexBackOne();
+        sync();
+        return;
+      }
       if (!open.length && !tabLayer()) {
         /* 홈: 첫 뒤로가기는 안내만, 3초 안의 두 번째 뒤로가기에 앱 종료 (12/10 준형 님) */
         if (exitArmed) { exitArmed = false; if (exitTimer) { clearTimeout(exitTimer); } window.history.back(); return; }
