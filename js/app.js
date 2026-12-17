@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v591';
+var APP_BUILD_VER = 'v592';
 
 (function () {
   'use strict';
@@ -2928,6 +2928,8 @@ var APP_BUILD_VER = 'v591';
     var isAbyss = CODEX.fieldCat === 'abyss';
     list.forEach(function (z) {
       if (catOf(z) !== CODEX.fieldCat) { return; }
+      /* v592 (준형님 12/17): 이름이 확인되지 않은 지역은 행은 남기고 화면에서만 숨깁니다. 이름이 확인되면 hidden을 지우면 됩니다. */
+      if (z.hidden) { return; }
       /* 이름이 표에서 확인되지 않은 지역은 임의로 이름을 붙이지 않고 「미확인」으로 표시합니다. */
       var base = z.ko || ('미확인 지역 (' + (z.key || z.id) + ')');
       /* v589 (준형님 12/17): 이면은 단계가 붙은 별개 목록입니다. */
