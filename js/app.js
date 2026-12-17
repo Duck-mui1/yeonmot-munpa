@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v646';
+var APP_BUILD_VER = 'v647';
 
 (function () {
   'use strict';
@@ -4623,6 +4623,7 @@ var APP_BUILD_VER = 'v646';
      · 강화 게이지를 드래그하면 값이 바로 바뀜 (다시 그리지 않고 숫자만 갱신)
      · 무기는 강화로 공격력만 오르고, 방어구·장신구는 기본 능력치가 모두 오름 (이동 속도는 고정)
      · 퍼센트 능력치는 원본 1000 = 10% 로 표시 */
+  var GEAR_ITEM_ICON_DIR = './assets/gear/items/';
   var GEAR_PCT_STATS = { MoveSpeedRateUp: 1, PetRidingSpeedUp: 1 };
   function gearAttrData() { return (typeof window !== 'undefined' && window.YM_GEAR_ATTR) ? window.YM_GEAR_ATTR : null; }
   function gearGradeRow(partKey, gradeKey) {
@@ -4718,7 +4719,7 @@ var APP_BUILD_VER = 'v646';
       html += '<p class="gear-info__sub">' + esc(part.ko) + ' ' + esc(gearGradeKo(CODEX.grade)) + ' ' + items.length + '종 — 눌러서 고르세요</p>' +
         '<div class="gear-pick" role="group" aria-label="장비 고르기">';
       items.forEach(function (it, i) {
-        var icon = GEAR_PART_ICON[part.key];
+        var icon = it.icon ? (GEAR_ITEM_ICON_DIR + it.icon) : GEAR_PART_ICON[part.key];
         html += '<button type="button" class="gear-pick__item' + (sel && sel.name === it.name ? ' is-active' : '') + '" data-gear-item="' + i + '">' +
           (icon ? '<img class="gear-pick__ico" src="' + icon + '" alt="" loading="lazy">' : '') +
           '<span class="gear-pick__name">' + esc(it.name) + '</span>' +
@@ -4769,7 +4770,7 @@ var APP_BUILD_VER = 'v646';
     if (sel && sel.variant) {
       html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
     }
-    html += '<p class="gear-info__note">장비 종류별 그림은 아직 없어 부위 대표 그림을 씁니다. 종류별 그림은 요청 중입니다.<br>' +
+    html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.<br>' +
       '돌파·각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>';
     html += '</div>';
     return html;
