@@ -8157,3 +8157,11 @@ body.is-pc-modal { overflow: hidden; }
 .gear-item__tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.08); opacity: .85; white-space: nowrap; }
 .gear-set { margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; }
 .gear-set b { margin-right: 8px; }
+/* v646 — 장비 고르기 (아이콘 + 이름 가로 배치) */
+.gear-pick { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+.gear-pick__item { flex: 0 0 auto; width: 78px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: inherit; }
+.gear-pick__item.is-active { border-color: #7fd1a3; background: rgba(127,209,163,.12); }
+.gear-pick__ico { width: 40px; height: 40px; object-fit: contain; }
+.gear-pick__name { font-size: 11px; line-height: 1.25; text-align: center; word-break: keep-all; }
+.gear-pick__tag { font-size: 10px; opacity: .65; }

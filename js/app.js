@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v645';
+var APP_BUILD_VER = 'v646';
 
 (function () {
   'use strict';
@@ -3169,7 +3169,7 @@ var APP_BUILD_VER = 'v645';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearVar: null, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -4618,11 +4618,11 @@ var APP_BUILD_VER = 'v645';
     return html;
   }
 
-  /* v645 — 장비 정보 (준형 님 지시: 가호 도감처럼 장비가 각각 표기되고, 강화에 따라 수치가 올라가게)
-     · 값은 원본 표 그대로: 기본 능력치 + 강화 단계까지의 누적 추가분
-     · 퍼센트 능력치는 원본 1000 = 10% 로 표시
-     · 종류(계열·세트)마다 아이템을 각각 표기
-     · 돌파·각성·세트 효과 수치는 받은 자료에 없어 넣지 않고, 화면에 그렇게 적습니다 */
+  /* v646 — 장비 정보 (준형 님 지시)
+     · 부위·등급 안에서 장비(계열·세트)를 아이콘+이름으로 가로로 늘어놓고, 고른 장비의 능력치를 아래에 표시
+     · 강화 게이지를 드래그하면 값이 바로 바뀜 (다시 그리지 않고 숫자만 갱신)
+     · 무기는 강화로 공격력만 오르고, 방어구·장신구는 기본 능력치가 모두 오름 (이동 속도는 고정)
+     · 퍼센트 능력치는 원본 1000 = 10% 로 표시 */
   var GEAR_PCT_STATS = { MoveSpeedRateUp: 1, PetRidingSpeedUp: 1 };
   function gearAttrData() { return (typeof window !== 'undefined' && window.YM_GEAR_ATTR) ? window.YM_GEAR_ATTR : null; }
   function gearGradeRow(partKey, gradeKey) {
@@ -4651,6 +4651,51 @@ var APP_BUILD_VER = 'v645';
     (d.legendaryVariants || []).forEach(function (v) { if (v.key === key) { hit = v; } });
     return hit;
   }
+  function gearInfoItems(part, grade) {
+    var d = gearAttrData();
+    return ((d && d.catalog) || {})[part] ? d.catalog[part].filter(function (it) { return it.grade === grade; }) : [];
+  }
+  function gearInfoSel(part, grade) {
+    var items = gearInfoItems(part, grade);
+    if (!items.length) { return null; }
+    var idx = Math.max(0, Math.min(Number(CODEX.gearItem) || 0, items.length - 1));
+    return items[idx];
+  }
+  function gearInfoBase(partKey, gradeKey, item) {
+    var gr = gearGradeRow(partKey, gradeKey);
+    if (item && item.variant) {
+      var vv = gearVariant(item.variant);
+      if (vv && vv.base) { return vv.base; }
+    }
+    return (gr && gr.base) || {};
+  }
+  function gearInfoTag(it) {
+    if (!it) { return '기본'; }
+    if (it.variant) { return (it.series || '') + ' 계열'; }
+    if (it.set) { return (it.setLabel || '') + ' 세트'; }
+    return '기본';
+  }
+  function gearInfoSync(root) {
+    var d = gearAttrData();
+    if (!d || !root) { return; }
+    var part = gearPartInfo(CODEX.part) || { key: 'Sword', ko: '검', kind: 'Weapon' };
+    var gr = gearGradeRow(part.key, CODEX.grade);
+    if (!gr) { return; }
+    var enh = Math.max(0, Math.min(Number(CODEX.gearEnh) || 0, gr.max || 0));
+    var add = (enh > 0 && gr.enh[enh - 1]) ? gr.enh[enh - 1] : {};
+    var base = gearInfoBase(part.key, CODEX.grade, gearInfoSel(part.key, CODEX.grade));
+    $$('[data-gear-cell]', root).forEach(function (td) {
+      var k = td.getAttribute('data-k');
+      var f = td.getAttribute('data-f');
+      var b = Number(base[k]) || 0;
+      var a2 = Number((add || {})[k]) || 0;
+      if (f === 'base') { td.textContent = gearVal(k, b); }
+      else if (f === 'add') { td.textContent = a2 > 0 ? '+' + gearVal(k, a2) : '-'; }
+      else { td.textContent = gearVal(k, b + a2); }
+    });
+    $$('[data-gear-enhlab]', root).forEach(function (el) { el.textContent = '+' + enh; });
+    $$('[data-gear-enhhead]', root).forEach(function (el) { el.textContent = '강화 +' + enh; });
+  }
   function renderGearInfo() {
     var d = gearAttrData();
     if (!d) {
@@ -4662,46 +4707,49 @@ var APP_BUILD_VER = 'v645';
     var max = gr.max || 0;
     var enh = Math.max(0, Math.min(Number(CODEX.gearEnh) || 0, max));
     var add = (enh > 0 && gr.enh[enh - 1]) ? gr.enh[enh - 1] : {};
+    var items = gearInfoItems(part.key, CODEX.grade);
+    var sel = gearInfoSel(part.key, CODEX.grade);
+    var base = gearInfoBase(part.key, CODEX.grade, sel);
 
-    var html = '<div class="ds-block gear-info">' +
-      '<div class="gear-info__head">' +
-      (GEAR_PART_ICON[part.key] ? '<img class="gear-info__ico" src="' + GEAR_PART_ICON[part.key] + '" alt="">' : '') +
-      '<div><p class="ds-block__title">' + esc(part.ko) + ' · ' + esc(gearGradeKo(CODEX.grade)) + '</p>' +
-      '<p class="screen__sub">강화 단계를 올리면 기본 능력치에 강화분이 더해진 값으로 보입니다. 값은 원본 표 그대로입니다.</p></div></div>' +
-      '<label class="gear-info__range">강화 <b>+' + enh + '</b> / +' + max +
-      '<input type="range" min="0" max="' + max + '" step="1" value="' + enh + '" data-gear-enh></label>';
+    var html = '<div class="ds-block gear-info">';
 
-    var items = ((d.catalog || {})[part.key] || []).filter(function (it) { return it.grade === CODEX.grade; });
-    var anyVariant = false;
-    if (!items.length) {
+    /* 장비 고르기 — 아이콘 + 이름 가로 배치 */
+    if (items.length) {
+      html += '<p class="gear-info__sub">' + esc(part.ko) + ' ' + esc(gearGradeKo(CODEX.grade)) + ' ' + items.length + '종 — 눌러서 고르세요</p>' +
+        '<div class="gear-pick" role="group" aria-label="장비 고르기">';
+      items.forEach(function (it, i) {
+        var icon = GEAR_PART_ICON[part.key];
+        html += '<button type="button" class="gear-pick__item' + (sel && sel.name === it.name ? ' is-active' : '') + '" data-gear-item="' + i + '">' +
+          (icon ? '<img class="gear-pick__ico" src="' + icon + '" alt="" loading="lazy">' : '') +
+          '<span class="gear-pick__name">' + esc(it.name) + '</span>' +
+          (it.variant || it.set ? '<span class="gear-pick__tag">' + esc(it.series || it.setLabel || '') + '</span>' : '') +
+          '</button>';
+      });
+      html += '</div>';
+    } else {
       html += '<p class="gear-info__note">이 부위·등급의 장비 이름 자료가 아직 없습니다.</p>';
     }
-    items.forEach(function (it) {
-      var base = gr.base || {};
-      var tag = '기본';
-      if (it.variant) {
-        anyVariant = true;
-        var vv = gearVariant(it.variant);
-        if (vv && vv.base) { base = vv.base; }
-        tag = (it.series || '') + ' 계열';
-      } else if (it.set) {
-        tag = (it.setLabel || '') + ' 세트';
-      }
-      var keys = [];
-      Object.keys(base).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
-      Object.keys(add || {}).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
-      var rows = keys.map(function (k) {
-        var b = Number(base[k]) || 0;
-        var a2 = Number((add || {})[k]) || 0;
-        return '<tr><th scope="row">' + esc(d.statNames[k] || k) + '</th><td>' + gearVal(k, b) + '</td>' +
-          '<td class="gear-info__add">' + (a2 > 0 ? '+' + gearVal(k, a2) : '-') + '</td>' +
-          '<td><b>' + gearVal(k, b + a2) + '</b></td></tr>';
-      }).join('');
-      html += '<div class="gear-item">' +
-        '<div class="gear-item__head"><b>' + esc(it.name) + '</b><span class="gear-item__tag">' + esc(tag) + '</span></div>' +
-        '<div class="gear-info__tbl"><table><thead><tr><th>능력치</th><th>기본</th><th>강화 +' + enh + '</th><th>합계</th></tr></thead><tbody>' +
-        rows + '</tbody></table></div></div>';
-    });
+
+    /* 고른 장비 — 강화 게이지와 능력치 */
+    html += '<div class="gear-info__head">' +
+      '<div><p class="ds-block__title">' + esc(sel ? sel.name : part.ko) + ' <span class="gear-item__tag">' + esc(gearInfoTag(sel)) + '</span></p>' +
+      '<p class="screen__sub">' + esc(gearEnhNote(part.kind)) + '</p></div></div>' +
+      '<label class="gear-info__range">강화 <b data-gear-enhlab>+' + enh + '</b> / +' + max +
+      '<input type="range" min="0" max="' + max + '" step="1" value="' + enh + '" data-gear-enh></label>';
+
+    var keys = [];
+    Object.keys(base).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
+    Object.keys(add || {}).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
+    var rows = keys.map(function (k) {
+      var b = Number(base[k]) || 0;
+      var a2 = Number((add || {})[k]) || 0;
+      return '<tr><th scope="row">' + esc(d.statNames[k] || k) + '</th>' +
+        '<td data-gear-cell data-k="' + esc(k) + '" data-f="base">' + gearVal(k, b) + '</td>' +
+        '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="add">' + (a2 > 0 ? '+' + gearVal(k, a2) : '-') + '</td>' +
+        '<td><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2) + '</b></td></tr>';
+    }).join('');
+    html += '<div class="gear-info__tbl"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th>합계</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>';
 
     /* 세트 — 방어구·장신구의 영웅·전설 */
     if (part.kind !== 'Weapon' && (CODEX.grade === 'Heroic' || CODEX.grade === 'Legendary')) {
@@ -4712,20 +4760,24 @@ var APP_BUILD_VER = 'v645';
           var nm = (st.items || {})[part.key] || '';
           html += '<div class="gear-set"><b>' + esc(st.label) + '</b>' +
             '<span class="gear-item__tag">' + st.parts + '부위</span>' +
-            (nm ? '<p class="gear-info__note">이 부위: ' + esc(nm) + '</p>' : '') +
-            '</div>';
+            (nm ? '<p class="gear-info__note">이 부위: ' + esc(nm) + '</p>' : '') + '</div>';
         });
         html += '<p class="gear-info__note">' + esc(((d.setInfo || {}).effectNote) || '') + '</p>';
       }
     }
 
-    if (anyVariant) {
+    if (sel && sel.variant) {
       html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
     }
-    html += '<p class="gear-info__note">종류별 그림은 아직 없어 부위 대표 그림만 표시합니다. 종류별 그림은 요청 중입니다.<br>' +
+    html += '<p class="gear-info__note">장비 종류별 그림은 아직 없어 부위 대표 그림을 씁니다. 종류별 그림은 요청 중입니다.<br>' +
       '돌파·각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>';
-    html += '<p class="codex-credit">출처: ' + esc(d.source) + '</p></div>';
+    html += '</div>';
     return html;
+  }
+
+  function gearEnhNote(kind) {
+    if (kind === 'Weapon') { return '강화하면 공격력이 오릅니다. 값을 원본 표 그대로 보여 줍니다.'; }
+    return '강화하면 이 장비의 기본 능력치가 함께 오릅니다. 이동 속도는 오르지 않습니다.';
   }
 
   function renderGearCalc() {
@@ -4972,15 +5024,17 @@ var APP_BUILD_VER = 'v645';
     });
     var enhRange = $('[data-gear-enh]', body);
     if (enhRange) {
-      enhRange.addEventListener('input', function () {
+      /* 드래그 중에는 숫자만 갱신해서 게이지가 끊기지 않게 합니다. */
+      var onSlide = function () {
         CODEX.gearEnh = Math.max(0, Math.round(Number(enhRange.value) || 0));
-        renderCodex();
-      });
+        gearInfoSync($('.gear-info', body));
+      };
+      enhRange.addEventListener('input', onSlide);
+      enhRange.addEventListener('change', onSlide);
     }
-    $$('[data-gear-var]', body).forEach(function (b) {
+    $$('[data-gear-item]', body).forEach(function (b) {
       b.addEventListener('click', function () {
-        var k = b.getAttribute('data-gear-var');
-        CODEX.gearVar = (CODEX.gearVar === k) ? null : k;
+        CODEX.gearItem = Number(b.getAttribute('data-gear-item')) || 0;
         renderCodex();
       });
     });
