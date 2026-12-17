@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v636';
+var APP_BUILD_VER = 'v637';
 
 (function () {
   'use strict';
@@ -1899,7 +1899,7 @@ var APP_BUILD_VER = 'v636';
   /* ── 만귀비경 품앗이 (v635, 준형님 지시 12/17 · 오즈 총괄) ──
      한 사람이 파티를 만들면 다른 문파원이 신청하고, 파티장이 신청자의 티켓 여부를 보고 받습니다.
      4명 파티, 매일 한 번, 매일 05시에 새로 시작합니다(서버가 날짜 계산). */
-  var MG = { status: 'idle', day: '', me: '', parties: [], open: false, busy: false, err: '', ticket: true, grade: 'normal' };
+  var MG = { status: 'idle', day: '', today: '', me: '', parties: [], open: false, busy: false, err: '', ticket: true, grade: 'normal' };
   var MG_GRADE = [['normal', '일반'], ['rare', '희귀'], ['legend', '전설']];
   function mgGradeName(g) {
     var f = MG_GRADE.filter(function (x) { return x[0] === g; })[0];
@@ -1922,6 +1922,7 @@ var APP_BUILD_VER = 'v636';
     MG.status = 'loading';
     DB.mgList().then(function (res) {
       MG.day = (res && res.day) || '';
+      MG.today = (res && res.today) || '';
       MG.me = (res && res.me) || '';
       MG.parties = (res && res.parties) || [];
       MG.status = 'ok';
@@ -1961,12 +1962,18 @@ var APP_BUILD_VER = 'v636';
     var mine = mgMyParty() || (mgMyApp() ? mgMyApp().party : null);
     return '<section class="section" id="sec-mg" aria-labelledby="mg-title">' +
       '<div class="section__head"><h3 class="section__title" id="mg-title">만귀비경 품앗이</h3>' +
-      '<span class="section__hadd"><span class="section__more">매일 05시 초기화</span></span></div>' +
+      '<span class="section__hadd"><span class="section__more">신청은 매일 05시 초기화</span></span></div>' +
       '<button type="button" class="mg-card" data-mg-open="1">' +
       '<span class="mg-card__t">오늘 품앗이</span>' +
       '<span class="mg-card__s">' + esc(sub) + '</span>' +
       '<span class="mg-card__tag">' + (mine ? '참여 중인 파티 있음' : '파티 보기 · 만들기') + '</span>' +
       '</button></section>';
+  }
+  function mgTomorrow() {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(MG.today || '');
+    if (!m) { return ''; }
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + 86400000);
+    return d.toISOString().slice(0, 10);
   }
   function mgPartyHtml(p) {
     var accepted = p.accepted || [];
@@ -2016,6 +2023,18 @@ var APP_BUILD_VER = 'v636';
             '<button type="button" class="mg-btn mg-btn--sm" data-mg-join="' + esc(p.id) + '">이 파티에 신청</button>') +
         '</div>';
     }
+    var full = (1 + accepted.length) >= 4;
+    if (p.depart_date) {
+      html += '<div class="mg-depart">출발일 ' + esc(p.depart_date === MG.today ? '오늘' : (p.depart_date > MG.today ? '내일' : p.depart_date)) + '</div>';
+    } else if (full) {
+      html += '<div class="mg-depart mg-depart--pick">' +
+        (isHost
+          ? '<span class="mg-depart__t">네 명이 모였어요. 출발일을 정해 주세요.</span>' +
+            '<button type="button" class="mg-btn mg-btn--sm" data-mg-depart="' + esc(p.id) + '" data-mg-depart-val="' + esc(MG.today) + '">오늘 출발</button>' +
+            '<button type="button" class="mg-btn mg-btn--sm" data-mg-depart="' + esc(p.id) + '" data-mg-depart-val="' + esc(mgTomorrow()) + '">내일 출발</button>'
+          : '<span class="mg-depart__t">네 명이 모였어요. 파티장이 출발일을 정합니다.</span>') +
+        '</div>';
+    }
     if (isHost) {
       html += '<div class="mg-join"><button type="button" class="mg-btn mg-btn--sm mg-btn--ghost" data-mg-cancel="' + esc(p.id) + '">파티 없애기</button></div>';
     }
@@ -2030,7 +2049,7 @@ var APP_BUILD_VER = 'v636';
       '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="mg-modal-title">' +
       '<div class="pc__dhead"><h3 class="pc__dtitle" id="mg-modal-title">만귀비경 품앗이</h3>' +
       '<button type="button" class="pc__dclose" data-mg-close="1">닫기</button></div>' +
-      '<p class="pc__dsum">' + esc(mgDayLabel()) + ' · 파티 ' + MG.parties.length + '개 · 4명이 한 파티 · 매일 05시에 새로 시작해요</p>';
+      '<p class="pc__dsum">' + esc(mgDayLabel()) + ' · 파티 ' + MG.parties.length + '개 · 4명이 한 파티 · 신청은 매일 05시에 새로 시작하고, 만들어진 파티는 출발일까지 남아 있어요</p>';
     if (!isLive()) {
       html += '<p class="pc__note">체험 모드에서는 신청할 수 없어요. 문파원으로 로그인해 주세요.</p></div>';
       return html;
@@ -2131,6 +2150,9 @@ var APP_BUILD_VER = 'v636';
       b.addEventListener('click', function () {
         mgAct(DB.mgTicket(b.getAttribute('data-mg-ticket'), b.getAttribute('data-mg-ticket-val') === '1', MG.grade));
       });
+    });
+    $$('[data-mg-depart]', root).forEach(function (b) {
+      b.addEventListener('click', function () { mgAct(DB.mgDepart(b.getAttribute('data-mg-depart'), b.getAttribute('data-mg-depart-val'))); });
     });
     $$('[data-mg-done]', root).forEach(function (b) {
       b.addEventListener('click', function () {
