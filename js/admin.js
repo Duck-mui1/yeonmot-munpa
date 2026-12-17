@@ -46,7 +46,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
+    var st = { mg: { open: false, loaded: false, busy: false, rows: [], msg: '' }, wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -111,6 +111,23 @@
       api.weeklyList().then(function (list) { st.wr.list = list || []; st.wr.loaded = true; if (st.wr.list.length) { return loadWeekly(st.wr.list[0].week_start); } draw(); },
         function () { st.wr.loaded = true; st.wr.msg = '주간보고를 불러오지 못했어요.'; draw(); });
     }
+    /* v642 — 만귀비경 품앗이 진행 로그 (준형 님 12/18: 운영진이 누가 진행했는지 확인, 맨 밑에서 접었다 폈다) */
+    function mgLogHtml() {
+      if (!api.mgLog) { return ''; }
+      var g = st.mg;
+      var h = '<section class="adm__card adm__mglog"><h3 class="adm__wr-h"><button type="button" id="adm-mglog-toggle" class="adm__wr-tgl" aria-expanded="' + (g.open ? 'true' : 'false') + '">만귀비경 품앗이 로그<span class="adm__wr-ico">' + (g.open ? '▾' : '▸') + '</span></button></h3>';
+      if (!g.open) { return h + '</section>'; }
+      if (g.msg) { h += '<p class="adm__note">' + esc(g.msg) + '</p>'; }
+      if (!g.rows.length) { return h + '<p class="adm__note">최근 30일 품앗이 기록이 없어요.</p></section>'; }
+      h += '<div class="adm__mglog-tbl"><table class="adm__wt"><thead><tr><th>시각</th><th>품앗이 날짜</th><th>한 일</th><th>파티장</th><th>대상</th><th>티켓</th></tr></thead><tbody>';
+      g.rows.forEach(function (r) {
+        var gr = r.grade === 'normal' ? '일반' : (r.grade === 'rare' ? '희귀' : (r.grade === 'legend' ? '전설' : ''));
+        h += '<tr><td>' + esc(r.ts || '') + '</td><td>' + esc(md(String(r.day || ''))) + '</td><td>' + esc(r.kind || '') + '</td><td>' +
+          esc(r.host || '-') + '</td><td>' + esc(r.member || '-') + '</td><td>' + esc(gr) + '</td></tr>';
+      });
+      return h + '</tbody></table></div></section>';
+    }
+
     function draw() {
       var d = st.data, h = '';
       h += '<div class="adm"><header class="adm__head"><h2>🛡️ 운영진 전용 관리</h2><span class="adm__badge">' + (opts.aiAdmin ? 'AI관리자' : '운영진 전용') + '</span></header>';
@@ -285,8 +302,21 @@
       }
       if (api.renameLog) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section>' + ovHtml + aiHtml + '</div>';
+      h += mgLogHtml();
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
+      if (q('#adm-mglog-toggle')) {
+        q('#adm-mglog-toggle').onclick = function () {
+          var g = st.mg;
+          g.open = !g.open;
+          if (g.open && !g.loaded && !g.busy) {
+            g.busy = true;
+            api.mgLog(30).then(function (rows) { g.rows = rows || []; g.loaded = true; g.busy = false; draw(); },
+              function (e) { g.msg = (e && e.message) || '로그를 불러오지 못했어요.'; g.busy = false; draw(); });
+          }
+          draw();
+        };
+      }
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
       var ps = st.push, pv = function () { var a = q('#adm-pt'), b = q('#adm-pb'), c = q('#adm-pl'); if (a) { ps.title = a.value; } if (b) { ps.body = b.value; } if (c) { ps.link = c.value; } };
       if (q('#adm-pt')) { q('#adm-pt').oninput = function () { pv(); }; }
