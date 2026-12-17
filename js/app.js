@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v599';
+var APP_BUILD_VER = 'v600';
 
 (function () {
   'use strict';
@@ -2666,7 +2666,7 @@ var APP_BUILD_VER = 'v599';
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
     gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
-  var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
+  var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
@@ -3527,7 +3527,7 @@ var APP_BUILD_VER = 'v599';
         '<div class="codex-skills">';
       list.forEach(function (it) {
         html += '<div class="codex-skill" data-bless="' + esc(it.id) + '" role="button" tabindex="0">' +
-          '<span class="codex-skill__fallback">' + esc(it.moon.slice(0, 1)) + '</span>' +
+          '<span class="codex-skill__ic"><img src="./assets/blessing/' + esc(it.id) + '.webp" alt="" width="40" height="40"></span>' +
           '<span class="codex-skill__name">' + esc(it.name) + '</span>' +
           '<span class="codex-skill__meta">' + esc(it.grade) + ' · ' + esc(blTop(it)) + '</span>' +
           '</div>';
@@ -3554,7 +3554,7 @@ var APP_BUILD_VER = 'v599';
       '<div class="dsd__card" role="dialog" aria-modal="true" aria-label="' + esc(it.name) + ' 상세">' +
       '<div class="dsd__top"><div class="dsd__tabs dsd__tabs--one"><span class="dsd__tab is-on">가호 정보</span></div>' +
       '<button type="button" class="dsd__x" data-bless-close aria-label="닫기">×</button></div>' +
-      '<div class="dsd__head"><div class="dsd__ico dsd__ico--letter">' + esc(it.moon.slice(0, 1)) + '</div>' +
+      '<div class="dsd__head"><div class="dsd__ico"><img src="./assets/blessing/' + esc(it.id) + '.webp" alt="" width="62" height="62"></div>' +
       '<div class="dsd__id"><h3 class="dsd__name">' + esc(it.name) + '</h3>' +
       '<div class="dsd__badges">' +
       '<span class="dsd-badge dsd-badge--grade' + (it.grade === '전설' ? ' is-top' : '') + '">' + esc(it.grade) + '</span>' +
