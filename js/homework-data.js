@@ -46,5 +46,9 @@
     { n: '명상 수련하기', g: '게임 안에 5시간 머물기' }
   ];
 
-  global.YM_HOMEWORK = { daily: DAILY, weekly: WEEKLY };
+  /* 서버매칭 갈래 — 원본 임무 표(fbdatastringquestmission)에는 [일일]·[주간] 제목만 있고
+   서버매칭 구분이 없어 항목을 비워 두었습니다. 확인되는 항목이 생기면 여기에 넣습니다. */
+  var SERVER = [];
+
+  global.YM_HOMEWORK = { daily: DAILY, weekly: WEEKLY, server: SERVER };
 })(typeof window !== 'undefined' ? window : this);
