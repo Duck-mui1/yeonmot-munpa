@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v598';
+var APP_BUILD_VER = 'v599';
 
 (function () {
   'use strict';
@@ -2656,7 +2656,7 @@ var APP_BUILD_VER = 'v598';
   var CODEX_SECTIONS = [
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 106종 아이콘·등급·쿨', mark: '술', ready: true },
-    { key: 'blessing', title: '가호', sub: '강화 · 돌파 · 각성', mark: '호', ready: false },
+    { key: 'blessing', title: '가호', sub: '가호 장식 100종 · 강화 · 개방 · 돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true }
   ];
@@ -2665,7 +2665,7 @@ var APP_BUILD_VER = 'v598';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, blessingOpen: false, blessingId: null, blessingLv: 0, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2855,6 +2855,7 @@ var APP_BUILD_VER = 'v598';
     if (!body) { return; }
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
     if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
+    if (CODEX.blessingOpen) { body.innerHTML = renderBlessingScreen(); bindBlessingScreen(); return; }
     if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
     if (CODEX.fieldOpen) { body.innerHTML = renderFieldScreen(); bindFieldScreen(); return; }
 
@@ -2888,6 +2889,7 @@ var APP_BUILD_VER = 'v598';
         var key = card.getAttribute('data-codex');
         if (key === 'gear') { CODEX.gearOpen = true; }
         else if (key === 'dosul') { CODEX.dosulOpen = true; }
+        else if (key === 'blessing') { CODEX.blessingOpen = true; }
         else if (key === 'monster') { CODEX.monOpen = true; }
         else if (key === 'field') { CODEX.fieldOpen = true; }
         else { return; }
@@ -3464,6 +3466,157 @@ var APP_BUILD_VER = 'v598';
     var out = key;
     (GEAR ? GEAR.grades : []).forEach(function (g) { if (g.key === key) { out = g.ko; } });
     return out;
+  }
+
+  /* ── 도감 · 가호 (v599) ──
+     수치: 클라이언트 표(fbdatablessings / fbdataattributeblessing 계열)
+     이름: 공개 가호 도감 표기 (봉황·나비·도깨비·연꽃·토끼 × 칸) — 클라 문자열 표 미확보분 */
+  var BLESS = (typeof window !== 'undefined' && window.YM_BLESSING) || null;
+
+  function blPct(name) {
+    return !!(BLESS && BLESS.pct && BLESS.pct.indexOf(name) >= 0);
+  }
+  function blVal(name, v) {
+    var n = Number(v) || 0;
+    if (blPct(name)) { return (n / 100).toFixed(2) + '%'; }
+    return gearNum(Math.round(n));
+  }
+  function blItem(id) {
+    if (!BLESS || !BLESS.items) { return null; }
+    var out = null;
+    BLESS.items.forEach(function (it) { if (it.id === id) { out = it; } });
+    return out;
+  }
+  function blCurve(it) {
+    if (!BLESS || !BLESS.curves || !it) { return null; }
+    return BLESS.curves[it.curve] || null;
+  }
+  function blRows(obj) {
+    var rows = [];
+    Object.keys(obj || {}).forEach(function (k) { rows.push([k, blVal(k, obj[k])]); });
+    rows.sort(function (a, b) { return (parseFloat(String(b[1]).replace(/[^\d.]/g, '')) || 0) - (parseFloat(String(a[1]).replace(/[^\d.]/g, '')) || 0); });
+    return rows;
+  }
+  function blTop(it) {
+    var cv = blCurve(it);
+    if (!cv || !cv.base) { return ''; }
+    var keys = Object.keys(cv.base);
+    if (!keys.length) { return ''; }
+    keys.sort(function (a, b) { return cv.base[b] - cv.base[a]; });
+    return keys[0] + ' ' + blVal(keys[0], cv.base[keys[0]]);
+  }
+
+  function renderBlessingScreen() {
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 가호</span></div>' +
+      '<header class="screen__head">' +
+      '<h2 class="screen__title">가호</h2>' +
+      '<p class="screen__sub">가호 장식 100종입니다. 무늬 5종 · 등급 4종 · 칸 5개이고, 기본 능력치는 칸과 상관없이 무늬와 등급으로 정해집니다.</p>' +
+      '</header>';
+    if (!BLESS || !BLESS.items) {
+      return html + '<p class="screen__sub">가호 자료를 불러오지 못했어요.</p>';
+    }
+    var bySlot = {};
+    BLESS.items.forEach(function (it) { (bySlot[it.slot] = bySlot[it.slot] || []).push(it); });
+    Object.keys(bySlot).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (slot) {
+      var list = bySlot[slot].slice().sort(function (a, b) {
+        var g = ['일반', '희귀', '영웅', '전설'];
+        return g.indexOf(a.grade) - g.indexOf(b.grade) || a.moon.localeCompare(b.moon);
+      });
+      html += '<div class="menu-card">' +
+        '<h3 class="menu-card__title">' + esc(slot) + '번 칸 <span class="codex-count">' + list.length + '종</span></h3>' +
+        '<div class="codex-skills">';
+      list.forEach(function (it) {
+        html += '<div class="codex-skill" data-bless="' + esc(it.id) + '" role="button" tabindex="0">' +
+          '<span class="codex-skill__fallback">' + esc(it.moon.slice(0, 1)) + '</span>' +
+          '<span class="codex-skill__name">' + esc(it.name) + '</span>' +
+          '<span class="codex-skill__meta">' + esc(it.grade) + ' · ' + esc(blTop(it)) + '</span>' +
+          '</div>';
+      });
+      html += '</div></div>';
+    });
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    html += renderBlessingDetail();
+    return html;
+  }
+
+  function renderBlessingDetail() {
+    var it = blItem(CODEX.blessingId);
+    if (!it) { return ''; }
+    var cv = blCurve(it);
+    if (!cv) { return ''; }
+    var maxEnh = cv.maxEnh || 50;
+    var lv = Math.max(0, Math.min(maxEnh, CODEX.blessingLv || 0));
+    var enh = cv.enh || {};
+    var enhObj = lv > 0 ? (enh[String(lv)] || {}) : {};
+    var lbKeys = Object.keys(cv.lb || {}).sort(function (a, b) { return Number(a) - Number(b); });
+    var trKeys = Object.keys(cv.tr || {}).sort(function (a, b) { return Number(a) - Number(b); });
+    var html = '<div class="dsd" data-bless-close>' +
+      '<div class="dsd__card" role="dialog" aria-modal="true" aria-label="' + esc(it.name) + ' 상세">' +
+      '<div class="dsd__top"><div class="dsd__tabs dsd__tabs--one"><span class="dsd__tab is-on">가호 정보</span></div>' +
+      '<button type="button" class="dsd__x" data-bless-close aria-label="닫기">×</button></div>' +
+      '<div class="dsd__head"><div class="dsd__ico dsd__ico--letter">' + esc(it.moon.slice(0, 1)) + '</div>' +
+      '<div class="dsd__id"><h3 class="dsd__name">' + esc(it.name) + '</h3>' +
+      '<div class="dsd__badges">' +
+      '<span class="dsd-badge dsd-badge--grade' + (it.grade === '전설' ? ' is-top' : '') + '">' + esc(it.grade) + '</span>' +
+      '<span class="dsd-badge dsd-badge--moon">' + esc(it.moon) + '</span>' +
+      '<span class="dsd-badge dsd-badge--pve"><i></i>' + esc(it.slot) + '번 칸</span>' +
+      '</div></div></div>';
+    html += '<div class="dsd__sec">기본 능력치</div>' + gearTable(['능력치', '값'], blRows(cv.base));
+    html += '<div class="dsd-lv">' +
+      '<button type="button" class="dsd-lv__b" data-bless-lv="-10" aria-label="10 내리기">◀◀</button>' +
+      '<button type="button" class="dsd-lv__b" data-bless-lv="-1" aria-label="1 내리기">−</button>' +
+      '<span class="dsd-lv__n">' + (lv > 0 ? '+' + lv : '강화 0') + '</span>' +
+      '<button type="button" class="dsd-lv__b" data-bless-lv="1" aria-label="1 올리기">+</button>' +
+      '<button type="button" class="dsd-lv__b" data-bless-lv="10" aria-label="10 올리기">▶</button>' +
+      '</div>';
+    if (lv > 0 && Object.keys(enhObj).length) {
+      html += '<div class="dsd__sec">강화 +' + lv + ' 능력치</div>' + gearTable(['능력치', '값'], blRows(enhObj));
+    } else {
+      html += '<p class="codex-modal__note">강화 단계를 올리면 그 단계까지 붙는 능력치가 나옵니다(1~' + maxEnh + '단계).</p>';
+    }
+    if (lbKeys.length) {
+      var lbRowsOut = [];
+      lbKeys.forEach(function (k) { lbRowsOut.push(['+' + k, blRows(cv.lb[k]).map(function (r) { return r[0] + ' ' + r[1]; }).join(' · ')]); });
+      html += '<div class="dsd__sec">개방 ' + lbKeys.length + '단계</div>' + gearTable(['단계', '능력치'], lbRowsOut);
+    }
+    if (trKeys.length) {
+      var trRowsOut = [];
+      trKeys.forEach(function (k) { trRowsOut.push(['+' + k, blRows(cv.tr[k]).map(function (r) { return r[0] + ' ' + r[1]; }).join(' · ')]); });
+      html += '<div class="dsd__sec">돌파 ' + trKeys.length + '단계</div>' + gearTable(['단계', '능력치'], trRowsOut);
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function bindBlessingScreen() {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var back = $('[data-codex-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.blessingOpen = false; renderCodex(); }); }
+    $$('[data-bless]', body).forEach(function (card) {
+      card.addEventListener('click', function () {
+        CODEX.blessingId = card.getAttribute('data-bless');
+        CODEX.blessingLv = 0;
+        renderCodex();
+      });
+    });
+    $$('[data-bless-lv]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var d = parseInt(btn.getAttribute('data-bless-lv'), 10) || 0;
+        var it2 = blItem(CODEX.blessingId); var cv2 = blCurve(it2);
+        var mx = (cv2 && cv2.maxEnh) || 50;
+        CODEX.blessingLv = Math.max(0, Math.min(mx, (CODEX.blessingLv || 0) + d));
+        renderCodex();
+      });
+    });
+    $$('[data-bless-close]', body).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        if (ev.target === el || el.classList.contains('dsd__x')) {
+          CODEX.blessingId = null;
+          renderCodex();
+        }
+      });
+    });
   }
 
   function renderGearScreen() {
