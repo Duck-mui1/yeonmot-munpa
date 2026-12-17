@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v601';
+var APP_BUILD_VER = 'v602';
 
 (function () {
   'use strict';
@@ -3088,8 +3088,12 @@ var APP_BUILD_VER = 'v601';
 
   function dsdDescHtml(rec, id, enh) {
     if (!rec || !rec.d) { return '도술 설명은 아직 확인하지 못했습니다.'; }
+    return dsdSegsHtml(rec.d, id, enh);
+  }
+
+  function dsdSegsHtml(srcSegs, id, enh) {
     var L = CODEX.dosulLv || 0;
-    var segs = rec.d.map(function (s) { return s.slice(); });
+    var segs = srcSegs.map(function (s) { return s.slice(); });
     var out = '';
     for (var i = 0; i < segs.length; i++) {
       var seg = segs[i];
@@ -3210,10 +3214,19 @@ var APP_BUILD_VER = 'v601';
     html += '<div><dt>획득</dt><dd>' + (rec && rec.pc_name
       ? esc(rec.pc_name) + (rec.pc_desc ? '<br><span class="dsd__sub">' + esc(rec.pc_desc) + '</span>' : '')
       : '미확인') + '</dd></div>';
-    if (rec && rec.t6) {
-      html += '<div><dt>돌파 효과</dt><dd>' + esc(rec.t6).replace(/\n/g, '<br>') + '</dd></div>';
-    }
     html += '</dl></div>';
+    /* 6돌파 — 돌파 효과(각성 보너스 파츠 4 / 돌파 6단계) + 설명문의 신식 개방 블록 */
+    var t6segs = (rec && rec.t6) || null;
+    var hxsegs = (rec && rec.hx) || null;
+    if (t6segs || hxsegs || grade === '특별') {
+      html += '<div class="dsd__sec">6돌파</div>';
+      html += '<div class="dsd-t6"><div class="dsd-t6__k">돌파 효과</div>' +
+        '<div class="dsd-t6__v">' + (t6segs ? dsdSegsHtml(t6segs, id, tab === 'enh') : '미확인') + '</div></div>';
+      if (hxsegs) {
+        html += '<div class="dsd-t6"><div class="dsd-t6__k">신식 개방</div>' +
+          '<div class="dsd-t6__v">' + dsdSegsHtml(hxsegs, id, tab === 'enh') + '</div></div>';
+      }
+    }
     if (info && info.p && info.p.length) {
       var fac = dsdFacArr(id, 'd');
       var head = ['강화'];
