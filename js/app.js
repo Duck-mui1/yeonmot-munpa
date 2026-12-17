@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v631';
+var APP_BUILD_VER = 'v632';
 
 (function () {
   'use strict';
@@ -4114,8 +4114,26 @@ var APP_BUILD_VER = 'v631';
       trKeys.forEach(function (k) {
         trRowsOut.push(['+' + k, { raw: blRows(cv.tr[k]).map(function (r) { return esc(r[0] + ' ' + r[1]); }).join('<br>') }]);
       });
+      /* v632 (준형님 지적 12/17): 등급이 전설인데도 설명이 일반 등급 문구로 고정돼 있었습니다.
+         이제 그 가호 등급 곡선에서 실제로 값이 바뀌는 항목을 세어 문구를 만듭니다. */
+      var trFirst = cv.tr[String(trKeys[0])] || {};
+      var trKeysAll = Object.keys(trFirst);
+      var trFixed = trKeysAll.filter(function (kk) {
+        return !trKeys.some(function (st) { return Number(cv.tr[String(st)][kk]) !== Number(trFirst[kk]); });
+      });
+      var trMoves = trKeysAll.filter(function (kk) { return trFixed.indexOf(kk) < 0; });
+      var trNote;
+      if (!trMoves.length) {
+        trNote = '이 등급(' + esc(it.grade) + ')은 1~' + trKeys.length + '단계 값이 모두 같습니다.';
+      } else if (trMoves.length === 1) {
+        trNote = '이 등급(' + esc(it.grade) + ')은 1~' + trKeys.length + '단계에서 ' + esc(trFixed.join('·')) +
+          ' 값이 같고 ' + esc(trMoves[0]) + '만 늘어납니다.';
+      } else {
+        trNote = '이 등급(' + esc(it.grade) + ')은 1~' + trKeys.length + '단계까지 ' + esc(trMoves.join('·')) +
+          ' 값이 단계마다 오릅니다.' + (trFixed.length ? ' (' + esc(trFixed.join('·')) + ' 값은 그대로)' : '');
+      }
       html += '<div class="dsd__sec">돌파 옵션 ' + trKeys.length + '단계</div>' +
-        '<p class="codex-modal__note">일반 등급은 1~4단계의 체력·공격력·방어력·체력 자연 회복이 같고 탈것 이동 속도만 늘어납니다. 원본 값과 같습니다.</p>' +
+        '<p class="codex-modal__note">' + trNote + ' 표의 값은 ' + esc(it.grade) + ' 등급 기준입니다.</p>' +
         gearTable(['단계', '능력치'], trRowsOut);
     }
     html += '</div></div>';
