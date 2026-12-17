@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v587';
+var APP_BUILD_VER = 'v588';
 
 (function () {
   'use strict';
@@ -2665,7 +2665,7 @@ var APP_BUILD_VER = 'v587';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, fieldOpen: false, fieldZone: null, monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'calc', kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, fieldOpen: false, fieldZone: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -2909,8 +2909,23 @@ var APP_BUILD_VER = 'v587';
       '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다.</p>' +
       '</header>';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
+    /* v588 (준형님 12/17): 사냥터를 필드 · 비경 · 낙화로 나눕니다. 클라 존 타입이 기준입니다. */
+    var CATS = [['field', '필드'], ['dungeon', '비경'], ['nakwha', '낙화']];
+    function catOf(z) {
+      var t = String(z.type || '');
+      if (t === 'INTERSERVERBOSS') { return 'nakwha'; }
+      if (t === 'TIMEDUNGEON' || t === 'SecretDen') { return 'dungeon'; }
+      return 'field';
+    }
+    if (!CODEX.fieldCat) { CODEX.fieldCat = 'field'; }
+    html += '<div class="field-cats">';
+    CATS.forEach(function (c) {
+      html += '<button type="button" class="field-cat' + (CODEX.fieldCat === c[0] ? ' is-on' : '') + '" data-field-cat="' + c[0] + '">' + c[1] + '</button>';
+    });
+    html += '</div>';
     var byName = {};
     list.forEach(function (z) {
+      if (catOf(z) !== CODEX.fieldCat) { return; }
       /* 이름이 표에서 확인되지 않은 지역은 임의로 이름을 붙이지 않고 「미확인」으로 표시합니다. */
       var nm = z.ko || ('미확인 지역 (' + (z.key || z.id) + ')');
       (byName[nm] = byName[nm] || []).push(z);
@@ -3197,6 +3212,14 @@ var APP_BUILD_VER = 'v587';
     if (!body) { return; }
     var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.fieldOpen = false; renderCodex(); }); }
+    $$('[data-field-cat]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        CODEX.fieldCat = el.getAttribute('data-field-cat');
+        CODEX.fieldZone = null;
+        CODEX.monName = null;
+        renderCodex();
+      });
+    });
     $$('[data-zone-mon]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.fieldZone = el.getAttribute('data-zone-mon');

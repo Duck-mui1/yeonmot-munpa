@@ -7885,3 +7885,9 @@ body.pb-fs-open { overflow: hidden; }
 
 /* v574 도감 도술 상세 — 강화 표 안내문 */
 .codex-modal__note { margin: 6px 0 0; font-size: 11px; line-height: 1.5; color: rgba(180,205,199,.78); }
+
+/* ── 사냥터 구분 탭 (v588, 준형님 12/17): 필드 · 비경 · 낙화 ── */
+.field-cats { display: flex; gap: 6px; margin: 10px 0 12px; }
+.field-cat { flex: 1 1 0; padding: 9px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.05); color: inherit; font-size: 13px; font-weight: 700; }
+.field-cat.is-on { background: #8fd6c0; border-color: #8fd6c0; color: #0d2b23; }
