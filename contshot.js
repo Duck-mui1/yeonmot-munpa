@@ -1,0 +1,26 @@
+const puppeteer=require('puppeteer-core');
+const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{ try{ localStorage.setItem('ym.live.session', JSON.stringify({token:t})); }catch(e){} }, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,3500));
+ const live = process.argv[2].indexOf('127.0.0.1')<0;
+ if(!live) await p.evaluate(()=>{document.querySelector('#auth-view').style.display='none'; const m=document.querySelector('#main-view'); m.hidden=false; m.style.display='block';});
+ const tabs=await p.evaluate(()=>[...document.querySelectorAll('.tab')].map(x=>x.getAttribute('data-tab')));
+ console.log('tabs', tabs.join(','));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>/content/.test(x.getAttribute('data-tab')||'')); if(t)t.click();});
+ await new Promise(r=>setTimeout(r,1500));
+ const weeks=await p.evaluate(()=>[...document.querySelectorAll('[data-pc-week]')].map(x=>x.getAttribute('data-pc-week')+':'+x.innerText.replace(/\n/g,' ')));
+ console.log('weeks', weeks.join(' | '));
+ const w=await p.evaluate(()=>{const b=[...document.querySelectorAll('[data-pc-week]')].find(x=>x.innerText.includes('12.9')); if(b){b.click(); return true;} return false;});
+ await new Promise(r=>setTimeout(r,1200));
+ const txt=await p.evaluate(()=>document.querySelector('#main-view').innerText.replace(/\n+/g,' | ').slice(0,700));
+ console.log('content:', txt);
+ await p.screenshot({path:process.argv[3]});
+ console.log('errors:',errs.slice(0,2).join(';')||'(none)');
+ await b.close();
+})();

@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v619';
+var APP_BUILD_VER = 'v620';
 
 (function () {
   'use strict';
@@ -1755,10 +1755,11 @@ var APP_BUILD_VER = 'v619';
      · 요신·결계지는 직접 참여 / 분신 참여를 나눠 보여 줍니다(영상 표기 그대로).
      --------------------------------------------------------------- */
   var PINNED = [
-    { key: 'yosin',  title: '요신 토벌령', icon: '🟣', split: true,  valueLabel: '기여도' },
-    { key: 'gyegye', title: '결계지 방어', icon: '🛡️', split: true,  valueLabel: '처치 점수' },
-    { key: 'singi',  title: '신기 쟁탈전', icon: '⚔️', split: false, valueLabel: '기여 점수' },
-    { key: 'mihok',  title: '미혹의 정원', icon: '🌿', split: false, valueLabel: '기여 점수' }
+    /* v620 (준형님 지시 12/17): 이모지가 없는 글꼴에서 네모로 깨져, 모든 글꼴에 있는 기호로 바꿉니다. */
+    { key: 'yosin',  title: '요신 토벌령', icon: '◆', split: true,  valueLabel: '기여도' },
+    { key: 'gyegye', title: '결계지 방어', icon: '■', split: true,  valueLabel: '처치 점수' },
+    { key: 'singi',  title: '신기 쟁탈전', icon: '▲', split: false, valueLabel: '기여 점수' },
+    { key: 'mihok',  title: '미혹의 정원', icon: '●', split: false, valueLabel: '기여 점수' }
   ];
   var PC = { status: 'idle', runs: [], open: null, week: '', runId: {}, filter: {}, detail: {}, detailErr: {} };
 
@@ -1895,7 +1896,7 @@ var APP_BUILD_VER = 'v619';
 
   function pinnedHtml() {
     var html = '<section class="section" id="sec-pinned" aria-labelledby="pinned-title">' +
-      '<div class="section__head"><h3 class="section__title" id="pinned-title">📌 고정 문파컨텐츠</h3>' +
+      '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
       '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>';
     var msg = '';
     if (!isLive()) { msg = '체험 모드에서는 참여자 기록이 보이지 않아요. 문파원으로 로그인하면 볼 수 있어요.'; }
@@ -6543,7 +6544,7 @@ var APP_BUILD_VER = 'v619';
 
     html += '<div class="menu-card" id="install-card">' + installCardHtml() + '</div>';
 
-    /* 🔔 게임 밖 알림 (연못 알리미) — 아이폰 홈 화면 앱에서 켭니다. 안드로이드는 알림 앱(APK)에서 켜요 */
+    /* ! 게임 밖 알림 (연못 알리미) — 아이폰 홈 화면 앱에서 켭니다. 안드로이드는 알림 앱(APK)에서 켜요 */
     if (isLive() && S.me && window.YM_PUSH) { html += pushCardHtml(); }
 
     html += '<div class="menu-card">' +
@@ -6888,10 +6889,10 @@ var APP_BUILD_VER = 'v619';
     var choice = ev.userChoice;
     if (choice && typeof choice.then === 'function') {
       choice.then(function (result) {
-        toast(result && result.outcome === 'accepted' ? '홈 화면에 추가하고 있어요 📲' : '언제든 다시 설치할 수 있어요');
+        toast(result && result.outcome === 'accepted' ? '홈 화면에 추가하고 있어요 ↓' : '언제든 다시 설치할 수 있어요');
       }, function () { /* noop */ });
     } else {
-      toast('홈 화면에 추가 창을 열었어요 📲');
+      toast('홈 화면에 추가 창을 열었어요 ↓');
     }
     refreshInstall();
   }
@@ -6912,15 +6913,15 @@ var APP_BUILD_VER = 'v619';
 
     if (st === 'unsupported') {
       return '<div class="menu-card" id="push-card">' + head +
-        row('🔔', '이 브라우저에서는 알림을 켤 수 없어요', '사파리·크롬으로 열거나 홈 화면에 추가한 앱에서 켜 주세요') + '</div>';
+        row('!', '이 브라우저에서는 알림을 켤 수 없어요', '사파리·크롬으로 열거나 홈 화면에 추가한 앱에서 켜 주세요') + '</div>';
     }
     if (st === 'need-install') {
       return '<div class="menu-card" id="push-card">' + head +
-        row('🔔', '아이폰은 홈 화면에 추가한 앱에서만 켜져요', '위의 「앱으로 쓰기」에서 홈 화면에 추가한 뒤 다시 열어 주세요') + '</div>';
+        row('!', '아이폰은 홈 화면에 추가한 앱에서만 켜져요', '위의 「앱으로 쓰기」에서 홈 화면에 추가한 뒤 다시 열어 주세요') + '</div>';
     }
     if (st === 'phone-only') {
       return '<div class="menu-card" id="push-card">' + head +
-        row('🔔', '폰에서 켜 주세요', '아이폰은 홈 화면 앱에서, 안드로이드는 알림 앱을 설치하면 알림을 받아요') + '</div>';
+        row('!', '폰에서 켜 주세요', '아이폰은 홈 화면 앱에서, 안드로이드는 알림 앱을 설치하면 알림을 받아요') + '</div>';
     }
 
     var on = st === 'on';
@@ -6929,7 +6930,7 @@ var APP_BUILD_VER = 'v619';
       : (st === 'denied' ? '아이폰 설정 > 알림 > 연못 에서 허용해 주세요'
         : '운영진이 보낸 알림을 폰에서 받아요');
     var sw = '<button type="button" class="switch" id="push-switch" role="switch" aria-checked="' + on + '" aria-pressed="' + on + '" aria-label="게임 밖 알림"></button>';
-    return '<div class="menu-card" id="push-card">' + head + row('🔔', label, desc, sw) + '</div>';
+    return '<div class="menu-card" id="push-card">' + head + row('!', label, desc, sw) + '</div>';
   }
 
   function bindPushCard() {
@@ -6969,7 +6970,7 @@ var APP_BUILD_VER = 'v619';
     if (env === 'ready') {
       return head +
         '<button type="button" class="row row--action" id="install-row" data-install-state="ready">' + INSTALL_ICON +
-        '<span class="row__text"><span class="row__label">📲 앱으로 바로 설치</span>' +
+        '<span class="row__text"><span class="row__label">↓ 앱으로 바로 설치</span>' +
         '<span class="row__desc" id="install-desc">지금 눌러서 홈 화면에 추가할 수 있어요</span></span>' +
         INSTALL_CHEVRON + '</button>';
     }
@@ -7003,7 +7004,7 @@ var APP_BUILD_VER = 'v619';
     if (env === 'inapp') {
       if (S.installHidden && S.installHidden.inapp) { return ''; }
       return '<div class="install-banner__inner">' +
-        '<span class="install-banner__icon" aria-hidden="true">📲</span>' +
+        '<span class="install-banner__icon" aria-hidden="true">↓</span>' +
         '<p class="install-banner__text">' + esc(INSTALL_MSG_INAPP) + '</p>' +
         (where === 'home' ? '<button type="button" class="install-banner__x" data-install-close="inapp" aria-label="안내 닫기">✕</button>' : '') +
         '</div>';
@@ -7013,14 +7014,14 @@ var APP_BUILD_VER = 'v619';
       if (S.installHidden && S.installHidden.ready) { return ''; }
       return '<div class="install-banner__inner install-banner__inner--cta">' +
         '<p class="install-banner__text"><b>연못을 홈 화면에 추가해 보세요</b><span>주소창 없이 앱처럼 열려요</span></p>' +
-        '<button type="button" class="btn btn--primary install-banner__go" data-install-go="1">📲 앱으로 바로 설치</button>' +
+        '<button type="button" class="btn btn--primary install-banner__go" data-install-go="1">↓ 앱으로 바로 설치</button>' +
         (where === 'home' ? '<button type="button" class="install-banner__x" data-install-close="ready" aria-label="안내 닫기">✕</button>' : '') +
         '</div>';
     }
 
     /* 일반 브라우저 — 설치 창이 자동으로 뜨지 않을 때 */
     if (where !== 'auth') { return ''; }
-    return '<button type="button" class="install-banner__link" data-install-guide="1">📲 홈 화면에 추가해서 앱처럼 쓰기 · 방법 보기</button>';
+    return '<button type="button" class="install-banner__link" data-install-guide="1">↓ 홈 화면에 추가해서 앱처럼 쓰기 · 방법 보기</button>';
   }
 
   function fillInstallBanner(host, where) {
@@ -7068,7 +7069,7 @@ var APP_BUILD_VER = 'v619';
       S.installHidden = { inapp: true, ready: true };
       store.set('installHidden', S.installHidden);
       refreshInstall();
-      toast('연못을 홈 화면에 추가했어요 📲');
+      toast('연못을 홈 화면에 추가했어요 ↓');
     });
   }
 
