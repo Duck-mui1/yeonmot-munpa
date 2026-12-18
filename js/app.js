@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v713';
+var APP_BUILD_VER = 'v714';
 
 (function () {
   'use strict';
@@ -3472,9 +3472,28 @@ var APP_BUILD_VER = 'v713';
         '<span class="yd-statrow__val">' + (canOpen ? '<span class="yd-statrow__from">0</span> → ' : '') +
         '<b>' + (v == null ? '확인 중' : ydpNum(v)) + '</b></span></div>';
     });
+    if (canOpen) {
+      var nx0 = lb[N] || {};
+      html += '<div class="yd-costline"><span>개방 1회 비용: 요혼석 ' + (nx0.count == null ? '확인 중' : ydpNum(nx0.count) + '개') + ' · 엽전 ' + (nx0.coin == null ? '확인 중' : ydpNum(nx0.coin)) + '</span></div>';
+    }
     html += '</div>';
 
-    html += '<div class="menu-card"><h3 class="menu-card__title">여기까지 누적 능력치</h3>' +
+    /* (3-2) 능력치 1레벨당 (steps 표 값) */
+    var gr = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? (YEONDAN.groups[0].rows[N] || {}) : {};
+    var tierNm = (N + 1) <= 10 ? '하급 연단고' : ((N + 1) <= 20 ? '중급 연단고' : '상급 연단고');
+    html += '<div class="menu-card"><h3 class="menu-card__title">능력치 1레벨당 오르는 값</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">Lv.' + lo + '~' + (lo + 9) + ' 구간에서 한 칸 오를 때입니다.</p>';
+    YEONDAN.names.forEach(function (nm, i) {
+      var g = YEONDAN.groups[i] || YEONDAN.groups[0];
+      var row = (g && g.rows) ? (g.rows[N] || {}) : {};
+      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
+        '<span class="yd-statrow__val">+<b>' + (row.attr == null ? '확인 중' : ydpNum(row.attr)) + '</b></span></div>';
+    });
+    html += '<div class="yd-costline"><span>' + tierNm + ' ' + (gr.count == null ? '확인 중' : ydpNum(gr.count) + '개') + ' · 엽전 ' + (gr.cost == null ? '확인 중' : ydpNum(gr.cost)) + '</span>' +
+      '<span class="yd-costline__note">능력치 하나를 한 칸 올릴 때</span></div>';
+    html += '</div>';
+
+    html += '<div class="menu-card"><h3 class="menu-card__title">여기까지 누적 능력치 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
       '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
     YEONDAN.names.forEach(function (nm, i) {
       var grow = Math.round(t.attrs[i] * 100) / 100;
@@ -3485,8 +3504,8 @@ var APP_BUILD_VER = 'v713';
     });
     html += '</div>';
 
-    html += '<div class="menu-card"><h3 class="menu-card__title">필요한 재화</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방 Lv.' + lvAbs + '까지 드는 값입니다.</p>' +
+    html += '<div class="menu-card"><h3 class="menu-card__title">필요한 재화 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">위 누적 능력치와 같은 목표(' + N + '개방 Lv.' + lvAbs + ')까지 드는 값입니다.</p>' +
       '<div class="yd-costline"><span>요혼석 ' + ydpNum(t.openMat) + '개</span>' +
       '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinAll) + '</span>' +
       '<span class="yd-costline__note">성장 + 개방 합계</span></div>' +
