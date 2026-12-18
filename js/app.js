@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v719';
+var APP_BUILD_VER = 'v720';
 
 (function () {
   'use strict';
@@ -5735,7 +5735,7 @@ var APP_BUILD_VER = 'v719';
   }
 
   /* 전설 무기 개방 단계별 누적 공격력 — 준형님 제공 값(12/18). 확인된 6~10단계만 넣었습니다. */
-  var GEAR_OPEN_CUM_ATK = { 6: 1431, 7: 1767, 8: 2139, 9: 2552, 10: 3009 };
+  var GEAR_OPEN_CUM_ATK = { 1: 182, 2: 383, 3: 606, 4: 853, 5: 1127, 6: 1431, 7: 1767, 8: 2139, 9: 2552, 10: 3009 };
 
   /* v719 (준형님 12/18): 장비 도감 강화 탭 맨 위에 「개방 단계 누적 공격력」 카드.
      값은 준형님이 주신 전설 무기 6~10단계 값 그대로이고, 1~5단계는 확인 중으로 적어 둡니다.
@@ -5750,14 +5750,12 @@ var APP_BUILD_VER = 'v719';
       '<h3 class="menu-card__title">개방 단계 누적 공격력</h3>' +
       '<p class="screen__sub">개방으로 오르는 누적 공격력입니다.</p>' +
       '<div class="codex-rows">';
-    [6, 7, 8, 9, 10].forEach(function (step) {
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (step) {
       html += '<div class="codex-row">' +
         '<div class="codex-row__head"><strong>개방 ' + step + '단계</strong>' +
         '<span>누적 공격력 ' + gearNum(GEAR_OPEN_CUM_ATK[step]) + '</span></div></div>';
     });
-    html += '</div>' +
-      '<p class="hw__note" style="margin:8px 0 0;">1~5단계 값 확인 중</p>' +
-      '</div>';
+    html += '</div></div>';
     return html;
   }
 
