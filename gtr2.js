@@ -1,0 +1,25 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage(); await p.setViewport({width:390,height:1200,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}}, fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,4500));
+ await p.evaluate(()=>{const t=[...document.querySelectorAll('.tab')].find(x=>x.getAttribute('data-tab')==='codex');if(t)t.click();});
+ await new Promise(r=>setTimeout(r,2000));
+ await p.evaluate(()=>{const el=document.querySelector('[data-codex="gear"]');if(el)el.click();});
+ await new Promise(r=>setTimeout(r,2500));
+ const setTr=async(v)=>{await p.evaluate((val)=>{const r=document.querySelector('[data-gear-tr]');if(r){r.value=val;r.dispatchEvent(new Event('input',{bubbles:true}));r.dispatchEvent(new Event('change',{bubbles:true}));}},v);await new Promise(r=>setTimeout(r,1200));};
+ await setTr(10);
+ console.log('무기 돌파10:',await p.evaluate(()=>{const s=document.querySelector('.gear-info');return s?s.innerText.replace(/\n+/g,' | ').slice(0,430):'none';}));
+ await p.screenshot({path:'/downloads/v651_local_sword.png'});
+ await p.evaluate(()=>{const k=[...document.querySelectorAll('[data-gear-kind]')].find(x=>x.getAttribute('data-gear-kind')==='Armor');if(k)k.click();});
+ await new Promise(r=>setTimeout(r,1500));
+ await p.evaluate(()=>{const x=[...document.querySelectorAll('[data-gear-part]')].find(e=>e.getAttribute('data-gear-part')==='Helmet');if(x)x.click();});
+ await new Promise(r=>setTimeout(r,1800));
+ console.log('투구 세트:',await p.evaluate(()=>{const s=document.querySelector('.gear-info');const i=s?s.innerText.indexOf('세트'):-1;return i>=0?s.innerText.replace(/\n+/g,' | ').slice(i,i+420):'none';}));
+ await p.screenshot({path:'/downloads/v651_local_helmet.png'});
+ console.log('errors:',errs.slice(0,2).join(';')||'(none)');
+ await b.close();
+})();
