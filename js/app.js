@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v654';
+var APP_BUILD_VER = 'v655';
 
 (function () {
   'use strict';
@@ -4621,7 +4621,7 @@ var APP_BUILD_VER = 'v654';
      · 무기는 강화로 공격력만 오르고, 방어구·장신구는 기본 능력치가 모두 오름 (이동 속도는 고정)
      · 퍼센트 능력치는 원본 1000 = 10% 로 표시 */
   var GEAR_ITEM_ICON_DIR = './assets/gear/items/';
-  var GEAR_PCT_STATS = { MoveSpeedRateUp: 1, PetRidingSpeedUp: 1 };
+  var GEAR_PCT_STATS = { MoveSpeedRateUp: 1, PetRidingSpeedRateUp: 1 };
   function gearAttrData() { return (typeof window !== 'undefined' && window.YM_GEAR_ATTR) ? window.YM_GEAR_ATTR : null; }
   function gearGradeRow(partKey, gradeKey) {
     var d = gearAttrData();
