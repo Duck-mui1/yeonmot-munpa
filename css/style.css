@@ -8168,3 +8168,5 @@ body.is-pc-modal { overflow: hidden; }
 /* v651 — 장비 정보 표 5열(돌파 열 추가) */
 .gear-info__tbl--wide table { font-size: 12px; }
 .gear-info__tbl--wide th, .gear-info__tbl--wide td { padding: 6px 4px; }
+
+.yd-point { font-size: 11px; opacity: .7; font-weight: 400; }
