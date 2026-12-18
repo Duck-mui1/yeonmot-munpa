@@ -1,0 +1,432 @@
+{
+ "taken_at": "2026-12-19 04:09",
+ "members": {
+  "4eeb5291-f123-4035-8fa4-bca19f83b70d": {
+   "nickname": "AI오리1",
+   "status": "active",
+   "role": "ai_admin",
+   "joined": "2026-12-03 13:15",
+   "status_changed": ""
+  },
+  "d9a8008f-39c2-4b62-85ad-f09fcb21ea26": {
+   "nickname": "AI오리2",
+   "status": "active",
+   "role": "ai_admin",
+   "joined": "2026-12-03 13:15",
+   "status_changed": ""
+  },
+  "059f3227-bd0b-43b9-87c9-628d94386885": {
+   "nickname": "AI오리3",
+   "status": "active",
+   "role": "ai_admin",
+   "joined": "2026-12-03 13:15",
+   "status_changed": ""
+  },
+  "066d9bb0-0dc9-4e3b-91fe-9319fc08eaee": {
+   "nickname": "AI오리4",
+   "status": "active",
+   "role": "ai_admin",
+   "joined": "2026-12-03 13:15",
+   "status_changed": ""
+  },
+  "7a2450e1-85b7-4771-90fb-956b8887bbdf": {
+   "nickname": "AI오리5",
+   "status": "active",
+   "role": "ai_admin",
+   "joined": "2026-12-03 13:15",
+   "status_changed": ""
+  },
+  "f3cf642a-4457-4d9b-8bbd-fbc93efc2e7b": {
+   "nickname": "Duck",
+   "status": "active",
+   "role": "admin",
+   "joined": "2026-11-23 02:04",
+   "status_changed": ""
+  },
+  "8a9c10d4-0518-4a71-b5d1-102474dd3870": {
+   "nickname": "갸룽",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 20:09",
+   "status_changed": ""
+  },
+  "1c1eb686-ef3e-4682-9dd7-cf40d45d4f54": {
+   "nickname": "공정거래위원회",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 20:39",
+   "status_changed": ""
+  },
+  "2c15cc16-0398-4b07-b16c-c842748c3d09": {
+   "nickname": "교위",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-15 22:42",
+   "status_changed": ""
+  },
+  "766b778a-c24a-4237-8ed6-10828be8f704": {
+   "nickname": "구연동화",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-26 20:27",
+   "status_changed": ""
+  },
+  "a865d092-4f4c-4f28-872e-0018fe9c974e": {
+   "nickname": "그믐하루",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 19:16",
+   "status_changed": "2026-12-19 00:24"
+  },
+  "a59db41d-6c77-4f8b-8c27-6c048be54ab6": {
+   "nickname": "김수녀",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 23:25",
+   "status_changed": ""
+  },
+  "4df64a01-13b5-4cbd-8ae9-4559975f48f1": {
+   "nickname": "깜짝상자",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 10:31",
+   "status_changed": ""
+  },
+  "d9e46815-7147-4d57-8076-5b61aabc523f": {
+   "nickname": "깝",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-13 17:21",
+   "status_changed": ""
+  },
+  "00727351-b0db-4fd1-bcbd-29695694d1b3": {
+   "nickname": "뀨순",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-03 00:31",
+   "status_changed": ""
+  },
+  "374c3f72-b680-4384-ac30-d7e40dc1174a": {
+   "nickname": "끝남",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-11-23 13:19",
+   "status_changed": "2026-12-04 16:30"
+  },
+  "ab8455e2-15e9-4faf-9440-a90a033dea75": {
+   "nickname": "너굴남편",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 19:29",
+   "status_changed": ""
+  },
+  "c29dd898-b149-4753-9b93-41a001b462ad": {
+   "nickname": "너굴너굴",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-01 15:27",
+   "status_changed": ""
+  },
+  "1ac99936-83f5-4053-b4d0-7c1b8a695a09": {
+   "nickname": "노각",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-11-23 20:10",
+   "status_changed": "2026-11-28 21:51"
+  },
+  "ff486ae2-1a1c-4e31-a34e-aa251a7ceb60": {
+   "nickname": "누리와보리",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-11-24 10:57",
+   "status_changed": "2026-12-11 21:18"
+  },
+  "da843621-a968-4826-b373-6c5b73d9f39f": {
+   "nickname": "누벨",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 17:27",
+   "status_changed": ""
+  },
+  "ffb404fe-09df-4dfc-8eef-7fd6865f0da5": {
+   "nickname": "달콤맛",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-12-02 19:30",
+   "status_changed": "2026-12-18 04:23"
+  },
+  "5bb3cfe9-03b8-4ceb-aa8d-3a60e3bd99a3": {
+   "nickname": "됩",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 10:36",
+   "status_changed": ""
+  },
+  "e3d761a1-a315-46a1-b0c8-853860df8673": {
+   "nickname": "두상",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-11-24 12:13",
+   "status_changed": "2026-11-28 21:48"
+  },
+  "c9c9eadf-805e-471e-88a1-ab4820ce6cca": {
+   "nickname": "듀렉",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 11:54",
+   "status_changed": ""
+  },
+  "8543ccac-ed62-411d-8ba5-5943c6d2b572": {
+   "nickname": "레가시",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 22:24",
+   "status_changed": ""
+  },
+  "85ef71ba-5ce3-4d61-b4f4-83bada419822": {
+   "nickname": "로즈0",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 17:49",
+   "status_changed": ""
+  },
+  "64a8190c-29e8-4413-9816-81e141f44410": {
+   "nickname": "마법o",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 18:37",
+   "status_changed": ""
+  },
+  "c9894b4b-88fe-4f70-a34e-963041626d22": {
+   "nickname": "매화연",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 10:58",
+   "status_changed": ""
+  },
+  "214d7005-6cfa-4cc6-9637-90ff54e13272": {
+   "nickname": "모기채",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 20:40",
+   "status_changed": ""
+  },
+  "da3733b2-6095-4652-81cf-35799f5a90eb": {
+   "nickname": "밍기밍기",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 18:38",
+   "status_changed": ""
+  },
+  "17d7ebbf-343c-485d-acf3-3571f2c53bf6": {
+   "nickname": "박혁",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 18:43",
+   "status_changed": ""
+  },
+  "7dd25949-ccc9-48f3-83e3-6a67b7508581": {
+   "nickname": "버피",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 11:04",
+   "status_changed": ""
+  },
+  "ec0cb174-74cd-4afc-af7f-70bad84cc195": {
+   "nickname": "북치는토끼",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 10:11",
+   "status_changed": ""
+  },
+  "0931f494-7cd5-4a0e-95eb-0d2bb4b670a1": {
+   "nickname": "브레드",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-25 12:19",
+   "status_changed": ""
+  },
+  "ed62c651-61be-4117-b902-f0c5a46b26eb": {
+   "nickname": "빝",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-12-03 21:57",
+   "status_changed": "2026-12-14 14:33"
+  },
+  "f1d1c08e-590d-4dca-a930-0d00e5ba3de7": {
+   "nickname": "서우르",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 23:44",
+   "status_changed": ""
+  },
+  "f424cb7d-47f0-4f26-aff6-fecd74720e7e": {
+   "nickname": "소봉",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 13:30",
+   "status_changed": ""
+  },
+  "b5b9bced-db95-4878-89dd-2e230a908aed": {
+   "nickname": "수력",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 10:39",
+   "status_changed": ""
+  },
+  "73aa8c70-bc6f-4500-a86c-afd471d689a4": {
+   "nickname": "심쿵이형아",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-24 10:42",
+   "status_changed": ""
+  },
+  "a6af223d-9713-43ab-9ea5-11593c18c172": {
+   "nickname": "아버지",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-25 14:15",
+   "status_changed": ""
+  },
+  "27d4f75e-ab28-4e67-ba0b-461f96ac76c0": {
+   "nickname": "안방마님",
+   "status": "active",
+   "role": "officer",
+   "joined": "2026-11-23 08:39",
+   "status_changed": ""
+  },
+  "37d0c0b0-2b54-4f18-abcb-e84a479ab9ac": {
+   "nickname": "안중근의사",
+   "status": "kicked",
+   "role": "member",
+   "joined": "2026-12-03 23:17",
+   "status_changed": "2026-12-09 13:00"
+  },
+  "ff02a39b-c69e-4aaf-9fdc-62c715e66cda": {
+   "nickname": "이요올",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 11:55",
+   "status_changed": ""
+  },
+  "50b9222a-9f95-4731-ad9f-0ebb9977354a": {
+   "nickname": "인공지구",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-01 10:03",
+   "status_changed": ""
+  },
+  "285afb9b-1a3b-4a3e-ae6b-6f06d1db9f28": {
+   "nickname": "잎새별",
+   "status": "active",
+   "role": "officer",
+   "joined": "2026-11-23 09:45",
+   "status_changed": ""
+  },
+  "54114b16-50c2-4d42-bbb3-3fc6fe5914bd": {
+   "nickname": "잔상술식",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-01 09:20",
+   "status_changed": ""
+  },
+  "a4fc51af-66de-4e4e-8199-849703d5c7a7": {
+   "nickname": "저격단",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 09:47",
+   "status_changed": ""
+  },
+  "e59358ec-1a5f-4481-8dea-09b2a639c42d": {
+   "nickname": "절",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-27 00:04",
+   "status_changed": ""
+  },
+  "aea525ae-90db-4b8a-90f9-3a14a93a021a": {
+   "nickname": "절간",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 20:12",
+   "status_changed": ""
+  },
+  "d3950bee-d06e-4f8f-b2a4-b4b915a29ae9": {
+   "nickname": "줄까말까",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 14:07",
+   "status_changed": ""
+  },
+  "fc2d5b9c-a815-4271-8dc0-e2d1c00ddc0b": {
+   "nickname": "치유x",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 23:18",
+   "status_changed": ""
+  },
+  "5a59a77d-d6f8-45d7-96df-ac980f345ab4": {
+   "nickname": "투명인간",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-10 02:35",
+   "status_changed": ""
+  },
+  "31d67b71-6234-4b63-9953-8492a930362f": {
+   "nickname": "푸딩꽃",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 13:17",
+   "status_changed": ""
+  },
+  "2f838d48-1027-4d02-90b6-f4554045457e": {
+   "nickname": "푸르지옥",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-03 00:47",
+   "status_changed": ""
+  },
+  "40c17836-2538-4e5b-855d-547e041ed75a": {
+   "nickname": "피지배",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-24 22:25",
+   "status_changed": ""
+  },
+  "9cbb8cef-f4bf-46b1-bd55-6acc5ed9837b": {
+   "nickname": "피치몽",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 09:44",
+   "status_changed": ""
+  },
+  "544f4a87-c22b-4f5a-8d84-ffbe2e7075d9": {
+   "nickname": "한승",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 10:58",
+   "status_changed": ""
+  },
+  "b6fcb9f2-5552-4098-9c11-76cab5927920": {
+   "nickname": "헌왕",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-02 09:39",
+   "status_changed": ""
+  },
+  "e2d417e7-3126-41fd-be77-c15350462d79": {
+   "nickname": "화이트데이",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-11-23 20:41",
+   "status_changed": ""
+  },
+  "f9b0dd3c-f283-4f4c-a424-59a0eca73620": {
+   "nickname": "희모리",
+   "status": "active",
+   "role": "member",
+   "joined": "2026-12-04 20:54",
+   "status_changed": ""
+  }
+ }
+}
