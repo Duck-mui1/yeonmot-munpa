@@ -59,3 +59,40 @@
 .adm__ex{border:0;cursor:pointer;font-family:inherit}.b-x{background:#c9a24a;color:#1b1608}.adm__wt .adm__ex{min-width:34px;padding:4px 5px}
 
 .adm__exsum{margin:6px 0 4px;font-size:12px;color:#c9a24a;font-weight:700}.adm__rex{border:0;cursor:pointer;font-family:inherit;font-weight:700;font-size:inherit;background:transparent;color:inherit;min-width:34px;padding:2px 6px;border-radius:6px}.adm__rex.is-on{background:#c9a24a;color:#1b1608}.adm__rrow.is-ex span{color:#c9a24a}
+
+/* =========================================================
+   v688 — 한지 크림 · 달빛 남색 리뉴얼 (운영진 화면)
+   ========================================================= */
+.adm { color: #1e2436; }
+.adm__head h2 { color: #1e2436; }
+.adm__badge { border-color: #c8a96a; color: #6f5624; background: rgba(200, 169, 106, .16); }
+.adm__card, .adm__ev, .adm__rc, .adm__confirm, .adm__pend, .adm__roster, .adm__tbl, .adm__card--lock {
+  background: #ffffff;
+  border-color: rgba(30, 36, 54, .09);
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(30, 36, 54, .05);
+}
+.adm__card h3, .adm__ev-head b, .adm__kv b, .adm__wt tbody th { color: #1e2436; }
+.adm__card h3 b, .adm__week, .adm__rc-top em, .adm__ev-head span, .adm__exsum, .adm__wr-ico, .adm__rrow.is-ex span { color: #6f5624; }
+.adm__lbl, .adm__pendttl { color: #1f6356; }
+.adm input[type=date], .adm select, .adm input[type=text], .adm input[type=number], .adm__key {
+  background: #ffffff; color: #1e2436; border: 1px solid rgba(30, 36, 54, .16); border-radius: 10px;
+}
+.adm__key.is-on { border-color: #c8a96a; background: rgba(200, 169, 106, .22); color: #1e2436; }
+.adm__btn { background: #1e2436; color: #f7f4ec; border-color: #1e2436; border-radius: 10px; }
+.adm__btn--ghost { background: #ffffff; color: #1e2436; border: 1px solid rgba(30, 36, 54, .16); }
+.adm__note, .adm__rc-top span, .adm__rc small, .adm__pend summary span, .adm__pt i, .adm__pt th small,
+.adm__plist i, .adm__kv span, .adm__tab small, .adm__wt tbody th small, .adm__tab, .adm__pend summary { color: #5a6472; }
+.adm__pend summary, .adm__wk-tgl, .adm__wr-tgl { color: #1e2436; }
+.adm table th, .adm table td, .adm__pt td, .adm__pt th, .adm__rrow, .adm__plist div, .adm__pend { border-color: rgba(30, 36, 54, .10); }
+.adm__tab { background: #ffffff; color: #3a4356; border: 1px solid rgba(30, 36, 54, .12); border-radius: 10px; }
+.adm__tab.is-on { background: #1e2436; color: #f7f4ec; border-color: #1e2436; }
+.adm__tab.is-on small { color: rgba(247, 244, 236, .75); }
+.adm__rrow.is-off, .adm__rrow.is-off span { color: #8b93a0; }
+.adm__wt thead th { color: #1e2436; background: #fcfbf7; }
+.adm__wt .adm__wg td { background: #f3ede0; color: #6f5624; }
+.adm__bar { background: rgba(30, 36, 54, .08); }
+.adm__bd { color: #ffffff; }
+.adm__rex { background: transparent; color: inherit; }
+.adm__rex.is-on { background: #c8a96a; color: #1e2436; }
+.adm__confirm { background: #fcfbf7; }
