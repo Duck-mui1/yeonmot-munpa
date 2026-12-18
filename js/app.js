@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v714';
+var APP_BUILD_VER = 'v715';
 
 (function () {
   'use strict';
@@ -3423,6 +3423,15 @@ var APP_BUILD_VER = 'v714';
     if (tab === 'shop') { return html + renderYeondanShop(); }
     return html + renderYeondanGrowth();
   }
+  /* v715 (준형님 12/18 확정): 1~19회차 개방 재료는 요혼석, 20~29회차는 금강요혼석(요혼석 상위). */
+  function ydOpenMatName(n) { return (n + 1) <= 19 ? '요혼석' : '금강요혼석'; }
+  function ydOpenMatSummary() {
+    var lb = YEONDAN.lb || [];
+    var a = 0, b = 0;
+    lb.forEach(function (x, i) { if ((i + 1) <= 19) { a += x.count || 0; } else { b += x.count || 0; } });
+    return '요혼석 ' + ydpNum(a) + '개 · 금강요혼석 ' + ydpNum(b) + '개';
+  }
+
   /* v713 (준형님 12/18): 개방·계산 탭을 「성장」 하나로 합쳤습니다.
      두 바 → 조건 줄 → 다음 개방에서 오르는 능력치 → 여기까지 누적 능력치 → 필요한 재화 순서입니다. */
   function renderYeondanGrowth() {
@@ -3454,6 +3463,9 @@ var APP_BUILD_VER = 'v714';
       '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
       '</div>';
 
+    if (N >= 18) {
+      html += '<p class="yd-matnote">20회차부터 개방 재료가 금강요혼석으로 바뀝니다.</p>';
+    }
     html += '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpen
         ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
         : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
@@ -3474,7 +3486,7 @@ var APP_BUILD_VER = 'v714';
     });
     if (canOpen) {
       var nx0 = lb[N] || {};
-      html += '<div class="yd-costline"><span>개방 1회 비용: 요혼석 ' + (nx0.count == null ? '확인 중' : ydpNum(nx0.count) + '개') + ' · 엽전 ' + (nx0.coin == null ? '확인 중' : ydpNum(nx0.coin)) + '</span></div>';
+      html += '<div class="yd-costline"><span>개방 1회 비용: ' + ydOpenMatName(N) + ' ' + (nx0.count == null ? '확인 중' : ydpNum(nx0.count) + '개') + ' · 엽전 ' + (nx0.coin == null ? '확인 중' : ydpNum(nx0.coin)) + '</span></div>';
     }
     html += '</div>';
 
@@ -3506,7 +3518,7 @@ var APP_BUILD_VER = 'v714';
 
     html += '<div class="menu-card"><h3 class="menu-card__title">필요한 재화 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
       '<p class="screen__sub" style="margin:0 0 6px">위 누적 능력치와 같은 목표(' + N + '개방 Lv.' + lvAbs + ')까지 드는 값입니다.</p>' +
-      '<div class="yd-costline"><span>요혼석 ' + ydpNum(t.openMat) + '개</span>' +
+      '<div class="yd-costline"><span>' + ydOpenMatSummary() + '</span>' +
       '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinAll) + '</span>' +
       '<span class="yd-costline__note">성장 + 개방 합계</span></div>' +
       '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
@@ -3514,7 +3526,7 @@ var APP_BUILD_VER = 'v714';
       '<span>상급 연단고 ' + ydpNum(t.mats.high) + '개</span></div>';
     if (canOpen) {
       var nx = lb[N] || {};
-      html += '<div class="yd-costline yd-costline--next"><span>다음 개방(' + (N + 1) + '회차): 요혼석 ' + (nx.count == null ? '확인 중' : ydpNum(nx.count) + '개') + ' · 엽전 ' + (nx.coin == null ? '확인 중' : ydpNum(nx.coin)) + '</span></div>';
+      html += '<div class="yd-costline yd-costline--next"><span>다음 개방(' + (N + 1) + '회차): ' + ydOpenMatName(N) + ' ' + (nx.count == null ? '확인 중' : ydpNum(nx.count) + '개') + ' · 엽전 ' + (nx.coin == null ? '확인 중' : ydpNum(nx.coin)) + '</span></div>';
     }
     html += '</div>';
     return html;
@@ -3562,7 +3574,7 @@ var APP_BUILD_VER = 'v714';
         '<b data-yd-lbval="' + i + '">' + txt + '</b></span></div>';
     });
     if (!canOpen) {
-      html += '<div class="yd-costline yd-costline--total"><span>개방 ' + lb.length + '회 총 필요: 요혼석 ' + ydpNum(sumMat) + '개 · 엽전 ' + ydpNum(sumCoin) + '</span></div>';
+      html += '<div class="yd-costline yd-costline--total"><span>개방 ' + lb.length + '회 총 필요: ' + ydOpenMatSummary() + ' · 엽전 ' + ydpNum(sumCoin) + '</span></div>';
     }
     html += '</div>';
     var afterLv = hi + 1;
@@ -3767,8 +3779,11 @@ var APP_BUILD_VER = 'v714';
       /* v711 (준형님 12/18): 각 행에 그 회차 개방 비용을 같이 적습니다. */
       var lbRow = canOpen ? ((YEONDAN.lb || [])[n] || {}) : null;
       var openCost = lbRow
-        ? '<div class="yd-row__cost yd-row__cost--open">개방 비용: 요혼석 ' + (lbRow.count == null ? '미확인' : ydpNum(lbRow.count) + '개') + ' · 엽전 ' + (lbRow.coin == null ? '미확인' : ydpNum(lbRow.coin)) + '</div>'
+        ? '<div class="yd-row__cost yd-row__cost--open">개방 비용: ' + ydOpenMatName(n) + ' ' + (lbRow.count == null ? '미확인' : ydpNum(lbRow.count) + '개') + ' · 엽전 ' + (lbRow.coin == null ? '미확인' : ydpNum(lbRow.coin)) + '</div>'
         : '';
+      if (n === 19) {
+        html += '<p class="yd-matnote">여기부터 개방 재료가 금강요혼석으로 바뀝니다(20회차~).</p>';
+      }
       html += '<div class="yd-row"><div class="yd-row__head"><b>' + n + '개방</b>' +
         ' <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span>' +
         ' <span class="yd-lv">' + (canOpen ? ('개방 후 Lv.' + (hi + 1)) : '마지막 구간') + '</span></div>' +
