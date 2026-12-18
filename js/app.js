@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v670';
+var APP_BUILD_VER = 'v671';
 
 (function () {
   'use strict';
@@ -3344,9 +3344,11 @@ var APP_BUILD_VER = 'v670';
     var grp = YEONDAN.groups[gi];
     var rows = grp.rows.map(function (r) {
       var st = YEONDAN.steps[r.n - 1] || {};
-      var openCell = { raw: '<b>' + r.n + '</b>' + (st.point ? ' <span class="yd-point">' + ydpNum(st.point) + 'P</span>' : '') };
-      var mat = (r.count === null || r.count === undefined) ? '미확인' : ('Lv당 ' + ydpNum(r.count) + '개 · 합 ' + ydpNum(r.count * r.slots) + '개');
-      var coin = (r.cost === null || r.cost === undefined) ? '미확인' : ydpNum(r.cost * r.slots);
+      var lvLo = 1, lvHi = r.slots;
+      var openCell = { raw: '<b>' + r.n + '단계</b>' + (st.point ? ' <span class="yd-point">' + ydpNum(st.point) + 'P</span>' : '') +
+        '<br><span class="yd-lv">Lv.' + lvLo + '~' + lvHi + '</span>' };
+      var mat = (r.count === null || r.count === undefined) ? '미확인' : ('Lv당 ' + ydpNum(r.count) + '개');
+      var coin = (r.cost === null || r.cost === undefined) ? '미확인' : ('Lv당 ' + ydpNum(r.cost) + ' · 합 ' + ydpNum(r.cost * r.slots));
       return [openCell, ydpAttr(r.attr), mat, coin];
     });
     html += gearTable(['단계', esc(grp.name), '재료', '엽전'], rows);
