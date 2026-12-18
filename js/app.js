@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v693';
+var APP_BUILD_VER = 'v694';
 
 (function () {
   'use strict';
@@ -3525,13 +3525,19 @@ var APP_BUILD_VER = 'v693';
     if (!shop.length) { return '<p class="screen__sub">연단 상점 자료를 불러오지 못했어요.</p>'; }
     var html = '<p class="screen__sub" style="margin:0 0 8px">화금석 3종으로 나눈 상점 목록입니다. 품목마다 수량·가격·주간 한정을 적고, 확인되지 않은 가격은 「가격 확인 중」으로 둡니다.</p>';
     shop.forEach(function (grp) {
-      html += '<div class="menu-card yd-shop"><h3 class="menu-card__title">' + esc(grp.name) +
+      var grpIcon = grp.icon
+        ? '<img class="yd-shop__grpic" src="./assets/yeondan-shop/' + esc(grp.icon) + '" alt="" width="30" height="30">'
+        : '';
+      html += '<div class="menu-card yd-shop"><h3 class="menu-card__title">' + grpIcon + esc(grp.name) +
         ' <span class="codex-count">' + grp.items.length + '종</span></h3><div class="yd-shop__rows">';
       grp.items.forEach(function (it) {
         var price = (it.price === null || it.price === undefined) ? '<span class="yd-shop__wait">' + esc(it.note || '가격 확인 중') + '</span>' : (ydpNum(it.price) + '개');
         var week = it.week === null || it.week === undefined ? '주간 한정 없음' : ('주 ' + ydpNum(it.week) + '회');
+        var iconHtml = it.icon
+          ? '<img class="yd-shop__img" src="./assets/yeondan-shop/' + esc(it.icon) + '" alt="" loading="lazy" width="34" height="34">'
+          : esc((it.name || '?').slice(0, 1));
         html += '<div class="yd-shop__row">' +
-          '<span class="yd-shop__ic">' + esc((it.name || '?').slice(0, 1)) + '</span>' +
+          '<span class="yd-shop__ic">' + iconHtml + '</span>' +
           '<span class="yd-shop__body"><b class="yd-shop__nm">' + esc(it.name) + '</b>' +
           '<span class="yd-shop__meta">' + esc(it.qty) + ' · ' + week + '</span></span>' +
           '<span class="yd-shop__price">' + price + '</span>' +
