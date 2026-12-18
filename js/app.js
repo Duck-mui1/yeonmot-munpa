@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v664';
+var APP_BUILD_VER = 'v665';
 
 (function () {
   'use strict';
@@ -3498,10 +3498,10 @@ var APP_BUILD_VER = 'v664';
         var cnt = {};
         x.boxes.forEach(function (b) { cnt[b.g] = (cnt[b.g] || 0) + 1; });
         var sum = Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
-        html += '<button type="button" class="codex-mon codex-mon--oneline" data-treasure="' + x.i + '">' +
-          '<span class="codex-mon__body" style="display:flex;flex-direction:row;align-items:baseline;gap:6px;flex:1 1 auto;min-width:0;text-align:left;">' +
+        html += '<button type="button" class="codex-mon codex-mon--region" data-treasure="' + x.i + '">' +
+          '<span class="codex-mon__body">' +
           '<span class="codex-mon__name">' + esc(x.name) + '</span>' +
-          '<span class="codex-mon__sub codex-mon__sub--inline">· 상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
+          '<span class="codex-mon__sub">상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
           '</span><span class="codex-item__end">›</span></button>';
       });
       html += '</div>';

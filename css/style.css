@@ -8170,3 +8170,11 @@ body.is-pc-modal { overflow: hidden; }
 .gear-info__tbl--wide th, .gear-info__tbl--wide td { padding: 6px 4px; }
 
 .yd-point { font-size: 11px; opacity: .7; font-weight: 400; }
+
+.codex-mon--region { align-items: center; padding: 9px 12px; gap: 10px; }
+.codex-mon--region .codex-mon__body { display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  flex: 1 1 auto; min-width: 0; text-align: left; }
+.codex-mon--region .codex-mon__name { font-size: 13px; font-weight: 700; white-space: normal; overflow: visible;
+  text-overflow: clip; line-height: 1.25; }
+.codex-mon--region .codex-mon__sub { font-size: 11px; color: rgba(238,248,242,.62); white-space: normal; line-height: 1.3; }
+.codex-mons { gap: 8px; }
