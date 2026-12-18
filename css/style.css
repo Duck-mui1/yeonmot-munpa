@@ -9032,28 +9032,8 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
   background: #ffffff;
   box-shadow: 0 4px 14px rgba(30, 36, 54, .05);
 }
-#home-body .home-brief__stats {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  font-size: 11px;
-  line-height: 1.3;
-  color: #5a6472;
-}
-#home-body .brief-stat { display: inline-flex; align-items: baseline; gap: 4px; }
-#home-body .brief-stat strong {
-  font-family: var(--serif);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: .02em;
-  color: #1e2436;
-}
-#home-body .brief-stat--first strong { color: #7a602a; }
-#home-body .brief-dot { color: rgba(30, 36, 54, .28); font-size: 11px; }
-#home-body .home-brief .wave-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+/* v693: 숫자 요약 줄(.home-brief__stats)은 준형님 지시로 제거 — 한 줄(버튼 + 포인트 배지)만 남김 */
+#home-body .home-brief .wave-row { display: flex; gap: 6px; align-items: center; margin-top: 0; }
 #home-body .home-brief .wave-btn--bar {
   flex: 1;
   min-width: 0;
@@ -9147,43 +9127,40 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 /* =========================================================
    v692 — 홈 상단 연못 배너 슬림화 + 마이홈 4:3 복원 + 쿠폰 접기 (12/18)
-   · 상단 배너(.home-head): 150px+ 큰 카드 → 패딩 9/13px 컴팩트 배너
-       한 줄: 도깨비의 세계 · 문파  연못 ............ 문파원 49 / 50
-       두 줄: 물결이 모여 연못이 되고, 연못이 모여 강이 된다
+   · 상단 배너(.home-head): v691 150px+ 큰 카드를 v693 에서 「문파원」 배지만 오른쪽 위로 올려
+     높이 약 108px 로 재조정 (아래 1) 블록 참고)
    · 마이홈 미리보기는 v691 의 162px 잘라 보기 override 를 지워 원래 4:3 비율로 복원
    · 쿠폰 섹션: 기본 숨김(접힘) — 홈 바로가기 「쿠폰」으로 펼치고 다시 누르거나 「접기」로 숨김
+   · v693: 「오늘의 물결 · 이번 주 출석 · 새 문파원」 숫자 요약 줄 제거, 버튼 + 포인트 배지만 한 줄
    ========================================================= */
 
-/* 1) 상단 연못 배너 — 컴팩트 */
+/* 1) 상단 연못 배너 — v693: v691 대문 구성(소제목 · 큰 연못 · 슬로건 · 연꽃·물고기) 살리되
+      「문파원 49 / 50」 배지만 오른쪽 위(소제목 줄)로 올리고, 빠진 아래 배지 줄만큼 패딩을 줄임 */
 #home-body .home-head {
-  margin: 2px 0 8px;
-  padding: 9px 13px 10px;
+  margin: 2px 0 10px;
+  padding: 15px 18px 14px;
   min-height: 0;
-  border-radius: 16px;
-  box-shadow: 0 8px 18px rgba(30, 36, 54, .18);
+  border-radius: 20px;
+  box-shadow: 0 12px 26px rgba(30, 36, 54, .2);
 }
-#home-body .home-head__pond { opacity: .4; }
+#home-body .home-head__pond { opacity: .5; }
 #home-body .home-head__text {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  row-gap: 1px;
+  row-gap: 0;
 }
 #home-body .home-head__text .kicker {
+  order: 1;
   flex: none;
   margin: 0;
-  font-size: 9.5px;
-  line-height: 1.25;
-  letter-spacing: .13em;
-}
-#home-body .home-head__text .screen__title {
-  flex: none;
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.15;
+  font-size: 10px;
+  line-height: 1.3;
+  letter-spacing: .2em;
 }
 #home-body .home-head__pills {
+  order: 2;
   flex: none;
   flex-wrap: nowrap;
   align-items: center;
@@ -9191,17 +9168,25 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
   margin: 0 0 0 auto;
 }
 #home-body .home-head__pills .pill {
-  padding: 2px 7px;
-  font-size: 9.5px;
+  padding: 3px 8px;
+  font-size: 10px;
   line-height: 1.4;
   white-space: nowrap;
 }
+#home-body .home-head__text .screen__title {
+  order: 3;
+  flex: 1 1 100%;
+  margin: 5px 0 0;
+  font-size: 25px;
+  line-height: 1.2;
+}
 #home-body .home-head__text .screen__sub {
+  order: 4;
   flex: 1 1 100%;
   min-width: 0;
-  margin: 1px 0 0;
-  font-size: 11px;
-  line-height: 1.35;
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
