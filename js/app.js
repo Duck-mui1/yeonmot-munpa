@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v712';
+var APP_BUILD_VER = 'v713';
 
 (function () {
   'use strict';
@@ -3411,8 +3411,8 @@ var APP_BUILD_VER = 'v712';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
-    var ydTabs = [['open', '개방'], ['table', '표'], ['calc', '계산'], ['shop', '상점']];
-    var tab = 'open';
+    var ydTabs = [['growth', '성장'], ['table', '표'], ['shop', '상점']];
+    var tab = 'growth';
     ydTabs.forEach(function (t) { if (CODEX.ydTab === t[0]) { tab = t[0]; } });
     html += '<div class="yd-tabs">';
     ydTabs.forEach(function (t) {
@@ -3420,10 +3420,87 @@ var APP_BUILD_VER = 'v712';
     });
     html += '</div>';
     if (tab === 'table') { return html + renderYeondanTable(); }
-    if (tab === 'calc') { return html + renderYeondanCalc(); }
     if (tab === 'shop') { return html + renderYeondanShop(); }
-    return html + renderYeondanOpen();
+    return html + renderYeondanGrowth();
   }
+  /* v713 (준형님 12/18): 개방·계산 탭을 「성장」 하나로 합쳤습니다.
+     두 바 → 조건 줄 → 다음 개방에서 오르는 능력치 → 여기까지 누적 능력치 → 필요한 재화 순서입니다. */
+  function renderYeondanGrowth() {
+    var lb = YEONDAN.lb || [];
+    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+    var openMax = lb.length || (stages - 1);
+    var N = Math.max(0, Math.min(openMax, (CODEX.ydCalcOpen == null ? 0 : CODEX.ydCalcOpen)));
+    var M = Math.max(1, Math.min(10, CODEX.ydCalcLv || 10));
+    var lo = N * 10 + 1;
+    var lvAbs = lo + M - 1;
+    var canOpen = N < openMax;
+    var t = ydCalcTotals(N + 1, M);
+    var html = '';
+
+    html += '<div class="yd-openpick">' +
+      '<div class="yd-openpick__row"><span class="yd-openpick__lab">개방</span>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="-1" aria-label="개방 하나 줄이기">−</button>' +
+        '<input type="number" class="yd-numin" data-yd-calcopeninput inputmode="numeric" min="0" max="' + openMax + '" step="1" value="' + N + '" aria-label="개방"><span class="yd-numunit">개방</span>' +
+        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="1" aria-label="개방 하나 늘리기">+</button>' +
+      '</span></div>' +
+      '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + N + '" data-yd-calcopen aria-label="개방">' +
+      '<div class="yd-openpick__row" style="margin-top:10px"><span class="yd-openpick__lab">올리는 레벨</span>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="-1" aria-label="레벨 하나 줄이기">−</button>' +
+        '<span class="yd-numunit">Lv.</span><input type="number" class="yd-numin" data-yd-calclvinput inputmode="numeric" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" aria-label="올리는 레벨"><span class="yd-numsub" data-yd-calclvsub>(' + M + '/10)</span>' +
+        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="1" aria-label="레벨 하나 늘리기">+</button>' +
+      '</span></div>' +
+      '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
+      '</div>';
+
+    html += '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpen
+        ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
+        : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
+      '<span data-yd-calccond2>' + (canOpen ? ('개방 후 <b>Lv.' + (lo + 10) + '</b>') : '') + '</span></div>';
+
+    var sumVals = [0, 0, 0, 0, 0, 0];
+    lb.forEach(function (x) { (x.vals || []).forEach(function (v, i) { sumVals[i] += v; }); });
+    var showVals = canOpen ? ((lb[N] || {}).vals || []) : sumVals;
+    html += '<div class="menu-card"><h3 class="menu-card__title">' + (canOpen ? '다음 개방에서 오르는 능력치' : (openMax + '개방까지 개방 보상 합계')) + '</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">' + (canOpen
+        ? ((N + 1) + '회차 개방 보상입니다.')
+        : (openMax + '개방은 마지막이라 더 개방이 없습니다. 위 값은 ' + lb.length + '번 개방해서 받은 보상 합계입니다.')) + '</p>';
+    YEONDAN.names.forEach(function (nm, i) {
+      var v = showVals[i] == null ? null : Math.round(showVals[i] * 100) / 100;
+      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
+        '<span class="yd-statrow__val">' + (canOpen ? '<span class="yd-statrow__from">0</span> → ' : '') +
+        '<b>' + (v == null ? '확인 중' : ydpNum(v)) + '</b></span></div>';
+    });
+    html += '</div>';
+
+    html += '<div class="menu-card"><h3 class="menu-card__title">여기까지 누적 능력치</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
+    YEONDAN.names.forEach(function (nm, i) {
+      var grow = Math.round(t.attrs[i] * 100) / 100;
+      var bonus = Math.round(t.openVals[i] * 100) / 100;
+      html += '<div class="yd-statrow yd-statrow--calc"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
+        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round((grow + bonus) * 100) / 100) + '</b>' +
+        '<span class="yd-statrow__from">성장 +' + ydpNum(grow) + ' · 개방 +' + ydpNum(bonus) + '</span></span></div>';
+    });
+    html += '</div>';
+
+    html += '<div class="menu-card"><h3 class="menu-card__title">필요한 재화</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방 Lv.' + lvAbs + '까지 드는 값입니다.</p>' +
+      '<div class="yd-costline"><span>요혼석 ' + ydpNum(t.openMat) + '개</span>' +
+      '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinAll) + '</span>' +
+      '<span class="yd-costline__note">성장 + 개방 합계</span></div>' +
+      '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
+      '<span>중급 연단고 ' + ydpNum(t.mats.mid) + '개</span>' +
+      '<span>상급 연단고 ' + ydpNum(t.mats.high) + '개</span></div>';
+    if (canOpen) {
+      var nx = lb[N] || {};
+      html += '<div class="yd-costline yd-costline--next"><span>다음 개방(' + (N + 1) + '회차): 요혼석 ' + (nx.count == null ? '확인 중' : ydpNum(nx.count) + '개') + ' · 엽전 ' + (nx.coin == null ? '확인 중' : ydpNum(nx.coin)) + '</span></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function renderYeondanOpen() {
     var lb = YEONDAN.lb || [];
     /* v706 (준형님 12/18 확정): 개방 회차는 0개방에서 시작합니다.
