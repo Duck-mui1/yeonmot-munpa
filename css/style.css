@@ -9274,3 +9274,18 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .codex-row--open { border-left: 3px solid #7c5cbf; background: #f6f3fc; }
 .codex-row--open .codex-row__head strong { color: #5a3f96; }
 .codex-row--open .codex-row__head span { color: #5a4a7a; font-weight: 700; }
+/* v722: 정보 탭 개방 열(보라) */
+.gear-info__open, .gear-info__openhead { color: #5a3f96; background: #f6f3fc; font-weight: 700; }
+.gear-info__openhead { border-left: 2px solid #7c5cbf; }
+.gear-info__note--open { color: #5a4a7a; }
+/* v722: 정보 탭 6열(능력치·기본·강화·돌파·개방·합계)이 폰 폭에 맞게 */
+.gear-info__tbl--wide table { font-size: 11.5px; table-layout: fixed; }
+.gear-info__tbl--wide th, .gear-info__tbl--wide td { padding: 6px 3px; word-break: keep-all; }
+.gear-info__tbl--wide th[scope=row] { width: 30%; }
+.gear-info__tbl--wide thead th { font-size: 10.5px; }
+.gear-info__tbl--wide td b { font-size: 11.5px; }
+/* v722: 정보 탭 게이지 줄이 카드 밖으로 4px 넘치던 것 */
+.gear-info__range { display: block; box-sizing: border-box; max-width: 100%; }
+.gear-info__range input[type=range] { width: 100%; max-width: 100%; box-sizing: border-box; }
+/* v722: 슬라이더 손잡이가 양끝에서 4px 넘치던 것 */
+.gear-info__range input[type=range] { width: calc(100% - 10px); margin: 6px 5px 0; }
