@@ -39,6 +39,42 @@
   --card-solid: #08202e;
 }
 
+/* ── 1단계 배경 톤 (오둥이 시안 · 준형 님 12/18) ──
+   지금의 초록 톤(헤더·카드·강조)은 그대로 두고, 전체 배경만 한지 크림(#F7F4EC)으로 바꿉니다.
+   배경 위에 바로 놓이는 글자만 어두운 남색 계열로 바꿔 읽히게 하고, 카드는 초록 단색으로 채워
+   밝은 바탕이 비치지 않게 합니다. 메뉴 배치와 기능은 그대로입니다. */
+html[data-theme="hanji"] body {
+  background: #f7f4ec;
+}
+html[data-theme="hanji"] .pond-decor { display: none; }
+/* 배경 위에 바로 놓이는 글자만 어두운 남색으로 (카드 안 글자는 지금 색 그대로) */
+html[data-theme="hanji"] .screen__head,
+html[data-theme="hanji"] .screen__head *,
+html[data-theme="hanji"] .screen-bar,
+html[data-theme="hanji"] .screen-bar *,
+html[data-theme="hanji"] #codex-body > .screen__sub,
+html[data-theme="hanji"] .yd-stage,
+html[data-theme="hanji"] .field-cats,
+html[data-theme="hanji"] .codex-credit { color: #232c3a; }
+html[data-theme="hanji"] .codex-credit { color: #6d7885; }
+html[data-theme="hanji"] .menu-card,
+html[data-theme="hanji"] .codex-item,
+html[data-theme="hanji"] .codex-mon,
+html[data-theme="hanji"] .yd-card,
+html[data-theme="hanji"] .yd-openpick,
+html[data-theme="hanji"] .yd-lvpick,
+html[data-theme="hanji"] .yd-tabs,
+html[data-theme="hanji"] .field-cat,
+html[data-theme="hanji"] .codex-chip,
+html[data-theme="hanji"] .codex-search {
+  background: #08282b;
+}
+html[data-theme="hanji"] .codex-item.is-ready { background: #0b3a34; }
+html[data-theme="hanji"] .menu-card__title,
+html[data-theme="hanji"] .codex-item__title,
+html[data-theme="hanji"] .codex-mon__name { color: #eaf6f1; }
+html[data-theme="hanji"] .screen-bar button,
+html[data-theme="hanji"] .codex-back { color: #232c3a; }
 *, *::before, *::after { box-sizing: border-box; }
 
 html { height: 100%; -webkit-text-size-adjust: 100%; }
