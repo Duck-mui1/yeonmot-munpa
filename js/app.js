@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v671';
+var APP_BUILD_VER = 'v672';
 
 (function () {
   'use strict';
@@ -3326,6 +3326,11 @@ var APP_BUILD_VER = 'v671';
     if (v === null || v === undefined) { return '미확인'; }
     return (Math.round(v * 100) / 100).toString();
   }
+  function ydOpenData(n) {
+    var lb = (YEONDAN && YEONDAN.lb) || [];
+    var i = Math.max(0, Math.min(lb.length - 1, (n || 1) - 1));
+    return lb[i] || null;
+  }
   function renderYeondanScreen() {
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
       '<header class="screen__head">' +
@@ -3335,8 +3340,57 @@ var APP_BUILD_VER = 'v671';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
+    var tab = CODEX.ydTab === 'table' ? 'table' : 'open';
+    html += '<div class="yd-tabs">' +
+      '<button type="button" class="yd-tab' + (tab === 'open' ? ' is-on' : '') + '" data-yd-tab="open">개방</button>' +
+      '<button type="button" class="yd-tab' + (tab === 'table' ? ' is-on' : '') + '" data-yd-tab="table">표</button>' +
+      '</div>';
+    if (tab === 'table') { return html + renderYeondanTable(); }
+    return html + renderYeondanOpen();
+  }
+  function renderYeondanOpen() {
+    var lb = YEONDAN.lb || [];
+    var total = lb.length || 29;
+    var open = Math.max(1, Math.min(total, CODEX.ydOpen || 1));
+    var lv = Math.max(1, Math.min(10, CODEX.ydLv || 10));
+    var cur = ydOpenData(open) || {};
+    var html = '';
+    html += '<div class="yd-openpick">' +
+      '<div class="yd-openpick__row"><span class="yd-openpick__lab">개방 회차</span>' +
+      '<span class="yd-openpick__val" data-yd-openlabel>' + open + '개방</span></div>' +
+      '<input type="range" class="yd-range" min="1" max="' + total + '" step="1" value="' + open + '" data-yd-openrange aria-label="개방 회차">' +
+      '</div>';
+    var vals = cur.vals || [];
+    html += '<div class="menu-card yd-lbcard"><h3 class="menu-card__title">개방 획득 능력치</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">' + open + '개방 기준입니다.</p>';
+    YEONDAN.names.forEach(function (nm, i) {
+      var v = vals[i] == null ? null : Math.round(vals[i] * 100) / 100;
+      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
+        '<span class="yd-statrow__val"><span class="yd-statrow__from">0</span> → <b data-yd-lbval="' + i + '">' + (v == null ? '확인 중' : ydpNum(v)) + '</b></span></div>';
+    });
+    html += '<div class="yd-costline"><span data-yd-lbmat>' + esc(cur.mat || '미확인') + ' ' + ydpNum(cur.count || 0) + '개</span>' +
+      '<span class="yd-costline__coin">엽전 <span data-yd-lbcoin>' + ydpNum(cur.coin || 0) + '</span></span></div>';
+    html += '</div>';
+    html += '<div class="yd-lvpick"><span class="yd-openpick__lab">레벨</span>' +
+      '<span class="yd-openpick__val" data-yd-lvlabel>Lv.' + lv + '</span>' +
+      '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + lv + '" data-yd-lvrange aria-label="레벨">' +
+      '</div>';
+    html += '<div class="yd-cards">';
+    YEONDAN.names.forEach(function (nm, i) {
+      html += '<div class="yd-card"><div class="yd-card__nm">' + esc(nm) + '</div>' +
+        '<div class="yd-card__lv" data-yd-cardlv="' + i + '">Lv.' + lv + '</div>' +
+        '<div class="yd-card__up">이 Lv에서 오르는 값<br><span data-yd-cardup="' + i + '">확인 중</span></div>' +
+        '<div class="yd-card__prog"><span data-yd-cardprog="' + i + '">' + lv + '</span>/10</div>' +
+        '<div class="yd-card__bar"><span data-yd-cardbar="' + i + '" style="width:' + (lv * 10) + '%"></span></div>' +
+        '</div>';
+    });
+    html += '</div>';
+    html += '<p class="screen__sub">Lv을 움직이면 그 Lv의 진행과 값이 바로 바뀝니다. Lv별로 오르는 값과 개방 재료의 회차별 차이는 오즈 확인 중이라 「확인 중」으로 둡니다.</p>';
+    return html;
+  }
+  function renderYeondanTable() {
     var gi = Math.max(0, Math.min(YEONDAN.groups.length - 1, CODEX.ydGroup || 0));
-    html += '<div class="codex-chips">';
+    var html = '<div class="codex-chips">';
     YEONDAN.groups.forEach(function (g, idx) {
       html += '<button type="button" class="codex-chip' + (idx === gi ? ' is-on' : '') + '" data-yd-group="' + idx + '">' + esc(g.name) + '</button>';
     });
@@ -3352,7 +3406,7 @@ var APP_BUILD_VER = 'v671';
       return [openCell, ydpAttr(r.attr), mat, coin];
     });
     html += gearTable(['단계', esc(grp.name), '재료', '엽전'], rows);
-    html += '<p class="screen__sub" style="margin-top:10px">단계마다 Lv.1~Lv.10 열 칸을 올립니다. 재료와 엽전은 그 열 칸을 다 채운 합계입니다. 단계 옆 숫자는 필요 연단 포인트입니다.</p>';
+    html += '<p class="screen__sub" style="margin-top:10px">단계마다 Lv.1~Lv.10 열 칸을 올립니다. 재료와 엽전은 그 칸을 다 채운 합계입니다. 단계 옆 숫자는 필요 연단 포인트입니다.</p>';
     html += '<p class="screen__sub">칸 하나가 1Lv입니다. 재료는 구간마다 다른 재료로 바뀝니다(1~10·11~20·21~30단계). 재료 이름은 원본 표에 없어 확인 중입니다.</p>';
     if (YEONDAN.lb && YEONDAN.lb.length) {
       html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
@@ -3365,8 +3419,7 @@ var APP_BUILD_VER = 'v671';
       });
       html += '</div>';
     }
-    html += '<p class="screen__sub">재료 이름과 능력치 표기 단위는 원본 표에 없어 확인 중입니다. 확인되는 대로 채웁니다.</p>';
-    html += '<p class="screen__sub">연단술·연단 상점은 넣지 않았습니다.</p>';
+    html += '<p class="screen__sub">재료 이름과 능력치 표기 단위는 원본 표에 없어 확인 중입니다.</p>';
     return html;
   }
   function bindYeondanScreen() {
@@ -3374,12 +3427,49 @@ var APP_BUILD_VER = 'v671';
     if (!body) { return; }
     var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.yeondanOpen = false; renderCodex(); }); }
+    $$('[data-yd-tab]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        CODEX.ydTab = b.getAttribute('data-yd-tab');
+        renderCodex();
+      });
+    });
     $$('[data-yd-group]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         CODEX.ydGroup = Number(b.getAttribute('data-yd-group')) || 0;
         renderCodex();
       });
     });
+    var openRange = $('[data-yd-openrange]', body);
+    if (openRange) {
+      openRange.addEventListener('input', function () {
+        var n = Math.max(1, Math.min((YEONDAN.lb || []).length, Number(openRange.value) || 1));
+        CODEX.ydOpen = n;
+        var cur = ydOpenData(n) || {};
+        var lab = $('[data-yd-openlabel]', body);
+        if (lab) { lab.textContent = n + '개방'; }
+        var vals = cur.vals || [];
+        $$('[data-yd-lbval]', body).forEach(function (el) {
+          var i = Number(el.getAttribute('data-yd-lbval')) || 0;
+          el.textContent = vals[i] == null ? '확인 중' : ydpNum(Math.round(vals[i] * 100) / 100);
+        });
+        var mat = $('[data-yd-lbmat]', body);
+        if (mat) { mat.textContent = (cur.mat || '미확인') + ' ' + ydpNum(cur.count || 0) + '개'; }
+        var coin = $('[data-yd-lbcoin]', body);
+        if (coin) { coin.textContent = ydpNum(cur.coin || 0); }
+      });
+    }
+    var lvRange = $('[data-yd-lvrange]', body);
+    if (lvRange) {
+      lvRange.addEventListener('input', function () {
+        var lv = Math.max(1, Math.min(10, Number(lvRange.value) || 1));
+        CODEX.ydLv = lv;
+        var lab = $('[data-yd-lvlabel]', body);
+        if (lab) { lab.textContent = 'Lv.' + lv; }
+        $$('[data-yd-cardlv]', body).forEach(function (el) { el.textContent = 'Lv.' + lv; });
+        $$('[data-yd-cardprog]', body).forEach(function (el) { el.textContent = String(lv); });
+        $$('[data-yd-cardbar]', body).forEach(function (el) { el.style.width = (lv * 10) + '%'; });
+      });
+    }
   }
 
   function codexSectionIcon(key) {

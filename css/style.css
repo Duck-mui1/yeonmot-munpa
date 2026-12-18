@@ -8196,3 +8196,33 @@ body.is-pc-modal { overflow: hidden; }
 
 /* v671 — 연단 단계 칸의 Lv 구간 표기 */
 .yd-lv { font-size: 9.5px; font-weight: 500; color: rgba(238,248,242,.55); letter-spacing: 0; }
+
+/* v672 — 연단 개방 화면(게임 배치) */
+.yd-tabs { display: flex; gap: 6px; margin: 10px 0 12px; }
+.yd-tab { flex: 1; padding: 8px 0; border-radius: 10px; font-size: 13px; font-weight: 700;
+  background: rgba(255,255,255,.05); color: rgba(238,248,242,.7); border: 1px solid rgba(255,255,255,.08); }
+.yd-tab.is-on { background: rgba(126,231,183,.16); color: #eafff5; border-color: rgba(126,231,183,.45); }
+.yd-openpick, .yd-lvpick { background: rgba(255,255,255,.04); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.yd-lvpick { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.yd-lvpick .yd-range { flex: 1 0 100%; }
+.yd-openpick__row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.yd-openpick__lab { font-size: 12px; color: rgba(238,248,242,.7); }
+.yd-openpick__val { font-size: 14px; font-weight: 700; }
+.yd-range { width: 100%; height: 26px; margin: 0; accent-color: #7ee7b7; }
+.yd-lbcard { margin-bottom: 10px; }
+.yd-statrow { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0;
+  border-bottom: 1px dashed rgba(255,255,255,.06); font-size: 12.5px; }
+.yd-statrow__nm { color: rgba(238,248,242,.78); }
+.yd-statrow__val { font-variant-numeric: tabular-nums; }
+.yd-statrow__from { color: rgba(238,248,242,.5); }
+.yd-costline { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-size: 12px; font-weight: 700; color: #ffe6a3; }
+.yd-costline__coin { color: rgba(238,248,242,.85); font-weight: 600; }
+.yd-statrow__val { white-space: nowrap; }
+.yd-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.yd-card { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 8px 9px; }
+.yd-card__nm { font-size: 11.5px; font-weight: 700; color: rgba(238,248,242,.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yd-card__lv { font-size: 16px; font-weight: 800; margin: 2px 0 4px; }
+.yd-card__up { font-size: 10px; line-height: 1.35; color: rgba(238,248,242,.55); }
+.yd-card__prog { font-size: 11px; font-weight: 700; color: #7ee7b7; margin-top: 4px; }
+.yd-card__bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 3px; }
+.yd-card__bar span { display: block; height: 100%; background: #7ee7b7; }
