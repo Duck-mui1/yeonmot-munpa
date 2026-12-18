@@ -8964,3 +8964,37 @@ input[type="range"] { filter: none; }
 .dsd__tab { color: #5a6472; }
 .dsd__tab.is-on { background: #ffffff; color: #1e2436; box-shadow: 0 1px 4px rgba(30, 36, 54, .12); }
 .auth__foot, .codex-credit { color: #5f6878; }
+
+/* v688 보정 4 — 체크박스 ✓ 색, 슬라이더 트랙(밝은 테마) */
+html { color-scheme: light; }
+.ds-tgl input[type="checkbox"]:checked::after,
+.ds-check input[type="checkbox"]:checked::after { color: #f7f4ec; }
+.ds-tgl input[type="checkbox"]:checked, .ds-check input[type="checkbox"]:checked { box-shadow: none; }
+
+.ds-enh input[type="range"], .ds-trans input[type="range"], .yd-range, .gear-info__range input {
+  -webkit-appearance: none; appearance: none;
+  background: transparent;
+  accent-color: #c8a96a;
+}
+.ds-enh input[type="range"], .ds-trans input[type="range"] { height: 22px; }
+.yd-range { height: 26px; }
+input[type="range"]::-webkit-slider-runnable-track,
+.ds-enh input[type="range"]::-webkit-slider-runnable-track,
+.ds-trans input[type="range"]::-webkit-slider-runnable-track,
+.yd-range::-webkit-slider-runnable-track,
+.gear-info__range input::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px; background: #e6e1d6 !important;
+}
+input[type="range"]::-webkit-slider-thumb,
+.ds-enh input[type="range"]::-webkit-slider-thumb,
+.ds-trans input[type="range"]::-webkit-slider-thumb,
+.yd-range::-webkit-slider-thumb,
+.gear-info__range input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; margin-top: -6px; border-radius: 50%;
+  background: #c8a96a !important; border: 2px solid #ffffff !important;
+  box-shadow: 0 1px 4px rgba(30, 36, 54, .3);
+}
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: #e6e1d6; }
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #c8a96a; border: 2px solid #fff; }
+.ds-enh.is-locked input[type="range"] { opacity: .4; }
