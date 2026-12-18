@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v723';
+var APP_BUILD_VER = 'v724';
 
 (function () {
   'use strict';
@@ -2311,6 +2311,36 @@ var APP_BUILD_VER = 'v723';
     });
     return st;
   }
+  /* v724 (준형님 12/19): 체크를 서버에 저장해 다른 기기에서도 보이게 합니다. */
+  var HW_SYNC = { loaded: false, loading: false, fail: 0 };
+  function hwSyncLoad(force) {
+    if (!isLive() || !window.YM_DB || !window.YM_DB.homeworkState) { return; }
+    if (HW_SYNC.loading || (HW_SYNC.loaded && !force)) { return; }
+    HW_SYNC.loading = true;
+    window.YM_DB.homeworkState().then(function (rows) {
+      HW_SYNC.loading = false;
+      HW_SYNC.loaded = true;
+      HW_SYNC.fail = 0;
+      var st = hwLoad();
+      var changed = false;
+      (rows || []).forEach(function (r) {
+        if (!r || !st[r.seg]) { return; }
+        if (String(r.period) !== String(st[r.seg].key)) { return; }
+        if (r.on && !st[r.seg].done[r.item]) { st[r.seg].done[r.item] = 1; changed = true; }
+        if (!r.on && st[r.seg].done[r.item]) { delete st[r.seg].done[r.item]; changed = true; }
+      });
+      if (changed) { hwSave(st); hwRerender(); }
+    }).catch(function () { HW_SYNC.loading = false; HW_SYNC.fail += 1; });
+  }
+  function hwSyncPush(seg, period, item, on) {
+    if (!isLive() || !window.YM_DB || !window.YM_DB.homeworkSet) { return; }
+    window.YM_DB.homeworkSet(seg, period, item, on).catch(function () {
+      /* 한 번 실패하면 3초 뒤 다시 한 번 보냅니다. */
+      window.setTimeout(function () {
+        try { window.YM_DB.homeworkSet(seg, period, item, on).catch(function () { }); } catch (e) { }
+      }, 3000);
+    });
+  }
   function hwSave(st) {
     try { window.localStorage.setItem(hwStoreKey(), JSON.stringify(st)); } catch (e) { /* 무시 */ }
   }
@@ -2405,8 +2435,10 @@ var APP_BUILD_VER = 'v723';
         var hasSub = (D3[seg] || []).some(function (x) { return x.n === name && x.sub; });
         if (hasSub) { return; }
         var st = hwLoad();
-        if (st[seg].done[name]) { delete st[seg].done[name]; } else { st[seg].done[name] = 1; }
+        var nowOn;
+        if (st[seg].done[name]) { delete st[seg].done[name]; nowOn = false; } else { st[seg].done[name] = 1; nowOn = true; }
         hwSave(st);
+        hwSyncPush(seg, st[seg].key, name, nowOn);
         hwRerender();
       });
     });
@@ -2882,6 +2914,7 @@ var APP_BUILD_VER = 'v723';
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();
     wireHomework();
+    hwSyncLoad(false);
     wireMgSection();
     mgLoad();
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {

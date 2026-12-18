@@ -608,6 +608,16 @@
       return withToken(function (t) { return rpc('admin_list_point_grants', { p_token: t, p_limit: limit || 20 }); });
     },
     /* --- 문파컨텐츠 참여 기록 (v80) — 문파원만. 마이그레이션(supabase/migration-content-records.sql) 전엔 PGRST202 --- */
+    /* 숙제 체크 서버 저장 (v724, 준형님 12/19) — 기기가 아니라 계정에 저장합니다. */
+    homeworkState: function () {
+      return withToken(function (t) { return rpc('homework_state', { p_token: t }); });
+    },
+    homeworkSet: function (seg, period, item, on) {
+      return withToken(function (t) { return rpc('homework_set', { p_token: t, p_seg: seg, p_period: period, p_item: item, p_on: !!on }); });
+    },
+    adminHomeworkState: function (seg, period) {
+      return withToken(function (t) { return rpc('admin_homework_state', { p_token: t, p_seg: seg, p_period: period }); });
+    },
     listContentRuns: function () {
       return withToken(function (t) { return rpc('list_content_runs', { p_token: t }); });
     },
