@@ -9014,60 +9014,14 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 /* =========================================================
    v691 — 홈 화면 배열 컴팩트 리뉴얼 (12/18)
-   · 내 마이홈 방 미리보기: 4:3 정사각형에 가깝던 카드 → 가로 꽉 찬 와이드(높이 162px)
-     실제 방(.mh-stage)은 아래 기준으로 잘라 보여 주고, 그림 카드는 object-fit: cover
+   · (v692에서 되돌림) 내 마이홈 방 미리보기는 원래 4:3 비율 — 아래 v692 블록 참고
    · 문파 현황(오늘의 물결 · 이번 주 출석 · 새 문파원) + 오늘의 물결 남기기:
      3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
    · 홈 바로가기 4칸: 4열 → 2×2 흰 카드 그리드
    · 하단 공지·쿠폰·자리비움: 공지는 접힌 카드로 시작, 쿠폰·자리비움은 간결 카드
    ========================================================= */
 
-/* 1) 마이홈 방 미리보기 — 와이드 컴팩트 */
-#home-body .myhome { margin-top: 10px; }
-#home-body .myhome__room {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 162px;
-  overflow: hidden;
-}
-#home-body .myhome__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  object-fit: cover;
-  object-position: 50% 100%;
-}
-/* 체험 모드 크리스마스 방은 가운데 기준으로 잘라 소파 위 아바타(버니 산타)가 함께 보이게 */
-#home-body .myhome--xmas .myhome__img { object-position: 50% 50%; }
-#home-body .myhome--xmas .myhome__xmas-avatar { bottom: 14%; }
-/* 실제 문파원 방(renderCard → .mh-stage): 4:3 방을 바닥 기준으로 잘라 보여 줍니다 */
-#home-body .myhome__room .mh-stage {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  top: auto;
-  width: 100%;
-  max-width: none;
-  height: auto;
-  margin: 0;
-  aspect-ratio: 724 / 543;
-  border: 0;
-  border-radius: 0;
-  pointer-events: none;
-}
-#home-body .myhome__veil {
-  background: linear-gradient(to top, rgba(30, 36, 54, 0.26) 0%, rgba(30, 36, 54, 0.06) 34%, transparent 56%);
-}
-#home-body .myhome__points {
-  right: 10px;
-  bottom: 9px;
-  padding: 3px 9px;
-  font-size: 11px;
-}
+/* 1) (v692에서 삭제) 마이홈 방 미리보기 162px 잘라 보기 override — 원래 4:3 비율로 복원 */
 
 /* 2) 문파 현황 + 오늘의 물결 남기기 — 한 묶음 컴팩트 */
 #home-body .home-brief {
@@ -9190,3 +9144,79 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 #home-body .absence__reason { margin: 0; font-size: 10.5px; }
 #home-body .absence__reason::before { content: '· '; color: #8b93a0; }
 #home-body .absence__proxy { margin: 0; flex-basis: 100%; }
+
+/* =========================================================
+   v692 — 홈 상단 연못 배너 슬림화 + 마이홈 4:3 복원 + 쿠폰 접기 (12/18)
+   · 상단 배너(.home-head): 150px+ 큰 카드 → 패딩 9/13px 컴팩트 배너
+       한 줄: 도깨비의 세계 · 문파  연못 ............ 문파원 49 / 50
+       두 줄: 물결이 모여 연못이 되고, 연못이 모여 강이 된다
+   · 마이홈 미리보기는 v691 의 162px 잘라 보기 override 를 지워 원래 4:3 비율로 복원
+   · 쿠폰 섹션: 기본 숨김(접힘) — 홈 바로가기 「쿠폰」으로 펼치고 다시 누르거나 「접기」로 숨김
+   ========================================================= */
+
+/* 1) 상단 연못 배너 — 컴팩트 */
+#home-body .home-head {
+  margin: 2px 0 8px;
+  padding: 9px 13px 10px;
+  min-height: 0;
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(30, 36, 54, .18);
+}
+#home-body .home-head__pond { opacity: .4; }
+#home-body .home-head__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 1px;
+}
+#home-body .home-head__text .kicker {
+  flex: none;
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.25;
+  letter-spacing: .13em;
+}
+#home-body .home-head__text .screen__title {
+  flex: none;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.15;
+}
+#home-body .home-head__pills {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 auto;
+}
+#home-body .home-head__pills .pill {
+  padding: 2px 7px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+#home-body .home-head__text .screen__sub {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 1px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2) 쿠폰 접기 — 기본 숨김, 바로가기 「쿠폰」으로 펼침 */
+#sec-coupons[hidden] { display: none !important; }
+#home-body .shortcut[data-jump="sec-coupons"].is-open {
+  background: #fcfbf7;
+  border-color: rgba(200, 169, 106, .75);
+  color: #1e2436;
+}
+#sec-coupons .section__hadd { gap: 6px; }
+#home-body .coupon-close {
+  padding: 4px 8px;
+  font-size: 10.5px;
+  line-height: 1.2;
+}
