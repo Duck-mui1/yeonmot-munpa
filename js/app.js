@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v655';
+var APP_BUILD_VER = 'v656';
 
 (function () {
   'use strict';
@@ -4682,14 +4682,17 @@ var APP_BUILD_VER = 'v655';
     var enh = Math.max(0, Math.min(Number(CODEX.gearEnh) || 0, gr.max || 0));
     var add = (enh > 0 && gr.enh[enh - 1]) ? gr.enh[enh - 1] : {};
     var base = gearInfoBase(part.key, CODEX.grade, gearInfoSel(part.key, CODEX.grade));
+    var trMap = gearTranscendStats(part.key, CODEX.grade, CODEX.gearTr || 0);
     $$('[data-gear-cell]', root).forEach(function (td) {
       var k = td.getAttribute('data-k');
       var f = td.getAttribute('data-f');
       var b = Number(base[k]) || 0;
       var a2 = Number((add || {})[k]) || 0;
+      var t2 = Number(trMap[k]) || 0;
       if (f === 'base') { td.textContent = gearVal(k, b); }
       else if (f === 'add') { td.textContent = a2 > 0 ? '+' + gearVal(k, a2) : '-'; }
-      else { td.textContent = gearVal(k, b + a2); }
+      else if (f === 'tr') { td.textContent = t2 > 0 ? '+' + gearVal(k, t2) : '-'; }
+      else { td.textContent = gearVal(k, b + a2 + t2); }
     });
     $$('[data-gear-enhlab]', root).forEach(function (el) { el.textContent = '+' + enh; });
     $$('[data-gear-enhhead]', root).forEach(function (el) { el.textContent = '강화 +' + enh; });
