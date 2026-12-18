@@ -3484,7 +3484,7 @@ var APP_BUILD_VER = 'v724';
     if (stv) { stv.textContent = '올리는 구간 Lv.' + lo + '~' + hi; }
     var cond = $('[data-yd-opencond]', body);
     if (cond) {
-      var costTxt = (cur.count == null) ? '확인 중' : ('요혼석 ' + ydpNum(cur.count) + '개');
+      var costTxt = (cur.count == null) ? '확인 중' : (YD_MAT.low + ' ' + ydpNum(cur.count) + '개');
       var coinTxt = (cur.coin == null) ? '확인 중' : ('엽전 ' + ydpNum(cur.coin));
       cond.innerHTML = '<span>' + (canOpen
           ? ('여섯 능력치 <b>Lv.' + hi + '</b> 채우면 <b>' + (n + 1) + '개방 가능</b>')
@@ -3521,13 +3521,20 @@ var APP_BUILD_VER = 'v724';
     if (tab === 'shop') { return html + renderYeondanShop(); }
     return html + renderYeondanGrowth();
   }
-  /* v715 (준형님 12/18 확정): 1~19회차 개방 재료는 요혼석, 20~29회차는 금강요혼석(요혼석 상위). */
-  function ydOpenMatName(n) { return (n + 1) <= 19 ? '요혼석' : '금강요혼석'; }
+  /* 연단 개방 재료 이름 — 한 곳에서 바꾸면 화면 전체에 반영됩니다.
+     v715(준형님 12/18): 1~19회차는 요혼석, 20~29회차는 금강요혼석.
+     12/19 준형님 지시 「연단은 무결한 화금석」 반영 대기 — 아래 두 값만 바꾸면 됩니다. */
+  var YD_MAT = {
+    low: '요혼석',
+    high: '금강요혼석',
+    highNote: '20회차부터 개방 재료가 금강요혼석으로 바뀝니다.'
+  };
+  function ydOpenMatName(n) { return (n + 1) <= 19 ? YD_MAT.low : YD_MAT.high; }
   function ydOpenMatSummary() {
     var lb = YEONDAN.lb || [];
     var a = 0, b = 0;
     lb.forEach(function (x, i) { if ((i + 1) <= 19) { a += x.count || 0; } else { b += x.count || 0; } });
-    return '요혼석 ' + ydpNum(a) + '개 · 금강요혼석 ' + ydpNum(b) + '개';
+    return YD_MAT.low + ' ' + ydpNum(a) + '개 · ' + YD_MAT.high + ' ' + ydpNum(b) + '개';
   }
 
   /* v713 (준형님 12/18): 개방·계산 탭을 「성장」 하나로 합쳤습니다.
@@ -3562,7 +3569,7 @@ var APP_BUILD_VER = 'v724';
       '</div>';
 
     if (N >= 18) {
-      html += '<p class="yd-matnote">20회차부터 개방 재료가 금강요혼석으로 바뀝니다.</p>';
+      html += '<p class="yd-matnote">' + YD_MAT.highNote + '</p>';
     }
     html += '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpen
         ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
@@ -4072,7 +4079,9 @@ var APP_BUILD_VER = 'v724';
 
   function codexSectionIcon(key) {
     if (key === 'yeondan') { return '<span class="codex-item__emoji">단</span>'; }
-    if (key === 'treasure') { return '<span class="codex-item__emoji">◆</span>'; }
+    /* 보물상자 아이콘 — 12/19 준형님 지시 「행운 상자」 반영 대기.
+       지금은 글자(◆)로 표시합니다. 아이콘 파일이 정해지면 아래 TREASURE_ICON_HTML 만 바꾸면 됩니다. */
+    if (key === 'treasure') { return TREASURE_ICON_HTML; }
     if (key === 'dosul') {
       var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
       if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 30, lazy: true, label: '도술' }); }
