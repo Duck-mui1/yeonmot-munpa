@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v724';
+var APP_BUILD_VER = 'v725';
 
 (function () {
   'use strict';
@@ -4077,11 +4077,14 @@ var APP_BUILD_VER = 'v724';
     }
   }
 
+  /* 도감 칸 아이콘 — 준형님 12/19 지시(오즈 전달): 보물상자 칸은 「선녀의 행운 상자」 아이콘,
+     연단 칸은 「무결한 화금석」 아이콘으로 바꾸고, 재료 이름(요혼석·금강요혼석)은 그대로 둡니다. */
+  var CODEX_ICON_TREASURE = '<img src="./assets/yeondan-shop/item_event_box_000002_thumb.png" alt="" width="30" height="30">';
+  var CODEX_ICON_YEONDAN = '<img src="./assets/yeondan-shop/alchemy_ston_03.png" alt="" width="30" height="30">';
+
   function codexSectionIcon(key) {
-    if (key === 'yeondan') { return '<span class="codex-item__emoji">단</span>'; }
-    /* 보물상자 아이콘 — 12/19 준형님 지시 「행운 상자」 반영 대기.
-       지금은 글자(◆)로 표시합니다. 아이콘 파일이 정해지면 아래 TREASURE_ICON_HTML 만 바꾸면 됩니다. */
-    if (key === 'treasure') { return TREASURE_ICON_HTML; }
+    if (key === 'yeondan') { return CODEX_ICON_YEONDAN; }
+    if (key === 'treasure') { return CODEX_ICON_TREASURE; }
     if (key === 'dosul') {
       var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
       if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 30, lazy: true, label: '도술' }); }
