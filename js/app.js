@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v694';
+var APP_BUILD_VER = 'v695';
 
 (function () {
   'use strict';
@@ -3518,34 +3518,40 @@ var APP_BUILD_VER = 'v694';
     return html;
   }
 
-  /* v687 (오즈 표 12/18): 연단 상점 — 화금석 3종 구역으로 나눠 품목마다 이름·수량·가격·주간 한정을 적습니다.
-     표에 없던 가격은 지어내지 않고 「가격 확인 중」으로 둡니다. */
+  /* v695 (오즈 시안 12/18): 연단 상점 — 화금석 3종 구역 표.
+     시안 모양(품목·수량·가격·주간 한정 4칸 표)을 그대로 따르고, 글씨색만 앱의 밝은 배경에 맞춥니다. */
   function renderYeondanShop() {
     var shop = (typeof window !== 'undefined' && window.YM_YEONDAN_SHOP) || [];
     if (!shop.length) { return '<p class="screen__sub">연단 상점 자료를 불러오지 못했어요.</p>'; }
-    var html = '<p class="screen__sub" style="margin:0 0 8px">화금석 3종으로 나눈 상점 목록입니다. 품목마다 수량·가격·주간 한정을 적고, 확인되지 않은 가격은 「가격 확인 중」으로 둡니다.</p>';
+    function shopIcon(file, size) {
+      return file ? '<img class="yd-shop__img" src="./assets/yeondan-shop/' + esc(file) + '" alt="" loading="lazy" width="' + size + '" height="' + size + '">' : '';
+    }
+    var html = '<div class="yd-shop__legend"><span class="yd-shop__legendlab">가격 재화</span>';
+    shop.forEach(function (g) {
+      html += '<span class="yd-shop__legenditem">' + shopIcon(g.icon, 18) + esc(g.name) + '</span>';
+    });
+    html += '</div>';
     shop.forEach(function (grp) {
-      var grpIcon = grp.icon
-        ? '<img class="yd-shop__grpic" src="./assets/yeondan-shop/' + esc(grp.icon) + '" alt="" width="30" height="30">'
-        : '';
-      html += '<div class="menu-card yd-shop"><h3 class="menu-card__title">' + grpIcon + esc(grp.name) +
-        ' <span class="codex-count">' + grp.items.length + '종</span></h3><div class="yd-shop__rows">';
+      html += '<div class="yd-shop__group">' +
+        '<div class="yd-shop__ghead">' + shopIcon(grp.icon, 22) + '<b>' + esc(grp.title) + '</b></div>' +
+        '<div class="yd-shop__cols"><span>품목</span><span>수량</span><span>가격</span><span>주간 한정</span></div>';
       grp.items.forEach(function (it) {
-        var price = (it.price === null || it.price === undefined) ? '<span class="yd-shop__wait">' + esc(it.note || '가격 확인 중') + '</span>' : (ydpNum(it.price) + '개');
-        var week = it.week === null || it.week === undefined ? '주간 한정 없음' : ('주 ' + ydpNum(it.week) + '회');
-        var iconHtml = it.icon
-          ? '<img class="yd-shop__img" src="./assets/yeondan-shop/' + esc(it.icon) + '" alt="" loading="lazy" width="34" height="34">'
-          : esc((it.name || '?').slice(0, 1));
+        var qty = it.qty ? esc(it.qty) : '<i class="yd-shop__unk">미확인</i>';
+        var price = (it.price === null || it.price === undefined)
+          ? '<i class="yd-shop__unk">미확인</i>'
+          : shopIcon(grp.icon, 15) + '<b>' + ydpNum(it.price) + '</b>';
+        var week = it.week === 'none' ? '없음'
+          : ((it.week === null || it.week === undefined) ? '<i class="yd-shop__unk">미확인</i>' : ydpNum(it.week));
         html += '<div class="yd-shop__row">' +
-          '<span class="yd-shop__ic">' + iconHtml + '</span>' +
-          '<span class="yd-shop__body"><b class="yd-shop__nm">' + esc(it.name) + '</b>' +
-          '<span class="yd-shop__meta">' + esc(it.qty) + ' · ' + week + '</span></span>' +
+          '<span class="yd-shop__nm">' + shopIcon(it.icon, 26) + '<span>' + esc(it.name) + '</span></span>' +
+          '<span class="yd-shop__qty">' + qty + '</span>' +
           '<span class="yd-shop__price">' + price + '</span>' +
+          '<span class="yd-shop__week">' + week + '</span>' +
           '</div>';
       });
-      html += '</div></div>';
+      html += '</div>';
     });
-    html += '<p class="screen__sub">가격은 화금석 개수입니다. 아이콘 그림은 오즈가 파일 이름을 주면 그때 넣습니다.</p>';
+    html += '<p class="screen__sub">가격·수량·주간 한정은 준형 님 게임 화면 사진(2026-12-18) 기준입니다. 선녀의 행운 상자와 도술 강화 요령서는 사진이 잘려 가격·한정을 몰라 「미확인」으로 적었습니다. 사진이 잘린 구간에 품목이 더 있을 수 있습니다.</p>';
     return html;
   }
 

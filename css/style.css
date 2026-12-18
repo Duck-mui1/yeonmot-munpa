@@ -8182,18 +8182,25 @@ body.is-pc-modal { overflow: hidden; }
 .yd-tab { flex: 1; padding: 8px 0; border-radius: 10px; font-size: 13px; font-weight: 700;
   background: rgba(30, 36, 54, 0.023); color: #1e2436; border: 1px solid rgba(30, 36, 54, 0.08); }
 .yd-tab.is-on { background: rgba(47, 122, 107, 0.184); color: #1e2436; border-color: rgba(47, 122, 107, 0.405); }
-/* 연단 상점 (v687) — 화금석 3종 구역, 품목마다 이름·수량·가격·주간 한정 */
-.yd-shop__rows { display: grid; gap: 1px; padding: 0 12px 10px; }
-.yd-shop__row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
-.yd-shop__row:first-child { border-top: 0; }
-.yd-shop__ic { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: #ffffff; color: #7a602a; font-size: 15px; font-weight: 700; }
-.yd-shop__body { display: grid; gap: 2px; min-width: 0; }
-.yd-shop__nm { font-size: 14px; font-weight: 700; }
-.yd-shop__meta { font-size: 11px; color: rgba(30, 36, 54, 0.97); }
-.yd-shop__price { font-size: 13px; font-weight: 700; color: #7a602a; text-align: right; }
-.yd-shop__img { width: 30px; height: 30px; object-fit: contain; }
+/* 연단 상점 (v695) — 오즈 시안: 품목·수량·가격·주간 한정 4칸 표, 화금석 3종 구역 */
+.yd-shop__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fdfaf1; }
+.yd-shop__legendlab { font-size: 11px; color: #6d7885; }
+.yd-shop__legenditem { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #232c3a; }
+.yd-shop__group { margin: 0 0 14px; }
+.yd-shop__ghead { display: flex; align-items: center; gap: 6px; padding: 6px 0 4px; border-bottom: 2px solid var(--line); }
+.yd-shop__ghead b { font-size: 14px; color: #1e2436; }
+.yd-shop__cols, .yd-shop__row { display: grid; grid-template-columns: minmax(0, 1fr) 38px 58px 56px; align-items: center; gap: 6px; }
+.yd-shop__cols { padding: 6px 0 4px; font-size: 10.5px; color: #6d7885; }
+.yd-shop__cols span:nth-child(2), .yd-shop__cols span:nth-child(3), .yd-shop__cols span:nth-child(4) { text-align: right; }
+.yd-shop__row { padding: 7px 0; border-top: 1px solid var(--line); }
+.yd-shop__nm { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; color: #232c3a; }
+.yd-shop__nm span { overflow: hidden; text-overflow: ellipsis; }
+.yd-shop__qty, .yd-shop__week { font-size: 12px; color: #3f4a58; text-align: right; }
+.yd-shop__price { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12.5px; color: #1e2436; }
+.yd-shop__price b { font-weight: 700; }
+.yd-shop__unk { font-style: normal; font-size: 11px; font-weight: 600; color: #b06a1f; }
+.yd-shop__img { flex: 0 0 auto; object-fit: contain; }
 .yd-shop__grpic { width: 26px; height: 26px; object-fit: contain; vertical-align: -6px; margin-right: 4px; }
-.yd-shop__wait { font-size: 11px; font-weight: 600; color: rgba(30, 36, 54, 0.97); }
 .yd-openpick, .yd-lvpick { background: rgba(30, 36, 54, 0.018); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .yd-lvpick { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .yd-lvpick .yd-range { flex: 1 0 100%; }
