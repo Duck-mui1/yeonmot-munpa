@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v681';
+var APP_BUILD_VER = 'v682';
 
 (function () {
   'use strict';
@@ -3163,15 +3163,15 @@ var APP_BUILD_VER = 'v681';
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true },
     { key: 'treasure', title: '보물상자', sub: '지역 19곳 · 상자 91개', mark: '상', ready: true },
-    { key: 'yeondan', title: '연단', sub: '연단 성장 30단계', mark: '단', ready: true }
+    { key: 'yeondan', title: '연단', sub: '개방 30 · Lv.300', mark: '단', ready: true }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
-  var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
@@ -3428,7 +3428,7 @@ var APP_BUILD_VER = 'v681';
       });
       html += '</div>';
     }
-    html += '<p class="screen__sub">성장 재료는 구간마다 하급·중급·상급 연단고(구속)로 바뀝니다.</p>';
+    html += '<p class="screen__sub">성장 재료는 구간마다 하급·중급·상급 연단고로 바뀝니다.</p>';
     return html;
   }
 
@@ -3616,7 +3616,11 @@ var APP_BUILD_VER = 'v681';
       list.forEach(function (x) {
         var cnt = {};
         x.boxes.forEach(function (b) { cnt[b.g] = (cnt[b.g] || 0) + 1; });
-        var sum = Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
+        var gOrder = ['일반', '희귀', '영웅', '전설'];
+        var sum = Object.keys(cnt).sort(function (a, b) {
+          var ia = gOrder.indexOf(a), ib = gOrder.indexOf(b);
+          return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+        }).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
         html += '<button type="button" class="codex-mon codex-mon--region" data-treasure="' + x.i + '">' +
           '<span class="codex-mon__body">' +
           '<span class="codex-mon__name">' + esc(x.name) + '</span>' +
@@ -4240,7 +4244,10 @@ var APP_BUILD_VER = 'v681';
     });
     html += '</div>';
 
+    html += '<div class="codex-search"><input type="search" class="codex-search__input" data-mon-search placeholder="몬스터 이름으로 찾기" value="' + esc(CODEX.monQ || '') + '" aria-label="몬스터 이름 검색"></div>';
+    var q = String(CODEX.monQ || '').trim();
     var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
+    if (q) { rows = rows.filter(function (m) { return String(m.n || '').indexOf(q) >= 0; }); }
     html += '<div class="menu-card">' +
       '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>' +
       '<div class="codex-mons">';
@@ -4261,8 +4268,17 @@ var APP_BUILD_VER = 'v681';
   function bindMonScreen() {
     var body = $('#codex-body');
     if (!body) { return; }
-    var back = $('[data-mon-back]', body);
+    var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.monOpen = false; renderCodex(); }); }
+    var search = $('[data-mon-search]', body);
+    if (search) {
+      search.addEventListener('input', function () {
+        CODEX.monQ = search.value;
+        renderCodex();
+        var again = $('[data-mon-search]', $('#codex-body'));
+        if (again) { again.focus(); try { again.setSelectionRange(again.value.length, again.value.length); } catch (e) {} }
+      });
+    }
     $$('[data-mon-style]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.monStyle = btn.getAttribute('data-mon-style');
@@ -4990,9 +5006,9 @@ var APP_BUILD_VER = 'v681';
     if (sel && sel.series) {
       html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
     }
-    html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.<br>' +
-      '각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.<br>' +
-      '추가 효과(전설 랜덤 옵션)는 표에 넣지 않습니다. 붙은 옵션에 따라 화면 총합과 조금 달라질 수 있습니다.</p>';
+    html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.</p>' +
+      '<p class="gear-info__note">각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>' +
+      '<p class="gear-info__note">추가 효과(전설 랜덤 옵션)는 표에 넣지 않습니다. 붙은 옵션에 따라 화면 총합과 조금 달라질 수 있습니다.</p>';
     html += '</div>';
     return html;
   }
@@ -5221,7 +5237,7 @@ var APP_BUILD_VER = 'v681';
     if (!rows.length) { return ''; }
     var html = '<div class="menu-card">' +
       '<h3 class="menu-card__title">각성</h3>' +
-      '<p class="screen__sub">강화하지 않은 같은 장비를 재료로 씁니다. 성공 확률은 없습니다.</p>' +
+      '<p class="screen__sub">강화하지 않은 같은 장비를 재료로 씁니다. 실패 없이 100% 성공합니다.</p>' +
       '<div class="codex-rows">';
     rows.forEach(function (r) {
       html += '<div class="codex-row">' +
