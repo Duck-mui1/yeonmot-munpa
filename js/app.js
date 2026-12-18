@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v700';
+var APP_BUILD_VER = 'v701';
 
 (function () {
   'use strict';
@@ -3417,15 +3417,21 @@ var APP_BUILD_VER = 'v700';
       html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
         '<span class="yd-statrow__val"><span class="yd-statrow__from">0</span> → <b data-yd-lbval="' + i + '">' + (v == null ? '확인 중' : ydpNum(v)) + '</b></span></div>';
     });
-    html += '<div class="yd-costline"><span data-yd-lbmat>' + esc(cur.mat || '미확인') + ' ' + ydpNum(cur.count || 0) + '개</span>' +
-      '<span class="yd-costline__coin">엽전 <span data-yd-lbcoin>' + ydpNum(cur.coin || 0) + '</span></span>' +
-      '<span class="yd-costline__note">개방 1회 전체 비용</span></div>';
     html += '</div>';
-    html += '<div class="yd-stage"><b data-yd-stagelabel>' + stage + '개방</b> <span class="yd-lv">Lv.' + lo + '~' + hi + '</span></div>';
-    html += '<div class="yd-lvpick"><span class="yd-openpick__lab">레벨</span>' +
+    /* v701 (준형님 12/18 정정): 개방은 레벨업 다음에 옵니다.
+       1개방 = 여섯 능력치를 Lv.1~10까지 올린 뒤(조건) 개방을 눌러 Lv.11이 되는 구조입니다. */
+    var afterLv = hi + 1;
+    html += '<div class="yd-stage"><b data-yd-stagelabel>' + stage + '개방</b> <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span></div>';
+    html += '<div class="yd-lvpick"><span class="yd-openpick__lab">올리는 레벨</span>' +
       '<span class="yd-openpick__val" data-yd-lvlabel>Lv.' + lv + '</span>' +
-      '<input type="range" class="yd-range" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" data-yd-lvrange aria-label="레벨">' +
+      '<input type="range" class="yd-range" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" data-yd-lvrange aria-label="올리는 레벨">' +
       '</div>';
+    var costTxt = (cur.count == null) ? '확인 중' : ('요혼석 ' + ydpNum(cur.count) + '개');
+    var coinTxt = (cur.coin == null) ? '확인 중' : ('엽전 ' + ydpNum(cur.coin));
+    html += '<div class="yd-opencond"><span>조건: 여섯 능력치 <b>Lv.' + hi + '</b></span>' +
+      '<span>비용: <b>' + costTxt + '</b> · <b>' + coinTxt + '</b></span>' +
+      '<span>개방 후 <b>Lv.' + afterLv + '</b></span></div>' +
+      (stage >= total ? '<p class="screen__sub" style="margin:2px 0 6px">' + total + '개방이 마지막 개방입니다. 개방 능력치 보상은 ' + ((YEONDAN.lb || []).length) + '회까지입니다.</p>' : '');
     html += '<div class="yd-cards">';
     var grpIdx = 0;
     YEONDAN.names.forEach(function (nm, i) {
@@ -3440,7 +3446,7 @@ var APP_BUILD_VER = 'v700';
         '</div>';
     });
     html += '</div>';
-    html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다(1개방 Lv.1~10 → 2개방 Lv.11~20). 능력치 값은 Lv 하나 오를 때 오르는 값입니다. 회차별 재화는 표 탭에서 볼 수 있어요.</p>';
+    html += '<p class="screen__sub">개방은 레벨업 다음에 옵니다. 여섯 능력치를 그 회차 구간 끝(1개방은 Lv.10)까지 올린 뒤 개방을 누르면 Lv.11이 되고, 다음 구간은 Lv.11~20입니다. 능력치 값은 Lv 하나 오를 때 오르는 값입니다. 회차별 재화는 표 탭에서 볼 수 있어요.</p>';
     return html;
   }
   /* v683 (오즈 기준 12/18): 목표 개방·Lv까지 누적 능력치와 총 필요 재화를 셉니다.
@@ -3487,9 +3493,11 @@ var APP_BUILD_VER = 'v700';
       '<div class="yd-openpick__row"><span class="yd-openpick__lab">목표 개방</span>' +
       '<span class="yd-openpick__val">' + N + '개방</span></div>' +
       '<input type="range" class="yd-range" min="1" max="' + stages + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
-      '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">목표 레벨</span>' +
+      '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
       '<span class="yd-openpick__val">Lv.' + lvAbs + '</span></div>' +
-      '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + M + '" data-yd-calclv aria-label="목표 레벨">' +
+      '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + M + '" data-yd-calclv aria-label="올리는 레벨">' +
+      '<div class="yd-opencond"><span>조건: 여섯 능력치 <b>Lv.' + (lo + 9) + '</b></span>' +
+      '<span>개방 후 <b>Lv.' + (lo + 10) + '</b></span></div>' +
       '</div>';
     /* v684 (오즈 기준 12/18): 개방 보상 능력치를 성장 능력치와 합쳐 총합으로 보여 줍니다. */
     html += '<div class="menu-card"><h3 class="menu-card__title">누적 능력치</h3>' +
@@ -3572,11 +3580,12 @@ var APP_BUILD_VER = 'v700';
       var mat = (base.count === null || base.count === undefined) ? '미확인' : (matNm + ' ' + ydpNum(base.count) + '개');
       var coin = (base.cost === null || base.cost === undefined) ? '미확인' : ydpNum(base.cost);
       html += '<div class="yd-row"><div class="yd-row__head"><b>' + n + '개방</b>' +
-        ' <span class="yd-lv">Lv.' + lo + '~' + hi + '</span></div>' +
+        ' <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span>' +
+        ' <span class="yd-lv">개방 후 Lv.' + (hi + 1) + '</span></div>' +
         '<div class="yd-row__attrs">' + attrLine + '</div>' +
         '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div></div>';
     }
-    html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다. 여섯 능력치를 그 구간 끝까지 올리면 다음 개방이 열립니다.</p>';
+    html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다. 여섯 능력치를 그 구간 끝(1개방은 Lv.10)까지 올리면 개방할 수 있고, 개방하면 레벨이 하나 올라갑니다(1개방 후 Lv.11).</p>';
     if (YEONDAN.lb && YEONDAN.lb.length) {
       html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 비용 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
       html += '<p class="screen__sub" style="margin:0 0 6px">개방 1회 전체 비용입니다(능력치별 아님).</p>';
@@ -3612,7 +3621,8 @@ var APP_BUILD_VER = 'v700';
     var openRange = $('[data-yd-openrange]', body);
     if (openRange) {
       openRange.addEventListener('input', function () {
-        var n = Math.max(1, Math.min((YEONDAN.lb || []).length, Number(openRange.value) || 1));
+        var stageCount = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+        var n = Math.max(1, Math.min(stageCount, Number(openRange.value) || 1));
         CODEX.ydOpen = n;
         var cur = ydOpenData(n) || {};
         var lab = $('[data-yd-openlabel]', body);
@@ -3628,7 +3638,8 @@ var APP_BUILD_VER = 'v700';
         if (coin) { coin.textContent = ydpNum(cur.coin || 0); }
       });
       openRange.addEventListener('change', function () {
-        CODEX.ydOpen = Math.max(1, Math.min((YEONDAN.lb || []).length, Number(openRange.value) || 1));
+        var stCount = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+        CODEX.ydOpen = Math.max(1, Math.min(stCount, Number(openRange.value) || 1));
         CODEX.ydLv = null;
         renderCodex();
       });
