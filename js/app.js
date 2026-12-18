@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v708';
+var APP_BUILD_VER = 'v709';
 
 (function () {
   'use strict';
@@ -3372,6 +3372,36 @@ var APP_BUILD_VER = 'v708';
     var i = Math.max(0, Math.min(lb.length - 1, (n || 1) - 1));
     return lb[i] || null;
   }
+  /* 개방 탭 드래그 중 가벼운 텍스트(구간·조건·개방 후) 갱신 */
+  function paintOpenLight(n) {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var lb = YEONDAN.lb || [];
+    var canOpen = n < lb.length;
+    var lo = n * 10 + 1, hi = n * 10 + 10;
+    var cur = canOpen ? (lb[n] || {}) : {};
+    var stg = $('[data-yd-stagelabel]', body);
+    if (stg) { stg.textContent = '현재 ' + n + '개방'; }
+    var stv = $('[data-yd-stagelv]', body);
+    if (stv) { stv.textContent = '올리는 구간 Lv.' + lo + '~' + hi; }
+    var cond = $('[data-yd-opencond]', body);
+    if (cond) {
+      var costTxt = !canOpen ? '없음' : ((cur.count == null) ? '확인 중' : ('요혼석 ' + ydpNum(cur.count) + '개'));
+      var coinTxt = !canOpen ? '없음' : ((cur.coin == null) ? '확인 중' : ('엽전 ' + ydpNum(cur.coin)));
+      cond.innerHTML = '<span>' + (canOpen
+          ? ('여섯 능력치 <b>Lv.' + hi + '</b> 채우면 <b>' + (n + 1) + '개방 가능</b>')
+          : ('여섯 능력치 <b>Lv.' + hi + '</b>까지 올리는 구간 · 더 개방 없음')) + '</span>' +
+        '<span>비용: <b>' + costTxt + '</b> · <b>' + coinTxt + '</b></span>' +
+        '<span>개방 후 <b>' + (canOpen ? ('Lv.' + (hi + 1)) : '없음') + '</b></span>';
+    }
+    var sub = $('[data-yd-lbsub]', body);
+    if (sub) {
+      sub.textContent = canOpen
+        ? (n + '개방에서 개방하면 ' + (n + 1) + '개방이 됩니다. 값은 ' + (n + 1) + '회차 기준입니다.')
+        : (n + '개방은 개방 없이 성장만 하는 구간입니다.');
+    }
+  }
+
   function renderYeondanScreen() {
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
       '<header class="screen__head">' +
@@ -3414,7 +3444,7 @@ var APP_BUILD_VER = 'v708';
       '</div>';
     var vals = canOpen ? (cur.vals || []) : [];
     html += '<div class="menu-card yd-lbcard"><h3 class="menu-card__title">개방 획득 능력치</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + (canOpen
+      '<p class="screen__sub" style="margin:0 0 6px" data-yd-lbsub>' + (canOpen
         ? (open + '개방에서 개방하면 ' + (open + 1) + '개방이 됩니다. 값은 ' + (open + 1) + '회차 기준입니다.')
         : (open + '개방은 개방 없이 성장만 하는 구간입니다.')) + '</p>';
     YEONDAN.names.forEach(function (nm, i) {
@@ -3425,14 +3455,14 @@ var APP_BUILD_VER = 'v708';
     });
     html += '</div>';
     var afterLv = hi + 1;
-    html += '<div class="yd-stage"><b data-yd-stagelabel>현재 ' + open + '개방</b> <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span></div>';
+    html += '<div class="yd-stage"><b data-yd-stagelabel>현재 ' + open + '개방</b> <span class="yd-lv" data-yd-stagelv>올리는 구간 Lv.' + lo + '~' + hi + '</span></div>';
     html += '<div class="yd-lvpick"><span class="yd-openpick__lab">올리는 레벨</span>' +
       '<span class="yd-openpick__val" data-yd-lvlabel>Lv.' + lv + '</span>' +
       '<input type="range" class="yd-range" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" data-yd-lvrange aria-label="올리는 레벨">' +
       '</div>';
     var costTxt = !canOpen ? '없음' : ((cur.count == null) ? '확인 중' : ('요혼석 ' + ydpNum(cur.count) + '개'));
     var coinTxt = !canOpen ? '없음' : ((cur.coin == null) ? '확인 중' : ('엽전 ' + ydpNum(cur.coin)));
-    html += '<div class="yd-opencond"><span>' + (canOpen
+    html += '<div class="yd-opencond" data-yd-opencond><span>' + (canOpen
         ? ('여섯 능력치 <b>Lv.' + hi + '</b> 채우면 <b>' + (open + 1) + '개방 가능</b>')
         : ('여섯 능력치 <b>Lv.' + hi + '</b>까지 올리는 구간 · 더 개방 없음')) + '</span>' +
       '<span>비용: <b>' + costTxt + '</b> · <b>' + coinTxt + '</b></span>' +
@@ -3487,6 +3517,28 @@ var APP_BUILD_VER = 'v708';
     }
     return { N: N, M: M, attrs: attrs, mats: mats, coinGrow: coinGrow, openMat: openMat, coinOpen: coinOpen, openVals: openVals, coinAll: coinGrow + coinOpen };
   }
+  /* v709 (준형님 12/18): 드래그 중에도 조건 줄·설명 문장은 바로 갱신해 값이 어긋나 보이지 않게 합니다. */
+  function paintCalcLight(N, M) {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var lbLen = (YEONDAN.lb || []).length || 29;
+    var lo = N * 10 + 1;
+    var lvAbs = lo + M - 1;
+    var canOpen = N < lbLen;
+    var c1 = $('[data-yd-calccond1]', body);
+    if (c1) {
+      c1.innerHTML = canOpen
+        ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
+        : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · 더 개방 없음');
+    }
+    var c2 = $('[data-yd-calccond2]', body);
+    if (c2) { c2.innerHTML = '개방 후 <b>' + (canOpen ? ('Lv.' + (lo + 10)) : '없음') + '</b>'; }
+    var sub = $('[data-yd-calcsub]', body);
+    if (sub) {
+      sub.textContent = N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.';
+    }
+  }
+
   function renderYeondanCalc() {
     var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
     var openMax = (YEONDAN.lb || []).length || (stages - 1);   /* 개방은 29회까지 (v705) */
@@ -3503,14 +3555,14 @@ var APP_BUILD_VER = 'v708';
       '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
       '<span class="yd-openpick__val" data-yd-calclvlabel>Lv.' + lvAbs + ' <span class="yd-openpick__sub">(' + M + '/10)</span></span></div>' +
       '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
-      '<div class="yd-opencond"><span>' + (canOpenC
+      '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpenC
         ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
         : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · 더 개방 없음')) + '</span>' +
-      '<span>개방 후 <b>' + (canOpenC ? ('Lv.' + (lo + 10)) : '없음') + '</b></span></div>' +
+      '<span data-yd-calccond2>개방 후 <b>' + (canOpenC ? ('Lv.' + (lo + 10)) : '없음') + '</b></span></div>' +
       '</div>';
     /* v684 (오즈 기준 12/18): 개방 보상 능력치를 성장 능력치와 합쳐 총합으로 보여 줍니다. */
     html += '<div class="menu-card"><h3 class="menu-card__title">누적 능력치</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
+      '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
     YEONDAN.names.forEach(function (nm, i) {
       var grow = Math.round(t.attrs[i] * 100) / 100;
       var bonus = Math.round(t.openVals[i] * 100) / 100;
@@ -3632,8 +3684,10 @@ var APP_BUILD_VER = 'v708';
     var openRange = $('[data-yd-openrange]', body);
     if (openRange) {
       openRange.addEventListener('input', function () {
+        var n = Number(openRange.value) || 0;
         var lab = $('[data-yd-openlabel]', body);
-        if (lab) { lab.textContent = openRange.value + '개방'; }
+        if (lab) { lab.textContent = n + '개방'; }
+        paintOpenLight(n);
       });
       openRange.addEventListener('change', function () {
         var lbLen = (YEONDAN.lb || []).length || 29;
@@ -3653,6 +3707,7 @@ var APP_BUILD_VER = 'v708';
         if (ol) { ol.textContent = n + '개방'; }
         var ll = $('[data-yd-calclvlabel]', body);
         if (ll) { ll.textContent = 'Lv.' + (n * 10 + 1) + ' (1/10)'; }
+        paintCalcLight(n, 1);
       });
       calcOpen.addEventListener('change', function () {
         var n = Number(calcOpen.value) || 0;
@@ -3670,6 +3725,7 @@ var APP_BUILD_VER = 'v708';
         if (ol) { ol.textContent = n + '개방'; }
         var ll = $('[data-yd-calclvlabel]', body);
         if (ll) { ll.textContent = 'Lv.' + abs + ' (' + (((abs - 1) % 10) + 1) + '/10)'; }
+        paintCalcLight(n, ((abs - 1) % 10) + 1);
       });
       calcLv.addEventListener('change', function () {
         var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
