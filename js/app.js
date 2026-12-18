@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v722';
+var APP_BUILD_VER = 'v723';
 
 (function () {
   'use strict';
@@ -2584,6 +2584,7 @@ var APP_BUILD_VER = 'v722';
   function QH(sel) { return $$(sel, $('#home-body')).concat($$(sel, $('#contents-body'))); }
   var CSEG = 'rec';
   function setContentsSeg(seg) {
+    if (!CSEG_SECS[seg]) { seg = 'rec'; }
     CSEG = seg;
     var body = $('#contents-body');
     if (!body) { return; }
@@ -2594,11 +2595,35 @@ var APP_BUILD_VER = 'v722';
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    applyContentsSeg();
+    /* 구역을 바꾸면 그 구역 첫머리로 올려 줍니다 */
+    var head = $('.contents-head', body);
+    if (head && head.scrollIntoView) { head.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  }
+  /* v723: 구역 버튼을 다섯으로 — 기록 · 숙제 · 만귀비경 · 일정 · 공략
+     (준형님 지시: 숙제와 만귀비경도 버튼으로) */
+  var CSEG_SECS = {
+    rec: ['sec-pinned'],
+    hw: ['sec-homework'],
+    mg: ['sec-mg'],
+    events: ['sec-events'],
+    guides: ['sec-guides']
+  };
+  function applyContentsSeg() {
+    var body = $('#contents-body');
+    if (!body) { return; }
+    Object.keys(CSEG_SECS).forEach(function (k) {
+      CSEG_SECS[k].forEach(function (id) {
+        var el = $('#' + id, body);
+        if (!el) { return; }
+        el.style.display = (k === CSEG) ? '' : 'none';
+      });
+    });
   }
   function contentsShell(rec, ev, gd) {
-    var segs = [['rec', '기록'], ['events', '일정'], ['guides', '공략']];
+    var segs = [['rec', '기록'], ['hw', '숙제'], ['mg', '만귀비경'], ['events', '일정'], ['guides', '공략']];
     return '<header class="contents-head"><h2 class="screen__title">컨텐츠</h2>' +
-      '<p class="screen__sub">이번 주 기록과 지난 회차, 일정, 공략을 한곳에서 봐요.</p></header>' +
+      '<p class="screen__sub">기록 · 숙제 · 만귀비경 · 일정 · 공략을 한곳에서 봐요.</p></header>' +
       '<div class="cseg" role="group" aria-label="컨텐츠 구분">' + segs.map(function (x) {
         return '<button type="button" class="cseg__btn' + (CSEG === x[0] ? ' is-on' : '') + '" data-cseg="' + x[0] + '" aria-pressed="' + (CSEG === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
@@ -2862,6 +2887,7 @@ var APP_BUILD_VER = 'v722';
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
       b.addEventListener('click', function () { setContentsSeg(b.getAttribute('data-cseg')); });
     });
+    applyContentsSeg();
     pcLoadRuns();
 
     var waveBtn = $('#wave-btn');
