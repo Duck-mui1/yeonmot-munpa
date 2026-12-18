@@ -9257,3 +9257,5 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 #codex-body .menu-card > .screen__sub { padding-bottom: 10px; line-height: 1.55; }
 #codex-body .yd-costline { padding-bottom: 12px; }
 #codex-body .yd-row__cost--open { color: #7a602a; font-weight: 700; }
+
+#codex-body .yd-costline--total { padding: 0 16px 12px; font-size: 12.5px; }
