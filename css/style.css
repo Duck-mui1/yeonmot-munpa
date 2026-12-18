@@ -8193,3 +8193,6 @@ body.is-pc-modal { overflow: hidden; }
 .yd-lb__n { font-size: 12px; font-weight: 700; }
 .yd-lb__stat { font-size: 11px; color: rgba(238,248,242,.78); line-height: 1.35; }
 .yd-lb__cost { font-size: 10.5px; color: rgba(238,248,242,.55); }
+
+/* v671 — 연단 단계 칸의 Lv 구간 표기 */
+.yd-lv { font-size: 9.5px; font-weight: 500; color: rgba(238,248,242,.55); letter-spacing: 0; }
