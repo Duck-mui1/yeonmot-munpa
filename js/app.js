@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v718';
+var APP_BUILD_VER = 'v719';
 
 (function () {
   'use strict';
@@ -5726,7 +5726,7 @@ var APP_BUILD_VER = 'v718';
       chips += '<button type="button" class="codex-chip' + (CODEX.enhRange === r[0] ? ' is-on' : '') + '" data-enh-range="' + r[0] + '">' + r[0] + '</button>';
     });
     chips += '</div>';
-    return '<div class="menu-card">' +
+    return renderGearOpenCum() + '<div class="menu-card">' +
       '<h3 class="menu-card__title">강화</h3>' +
       '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다. 10단위 행은 엽전과 요혼석이 함께 들고, 누르면 해당 화면으로 갑니다.</p>' +
       chips +
@@ -5737,41 +5737,27 @@ var APP_BUILD_VER = 'v718';
   /* 전설 무기 개방 단계별 누적 공격력 — 준형님 제공 값(12/18). 확인된 6~10단계만 넣었습니다. */
   var GEAR_OPEN_CUM_ATK = { 6: 1431, 7: 1767, 8: 2139, 9: 2552, 10: 3009 };
 
-  function renderGearOpen() {
-    var tierKey = CODEX.grade === 'Legendary' ? 'Equip_limitbreak_Legendary' : 'Equip_limitbreak';
-    var tiers = (GEAR.openTier && GEAR.openTier[tierKey]) || [];
-    var costs = (GEAR.openCost && GEAR.openCost[gearCostKey()]) || [];
-    if (!tiers.length) { return ''; }
+  /* v719 (준형님 12/18): 장비 도감 강화 탭 맨 위에 「개방 단계 누적 공격력」 카드.
+     값은 준형님이 주신 전설 무기 6~10단계 값 그대로이고, 1~5단계는 확인 중으로 적어 둡니다.
+     쓰지 않던 「개방 (강화 상한)」 카드 코드는 이 카드로 대체했습니다. */
+  var GEAR_OPEN_CUM_ATK = { 6: 1431, 7: 1767, 8: 2139, 9: 2552, 10: 3009 };
+
+  function renderGearOpenCum() {
+    if (CODEX.grade !== 'Legendary') { return ''; }
+    var part = gearPartInfo(CODEX.part);
+    if (!part || part.kind !== 'Weapon') { return ''; }
     var html = '<div class="menu-card">' +
-      '<h3 class="menu-card__title">개방 (강화 상한)</h3>' +
-      '<p class="screen__sub">개방마다 강화 상한이 열립니다. ' + (CODEX.grade === 'Legendary' ? '전설은 10단계까지(+100강).' : '일반·희귀·영웅은 5단계까지(+50강).') + '</p>' +
+      '<h3 class="menu-card__title">개방 단계 누적 공격력</h3>' +
+      '<p class="screen__sub">개방으로 오르는 누적 공격력입니다.</p>' +
       '<div class="codex-rows">';
-    tiers.forEach(function (t) {
-      var step = t[0];
-      var cap = t[1];
-      var cost = null;
-      costs.forEach(function (c) { if (c[0] === step) { cost = c; } });
-      var mats = '';
-      if (cost && cost[2]) {
-        var map = cost[2];
-        mats = Object.keys(map).map(function (k) {
-          var name = GEAR_MAT_KO[k] || ('재료 ' + k);
-          return matChip(gearMatKey(k), name, gearNum(map[k]) + '개');
-        }).join('');
-      }
-      /* v718 (준형님 12/18): 전설 무기는 개방 6~10단계 누적 공격력을 같이 적습니다. 값은 준형님이 주신 그대로입니다. */
-      var cumAtk = null;
-      if (CODEX.grade === 'Legendary' && gearPartInfo(CODEX.part) && gearPartInfo(CODEX.part).kind === 'Weapon') {
-        cumAtk = GEAR_OPEN_CUM_ATK[step] || null;
-      }
+    [6, 7, 8, 9, 10].forEach(function (step) {
       html += '<div class="codex-row">' +
-        '<div class="codex-row__head"><strong>' + (step === 0 ? '개방 전' : '개방 ' + step + '단계') + '</strong>' +
-        '<span>+' + cap + '강까지</span></div>' +
-        (cumAtk == null ? '' : '<div class="codex-row__body"><span class="codex-count">누적 공격력 ' + gearNum(cumAtk) + '</span></div>') +
-        (cost ? '<div class="codex-row__body mat-row">' + matChip('coin', '엽전', gearNum(cost[1])) + mats + '</div>' : '') +
-        '</div>';
+        '<div class="codex-row__head"><strong>개방 ' + step + '단계</strong>' +
+        '<span>누적 공격력 ' + gearNum(GEAR_OPEN_CUM_ATK[step]) + '</span></div></div>';
     });
-    html += '</div></div>';
+    html += '</div>' +
+      '<p class="hw__note" style="margin:8px 0 0;">1~5단계 값 확인 중</p>' +
+      '</div>';
     return html;
   }
 
