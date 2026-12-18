@@ -9266,3 +9266,11 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .hw__subhead { margin: 6px 0 4px; font-size: 11.5px; font-weight: 700; color: #7a602a; }
 .hw__row--sub { padding-top: 6px; padding-bottom: 6px; }
 .hw__row--sub .hw__name { font-size: 13px; }
+/* v721: 개방 표는 보라 계열, 돌파(빨강·노랑)와 구분 */
+.yd-legend { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11.5px; font-weight: 700; color: #5a4a7a; }
+.yd-legend__sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.yd-legend__sw--open { background: #7c5cbf; }
+.yd-legend__sw--break { background: #c9a227; margin-left: 10px; }
+.codex-row--open { border-left: 3px solid #7c5cbf; background: #f6f3fc; }
+.codex-row--open .codex-row__head strong { color: #5a3f96; }
+.codex-row--open .codex-row__head span { color: #5a4a7a; font-weight: 700; }
