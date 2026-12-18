@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v667';
+var APP_BUILD_VER = 'v668';
 
 (function () {
   'use strict';
@@ -3330,7 +3330,7 @@ var APP_BUILD_VER = 'v667';
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">연단 성장</h2>' +
-      '<p class="screen__sub">연단 성장은 개방 30회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' +
+      '<p class="screen__sub">연단 성장은 단계 30까지, 개방 29회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' +
       '</header>';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
@@ -3344,14 +3344,25 @@ var APP_BUILD_VER = 'v667';
     var grp = YEONDAN.groups[gi];
     var rows = grp.rows.map(function (r) {
       var st = YEONDAN.steps[r.n - 1] || {};
-      var openCell = { raw: '<b>' + r.n + '회</b>' + (st.point ? ' <span class="yd-point">' + ydpNum(st.point) + 'P</span>' : '') };
-      var mat = (r.count === null || r.count === undefined) ? '미확인' : (ydpNum(r.count * r.slots) + '개');
+      var openCell = { raw: '<b>' + r.n + '</b>' + (st.point ? ' <span class="yd-point">' + ydpNum(st.point) + 'P</span>' : '') };
+      var mat = (r.count === null || r.count === undefined) ? '미확인' : ('미확인 ' + ydpNum(r.count * r.slots) + '개');
       var coin = (r.cost === null || r.cost === undefined) ? '미확인' : ydpNum(r.cost * r.slots);
       return [openCell, ydpAttr(r.attr), mat, coin];
     });
-    html += gearTable(['개방', esc(grp.name), '재료', '엽전'], rows);
-    html += '<p class="screen__sub" style="margin-top:10px">개방 1회마다 Lv.1~Lv.10 열 칸을 올립니다. 재료와 엽전은 그 열 칸을 다 채운 합계입니다. 개방 옆 숫자는 필요 연단 포인트입니다.</p>';
-    html += '<p class="screen__sub">재료는 개방 구간마다 다른 재료로 바뀝니다(1~10회·11~20회·21~30회).</p>';
+    html += gearTable(['단계', esc(grp.name), '재료', '엽전'], rows);
+    html += '<p class="screen__sub" style="margin-top:10px">단계마다 Lv.1~Lv.10 열 칸을 올립니다. 재료와 엽전은 그 열 칸을 다 채운 합계입니다. 단계 옆 숫자는 필요 연단 포인트입니다.</p>';
+    html += '<p class="screen__sub">재료는 구간마다 다른 재료로 바뀝니다(1~10·11~20·21~30단계).</p>';
+    if (YEONDAN.lb && YEONDAN.lb.length) {
+      html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
+      html += '<p class="screen__sub" style="margin:0 0 6px">개방 1회마다 여섯 능력치가 함께 오릅니다.</p>';
+      YEONDAN.lb.forEach(function (x) {
+        var stat = x.vals ? x.vals.map(function (v, i) { return YEONDAN.names[i] + ' +' + (Math.round(v * 100) / 100); }).join(' · ') : '미확인';
+        html += '<div class="yd-lb"><span class="yd-lb__n">개방 ' + x.n + '회</span>' +
+          '<span class="yd-lb__stat">' + esc(stat) + '</span>' +
+          '<span class="yd-lb__cost">' + esc(x.mat) + ' ' + ydpNum(x.count) + '개 · 엽전 ' + ydpNum(x.coin) + '</span></div>';
+      });
+      html += '</div>';
+    }
     html += '<p class="screen__sub">재료 이름과 능력치 표기 단위는 원본 표에 없어 확인 중입니다. 확인되는 대로 채웁니다.</p>';
     html += '<p class="screen__sub">연단술·연단 상점은 넣지 않았습니다.</p>';
     return html;
