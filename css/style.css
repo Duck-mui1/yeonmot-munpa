@@ -8186,3 +8186,10 @@ body.is-pc-modal { overflow: hidden; }
 .codex-mon--region .codex-mon__name { font-size: 12.5px; line-height: 1.2; }
 .codex-mon--region .codex-mon__sub { font-size: 10.5px; line-height: 1.25; }
 .codex-mons { gap: 7px; }
+
+/* v668 — 연단 개방 목록 */
+.yd-lb { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(255,255,255,.04); margin-bottom: 6px; }
+.yd-lb__n { font-size: 12px; font-weight: 700; }
+.yd-lb__stat { font-size: 11px; color: rgba(238,248,242,.78); line-height: 1.35; }
+.yd-lb__cost { font-size: 10.5px; color: rgba(238,248,242,.55); }
