@@ -9011,3 +9011,182 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .pc__card .pc__week,
 .pc__card .pc__who { color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
 .pc__card .pc__more { color: #1e2436; background: rgba(233, 212, 168, 0.96); text-shadow: none; }
+
+/* =========================================================
+   v691 — 홈 화면 배열 컴팩트 리뉴얼 (12/18)
+   · 내 마이홈 방 미리보기: 4:3 정사각형에 가깝던 카드 → 가로 꽉 찬 와이드(높이 162px)
+     실제 방(.mh-stage)은 아래 기준으로 잘라 보여 주고, 그림 카드는 object-fit: cover
+   · 문파 현황(오늘의 물결 · 이번 주 출석 · 새 문파원) + 오늘의 물결 남기기:
+     3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
+   · 홈 바로가기 4칸: 4열 → 2×2 흰 카드 그리드
+   · 하단 공지·쿠폰·자리비움: 공지는 접힌 카드로 시작, 쿠폰·자리비움은 간결 카드
+   ========================================================= */
+
+/* 1) 마이홈 방 미리보기 — 와이드 컴팩트 */
+#home-body .myhome { margin-top: 10px; }
+#home-body .myhome__room {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 162px;
+  overflow: hidden;
+}
+#home-body .myhome__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+/* 체험 모드 크리스마스 방은 가운데 기준으로 잘라 소파 위 아바타(버니 산타)가 함께 보이게 */
+#home-body .myhome--xmas .myhome__img { object-position: 50% 50%; }
+#home-body .myhome--xmas .myhome__xmas-avatar { bottom: 14%; }
+/* 실제 문파원 방(renderCard → .mh-stage): 4:3 방을 바닥 기준으로 잘라 보여 줍니다 */
+#home-body .myhome__room .mh-stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  aspect-ratio: 724 / 543;
+  border: 0;
+  border-radius: 0;
+  pointer-events: none;
+}
+#home-body .myhome__veil {
+  background: linear-gradient(to top, rgba(30, 36, 54, 0.26) 0%, rgba(30, 36, 54, 0.06) 34%, transparent 56%);
+}
+#home-body .myhome__points {
+  right: 10px;
+  bottom: 9px;
+  padding: 3px 9px;
+  font-size: 11px;
+}
+
+/* 2) 문파 현황 + 오늘의 물결 남기기 — 한 묶음 컴팩트 */
+#home-body .home-brief {
+  margin-top: 10px;
+  padding: 8px 10px 9px;
+  border-radius: 16px;
+  border: 1px solid var(--v688-line);
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(30, 36, 54, .05);
+}
+#home-body .home-brief__stats {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #5a6472;
+}
+#home-body .brief-stat { display: inline-flex; align-items: baseline; gap: 4px; }
+#home-body .brief-stat strong {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #1e2436;
+}
+#home-body .brief-stat--first strong { color: #7a602a; }
+#home-body .brief-dot { color: rgba(30, 36, 54, .28); font-size: 11px; }
+#home-body .home-brief .wave-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+#home-body .home-brief .wave-btn--bar {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  padding: 8px 12px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  box-shadow: 0 4px 10px rgba(200, 169, 106, .22);
+}
+#home-body .home-brief .pt-chip {
+  padding: 7px 10px;
+  border-radius: 11px;
+  font-size: 11.5px;
+}
+
+/* 3) 홈 바로가기 — 2×2 흰 카드 그리드 */
+#home-body .shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+#home-body .shortcut {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 46px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+  text-align: left;
+  box-shadow: 0 3px 10px rgba(30, 36, 54, .05);
+}
+#home-body .shortcut__icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(200, 169, 106, .14);
+  color: #7a602a;
+  opacity: 1;
+}
+#home-body .shortcut__icon svg { width: 17px; height: 17px; }
+#home-body .shortcut__label { flex: 1 1 auto; white-space: nowrap; }
+#home-body .shortcut__count {
+  position: static;
+  flex: none;
+  margin-left: auto;
+  min-width: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 15px;
+  background: rgba(200, 169, 106, .22);
+  color: #6f5624;
+  font-weight: 700;
+}
+#home-body .shortcut__count.is-zero { background: rgba(30, 36, 54, .06); color: #5a6472; }
+
+/* 4) 하단 섹션 — 간격·카드 간결 */
+#home-body .section { margin-top: 18px; }
+#home-body .section__head { margin-bottom: 8px; }
+
+/* 공지: 접힌 카드 기본 */
+#home-body .notice__head { padding: 11px 12px 10px; }
+#home-body .notice__summary { margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#home-body .notice-more { margin-top: 6px; padding: 8px 10px; font-size: 11px; }
+
+/* 쿠폰: 간결 카드 */
+#home-body .coupons { gap: 8px; padding: 2px 16px 4px; }
+#home-body .coupon { min-width: 186px; padding: 9px 11px; border-radius: 13px; }
+#home-body .coupon__head { margin-bottom: 5px; }
+#home-body .coupon__title { font-size: 11px; }
+#home-body .coupon__reward { margin: 0 0 5px; font-size: 12px; }
+#home-body .coupon__code { padding: 5px 8px; font-size: 12px; }
+#home-body .coupon__until { display: none; }
+
+/* 자리비움: 한 줄 간결 카드 */
+#home-body .absences { gap: 6px; }
+#home-body .absence { align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; }
+#home-body .absence__main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+#home-body .absence__top { gap: 5px; flex-wrap: nowrap; }
+#home-body .absence__period { margin-top: 0; font-size: 11.5px; }
+#home-body .absence__reason { margin: 0; font-size: 10.5px; }
+#home-body .absence__reason::before { content: '· '; color: #8b93a0; }
+#home-body .absence__proxy { margin: 0; flex-basis: 100%; }
