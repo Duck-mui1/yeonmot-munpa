@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v697';
+var APP_BUILD_VER = 'v698';
 
 (function () {
   'use strict';
@@ -3683,11 +3683,13 @@ var APP_BUILD_VER = 'v697';
   /* v580 (준형님 12/17 신고): 도감 하위 화면에서 폰 뒤로가기가 도감이 아니라 홈으로 튀던 문제.
      하위 화면과 그 위 상세 창을 단계로 세어, 뒤로가기가 한 단계 위로 가게 합니다. */
   function codexDepth() {
-    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen)) { return 0; }
+    /* v698 (준형님 12/18 신고): 가호 화면이 목록에 빠져 있어 가호에서 폰 뒤로가기를 누르면 홈으로 튀었습니다. */
+    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen || CODEX.blessingOpen)) { return 0; }
     var n = 1;                                   /* 하위 화면 자체 */
     if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
     if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
     if (CODEX.monName) { n += 1; }               /* 사냥터 몬스터 상세 창 */
+    if (CODEX.blessingId) { n += 1; }            /* 가호 상세 창 */
     return n;
   }
   function codexBackOne() {
@@ -3701,6 +3703,8 @@ var APP_BUILD_VER = 'v697';
     if (CODEX.treasureRegion) { CODEX.treasureRegion = null; renderCodex(); return true; }
     if (CODEX.treasureOpen) { CODEX.treasureOpen = false; renderCodex(); return true; }
     if (CODEX.yeondanOpen) { CODEX.yeondanOpen = false; renderCodex(); return true; }
+    if (CODEX.blessingId) { CODEX.blessingId = null; renderCodex(); return true; }
+    if (CODEX.blessingOpen) { CODEX.blessingOpen = false; renderCodex(); return true; }
     return false;
   }
 
