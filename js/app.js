@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v691';
+var APP_BUILD_VER = 'v692';
 
 (function () {
   'use strict';
@@ -63,6 +63,7 @@ var APP_BUILD_VER = 'v691';
     coupons: [],
     guides: [],
     guideOpen: false,
+    couponOpen: false,     // v692: 홈 쿠폰 섹션 — 기본 숨김, 바로가기 「쿠폰」으로 펼침
     absences: [],
     members: [],
     pnoMap: {},
@@ -1624,7 +1625,9 @@ var APP_BUILD_VER = 'v691';
     ];
     var html = '<nav class="shortcuts" aria-label="홈 바로가기">';
     items.forEach(function (it) {
-      html += '<button type="button" class="shortcut" data-jump="' + it.target + '" aria-controls="' + it.target + '">' +
+      var isCoupon = it.target === 'sec-coupons';
+      html += '<button type="button" class="shortcut' + (isCoupon && S.couponOpen ? ' is-open' : '') + '" data-jump="' + it.target + '" aria-controls="' + it.target + '"' +
+        (isCoupon ? ' aria-expanded="' + (S.couponOpen ? 'true' : 'false') + '"' : '') + '>' +
         '<span class="shortcut__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" focusable="false">' + it.icon + '</svg></span>' +
         '<span class="shortcut__label">' + esc(it.label) + '</span>' +
         '<span class="shortcut__count' + (it.count ? '' : ' is-zero') + '">' + fmtNum(it.count) + '</span>' +
@@ -1688,6 +1691,32 @@ var APP_BUILD_VER = 'v691';
       '</button>';
   }
 
+  /** v692: 쿠폰 섹션 펼치기/접기 — 홈 바로가기 「쿠폰」과 섹션 안 「접기」 버튼이 함께 씁니다 */
+  function toggleCoupons(open) {
+    S.couponOpen = !!open;
+    var sec = document.getElementById('sec-coupons');
+    QH('.shortcut').forEach(function (b) { b.classList.remove('is-active'); });
+    if (sec) {
+      sec.hidden = !S.couponOpen;
+      if (S.couponOpen) {
+        sec.classList.remove('is-flash');
+        void sec.offsetWidth;
+        sec.classList.add('is-flash');
+        window.setTimeout(function () { sec.classList.remove('is-flash'); }, 1300);
+        if (typeof sec.scrollIntoView === 'function') {
+          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    }
+    QH('.shortcut[data-jump="sec-coupons"]').forEach(function (b) {
+      b.classList.toggle('is-open', S.couponOpen);
+      b.setAttribute('aria-expanded', String(S.couponOpen));
+      if (!S.couponOpen && typeof b.scrollIntoView === 'function') {
+        b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+
   /** 바로가기 → 해당 섹션으로 부드럽게 스크롤 · 잠깐 테두리로 알려 줍니다 */
   function jumpToSection(btn) {
     var jump = btn.getAttribute('data-jump');
@@ -1697,6 +1726,11 @@ var APP_BUILD_VER = 'v691';
       CSEG = segOf[jump];
       switchTab('contents');
       setContentsSeg(CSEG);
+      return;
+    }
+    /* v692: 쿠폰은 평소에 접혀 있어 「쿠폰」을 누르면 펼침 ↔ 다시 누르면 접힘 */
+    if (jump === 'sec-coupons') {
+      toggleCoupons(!S.couponOpen);
       return;
     }
     var target = document.getElementById(jump);
@@ -1718,16 +1752,17 @@ var APP_BUILD_VER = 'v691';
    * 그 위에 「도깨비의 세계 · 문파 / 연못 / 물결이 모여…」를 놓습니다 (v50 시안).
    */
   function homeHead(clan) {
+    /* v692: 슬림 배너 — 한 줄에 [구분 · 문파][연못] …… [문파원 49/50], 아래 줄에 슬로건 */
     return '<header class="home-head" aria-label="연못">' +
       '<div class="home-head__pond" aria-hidden="true">' + ART.hero({ back: true }) + '</div>' +
       '<div class="home-head__text">' +
       '<p class="kicker">도깨비의 세계' + (isLive() ? ' · 문파' : ' · 체험') + '</p>' +
       '<h2 class="screen__title">' + esc(clan.name || '연못') + '</h2>' +
-      '<p class="screen__sub">' + esc(clan.motto || '') + '</p>' +
-      '</div>' +
       '<div class="home-head__pills">' +
       (clan.level ? '<span class="pill pill--gold">문파 레벨 ' + esc(clan.level) + '</span>' : '') +
       '<span class="pill">문파원 ' + fmtNum(clan.member_count) + ' / ' + fmtNum(clan.capacity) + '</span>' +
+      '</div>' +
+      '<p class="screen__sub">' + esc(clan.motto || '') + '</p>' +
       '</div>' +
       '</header>';
   }
@@ -2662,10 +2697,11 @@ var APP_BUILD_VER = 'v691';
     var cEv = html;
     html = homeA;
 
-    /* 쿠폰 */
-    html += '<section class="section" id="sec-coupons" aria-labelledby="home-coupon-title">' +
+    /* 쿠폰 — v692: 평소엔 접어 두고 바로가기 「쿠폰」을 누르면 펼쳐집니다 */
+    html += '<section class="section" id="sec-coupons"' + (S.couponOpen ? '' : ' hidden') + ' aria-labelledby="home-coupon-title">' +
       '<div class="section__head"><h3 class="section__title" id="home-coupon-title">도깨비의 세계 쿠폰</h3>' +
       '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button>' : '') +
+      '<button type="button" class="tool coupon-close" id="coupon-close" aria-controls="sec-coupons">접기</button>' +
       '<span class="section__more">옆으로 넘겨보세요</span></span></div>';
 
     if (!S.coupons.length) {
@@ -2829,6 +2865,11 @@ var APP_BUILD_VER = 'v691';
         copyText(btn.getAttribute('data-copy'));
       });
     });
+
+    var couponClose = $('#coupon-close');
+    if (couponClose) {
+      couponClose.addEventListener('click', function () { toggleCoupons(false); });
+    }
 
     /* 공략 썸네일 — 외부 썸네일이 안 뜨면 연못 그림이 그대로 비치게 */
     QH('.guide__img').forEach(function (img) {
