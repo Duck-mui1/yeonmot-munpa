@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v720';
+var APP_BUILD_VER = 'v721';
 
 (function () {
   'use strict';
@@ -5746,12 +5746,14 @@ var APP_BUILD_VER = 'v720';
     if (CODEX.grade !== 'Legendary') { return ''; }
     var part = gearPartInfo(CODEX.part);
     if (!part || part.kind !== 'Weapon') { return ''; }
-    var html = '<div class="menu-card">' +
+    var html = '<div class="menu-card menu-card--open">' +
       '<h3 class="menu-card__title">개방 단계 누적 공격력</h3>' +
-      '<p class="screen__sub">개방으로 오르는 누적 공격력입니다.</p>' +
+      '<p class="screen__sub">개방으로 오르는 누적 공격력입니다. 돌파 표와 같은 줄 구조로 놓았습니다.</p>' +
+      '<div class="yd-legend"><span class="yd-legend__sw yd-legend__sw--open"></span>개방' +
+      '<span class="yd-legend__sw yd-legend__sw--break"></span>돌파</div>' +
       '<div class="codex-rows">';
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (step) {
-      html += '<div class="codex-row">' +
+      html += '<div class="codex-row codex-row--open">' +
         '<div class="codex-row__head"><strong>개방 ' + step + '단계</strong>' +
         '<span>누적 공격력 ' + gearNum(GEAR_OPEN_CUM_ATK[step]) + '</span></div></div>';
     });
