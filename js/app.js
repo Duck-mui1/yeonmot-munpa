@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v678';
+var APP_BUILD_VER = 'v679';
 
 (function () {
   'use strict';
@@ -3388,7 +3388,7 @@ var APP_BUILD_VER = 'v678';
       html += '<div class="yd-card"><div class="yd-card__nm">' + esc(nm) + '</div>' +
         '<div class="yd-card__lv" data-yd-cardlv="' + i + '">Lv.' + lv + '</div>' +
         '<div class="yd-card__up">Lv마다 능력치<br><b data-yd-cardup="' + i + '">+' + (row.attr == null ? '확인 중' : ydpNum(row.attr)) + '</b></div>' +
-        '<div class="yd-card__cost">Lv마다 재료 ' + (row.count == null ? '?' : ydpNum(row.count)) + '개 · 엽전 ' + (row.cost == null ? '?' : ydpNum(row.cost)) + '</div>' +
+        '<div class="yd-card__cost">Lv마다 ' + (stage <= 10 ? '하급' : (stage <= 20 ? '중급' : '상급')) + ' 연단고 ' + (row.count == null ? '?' : ydpNum(row.count)) + '개 · 엽전 ' + (row.cost == null ? '?' : ydpNum(row.cost)) + '</div>' +
         '<div class="yd-card__prog"><span data-yd-cardprog="' + i + '">' + (lv - lo + 1) + '</span>/10</div>' +
         '<div class="yd-card__bar"><span data-yd-cardbar="' + i + '" style="width:' + ((lv - lo + 1) * 10) + '%"></span></div>' +
         '</div>';
@@ -3408,12 +3408,13 @@ var APP_BUILD_VER = 'v678';
         var r = g.rows[n - 1] || {};
         return '<span class="yd-row__at"><i>' + esc(g.name) + '</i> Lv마다 +' + (r.attr == null ? '?' : ydpNum(r.attr)) + '</span>';
       }).join('');
-      var mat = (base.count === null || base.count === undefined) ? '미확인' : ('Lv마다 ' + ydpNum(base.count) + '개');
+      var matNm = n <= 10 ? '하급 연단고(구속)' : (n <= 20 ? '중급 연단고(구속)' : '상급 연단고(구속)');
+      var mat = (base.count === null || base.count === undefined) ? '미확인' : (matNm + ' Lv마다 ' + ydpNum(base.count) + '개');
       var coin = (base.cost === null || base.cost === undefined) ? '미확인' : ('Lv마다 ' + ydpNum(base.cost));
       html += '<div class="yd-row"><div class="yd-row__head"><b>' + n + '개방</b>' +
         ' <span class="yd-lv">Lv.' + lo + '~' + hi + '</span></div>' +
         '<div class="yd-row__attrs">' + attrLine + '</div>' +
-        '<div class="yd-row__cost">재료 ' + mat + ' · 엽전 ' + coin + '</div></div>';
+        '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div></div>';
     }
     html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다. 여섯 능력치를 그 구간 끝까지 올리면 다음 개방이 열립니다.</p>';
     if (YEONDAN.lb && YEONDAN.lb.length) {
@@ -3427,7 +3428,7 @@ var APP_BUILD_VER = 'v678';
       });
       html += '</div>';
     }
-    html += '<p class="screen__sub">성장 재료 이름은 원본 표에 없어 확인 중입니다.</p>';
+    html += '<p class="screen__sub">성장 재료는 구간마다 하급·중급·상급 연단고(구속)로 바뀝니다.</p>';
     return html;
   }
 
