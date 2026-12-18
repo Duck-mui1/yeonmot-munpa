@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v709';
+var APP_BUILD_VER = 'v710';
 
 (function () {
   'use strict';
@@ -3439,7 +3439,11 @@ var APP_BUILD_VER = 'v709';
     var html = '';
     html += '<div class="yd-openpick">' +
       '<div class="yd-openpick__row"><span class="yd-openpick__lab">개방 회차</span>' +
-      '<span class="yd-openpick__val" data-yd-openlabel>' + open + '개방</span></div>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-yd-step="open" data-dir="-1" aria-label="개방 하나 줄이기">−</button>' +
+        '<input type="number" class="yd-numin" data-yd-openinput inputmode="numeric" min="0" max="' + openMax + '" step="1" value="' + open + '" aria-label="개방 회차"><span class="yd-numunit">개방</span>' +
+        '<button type="button" class="yd-step" data-yd-step="open" data-dir="1" aria-label="개방 하나 늘리기">+</button>' +
+      '</span></div>' +
       '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + open + '" data-yd-openrange aria-label="개방 회차">' +
       '</div>';
     var vals = canOpen ? (cur.vals || []) : [];
@@ -3457,7 +3461,11 @@ var APP_BUILD_VER = 'v709';
     var afterLv = hi + 1;
     html += '<div class="yd-stage"><b data-yd-stagelabel>현재 ' + open + '개방</b> <span class="yd-lv" data-yd-stagelv>올리는 구간 Lv.' + lo + '~' + hi + '</span></div>';
     html += '<div class="yd-lvpick"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-openpick__val" data-yd-lvlabel>Lv.' + lv + '</span>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-yd-step="lv" data-dir="-1" aria-label="레벨 하나 줄이기">−</button>' +
+        '<span class="yd-numunit">Lv.</span><input type="number" class="yd-numin" data-yd-lvinput inputmode="numeric" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" aria-label="올리는 레벨">' +
+        '<button type="button" class="yd-step" data-yd-step="lv" data-dir="1" aria-label="레벨 하나 늘리기">+</button>' +
+      '</span>' +
       '<input type="range" class="yd-range" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" data-yd-lvrange aria-label="올리는 레벨">' +
       '</div>';
     var costTxt = !canOpen ? '없음' : ((cur.count == null) ? '확인 중' : ('요혼석 ' + ydpNum(cur.count) + '개'));
@@ -3550,10 +3558,18 @@ var APP_BUILD_VER = 'v709';
     var canOpenC = N < openMax;
     var html = '<div class="yd-openpick">' +
       '<div class="yd-openpick__row"><span class="yd-openpick__lab">목표 개방</span>' +
-      '<span class="yd-openpick__val" data-yd-calcopenlabel>' + N + '개방</span></div>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="-1" aria-label="목표 개방 하나 줄이기">−</button>' +
+        '<input type="number" class="yd-numin" data-yd-calcopeninput inputmode="numeric" min="0" max="' + openMax + '" step="1" value="' + N + '" aria-label="목표 개방"><span class="yd-numunit">개방</span>' +
+        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="1" aria-label="목표 개방 하나 늘리기">+</button>' +
+      '</span></div>' +
       '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
       '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-openpick__val" data-yd-calclvlabel>Lv.' + lvAbs + ' <span class="yd-openpick__sub">(' + M + '/10)</span></span></div>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="-1" aria-label="레벨 하나 줄이기">−</button>' +
+        '<span class="yd-numunit">Lv.</span><input type="number" class="yd-numin" data-yd-calclvinput inputmode="numeric" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" aria-label="올리는 레벨"><span class="yd-numsub" data-yd-calclvsub>(' + M + '/10)</span>' +
+        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="1" aria-label="레벨 하나 늘리기">+</button>' +
+      '</span></div>' +
       '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
       '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpenC
         ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
@@ -3685,8 +3701,8 @@ var APP_BUILD_VER = 'v709';
     if (openRange) {
       openRange.addEventListener('input', function () {
         var n = Number(openRange.value) || 0;
-        var lab = $('[data-yd-openlabel]', body);
-        if (lab) { lab.textContent = n + '개방'; }
+        var oi = $('[data-yd-openinput]', body);
+        if (oi) { oi.value = n; }
         paintOpenLight(n);
       });
       openRange.addEventListener('change', function () {
@@ -3703,10 +3719,12 @@ var APP_BUILD_VER = 'v709';
     if (calcOpen) {
       calcOpen.addEventListener('input', function () {
         var n = Number(calcOpen.value) || 0;
-        var ol = $('[data-yd-calcopenlabel]', body);
-        if (ol) { ol.textContent = n + '개방'; }
-        var ll = $('[data-yd-calclvlabel]', body);
-        if (ll) { ll.textContent = 'Lv.' + (n * 10 + 1) + ' (1/10)'; }
+        var oi = $('[data-yd-calcopeninput]', body);
+        if (oi) { oi.value = n; }
+        var li = $('[data-yd-calclvinput]', body);
+        if (li) { li.value = n * 10 + 1; }
+        var ls = $('[data-yd-calclvsub]', body);
+        if (ls) { ls.textContent = '(1/10)'; }
         paintCalcLight(n, 1);
       });
       calcOpen.addEventListener('change', function () {
@@ -3721,10 +3739,12 @@ var APP_BUILD_VER = 'v709';
       calcLv.addEventListener('input', function () {
         var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
         var n = Math.min(29, Math.floor((abs - 1) / 10));
-        var ol = $('[data-yd-calcopenlabel]', body);
-        if (ol) { ol.textContent = n + '개방'; }
-        var ll = $('[data-yd-calclvlabel]', body);
-        if (ll) { ll.textContent = 'Lv.' + abs + ' (' + (((abs - 1) % 10) + 1) + '/10)'; }
+        var oi = $('[data-yd-calcopeninput]', body);
+        if (oi) { oi.value = n; }
+        var li = $('[data-yd-calclvinput]', body);
+        if (li) { li.value = abs; }
+        var ls = $('[data-yd-calclvsub]', body);
+        if (ls) { ls.textContent = '(' + (((abs - 1) % 10) + 1) + '/10)'; }
         paintCalcLight(n, ((abs - 1) % 10) + 1);
       });
       calcLv.addEventListener('change', function () {
@@ -3736,11 +3756,85 @@ var APP_BUILD_VER = 'v709';
         renderCodex();
       });
     }
+    /* v710 (준형님 12/18): 값(개방·레벨)을 직접 입력하거나 −/+ 로 한 칸씩 움직일 수 있게. 슬라이더와 같은 상태를 씁니다. */
+    function clampNum(v, lo, hi, dflt) {
+      var n = Number(v);
+      if (!isFinite(n)) { n = dflt; }
+      n = Math.round(n);
+      return Math.max(lo, Math.min(hi, n));
+    }
+    var lbLen2 = (YEONDAN.lb || []).length || 29;
+    var openInput = $('[data-yd-openinput]', body);
+    if (openInput) {
+      openInput.addEventListener('input', function () { paintOpenLight(clampNum(openInput.value, 0, lbLen2, 0)); });
+      openInput.addEventListener('change', function () {
+        CODEX.ydOpen = clampNum(openInput.value, 0, lbLen2, 0);
+        CODEX.ydLv = null;
+        renderCodex();
+      });
+    }
+    var lvInput = $('[data-yd-lvinput]', body);
+    if (lvInput) {
+      lvInput.addEventListener('change', function () {
+        var lo2 = Number(lvInput.min) || 1, hi2 = Number(lvInput.max) || 10;
+        CODEX.ydLv = clampNum(lvInput.value, lo2, hi2, hi2);
+        renderCodex();
+      });
+    }
+    var cOpenInput = $('[data-yd-calcopeninput]', body);
+    if (cOpenInput) {
+      cOpenInput.addEventListener('input', function () {
+        paintCalcLight(clampNum(cOpenInput.value, 0, lbLen2, 0), 1);
+      });
+      cOpenInput.addEventListener('change', function () {
+        CODEX.ydCalcOpen = clampNum(cOpenInput.value, 0, lbLen2, 0);
+        CODEX.ydCalcLv = 1;
+        renderCodex();
+      });
+    }
+    var cLvInput = $('[data-yd-calclvinput]', body);
+    if (cLvInput) {
+      cLvInput.addEventListener('input', function () {
+        var abs = clampNum(cLvInput.value, 1, 300, 1);
+        paintCalcLight(Math.min(lbLen2, Math.floor((abs - 1) / 10)), ((abs - 1) % 10) + 1);
+      });
+      cLvInput.addEventListener('change', function () {
+        var abs = clampNum(cLvInput.value, 1, 300, 1);
+        var n = Math.min(lbLen2, Math.floor((abs - 1) / 10));
+        CODEX.ydCalcOpen = n;
+        CODEX.ydCalcLv = ((abs - 1) % 10) + 1;
+        renderCodex();
+      });
+    }
+    $$('[data-yd-step]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var kind = btn.getAttribute('data-yd-step');
+        var dir = Number(btn.getAttribute('data-dir')) || 1;
+        if (kind === 'open') {
+          CODEX.ydOpen = Math.max(0, Math.min(lbLen2, (CODEX.ydOpen || 0) + dir));
+          CODEX.ydLv = null;
+        } else if (kind === 'lv') {
+          var curOpen = Math.max(0, Math.min(lbLen2, CODEX.ydOpen || 0));
+          var lo3 = curOpen * 10 + 1, hi3 = curOpen * 10 + 10;
+          CODEX.ydLv = Math.max(lo3, Math.min(hi3, (CODEX.ydLv || hi3) + dir));
+        } else if (kind === 'calcopen') {
+          CODEX.ydCalcOpen = Math.max(0, Math.min(lbLen2, (CODEX.ydCalcOpen || 0) + dir));
+          CODEX.ydCalcLv = 1;
+        } else if (kind === 'calclv') {
+          var n2 = Math.max(0, Math.min(lbLen2, CODEX.ydCalcOpen || 0));
+          var abs2 = Math.max(1, Math.min(300, n2 * 10 + (CODEX.ydCalcLv || 1) + dir));
+          var nn = Math.min(lbLen2, Math.floor((abs2 - 1) / 10));
+          CODEX.ydCalcOpen = nn;
+          CODEX.ydCalcLv = ((abs2 - 1) % 10) + 1;
+        }
+        renderCodex();
+      });
+    });
     var lvRange = $('[data-yd-lvrange]', body);
     if (lvRange) {
       lvRange.addEventListener('input', function () {
-        var lab = $('[data-yd-lvlabel]', body);
-        if (lab) { lab.textContent = 'Lv.' + lvRange.value; }
+        var li = $('[data-yd-lvinput]', body);
+        if (li) { li.value = lvRange.value; }
         $$('[data-yd-cardlv]', body).forEach(function (el) { el.textContent = 'Lv.' + lvRange.value; });
       });
       lvRange.addEventListener('change', function () {
