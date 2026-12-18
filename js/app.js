@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v707';
+var APP_BUILD_VER = 'v708';
 
 (function () {
   'use strict';
@@ -3498,10 +3498,10 @@ var APP_BUILD_VER = 'v707';
     var canOpenC = N < openMax;
     var html = '<div class="yd-openpick">' +
       '<div class="yd-openpick__row"><span class="yd-openpick__lab">목표 개방</span>' +
-      '<span class="yd-openpick__val">' + N + '개방</span></div>' +
+      '<span class="yd-openpick__val" data-yd-calcopenlabel>' + N + '개방</span></div>' +
       '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
       '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-openpick__val">Lv.' + lvAbs + ' <span class="yd-openpick__sub">(' + M + '/10)</span></span></div>' +
+      '<span class="yd-openpick__val" data-yd-calclvlabel>Lv.' + lvAbs + ' <span class="yd-openpick__sub">(' + M + '/10)</span></span></div>' +
       '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
       '<div class="yd-opencond"><span>' + (canOpenC
         ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
@@ -3628,9 +3628,14 @@ var APP_BUILD_VER = 'v707';
         renderCodex();
       });
     });
+    /* v708 (준형님 12/18): 드래그 중에는 라벨만 바꾸고, 손을 뗄 때 화면을 다시 그립니다(끊김 방지). */
     var openRange = $('[data-yd-openrange]', body);
     if (openRange) {
       openRange.addEventListener('input', function () {
+        var lab = $('[data-yd-openlabel]', body);
+        if (lab) { lab.textContent = openRange.value + '개방'; }
+      });
+      openRange.addEventListener('change', function () {
         var lbLen = (YEONDAN.lb || []).length || 29;
         var n = Math.max(0, Math.min(lbLen, Number(openRange.value) || 0));
         CODEX.ydOpen = n;
@@ -3644,6 +3649,13 @@ var APP_BUILD_VER = 'v707';
     if (calcOpen) {
       calcOpen.addEventListener('input', function () {
         var n = Number(calcOpen.value) || 0;
+        var ol = $('[data-yd-calcopenlabel]', body);
+        if (ol) { ol.textContent = n + '개방'; }
+        var ll = $('[data-yd-calclvlabel]', body);
+        if (ll) { ll.textContent = 'Lv.' + (n * 10 + 1) + ' (1/10)'; }
+      });
+      calcOpen.addEventListener('change', function () {
+        var n = Number(calcOpen.value) || 0;
         CODEX.ydCalcOpen = n;
         CODEX.ydCalcLv = 1;              /* n개방을 마친 직후 = Lv.10n+1 (v707) */
         renderCodex();
@@ -3652,6 +3664,14 @@ var APP_BUILD_VER = 'v707';
     var calcLv = $('[data-yd-calclv]', body);
     if (calcLv) {
       calcLv.addEventListener('input', function () {
+        var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
+        var n = Math.min(29, Math.floor((abs - 1) / 10));
+        var ol = $('[data-yd-calcopenlabel]', body);
+        if (ol) { ol.textContent = n + '개방'; }
+        var ll = $('[data-yd-calclvlabel]', body);
+        if (ll) { ll.textContent = 'Lv.' + abs + ' (' + (((abs - 1) % 10) + 1) + '/10)'; }
+      });
+      calcLv.addEventListener('change', function () {
         var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
         var lbLen = (YEONDAN.lb || []).length || 29;
         var n = Math.min(lbLen, Math.floor((abs - 1) / 10));   /* 개방 = floor((레벨-1)/10) */
@@ -3663,6 +3683,11 @@ var APP_BUILD_VER = 'v707';
     var lvRange = $('[data-yd-lvrange]', body);
     if (lvRange) {
       lvRange.addEventListener('input', function () {
+        var lab = $('[data-yd-lvlabel]', body);
+        if (lab) { lab.textContent = 'Lv.' + lvRange.value; }
+        $$('[data-yd-cardlv]', body).forEach(function (el) { el.textContent = 'Lv.' + lvRange.value; });
+      });
+      lvRange.addEventListener('change', function () {
         var lo = Number(lvRange.min) || 1, hi = Number(lvRange.max) || 10;
         CODEX.ydLv = Math.max(lo, Math.min(hi, Number(lvRange.value) || hi));
         renderCodex();
