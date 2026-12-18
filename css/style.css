@@ -7885,6 +7885,10 @@ body.pb-fs-open { overflow: hidden; }
 
 /* ── 사냥터 구분 탭 (v588, 준형님 12/17): 필드 · 비경 · 낙화 ── */
 .field-cats { display: flex; gap: 6px; margin: 10px 0 12px; }
+.field-fold { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 10px 0 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(255,255,255,.04); color: inherit; font-size: 13px; cursor: pointer; }
+.field-fold.is-on { background: rgba(255,255,255,.09); }
+.field-fold__mark { font-size: 12px; color: rgba(238,248,242,.7); }
+.codex-mons--folded { opacity: .92; }
 .field-cat { flex: 1 1 0; padding: 9px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
   background: rgba(255,255,255,.05); color: inherit; font-size: 13px; font-weight: 700; }
 .field-cat.is-on { background: #8fd6c0; border-color: #8fd6c0; color: #0d2b23; }
