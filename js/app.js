@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v702';
+var APP_BUILD_VER = 'v703';
 
 (function () {
   'use strict';
@@ -3505,7 +3505,7 @@ var APP_BUILD_VER = 'v702';
     YEONDAN.names.forEach(function (nm, i) {
       var grow = Math.round(t.attrs[i] * 100) / 100;
       var bonus = Math.round(t.openVals[i] * 100) / 100;
-      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
+      html += '<div class="yd-statrow yd-statrow--calc"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
         '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round((grow + bonus) * 100) / 100) + '</b>' +
         '<span class="yd-statrow__from"> 성장 +' + ydpNum(grow) + ' · 개방 +' + ydpNum(bonus) + '</span></span></div>';
     });
