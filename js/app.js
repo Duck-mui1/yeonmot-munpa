@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v699';
+var APP_BUILD_VER = 'v700';
 
 (function () {
   'use strict';
@@ -7697,8 +7697,9 @@ var APP_BUILD_VER = 'v699';
       '<div><div class="profile__name"><strong>' + esc(name) + '</strong>' +
       '<span class="role ' + roleClass + '">' + esc(roleLabel) + '</span></div>' +
       '<p class="profile__now" id="avatar-now">' + (presetNow ? '연못 그림 · ' + esc(ART.avatarLabel[presetNow] || presetNow) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
-      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="sep">·</span><span>' + esc(sinceText) + '부터</span>' +
-      (myPno() ? '<span class="sep">·</span><span class="profile__no">핀볼 번호 ' + myPno() + '번</span>' : '') + '</p>' +
+      /* v700 (준형님 12/18): 줄이 바뀔 때 가운데점이 줄 끝에 홀로 남지 않게, 구분점을 다음 항목 앞에 붙입니다. */
+      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="pm">' + esc(sinceText) + '부터</span>' +
+      (myPno() ? '<span class="pm profile__no">핀볼 번호 ' + myPno() + '번</span>' : '') + '</p>' +
       '</div>' +
       '<button type="button" class="btn btn--ghost btn--small avatar-card__edit" id="avatar-edit" aria-expanded="' + (AVATAR_OPEN ? 'true' : 'false') + '" aria-controls="avatar-body">' + (AVATAR_OPEN ? '접기' : '프로필 수정') + '</button></div>' +
       '<div class="avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +

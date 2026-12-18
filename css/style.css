@@ -1886,7 +1886,9 @@ button.gm-card__chip:active { transform: scale(.95); }
 }
 .profile__name { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .profile__name strong { font-family: var(--serif); font-size: 20px; letter-spacing: .04em; color: #1e2436; }
-.profile__meta { margin: 5px 0 0; font-size: 10.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.profile__meta { margin: 5px 0 0; font-size: 10.5px; color: var(--muted); display: flex; gap: 0; align-items: center; flex-wrap: wrap; }
+.profile__meta .pm { margin-left: 6px; }
+.profile__meta .pm::before { content: '·'; margin-right: 6px; }
 .profile__level { margin-top: 15px; position: relative; z-index: 1; }
 .profile__level-head { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 6px; }
 .profile__level-head b { color: var(--gold-soft); font-weight: 650; }
@@ -7799,7 +7801,7 @@ body.pb-fs-open { overflow: hidden; }
 #codex-body .menu-card > .codex-sum,
 #codex-body .menu-card > .codex-calc__out { padding-left: 14px; padding-right: 14px; }
 #codex-body .menu-card > .codex-calc__out { padding-bottom: 12px; }
-#codex-body { overflow-x: hidden; }
+#codex-body { overflow-x: hidden;  word-break: keep-all; overflow-wrap: break-word;}
 .codex-mons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 8px; }
 .codex-mon { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; border-radius: 10px;
   background: rgba(30, 36, 54, 0.018); }
@@ -8178,8 +8180,8 @@ body.is-pc-modal { overflow: hidden; }
 .yd-lv { font-size: 9.5px; font-weight: 500; color: rgba(30, 36, 54, 0.918); letter-spacing: 0; }
 
 /* v672 — 연단 개방 화면(게임 배치) */
-.yd-tabs { display: flex; gap: 6px; margin: 10px 0 12px; }
-.yd-tab { flex: 1; padding: 8px 0; border-radius: 10px; font-size: 13px; font-weight: 700;
+.yd-tabs { display: flex; gap: 4px; margin: 10px 0 12px; min-width: 0; }
+.yd-tab { flex: 1 1 0; min-width: 0; padding: 8px 2px; border-radius: 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap;
   background: rgba(30, 36, 54, 0.023); color: #1e2436; border: 1px solid rgba(30, 36, 54, 0.08); }
 .yd-tab.is-on { background: rgba(47, 122, 107, 0.184); color: #1e2436; border-color: rgba(47, 122, 107, 0.405); }
 /* 연단 상점 (v695) — 오즈 시안: 품목·수량·가격·주간 한정 4칸 표, 화금석 3종 구역 */
@@ -8218,7 +8220,9 @@ body.is-pc-modal { overflow: hidden; }
 .yd-statrow__from { color: rgba(30, 36, 54, 0.865); }
 .yd-costline { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-size: 12px; font-weight: 700; color: #7a602a; }
 .yd-costline__coin { color: #1e2436; font-weight: 600; }
-.yd-statrow__val { white-space: nowrap; }
+.yd-statrow { flex-wrap: wrap; row-gap: 2px; }
+.yd-statrow__val { white-space: normal; text-align: right; }
+.yd-statrow__from { display: block; width: 100%; text-align: right; font-size: 11.5px; }
 .yd-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .yd-card { background: rgba(30, 36, 54, 0.023); border: 1px solid rgba(30, 36, 54, 0.08); border-radius: 12px; padding: 8px 9px; }
 .yd-card__nm { font-size: 11.5px; font-weight: 700; color: #1e2436; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
