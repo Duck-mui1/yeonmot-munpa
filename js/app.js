@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v680';
+var APP_BUILD_VER = 'v681';
 
 (function () {
   'use strict';
@@ -3394,12 +3394,12 @@ var APP_BUILD_VER = 'v680';
         '</div>';
     });
     html += '</div>';
-    html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다(1개방 Lv.1~10 → 2개방 Lv.11~20). 능력치 값은 한 레벨당 값입니다. 회차별 재화는 표 탭에서 볼 수 있어요.</p>';
+    html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다(1개방 Lv.1~10 → 2개방 Lv.11~20). 능력치 값은 Lv 하나 오를 때 오르는 값입니다. 회차별 재화는 표 탭에서 볼 수 있어요.</p>';
     return html;
   }
   function renderYeondanTable() {
     var first = YEONDAN.groups[0] && YEONDAN.groups[0].rows ? YEONDAN.groups[0].rows : [];
-    var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 능력치와 재화는 칸 하나 기준 한 레벨당 값입니다.</p>';
+    var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 칸 하나는 Lv 하나 기준입니다.</p>';
     for (var n = 1; n <= first.length; n++) {
       var st = YEONDAN.steps[n - 1] || {};
       var lo = (n - 1) * 10 + 1, hi = n * 10;
