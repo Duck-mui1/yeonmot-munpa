@@ -8200,6 +8200,8 @@ body.is-pc-modal { overflow: hidden; }
 .yd-shop__price b { font-weight: 700; }
 .yd-shop__unk { font-style: normal; font-size: 11px; font-weight: 600; color: #b06a1f; }
 .yd-shop__img { flex: 0 0 auto; object-fit: contain; }
+.yd-shop__letter { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: #f0e7d2; color: #6d7885; font-size: 12px; font-weight: 700; }
+
 .yd-shop__grpic { width: 26px; height: 26px; object-fit: contain; vertical-align: -6px; margin-right: 4px; }
 .yd-openpick, .yd-lvpick { background: rgba(30, 36, 54, 0.018); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .yd-lvpick { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
