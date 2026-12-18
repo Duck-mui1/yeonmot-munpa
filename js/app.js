@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v683';
+var APP_BUILD_VER = 'v684';
 
 (function () {
   'use strict';
@@ -3447,11 +3447,15 @@ var APP_BUILD_VER = 'v683';
       '<span class="yd-openpick__val">Lv.' + lvAbs + '</span></div>' +
       '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + M + '" data-yd-calclv aria-label="목표 레벨">' +
       '</div>';
-    html += '<div class="menu-card"><h3 class="menu-card__title">누적 성장 능력치</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다.</p>';
+    /* v684 (오즈 기준 12/18): 개방 보상 능력치를 성장 능력치와 합쳐 총합으로 보여 줍니다. */
+    html += '<div class="menu-card"><h3 class="menu-card__title">누적 능력치</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
     YEONDAN.names.forEach(function (nm, i) {
+      var grow = Math.round(t.attrs[i] * 100) / 100;
+      var bonus = Math.round(t.openVals[i] * 100) / 100;
       html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round(t.attrs[i] * 100) / 100) + '</b></span></div>';
+        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round((grow + bonus) * 100) / 100) + '</b>' +
+        '<span class="yd-statrow__from"> 성장 +' + ydpNum(grow) + ' · 개방 +' + ydpNum(bonus) + '</span></span></div>';
     });
     html += '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
       '<span>중급 연단고 ' + ydpNum(t.mats.mid) + '개</span>' +
@@ -3463,14 +3467,10 @@ var APP_BUILD_VER = 'v683';
       '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방을 여는 데 드는 값입니다(1~' + (N - 1) + '개방).</p>';
     html += '<div class="yd-costline"><span>재료 ' + ydpNum(t.openMat) + '개</span>' +
       '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinOpen) + '</span></div>';
-    YEONDAN.names.forEach(function (nm, i) {
-      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + ' 개방 보상</span>' +
-        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round(t.openVals[i] * 100) / 100) + '</b></span></div>';
-    });
     html += '<div class="yd-costline"><span class="yd-costline__coin">엽전 합계 ' + ydpNum(t.coinAll) + '</span>' +
       '<span class="yd-costline__note">성장 + 개방</span></div>';
     html += '</div>';
-    html += '<p class="screen__sub">성장 능력치와 개방 보상 능력치는 원본에서 따로 오는 값이라 한 칸에 합치지 않고 나눠서 적습니다. 엽전 합계만 성장 엽전과 개방 엽전을 더한 값입니다.</p>';
+    html += '<p class="screen__sub">누적 능력치는 성장 능력치와 개방 보상 능력치를 더한 총합이고, 줄마다 성장분과 개방분을 나눠 적었습니다. 엽전 합계는 성장 엽전과 개방 엽전을 더한 값입니다.</p>';
     return html;
   }
 
