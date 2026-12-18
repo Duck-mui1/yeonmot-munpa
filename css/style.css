@@ -8240,3 +8240,5 @@ body.is-pc-modal { overflow: hidden; }
 .yd-stage { font-size: 13px; font-weight: 700; margin: 2px 0 6px; }
 .yd-stage .yd-lv { margin-left: 6px; }
 .yd-costline__note { font-size: 10.5px; color: rgba(238,248,242,.5); font-weight: 500; }
+
+.yd-card__cost { font-size: 10px; color: rgba(238,248,242,.6); margin-top: 4px; line-height: 1.3; }
