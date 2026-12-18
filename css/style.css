@@ -54,9 +54,18 @@ html[data-theme="hanji"] .screen-bar,
 html[data-theme="hanji"] .screen-bar *,
 html[data-theme="hanji"] #codex-body > .screen__sub,
 html[data-theme="hanji"] .yd-stage,
-html[data-theme="hanji"] .field-cats,
 html[data-theme="hanji"] .codex-credit { color: #232c3a; }
 html[data-theme="hanji"] .codex-credit { color: #6d7885; }
+/* 홈 머리(어두운 사진 위)는 지금처럼 밝은 글자 유지 */
+html[data-theme="hanji"] .home-head,
+html[data-theme="hanji"] .home-head .screen__title,
+html[data-theme="hanji"] .home-head .screen__sub,
+html[data-theme="hanji"] .home-head .kicker { color: #eaf6f1; }
+/* 탭·칩은 초록 단색 위에 밝은 글자 */
+html[data-theme="hanji"] .field-cat { background: #08282b; color: #c9ded7; border-color: rgba(255,255,255,.14); }
+html[data-theme="hanji"] .field-cat.is-on { background: #8fd6c0; border-color: #8fd6c0; color: #0d2b23; }
+html[data-theme="hanji"] .codex-chip { background: #08282b; color: #c9ded7; }
+html[data-theme="hanji"] .codex-chip.is-on { background: #8fd6c0; color: #0d2b23; }
 html[data-theme="hanji"] .menu-card,
 html[data-theme="hanji"] .codex-item,
 html[data-theme="hanji"] .codex-mon,
