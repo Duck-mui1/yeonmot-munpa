@@ -6530,9 +6530,9 @@ body.is-locked { overflow: hidden; }
 .cseg { display: flex; gap: 8px; margin: 10px 0 12px; }
 .cseg__btn { flex: 1; padding: 9px 6px; border-radius: 999px; border: 1px solid rgba(47, 122, 107, 0.315); background: rgba(255, 255, 255, 0.6); color: inherit; font: inherit; font-size: 14px; }
 .cseg__btn.is-on { background: #e9d4a8; color: #111122; font-weight: 700; border-color: rgba(200, 169, 106, 0.9); }
-.contents-segs[data-seg="rec"] #sec-events, .contents-segs[data-seg="rec"] #sec-guides,
-.contents-segs[data-seg="events"] #sec-pinned, .contents-segs[data-seg="events"] #sec-guides,
-.contents-segs[data-seg="guides"] #sec-pinned, .contents-segs[data-seg="guides"] #sec-events { display: none; }
+/* v723: 구역 표시는 스크립트가 정합니다(기록·숙제·만귀비경·일정·공략). */
+.cseg { flex-wrap: wrap; }
+.cseg__btn { flex: 1 1 0; min-width: 62px; font-size: 13px; padding: 8px 4px; }
 .notice-more { margin-top: 8px; }
 .pc__sel { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pc__sel select { min-width: 0; flex: 1; font-size: 12px; }
