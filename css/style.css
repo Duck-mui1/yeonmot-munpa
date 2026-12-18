@@ -8998,3 +8998,16 @@ input[type="range"]::-webkit-slider-thumb,
 input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: #e6e1d6; }
 input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #c8a96a; border: 2px solid #fff; }
 .ds-enh.is-locked input[type="range"] { opacity: .4; }
+
+/* v690 — 고정 문파컨텐츠 카드(사진 배경) 글자 대비 보정 (12/18)
+   v688 테마 변환으로 어두운 사진 위 글자가 어두운 남색이 되어 묻히던 문제 수정 */
+.pc__card { color: #f7f4ec; }
+.pc__card::after {
+  background: linear-gradient(180deg, rgba(16, 20, 32, 0.78) 0%, rgba(16, 20, 32, 0.55) 28%, rgba(16, 20, 32, 0.55) 58%, rgba(16, 20, 32, 0.78) 100%);
+}
+.pc__card .pc__title,
+.pc__card .pc__icon { color: #f7f4ec; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.pc__card .pc__meta,
+.pc__card .pc__week,
+.pc__card .pc__who { color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.pc__card .pc__more { color: #1e2436; background: rgba(233, 212, 168, 0.96); text-shadow: none; }
