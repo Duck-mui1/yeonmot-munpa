@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v706';
+var APP_BUILD_VER = 'v707';
 
 (function () {
   'use strict';
@@ -3643,20 +3643,20 @@ var APP_BUILD_VER = 'v706';
     var calcOpen = $('[data-yd-calcopen]', body);
     if (calcOpen) {
       calcOpen.addEventListener('input', function () {
-        var n = Number(calcOpen.value) || 30;
+        var n = Number(calcOpen.value) || 0;
         CODEX.ydCalcOpen = n;
-        CODEX.ydCalcLv = 10;
+        CODEX.ydCalcLv = 1;              /* n개방을 마친 직후 = Lv.10n+1 (v707) */
         renderCodex();
       });
     }
     var calcLv = $('[data-yd-calclv]', body);
     if (calcLv) {
       calcLv.addEventListener('input', function () {
-        var abs = Number(calcLv.value) || 1;
-        var stageCnt = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-        var n = Math.max(1, Math.min(stageCnt, Math.ceil(abs / 10)));
+        var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
+        var lbLen = (YEONDAN.lb || []).length || 29;
+        var n = Math.min(lbLen, Math.floor((abs - 1) / 10));   /* 개방 = floor((레벨-1)/10) */
         CODEX.ydCalcOpen = n;
-        CODEX.ydCalcLv = Math.max(1, abs - (n - 1) * 10);
+        CODEX.ydCalcLv = ((abs - 1) % 10) + 1;
         renderCodex();
       });
     }
