@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v690';
+var APP_BUILD_VER = 'v691';
 
 (function () {
   'use strict';
@@ -2547,17 +2547,20 @@ var APP_BUILD_VER = 'v690';
     /* 오늘의 문파컨텐츠 — 연못 일러스트 바로 아래에 이어지도록 (없으면 통째로 숨김) */
     html += todayBar();
 
-    /* 시안처럼 문파컨텐츠와 통계 사이에 큰 마이홈 카드 */
+    /* 시안처럼 문파컨텐츠와 통계 사이에 마이홈 카드 (v691: 높이만 컴팩트하게 유지) */
     html += myHomeCard();
 
-    html += '<div class="stats">' +
-      '<div class="stat"><strong>' + fmtNum(clan.today_waves) + '</strong><span>오늘의 물결</span></div>' +
-      '<div class="stat"><strong>' + fmtNum(clan.week_waves) + '</strong><span>이번 주 출석</span></div>' +
-      '<div class="stat"><strong>+' + fmtNum(clan.new_members_7d) + '</strong><span>새 문파원</span></div>' +
-      '</div>';
-
-    /* 오늘의 물결 남기기 — 예전 연못 배너 안에 있던 버튼 (기능 유지) */
-    html += '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>';
+    /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음 */
+    html += '<section class="home-brief" id="home-brief" aria-label="오늘의 문파 현황">' +
+      '<div class="home-brief__stats">' +
+      '<span class="brief-stat brief-stat--first"><strong>' + fmtNum(clan.today_waves) + '</strong><span>오늘의 물결</span></span>' +
+      '<span class="brief-dot" aria-hidden="true">·</span>' +
+      '<span class="brief-stat"><strong>' + fmtNum(clan.week_waves) + '</strong><span>이번 주 출석</span></span>' +
+      '<span class="brief-dot" aria-hidden="true">·</span>' +
+      '<span class="brief-stat"><strong>+' + fmtNum(clan.new_members_7d) + '</strong><span>새 문파원</span></span>' +
+      '</div>' +
+      '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>' +
+      '</section>';
 
     /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 */
     html += shortcutBar();
@@ -2574,7 +2577,8 @@ var APP_BUILD_VER = 'v690';
 
     var noticeList = S.noticeAll ? S.notices : S.notices.slice(0, 1);
     noticeList.forEach(function (n, i) {
-      var open = i === 0;
+      /* v691 — 홈 길이를 줄이려고 공지는 접힌 카드로 시작합니다(누르면 펼쳐짐) */
+      var open = false;
       var body = '';
       paragraphs(n.body).forEach(function (p) { body += '<p>' + esc(p) + '</p>'; });
       html += '<article class="notice' + (open ? ' is-open' : '') + '">' +
