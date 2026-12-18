@@ -31,7 +31,7 @@ window.YM_YEONDAN_SHOP = [
     title: '정제된 화금석으로 사는 것',
     icon: 'alchemy_ston_02.png',
     items: [
-      { name: '[현시] 가호의 등불 도술', qty: '1개', price: 100, week: 100, icon: 'dosul_1120080.webp' },
+      { name: '[헌신] 가호의 등불 도술', qty: '1개', price: 100, week: 100, icon: 'dosul_1120080.webp' },
       { name: '중급 연단고', qty: '10개', price: 100, week: 'none', icon: 'item_con_alchemyenhance_2_thumb.png' },
       { name: '전설 무기 도안 선택 상자', qty: '1개', price: 1500, week: 1, icon: 'item_box_weapon_selection_thumb.png' },
       { name: '전설 방어구 도안 선택 상자', qty: '1개', price: 1200, week: 1, icon: 'item_box_armor_selection_thumb.png' },
