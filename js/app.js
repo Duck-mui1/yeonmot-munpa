@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v660';
+var APP_BUILD_VER = 'v661';
 
 (function () {
   'use strict';
@@ -1991,7 +1991,7 @@ var APP_BUILD_VER = 'v660';
     var html = '<div class="mg-party' + (p.done ? ' is-done' : '') + '">' +
       '<div class="mg-party__head">' +
       '<span class="mg-party__no">' + esc(p.host_name || '문파원') + ' 파티</span>' +
-      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (pending.length ? ' · 신청 ' + pending.length + '명' : '') + (p.done ? ' · 완료' : '') + '</span>' +
+      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (pending.length ? ' · 신청대기 ' + pending.length + '명' : '') + (p.done ? ' · 완료' : '') + '</span>' +
       (iAmIn ? '<button type="button" class="mg-btn mg-btn--sm' + (p.done ? ' is-on' : '') + '" data-mg-done="' + esc(p.id) + '" data-mg-done-val="' + (p.done ? '0' : '1') + '">' + (p.done ? '완료 취소' : '완료 체크') + '</button>' : '') +
       '</div>';
     html += '<div class="mg-rows">' +
@@ -2010,7 +2010,7 @@ var APP_BUILD_VER = 'v660';
     });
     html += '</div>';
     if (pending.length) {
-      html += '<div class="mg-pending"><div class="mg-pending__t">신청 ' + pending.length + '명</div>';
+      html += '<div class="mg-pending"><div class="mg-pending__t">신청대기 ' + pending.length + '명</div>';
       pending.forEach(function (a) {
         html += '<div class="mg-row"><span class="mg-row__name">' + esc(a.nickname || '문파원') + '</span>' +
           mgGradeIcon(a.ticket_grade, a.ticket_ready) +
