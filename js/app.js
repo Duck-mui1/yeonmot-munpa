@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v650';
+var APP_BUILD_VER = 'v651';
 
 (function () {
   'use strict';
@@ -4708,6 +4708,9 @@ var APP_BUILD_VER = 'v650';
     var max = gr.max || 0;
     var enh = Math.max(0, Math.min(Number(CODEX.gearEnh) || 0, max));
     var add = (enh > 0 && gr.enh[enh - 1]) ? gr.enh[enh - 1] : {};
+    var trStepsAll = (GEAR.transcendCost && GEAR.transcendCost[gearCostKey()]) || [];
+    var trCapAll = (d.trMaxStep || {})[CODEX.grade];
+    var trVal = Math.max(0, Math.min(Number(CODEX.gearTr) || 0, trCapAll || trStepsAll.length));
     var items = gearInfoItems(part.key, CODEX.grade);
     var sel = gearInfoSel(part.key, CODEX.grade);
     var base = gearInfoBase(part.key, CODEX.grade, sel);
@@ -4739,15 +4742,18 @@ var APP_BUILD_VER = 'v650';
     var keys = [];
     Object.keys(base).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
     Object.keys(add || {}).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
+    var trAtk = gearTranscendAtk(part, CODEX.grade, trVal);
     var rows = keys.map(function (k) {
       var b = Number(base[k]) || 0;
       var a2 = Number((add || {})[k]) || 0;
+      var t2 = (k === 'Attack' && trAtk) ? trAtk : 0;
       return '<tr><th scope="row">' + esc(d.statNames[k] || k) + '</th>' +
         '<td data-gear-cell data-k="' + esc(k) + '" data-f="base">' + gearVal(k, b) + '</td>' +
         '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="add">' + (a2 > 0 ? '+' + gearVal(k, a2) : '-') + '</td>' +
-        '<td><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2) + '</b></td></tr>';
+        '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="tr">' + (t2 > 0 ? '+' + gearVal(k, t2) : '-') + '</td>' +
+        '<td><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2 + t2) + '</b></td></tr>';
     }).join('');
-    html += '<div class="gear-info__tbl"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th>합계</th></tr></thead><tbody>' +
+    html += '<div class="gear-info__tbl gear-info__tbl--wide"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th data-gear-trhead>돌파 +' + trVal + '</th><th>합계</th></tr></thead><tbody>' +
       rows + '</tbody></table></div>';
 
     /* 강화 게이지 — 능력치 아래 */
@@ -4756,8 +4762,9 @@ var APP_BUILD_VER = 'v650';
 
     /* 돌파 게이지 — 강화 아래 */
     var trSteps = (GEAR.transcendCost && GEAR.transcendCost[gearCostKey()]) || [];
-    var trMax = trSteps.length;
-    var tr = Math.max(0, Math.min(Number(CODEX.gearTr) || 0, trMax));
+    var trCap = (d.trMaxStep || {})[CODEX.grade];
+    var trMax = trCap ? Math.min(trCap, trSteps.length) : trSteps.length;
+    var tr = trVal;
     if (trMax) {
       var trRow = null;
       trSteps.forEach(function (c) { if (Number(c[0]) === tr) { trRow = c; } });
@@ -4774,21 +4781,33 @@ var APP_BUILD_VER = 'v650';
       } else {
         html += '<p class="gear-info__note">돌파 전입니다.</p>';
       }
-      html += '<p class="gear-info__note">돌파로 오르는 능력치 값은 원본 표에서 확인 중이라 아직 표에 넣지 않았습니다.</p>';
+      var trA = gearTranscendAtk(part, CODEX.grade, tr);
+      var hasAtk = Object.prototype.hasOwnProperty.call(base, 'Attack');
+      if (trA && hasAtk) {
+        html += '<p class="gear-info__note">돌파 ' + tr + '단계 공격력 +' + fmtNum(trA) + '을 합계에 넣었습니다.</p>';
+      } else if (tr > 0) {
+        html += '<p class="gear-info__note">이 장비의 돌파 능력치 상승분은 확인 중입니다.</p>';
+      }
     }
 
     /* 세트 — 방어구·장신구의 영웅·전설 */
     if (part.kind !== 'Weapon' && (CODEX.grade === 'Heroic' || CODEX.grade === 'Legendary')) {
-      var sets = ((d.setInfo || {}).sets || []).filter(function (st) { return st.grade === CODEX.grade; });
+      var kindKey = part.kind;
+      var sets = ((d.setInfo || {}).sets || []).filter(function (st) {
+        return st.grade === CODEX.grade && st.kind === kindKey;
+      });
       if (sets.length) {
         html += '<p class="gear-info__sub">세트 ' + sets.length + '종 · ' + esc(((d.setInfo || {}).compositionNote) || '') + '</p>';
         sets.forEach(function (st) {
           var nm = (st.items || {})[part.key] || '';
-          var noSet = ((d.setInfo || {}).noSetOption || []).indexOf(st.key) >= 0;
           html += '<div class="gear-set"><b>' + esc(st.label) + '</b>' +
             '<span class="gear-item__tag">' + st.parts + '부위</span>' +
-            (noSet ? '<span class="gear-item__tag">세트 옵션 없음</span>' : '') +
-            (nm ? '<p class="gear-info__note">이 부위: ' + esc(nm) + '</p>' : '') + '</div>';
+            (nm ? '<p class="gear-info__note">이 부위: ' + esc(nm) + '</p>' : '') +
+            ((st.effects || []).length ? (st.effects || []).map(function (ef) {
+              return '<p class="gear-info__note">' + ef.pieces + '부위 — ' + esc(ef.text) + '</p>';
+            }).join('') : '') +
+            (st.effectNote ? '<p class="gear-info__note">' + esc(st.effectNote) + '</p>' : '') +
+            '</div>';
         });
         html += '<p class="gear-info__note">' + esc(((d.setInfo || {}).effectNote) || '') + '</p>';
       }
@@ -4801,6 +4820,24 @@ var APP_BUILD_VER = 'v650';
       '각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>';
     html += '</div>';
     return html;
+  }
+
+  /* 돌파 누적 공격력 (오즈 전달값). 전설 무기는 단계별 값이 있고, 나머지는 최대 단계 값만 확인됨. */
+  function gearTranscendAtk(part, grade, step) {
+    var d = gearAttrData();
+    var t = (d && d.transcendAtk) || {};
+    if (!step) { return 0; }
+    if (grade === 'Legendary') {
+      if (part.key === 'Ring') { return (step >= 10 && t.RingLegendaryMax) ? t.RingLegendaryMax : 0; }
+      var arr = t.Legendary || [];
+      return arr[step - 1] || 0;
+    }
+    var cap = (d.trMaxStep || {})[grade] || 0;
+    if (step !== cap) { return 0; }
+    if (grade === 'Heroic') { return t.HeroicMax || 0; }
+    if (grade === 'Rare') { return t.RareMax || 0; }
+    if (grade === 'Normal') { return t.NormalMax || 0; }
+    return 0;
   }
 
   function gearEnhNote(kind) {
