@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v682';
+var APP_BUILD_VER = 'v683';
 
 (function () {
   'use strict';
@@ -3170,7 +3170,7 @@ var APP_BUILD_VER = 'v682';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 30, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3340,12 +3340,14 @@ var APP_BUILD_VER = 'v682';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
-    var tab = CODEX.ydTab === 'table' ? 'table' : 'open';
+    var tab = CODEX.ydTab === 'table' ? 'table' : (CODEX.ydTab === 'calc' ? 'calc' : 'open');
     html += '<div class="yd-tabs">' +
       '<button type="button" class="yd-tab' + (tab === 'open' ? ' is-on' : '') + '" data-yd-tab="open">개방</button>' +
       '<button type="button" class="yd-tab' + (tab === 'table' ? ' is-on' : '') + '" data-yd-tab="table">표</button>' +
+      '<button type="button" class="yd-tab' + (tab === 'calc' ? ' is-on' : '') + '" data-yd-tab="calc">계산</button>' +
       '</div>';
     if (tab === 'table') { return html + renderYeondanTable(); }
+    if (tab === 'calc') { return html + renderYeondanCalc(); }
     return html + renderYeondanOpen();
   }
   function renderYeondanOpen() {
@@ -3397,6 +3399,81 @@ var APP_BUILD_VER = 'v682';
     html += '<p class="screen__sub">개방 회차가 올라가면 Lv 구간이 10씩 이어집니다(1개방 Lv.1~10 → 2개방 Lv.11~20). 능력치 값은 Lv 하나 오를 때 오르는 값입니다. 회차별 재화는 표 탭에서 볼 수 있어요.</p>';
     return html;
   }
+  /* v683 (오즈 기준 12/18): 목표 개방·Lv까지 누적 능력치와 총 필요 재화를 셉니다.
+     성장 능력치(단계별 Lv 값)와 개방 보상 능력치(개방 비용표 값)는 원본에서 따로 오는 값이라
+     한 칸에 합치지 않고 나눠서 보여 줍니다. */
+  function ydCalcTotals(openN, lvM) {
+    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+    var N = Math.max(1, Math.min(stages, openN || 1));
+    var M = Math.max(1, Math.min(10, lvM || 10));
+    var attrs = [0, 0, 0, 0, 0, 0];
+    var mats = { low: 0, mid: 0, high: 0 };
+    var coinGrow = 0;
+    YEONDAN.names.forEach(function (nm, i) {
+      var g = YEONDAN.groups[i] || YEONDAN.groups[0];
+      var rows = (g && g.rows) || [];
+      for (var st = 1; st <= N; st += 1) {
+        var r = rows[st - 1] || {};
+        var lvs = (st < N) ? (r.slots || 10) : M;
+        if (r.attr != null) { attrs[i] += r.attr * lvs; }
+        if (r.count != null) {
+          if (st <= 10) { mats.low += r.count * lvs; } else if (st <= 20) { mats.mid += r.count * lvs; } else { mats.high += r.count * lvs; }
+        }
+        if (r.cost != null) { coinGrow += r.cost * lvs; }
+      }
+    });
+    var openMat = 0, coinOpen = 0, openVals = [0, 0, 0, 0, 0, 0];
+    for (var k = 0; k < N - 1; k += 1) {
+      var lb = (YEONDAN.lb || [])[k];
+      if (!lb) { break; }
+      openMat += lb.count || 0;
+      coinOpen += lb.coin || 0;
+      (lb.vals || []).forEach(function (v, i) { openVals[i] += v; });
+    }
+    return { N: N, M: M, attrs: attrs, mats: mats, coinGrow: coinGrow, openMat: openMat, coinOpen: coinOpen, openVals: openVals, coinAll: coinGrow + coinOpen };
+  }
+  function renderYeondanCalc() {
+    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+    var N = Math.max(1, Math.min(stages, CODEX.ydCalcOpen || stages));
+    var M = Math.max(1, Math.min(10, CODEX.ydCalcLv || 10));
+    var t = ydCalcTotals(N, M);
+    var lo = (N - 1) * 10 + 1;
+    var lvAbs = lo + M - 1;
+    var html = '<div class="yd-openpick">' +
+      '<div class="yd-openpick__row"><span class="yd-openpick__lab">목표 개방</span>' +
+      '<span class="yd-openpick__val">' + N + '개방</span></div>' +
+      '<input type="range" class="yd-range" min="1" max="' + stages + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
+      '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">목표 레벨</span>' +
+      '<span class="yd-openpick__val">Lv.' + lvAbs + '</span></div>' +
+      '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + M + '" data-yd-calclv aria-label="목표 레벨">' +
+      '</div>';
+    html += '<div class="menu-card"><h3 class="menu-card__title">누적 성장 능력치</h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다.</p>';
+    YEONDAN.names.forEach(function (nm, i) {
+      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
+        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round(t.attrs[i] * 100) / 100) + '</b></span></div>';
+    });
+    html += '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
+      '<span>중급 연단고 ' + ydpNum(t.mats.mid) + '개</span>' +
+      '<span>상급 연단고 ' + ydpNum(t.mats.high) + '개</span></div>';
+    html += '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + ydpNum(t.coinGrow) + '</span>' +
+      '<span class="yd-costline__note">성장에 드는 엽전</span></div>';
+    html += '</div>';
+    html += '<div class="menu-card"><h3 class="menu-card__title">개방 비용 <span class="codex-count">' + (N - 1) + '회</span></h3>' +
+      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방을 여는 데 드는 값입니다(1~' + (N - 1) + '개방).</p>';
+    html += '<div class="yd-costline"><span>재료 ' + ydpNum(t.openMat) + '개</span>' +
+      '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinOpen) + '</span></div>';
+    YEONDAN.names.forEach(function (nm, i) {
+      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + ' 개방 보상</span>' +
+        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round(t.openVals[i] * 100) / 100) + '</b></span></div>';
+    });
+    html += '<div class="yd-costline"><span class="yd-costline__coin">엽전 합계 ' + ydpNum(t.coinAll) + '</span>' +
+      '<span class="yd-costline__note">성장 + 개방</span></div>';
+    html += '</div>';
+    html += '<p class="screen__sub">성장 능력치와 개방 보상 능력치는 원본에서 따로 오는 값이라 한 칸에 합치지 않고 나눠서 적습니다. 엽전 합계만 성장 엽전과 개방 엽전을 더한 값입니다.</p>';
+    return html;
+  }
+
   function renderYeondanTable() {
     var first = YEONDAN.groups[0] && YEONDAN.groups[0].rows ? YEONDAN.groups[0].rows : [];
     var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 칸 하나는 Lv 하나 기준입니다.</p>';
@@ -3470,6 +3547,20 @@ var APP_BUILD_VER = 'v682';
       openRange.addEventListener('change', function () {
         CODEX.ydOpen = Math.max(1, Math.min((YEONDAN.lb || []).length, Number(openRange.value) || 1));
         CODEX.ydLv = null;
+        renderCodex();
+      });
+    }
+    var calcOpen = $('[data-yd-calcopen]', body);
+    if (calcOpen) {
+      calcOpen.addEventListener('change', function () {
+        CODEX.ydCalcOpen = Number(calcOpen.value) || 30;
+        renderCodex();
+      });
+    }
+    var calcLv = $('[data-yd-calclv]', body);
+    if (calcLv) {
+      calcLv.addEventListener('change', function () {
+        CODEX.ydCalcLv = Number(calcLv.value) || 10;
         renderCodex();
       });
     }
@@ -3723,27 +3814,49 @@ var APP_BUILD_VER = 'v682';
       /* v613: 숫자가 든 이름(승천의 탑 2층, 10층)은 숫자 크기 순으로 정렬합니다. */
       return a.nm.localeCompare(b.nm, 'ko', { numeric: true });
     });
-    html += '<div class="codex-mons">';
+    var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
+    /* v581: 몬스터 목록은 지역 id 또는 그 지역의 맵 번호(mk)로 찾습니다.
+       낙화의 전장 심처처럼 맵 번호로만 연결된 지역도 목록이 나오게 하려는 것입니다. */
     rows.forEach(function (row) {
-      var nm = row.nm, arr = row.arr;
-      var pw = gearNum(row.lo);
-      var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
-      /* v581: 몬스터 목록은 지역 id 또는 그 지역의 맵 번호(mk)로 찾습니다.
-         낙화의 전장 심처처럼 맵 번호로만 연결된 지역도 목록이 나오게 하려는 것입니다. */
       var ids = [];
-      arr.forEach(function (z) {
+      row.arr.forEach(function (z) {
         [String(z.id), z.mk ? String(z.mk) : ''].forEach(function (k) {
           if (k && monMap[k] && ids.indexOf(k) < 0) { ids.push(k); }
         });
       });
+      row.ids = ids;
+    });
+    /* v683 (오즈 기준 12/18): 비경 탭에서 몬스터 자료가 없는 구역은 목록 아래로 접어 둡니다. */
+    var foldedRows = [];
+    if (CODEX.fieldCat === 'dungeon') {
+      rows = rows.filter(function (row) {
+        if (row.ids.length) { return true; }
+        foldedRows.push(row);
+        return false;
+      });
+    }
+    function fieldRowHtml(row) {
+      var nm = row.nm, ids = row.ids || [];
+      var pw = gearNum(row.lo);
       var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0"' : '';
-      html += '<div class="codex-mon"' + attr + '>' +
+      return '<div class="codex-mon"' + attr + '>' +
         '<span class="codex-mon__name">' + esc(nm) + '</span>' +
         (ids.length ? '<span class="codex-mon__cnt">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">몬스터 자료 없음</span>') +
         '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
         '</div>';
-    });
+    }
+    html += '<div class="codex-mons">';
+    rows.forEach(function (row) { html += fieldRowHtml(row); });
     html += '</div>';
+    if (foldedRows.length) {
+      html += '<button type="button" class="field-fold' + (CODEX.fieldNoMon ? ' is-on' : '') + '" data-field-nomon aria-expanded="' + (CODEX.fieldNoMon ? 'true' : 'false') + '">' +
+        '몬스터 자료 없음 ' + foldedRows.length + '곳 <span class="field-fold__mark">' + (CODEX.fieldNoMon ? '접기' : '펼치기') + '</span></button>';
+      if (CODEX.fieldNoMon) {
+        html += '<div class="codex-mons codex-mons--folded">';
+        foldedRows.forEach(function (row) { html += fieldRowHtml(row); });
+        html += '</div>';
+      }
+    }
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
     html += renderZoneMonDetail();
     return html;
@@ -3776,7 +3889,9 @@ var APP_BUILD_VER = 'v682';
         var meta = [];
         if (m.pw) { meta.push('전투력 ' + gearNum(m.pw)); }
         if (m.sc) { meta.push(m.sc + '점'); }
-        if (!m.pw && m.hp !== null && m.hp !== undefined) { meta.push('체 ' + gearNum(m.hp) + ' · 공 ' + gearNum(m.atk)); }
+        if (!m.pw && m.hp !== null && m.hp !== undefined) {
+          meta.push('체 ' + gearNum(m.hp) + (m.atk === null || m.atk === undefined ? '' : ' · 공 ' + gearNum(m.atk)));
+        }
         html += '<div class="zone-row">' +
           (m.ic ? '<img class="zone-row__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="28" height="28">'
                 : '<span class="zone-row__ic zone-row__ic--none">' + esc((m.n || '?').slice(0, 1)) + '</span>') +
@@ -3790,9 +3905,12 @@ var APP_BUILD_VER = 'v682';
       if (rowsMode) { return; }
       var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
       var head = gradeKo + (g.lv ? ' Lv' + g.lv : '');
+      /* v683 (오즈 기준 12/18): 값이 없는 능력치는 빈칸(—) 대신 표시를 뺍니다. */
+      var statSpans = (g.hp === null || g.hp === undefined ? '' : '<span>체 ' + gearNum(g.hp) + '</span>') +
+        (g.atk === null || g.atk === undefined ? '' : '<span>공 ' + gearNum(g.atk) + '</span>') +
+        (g.def === null || g.def === undefined ? '' : '<span>방 ' + gearNum(g.def) + '</span>');
       html += '<div class="zone-set">' +
-        '<p class="zone-set__line"><b>' + esc(head) + '</b>' +
-        '<span>체 ' + gearNum(g.hp) + '</span><span>공 ' + gearNum(g.atk) + '</span><span>방 ' + gearNum(g.def) + '</span></p>';
+        '<p class="zone-set__line"><b>' + esc(head) + '</b>' + statSpans + '</p>';
       g.lines.forEach(function (ln, li) {
         html += '<div class="zone-lin"><span class="zone-lin__name">' + esc(ln.lin) + '</span><div class="zone-icons">';
         ln.mons.forEach(function (m, mi) {
@@ -4300,6 +4418,13 @@ var APP_BUILD_VER = 'v682';
         renderCodex();
       });
     });
+    var fieldFold = $('[data-field-nomon]', body);
+    if (fieldFold) {
+      fieldFold.addEventListener('click', function () {
+        CODEX.fieldNoMon = !CODEX.fieldNoMon;
+        renderCodex();
+      });
+    }
     $$('[data-zone-mon]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.fieldZone = el.getAttribute('data-zone-mon');
