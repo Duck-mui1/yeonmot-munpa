@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v651';
+var APP_BUILD_VER = 'v652';
 
 (function () {
   'use strict';
@@ -4572,10 +4572,7 @@ var APP_BUILD_VER = 'v651';
     }
     var part = gearPartInfo(CODEX.part) || GEAR.parts[0];
     var html = '<div class="screen-bar">' + codexBack() +
-      '<span class="screen-bar__kicker">도감 · 장비</span></div>' +
-      '<header class="screen__head">' +
-      '<h2 class="screen__title">' + esc(part.ko) + ' · ' + esc(gearGradeKo(CODEX.grade)) + '</h2>' +
-      '</header>';
+      '<span class="screen-bar__kicker">도감 · 장비</span></div>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
     /* v644 — 준형 님 지시: 등급은 전설이 먼저 보이게 (가호·도술과 같은 순서) */
