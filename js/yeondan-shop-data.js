@@ -39,7 +39,7 @@ window.YM_YEONDAN_SHOP = [
       { name: '전설 장비 강화 비법서', qty: '1개', price: 10, week: 50, icon: 'item_con_01_00192_thumb.png' },
       { name: '전설 가호의 정수', qty: '1개', price: 10, week: 50, icon: 'item_con_blesscore_thumb.png' },
       { name: '도술 강화 요령서', qty: '1개', price: 10, week: 100, icon: 'item_con_skilltraining_4_thumb.png' },
-      { name: '전설 제조울팀 선택 상자', qty: '1개', price: 50, week: 100, icon: null },
+      { name: '전설 재조율권 선택 상자', qty: '1개', price: 50, week: 100, icon: null },
       { name: '전설 무기 속성 변경권', qty: '1개', price: 250, week: 10, icon: null },
       { name: '전설 무기 변경권', qty: '1개', price: 5000, week: 1, icon: null },
       { name: '영기 수련 가속권 (1시간)', qty: '1개', price: 40, week: 20, icon: 'item_con_01_00054_thumb.png' },
