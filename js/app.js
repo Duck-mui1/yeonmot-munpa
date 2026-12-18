@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v674';
+var APP_BUILD_VER = 'v675';
 
 (function () {
   'use strict';
@@ -3352,8 +3352,10 @@ var APP_BUILD_VER = 'v674';
     var lb = YEONDAN.lb || [];
     var total = lb.length || 29;
     var open = Math.max(1, Math.min(total, CODEX.ydOpen || 1));
-    var lv = Math.max(1, Math.min(10, CODEX.ydLv || 10));
     var cur = ydOpenData(open) || {};
+    var stage = open + 1;                       /* 개방 n회 → n+1단계가 열림 */
+    var lo = (stage - 1) * 10 + 1, hi = stage * 10;
+    var lv = Math.max(lo, Math.min(hi, CODEX.ydLv || hi));
     var html = '';
     html += '<div class="yd-openpick">' +
       '<div class="yd-openpick__row"><span class="yd-openpick__lab">개방 회차</span>' +
@@ -3362,62 +3364,60 @@ var APP_BUILD_VER = 'v674';
       '</div>';
     var vals = cur.vals || [];
     html += '<div class="menu-card yd-lbcard"><h3 class="menu-card__title">개방 획득 능력치</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + open + '개방 기준입니다.</p>';
+      '<p class="screen__sub" style="margin:0 0 6px">' + open + '개방 1회 기준입니다.</p>';
     YEONDAN.names.forEach(function (nm, i) {
       var v = vals[i] == null ? null : Math.round(vals[i] * 100) / 100;
       html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
         '<span class="yd-statrow__val"><span class="yd-statrow__from">0</span> → <b data-yd-lbval="' + i + '">' + (v == null ? '확인 중' : ydpNum(v)) + '</b></span></div>';
     });
     html += '<div class="yd-costline"><span data-yd-lbmat>' + esc(cur.mat || '미확인') + ' ' + ydpNum(cur.count || 0) + '개</span>' +
-      '<span class="yd-costline__coin">엽전 <span data-yd-lbcoin>' + ydpNum(cur.coin || 0) + '</span></span></div>';
+      '<span class="yd-costline__coin">엽전 <span data-yd-lbcoin>' + ydpNum(cur.coin || 0) + '</span></span>' +
+      '<span class="yd-costline__note">개방 1회 전체 비용</span></div>';
     html += '</div>';
+    html += '<div class="yd-stage"><b data-yd-stagelabel>' + stage + '단계</b> <span class="yd-lv">Lv.' + lo + '~' + hi + ' 구간</span></div>';
     html += '<div class="yd-lvpick"><span class="yd-openpick__lab">레벨</span>' +
       '<span class="yd-openpick__val" data-yd-lvlabel>Lv.' + lv + '</span>' +
-      '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + lv + '" data-yd-lvrange aria-label="레벨">' +
+      '<input type="range" class="yd-range" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" data-yd-lvrange aria-label="레벨">' +
       '</div>';
     html += '<div class="yd-cards">';
+    var grpIdx = 0;
     YEONDAN.names.forEach(function (nm, i) {
+      var g = YEONDAN.groups[i] || YEONDAN.groups[0];
+      var row = g && g.rows ? (g.rows[stage - 1] || {}) : {};
       html += '<div class="yd-card"><div class="yd-card__nm">' + esc(nm) + '</div>' +
         '<div class="yd-card__lv" data-yd-cardlv="' + i + '">Lv.' + lv + '</div>' +
-        '<div class="yd-card__up">이 Lv에서 오르는 값<br><span data-yd-cardup="' + i + '">확인 중</span></div>' +
-        '<div class="yd-card__prog"><span data-yd-cardprog="' + i + '">' + lv + '</span>/10</div>' +
-        '<div class="yd-card__bar"><span data-yd-cardbar="' + i + '" style="width:' + (lv * 10) + '%"></span></div>' +
+        '<div class="yd-card__up">레벨당<br><b data-yd-cardup="' + i + '">+' + (row.attr == null ? '확인 중' : ydpNum(row.attr)) + '</b></div>' +
+        '<div class="yd-card__prog"><span data-yd-cardprog="' + i + '">' + (lv - lo + 1) + '</span>/10</div>' +
+        '<div class="yd-card__bar"><span data-yd-cardbar="' + i + '" style="width:' + ((lv - lo + 1) * 10) + '%"></span></div>' +
         '</div>';
     });
     html += '</div>';
-    html += '<p class="screen__sub">Lv을 움직이면 그 Lv의 진행과 값이 바로 바뀝니다. Lv별로 오르는 값과 개방 재료의 회차별 차이는 오즈 확인 중이라 「확인 중」으로 둡니다.</p>';
+    html += '<p class="screen__sub">개방 1회로 다음 단계가 열리고 상한 Lv이 10씩 오릅니다. 능력치 값은 레벨당 값입니다. Lv별 재화는 아래 표 탭에서 볼 수 있어요.</p>';
     return html;
   }
   function renderYeondanTable() {
-    var html = '<p class="screen__sub" style="margin:0 0 8px">개방 한 줄에 여섯 능력치와 재화를 함께 적었습니다. 재화는 여섯 능력치가 같아 한 번만 적습니다.</p>';
     var first = YEONDAN.groups[0] && YEONDAN.groups[0].rows ? YEONDAN.groups[0].rows : [];
-    var list = [];
+    var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 단계입니다. 여섯 능력치 값은 레벨당 값이고, 재화는 노드 1개·레벨당 값입니다(여섯 노드를 다 올리면 6배).</p>';
     for (var n = 1; n <= first.length; n++) {
       var st = YEONDAN.steps[n - 1] || {};
-      var attrs = YEONDAN.groups.map(function (g) {
-        var r = g.rows[n - 1] || {};
-        return { nm: g.name, v: r.attr };
-      });
+      var lo = (n - 1) * 10 + 1, hi = n * 10;
       var base = first[n - 1] || {};
-      list.push({ n: n, point: st.point, attrs: attrs, slots: base.slots, count: base.count, cost: base.cost });
-    }
-    list.forEach(function (row) {
-      var head = '<div class="yd-row__head"><b>' + row.n + '개방</b>' +
-        (row.point ? ' <span class="yd-point">' + ydpNum(row.point) + 'P</span>' : '') +
-        ' <span class="yd-lv">Lv.1~' + row.slots + '</span></div>';
-      var attrLine = row.attrs.map(function (a) {
-        return '<span class="yd-row__at"><i>' + esc(a.nm) + '</i> ' + ydpAttr(a.v) + '</span>';
+      var attrLine = YEONDAN.groups.map(function (g) {
+        var r = g.rows[n - 1] || {};
+        return '<span class="yd-row__at"><i>' + esc(g.name) + '</i> +' + (r.attr == null ? '?' : ydpNum(r.attr)) + '</span>';
       }).join('');
-      var mat = (row.count === null || row.count === undefined) ? '미확인' : ('Lv당 ' + ydpNum(row.count) + '개');
-      var coin = (row.cost === null || row.cost === undefined) ? '미확인' : ('엽전 Lv당 ' + ydpNum(row.cost) + ' · 합 ' + ydpNum(row.cost * row.slots));
-      html += '<div class="yd-row">' + head +
+      var mat = (base.count === null || base.count === undefined) ? '미확인' : ('노드·Lv당 ' + ydpNum(base.count) + '개');
+      var coin = (base.cost === null || base.cost === undefined) ? '미확인' : ('노드·Lv당 ' + ydpNum(base.cost));
+      html += '<div class="yd-row"><div class="yd-row__head"><b>' + n + '단계</b>' +
+        (st.point ? ' <span class="yd-point">' + ydpNum(st.point) + 'P</span>' : '') +
+        ' <span class="yd-lv">Lv.' + lo + '~' + hi + '</span></div>' +
         '<div class="yd-row__attrs">' + attrLine + '</div>' +
-        '<div class="yd-row__cost">재료 ' + mat + ' · ' + coin + '</div></div>';
-    });
-    html += '<p class="screen__sub">칸 하나가 1Lv이고, 개방마다 Lv.1~Lv.10 열 칸을 올립니다. 재료는 구간마다 다른 재료로 바뀝니다(1~10·11~20·21~30개방). 재료 이름은 원본 표에 없어 확인 중입니다.</p>';
+        '<div class="yd-row__cost">재료 ' + mat + ' · 엽전 ' + coin + ' · 여섯 노드 합 Lv당 ' + ydpNum((base.count || 0) * 6) + '개 / ' + ydpNum((base.cost || 0) * 6) + '</div></div>';
+    }
+    html += '<p class="screen__sub">단계마다 상한 Lv이 10씩 오르고, 여섯 능력치를 상한까지 올리면 개방이 열립니다. 개방 1회로 다음 단계가 열립니다.</p>';
     if (YEONDAN.lb && YEONDAN.lb.length) {
-      html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 획득 능력치 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
-      html += '<p class="screen__sub" style="margin:0 0 6px">개방 1회마다 여섯 능력치가 함께 오릅니다. 아래 요혼석·엽전은 개방 1회분입니다.</p>';
+      html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 비용 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
+      html += '<p class="screen__sub" style="margin:0 0 6px">개방 1회 전체 비용입니다(능력치별 아님).</p>';
       YEONDAN.lb.forEach(function (x) {
         var stat = x.vals ? x.vals.map(function (v, i) { return YEONDAN.names[i] + ' +' + (Math.round(v * 100) / 100); }).join(' · ') : '미확인';
         html += '<div class="yd-lb"><span class="yd-lb__n">' + x.n + '개방</span>' +
@@ -3426,7 +3426,7 @@ var APP_BUILD_VER = 'v674';
       });
       html += '</div>';
     }
-    html += '<p class="screen__sub">재료 이름과 능력치 표기 단위는 원본 표에 없어 확인 중입니다.</p>';
+    html += '<p class="screen__sub">성장 재료 이름은 원본 표에 없어 확인 중입니다.</p>';
     return html;
   }
 
@@ -3464,6 +3464,11 @@ var APP_BUILD_VER = 'v674';
         if (mat) { mat.textContent = (cur.mat || '미확인') + ' ' + ydpNum(cur.count || 0) + '개'; }
         var coin = $('[data-yd-lbcoin]', body);
         if (coin) { coin.textContent = ydpNum(cur.coin || 0); }
+      });
+      openRange.addEventListener('change', function () {
+        CODEX.ydOpen = Math.max(1, Math.min((YEONDAN.lb || []).length, Number(openRange.value) || 1));
+        CODEX.ydLv = null;
+        renderCodex();
       });
     }
     var lvRange = $('[data-yd-lvrange]', body);
