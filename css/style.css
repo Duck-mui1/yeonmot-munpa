@@ -8235,3 +8235,8 @@ body.is-pc-modal { overflow: hidden; }
 .yd-row__at { font-size: 11.5px; font-weight: 700; color: #eafff5; white-space: nowrap; }
 .yd-row__at i { font-style: normal; font-weight: 500; color: rgba(238,248,242,.6); font-size: 10.5px; }
 .yd-row__cost { font-size: 11px; color: rgba(238,248,242,.62); }
+
+/* v675 — 연단 단계/개방 표기 */
+.yd-stage { font-size: 13px; font-weight: 700; margin: 2px 0 6px; }
+.yd-stage .yd-lv { margin-left: 6px; }
+.yd-costline__note { font-size: 10.5px; color: rgba(238,248,242,.5); font-weight: 500; }
