@@ -9223,3 +9223,5 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 .yd-opencond { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: space-between; margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #f1ece1; color: #5a6472; font-size: 11.5px; }
 .yd-opencond b { color: #1e2436; font-size: 12.5px; }
+
+.yd-openpick__sub { color: #7a8494; font-size: 11px; font-weight: 600; }

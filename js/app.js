@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v703';
+var APP_BUILD_VER = 'v704';
 
 (function () {
   'use strict';
@@ -3494,8 +3494,8 @@ var APP_BUILD_VER = 'v703';
       '<span class="yd-openpick__val">' + N + '개방</span></div>' +
       '<input type="range" class="yd-range" min="1" max="' + stages + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
       '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-openpick__val">Lv.' + lvAbs + '</span></div>' +
-      '<input type="range" class="yd-range" min="1" max="10" step="1" value="' + M + '" data-yd-calclv aria-label="올리는 레벨">' +
+      '<span class="yd-openpick__val">Lv.' + lvAbs + ' <span class="yd-openpick__sub">(' + M + '/10)</span></span></div>' +
+      '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
       '<div class="yd-opencond"><span>조건: 여섯 능력치 <b>Lv.' + (lo + 9) + '</b></span>' +
       '<span>개방 후 <b>Lv.' + (lo + 10) + '</b></span></div>' +
       '</div>';
@@ -3644,17 +3644,25 @@ var APP_BUILD_VER = 'v703';
         renderCodex();
       });
     }
+    /* v704 (준형님 12/18): 두 바를 맞물립니다.
+       개방 바를 N으로 옮기면 목표 레벨이 그 구간 끝(10N), 레벨 바를 옮기면 그 레벨이 속한 회차로 개방이 따라옵니다. */
     var calcOpen = $('[data-yd-calcopen]', body);
     if (calcOpen) {
-      calcOpen.addEventListener('change', function () {
-        CODEX.ydCalcOpen = Number(calcOpen.value) || 30;
+      calcOpen.addEventListener('input', function () {
+        var n = Number(calcOpen.value) || 30;
+        CODEX.ydCalcOpen = n;
+        CODEX.ydCalcLv = 10;
         renderCodex();
       });
     }
     var calcLv = $('[data-yd-calclv]', body);
     if (calcLv) {
-      calcLv.addEventListener('change', function () {
-        CODEX.ydCalcLv = Number(calcLv.value) || 10;
+      calcLv.addEventListener('input', function () {
+        var abs = Number(calcLv.value) || 1;
+        var stageCnt = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+        var n = Math.max(1, Math.min(stageCnt, Math.ceil(abs / 10)));
+        CODEX.ydCalcOpen = n;
+        CODEX.ydCalcLv = Math.max(1, abs - (n - 1) * 10);
         renderCodex();
       });
     }
