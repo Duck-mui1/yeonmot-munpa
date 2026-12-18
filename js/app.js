@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v686';
+var APP_BUILD_VER = 'v687';
 
 (function () {
   'use strict';
@@ -3340,14 +3340,17 @@ var APP_BUILD_VER = 'v686';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
-    var tab = CODEX.ydTab === 'table' ? 'table' : (CODEX.ydTab === 'calc' ? 'calc' : 'open');
-    html += '<div class="yd-tabs">' +
-      '<button type="button" class="yd-tab' + (tab === 'open' ? ' is-on' : '') + '" data-yd-tab="open">개방</button>' +
-      '<button type="button" class="yd-tab' + (tab === 'table' ? ' is-on' : '') + '" data-yd-tab="table">표</button>' +
-      '<button type="button" class="yd-tab' + (tab === 'calc' ? ' is-on' : '') + '" data-yd-tab="calc">계산</button>' +
-      '</div>';
+    var ydTabs = [['open', '개방'], ['table', '표'], ['calc', '계산'], ['shop', '상점']];
+    var tab = 'open';
+    ydTabs.forEach(function (t) { if (CODEX.ydTab === t[0]) { tab = t[0]; } });
+    html += '<div class="yd-tabs">';
+    ydTabs.forEach(function (t) {
+      html += '<button type="button" class="yd-tab' + (tab === t[0] ? ' is-on' : '') + '" data-yd-tab="' + t[0] + '">' + t[1] + '</button>';
+    });
+    html += '</div>';
     if (tab === 'table') { return html + renderYeondanTable(); }
     if (tab === 'calc') { return html + renderYeondanCalc(); }
+    if (tab === 'shop') { return html + renderYeondanShop(); }
     return html + renderYeondanOpen();
   }
   function renderYeondanOpen() {
@@ -3471,6 +3474,31 @@ var APP_BUILD_VER = 'v686';
       '<span class="yd-costline__note">성장 + 개방</span></div>';
     html += '</div>';
     html += '<p class="screen__sub">누적 능력치는 성장 능력치와 개방 보상 능력치를 더한 총합이고, 줄마다 성장분과 개방분을 나눠 적었습니다. 엽전 합계는 성장 엽전과 개방 엽전을 더한 값입니다.</p>';
+    return html;
+  }
+
+  /* v687 (오즈 표 12/18): 연단 상점 — 화금석 3종 구역으로 나눠 품목마다 이름·수량·가격·주간 한정을 적습니다.
+     표에 없던 가격은 지어내지 않고 「가격 확인 중」으로 둡니다. */
+  function renderYeondanShop() {
+    var shop = (typeof window !== 'undefined' && window.YM_YEONDAN_SHOP) || [];
+    if (!shop.length) { return '<p class="screen__sub">연단 상점 자료를 불러오지 못했어요.</p>'; }
+    var html = '<p class="screen__sub" style="margin:0 0 8px">화금석 3종으로 나눈 상점 목록입니다. 품목마다 수량·가격·주간 한정을 적고, 확인되지 않은 가격은 「가격 확인 중」으로 둡니다.</p>';
+    shop.forEach(function (grp) {
+      html += '<div class="menu-card yd-shop"><h3 class="menu-card__title">' + esc(grp.name) +
+        ' <span class="codex-count">' + grp.items.length + '종</span></h3><div class="yd-shop__rows">';
+      grp.items.forEach(function (it) {
+        var price = (it.price === null || it.price === undefined) ? '<span class="yd-shop__wait">' + esc(it.note || '가격 확인 중') + '</span>' : (ydpNum(it.price) + '개');
+        var week = it.week === null || it.week === undefined ? '주간 한정 없음' : ('주 ' + ydpNum(it.week) + '회');
+        html += '<div class="yd-shop__row">' +
+          '<span class="yd-shop__ic">' + esc((it.name || '?').slice(0, 1)) + '</span>' +
+          '<span class="yd-shop__body"><b class="yd-shop__nm">' + esc(it.name) + '</b>' +
+          '<span class="yd-shop__meta">' + esc(it.qty) + ' · ' + week + '</span></span>' +
+          '<span class="yd-shop__price">' + price + '</span>' +
+          '</div>';
+      });
+      html += '</div></div>';
+    });
+    html += '<p class="screen__sub">가격은 화금석 개수입니다. 아이콘 그림은 오즈가 파일 이름을 주면 그때 넣습니다.</p>';
     return html;
   }
 

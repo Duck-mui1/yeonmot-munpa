@@ -8251,6 +8251,16 @@ body.is-pc-modal { overflow: hidden; }
 .yd-tab { flex: 1; padding: 8px 0; border-radius: 10px; font-size: 13px; font-weight: 700;
   background: rgba(255,255,255,.05); color: rgba(238,248,242,.7); border: 1px solid rgba(255,255,255,.08); }
 .yd-tab.is-on { background: rgba(126,231,183,.16); color: #eafff5; border-color: rgba(126,231,183,.45); }
+/* 연단 상점 (v687) — 화금석 3종 구역, 품목마다 이름·수량·가격·주간 한정 */
+.yd-shop__rows { display: grid; gap: 1px; padding: 0 12px 10px; }
+.yd-shop__row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.yd-shop__row:first-child { border-top: 0; }
+.yd-shop__ic { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: #252c40; color: #f0d9a5; font-size: 15px; font-weight: 700; }
+.yd-shop__body { display: grid; gap: 2px; min-width: 0; }
+.yd-shop__nm { font-size: 14px; font-weight: 700; }
+.yd-shop__meta { font-size: 11px; color: rgba(238,248,242,.6); }
+.yd-shop__price { font-size: 13px; font-weight: 700; color: #f0d9a5; text-align: right; }
+.yd-shop__wait { font-size: 11px; font-weight: 600; color: rgba(238,248,242,.6); }
 .yd-openpick, .yd-lvpick { background: rgba(255,255,255,.04); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .yd-lvpick { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .yd-lvpick .yd-range { flex: 1 0 100%; }
