@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v656';
+var APP_BUILD_VER = 'v657';
 
 (function () {
   'use strict';
@@ -4817,7 +4817,8 @@ var APP_BUILD_VER = 'v656';
       html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
     }
     html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.<br>' +
-      '각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.</p>';
+      '각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.<br>' +
+      '추가 효과는 장비마다 붙는 랜덤 옵션이라 표에 넣지 않았습니다.</p>';
     html += '</div>';
     return html;
   }
