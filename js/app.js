@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v717';
+var APP_BUILD_VER = 'v718';
 
 (function () {
   'use strict';
@@ -5734,6 +5734,9 @@ var APP_BUILD_VER = 'v717';
       '</div>';
   }
 
+  /* 전설 무기 개방 단계별 누적 공격력 — 준형님 제공 값(12/18). 확인된 6~10단계만 넣었습니다. */
+  var GEAR_OPEN_CUM_ATK = { 6: 1431, 7: 1767, 8: 2139, 9: 2552, 10: 3009 };
+
   function renderGearOpen() {
     var tierKey = CODEX.grade === 'Legendary' ? 'Equip_limitbreak_Legendary' : 'Equip_limitbreak';
     var tiers = (GEAR.openTier && GEAR.openTier[tierKey]) || [];
@@ -5756,9 +5759,15 @@ var APP_BUILD_VER = 'v717';
           return matChip(gearMatKey(k), name, gearNum(map[k]) + '개');
         }).join('');
       }
+      /* v718 (준형님 12/18): 전설 무기는 개방 6~10단계 누적 공격력을 같이 적습니다. 값은 준형님이 주신 그대로입니다. */
+      var cumAtk = null;
+      if (CODEX.grade === 'Legendary' && gearPartInfo(CODEX.part) && gearPartInfo(CODEX.part).kind === 'Weapon') {
+        cumAtk = GEAR_OPEN_CUM_ATK[step] || null;
+      }
       html += '<div class="codex-row">' +
         '<div class="codex-row__head"><strong>' + (step === 0 ? '개방 전' : '개방 ' + step + '단계') + '</strong>' +
         '<span>+' + cap + '강까지</span></div>' +
+        (cumAtk == null ? '' : '<div class="codex-row__body"><span class="codex-count">누적 공격력 ' + gearNum(cumAtk) + '</span></div>') +
         (cost ? '<div class="codex-row__body mat-row">' + matChip('coin', '엽전', gearNum(cost[1])) + mats + '</div>' : '') +
         '</div>';
     });
