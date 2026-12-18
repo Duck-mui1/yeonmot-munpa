@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v662';
+var APP_BUILD_VER = 'v663';
 
 (function () {
   'use strict';
@@ -3170,7 +3170,7 @@ var APP_BUILD_VER = 'v662';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3319,30 +3319,49 @@ var APP_BUILD_VER = 'v662';
     return html;
   }
 
-  /* v662 — 연단 성장. 원본 표에서 확인한 뼈대만 그리고, 확인 못 한 값은 「미확인」으로 둡니다. */
+  /* v663 — 연단 성장. 원본 표에서 확인한 값만 채우고, 확인 못 한 칸은 「미확인」으로 둡니다. */
   var YEONDAN = (typeof window !== 'undefined' && window.YM_YEONDAN) || null;
+  function ydpNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function renderYeondanScreen() {
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">연단 성장</h2>' +
-      '<p class="screen__sub">연단 성장 30단계입니다. 종류는 공격·방어·유틸 세 가지입니다.</p>' +
+      '<p class="screen__sub">연단 성장 30단계입니다. 계열 6가지가 있고, 계열마다 재료와 엽전은 같고 오르는 능력치가 다릅니다.</p>' +
       '</header>';
-    if (!YEONDAN || !YEONDAN.steps) {
+    if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
-    html += '<p class="codex-count">30단계 표시</p>';
-    var rows = YEONDAN.steps.map(function (st) {
-      return [String(st.n), '미확인', '미확인', '미확인'];
+    var gi = Math.max(0, Math.min(YEONDAN.groups.length - 1, CODEX.ydGroup || 0));
+    html += '<div class="codex-chips">';
+    YEONDAN.groups.forEach(function (g, idx) {
+      html += '<button type="button" class="codex-chip' + (idx === gi ? ' is-on' : '') + '" data-yd-group="' + idx + '">계열 ' + (idx + 1) + '</button>';
     });
-    html += gearTable(['단계', '능력치', '재료', '엽전'], rows);
-    html += '<p class="screen__sub" style="margin-top:10px">단계별 능력치·재료·엽전은 원본 표와 대조 중입니다. 확인된 값부터 채웁니다.</p>';
+    html += '</div>';
+    var grp = YEONDAN.groups[gi];
+    var rows = grp.rows.map(function (r) {
+      var st = YEONDAN.steps[r.n - 1] || {};
+      var mat = (r.count === null || r.count === undefined) ? '미확인' : (r.slots + '칸 × ' + r.count + '개');
+      var coin = (r.cost === null || r.cost === undefined) ? '미확인' : (ydpNum(r.cost) + ' (칸당)');
+      return [String(r.n), (st.point === null || st.point === undefined) ? '미확인' : ydpNum(st.point), '미확인', mat, coin];
+    });
+    html += gearTable(['단계', '필요 연단 포인트', '능력치', '재료', '엽전'], rows);
+    html += '<p class="screen__sub" style="margin-top:10px">확인된 값: 단계별 필요 연단 포인트, 재료 칸 수와 개수, 엽전.</p>';
+    html += '<p class="screen__sub">재료는 단계 구간마다 다른 재료로 바뀝니다. 1~10단계·11~20단계·21~30단계가 각각 다른 재료입니다.</p>';
+    html += '<p class="screen__sub">계열 이름·재료 이름·능력치 항목은 원본 표와 대조 중이라 「미확인」으로 둡니다. 확인되는 대로 채웁니다.</p>';
     html += '<p class="screen__sub">연단술·연단 상점은 넣지 않았습니다.</p>';
     return html;
   }
   function bindYeondanScreen() {
     var body = $('#codex-body');
-    var back = body ? $('[data-codex-back]', body) : null;
+    if (!body) { return; }
+    var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.yeondanOpen = false; renderCodex(); }); }
+    $$('[data-yd-group]', body).forEach(function (b) {
+      b.addEventListener('click', function () {
+        CODEX.ydGroup = Number(b.getAttribute('data-yd-group')) || 0;
+        renderCodex();
+      });
+    });
   }
 
   function codexSectionIcon(key) {
