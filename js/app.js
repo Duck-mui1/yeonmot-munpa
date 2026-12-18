@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v710';
+var APP_BUILD_VER = 'v711';
 
 (function () {
   'use strict';
@@ -3657,11 +3657,16 @@ var APP_BUILD_VER = 'v710';
       var matNm = (n + 1) <= 10 ? '하급 연단고' : ((n + 1) <= 20 ? '중급 연단고' : '상급 연단고');
       var mat = (base.count === null || base.count === undefined) ? '미확인' : (matNm + ' ' + ydpNum(base.count) + '개');
       var coin = (base.cost === null || base.cost === undefined) ? '미확인' : ydpNum(base.cost);
+      /* v711 (준형님 12/18): 각 행에 그 회차 개방 비용을 같이 적습니다. */
+      var lbRow = canOpen ? ((YEONDAN.lb || [])[n] || {}) : null;
+      var openCost = lbRow
+        ? '<div class="yd-row__cost yd-row__cost--open">개방 비용: 요혼석 ' + (lbRow.count == null ? '미확인' : ydpNum(lbRow.count) + '개') + ' · 엽전 ' + (lbRow.coin == null ? '미확인' : ydpNum(lbRow.coin)) + '</div>'
+        : '';
       html += '<div class="yd-row"><div class="yd-row__head"><b>' + n + '개방</b>' +
         ' <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span>' +
         ' <span class="yd-lv">' + (canOpen ? ('개방 후 Lv.' + (hi + 1)) : '더 개방 없음') + '</span></div>' +
         '<div class="yd-row__attrs">' + attrLine + '</div>' +
-        '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div></div>';
+        '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div>' + openCost + '</div>';
     }
     html += '<p class="screen__sub">0개방부터 시작합니다. 각 회차 구간 끝(0개방은 Lv.10)까지 올리면 다음 개방이 가능해지고, 개방하면 레벨이 하나 올라갑니다(0개방 → Lv.11). 29개방은 Lv.291~300으로 더 개방이 없습니다.</p>';
     if (YEONDAN.lb && YEONDAN.lb.length) {
