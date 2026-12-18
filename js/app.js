@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v659';
+var APP_BUILD_VER = 'v660';
 
 (function () {
   'use strict';
@@ -1987,11 +1987,11 @@ var APP_BUILD_VER = 'v659';
     var isHost = p.host_id === MG.me;
     var mineAccepted = accepted.some(function (a) { return a.member_id === MG.me; });
     var iAmIn = isHost || mineAccepted;
-    var slots = 4 - (1 + accepted.length + pending.length);
+    var slots = 4 - (1 + accepted.length);
     var html = '<div class="mg-party' + (p.done ? ' is-done' : '') + '">' +
       '<div class="mg-party__head">' +
       '<span class="mg-party__no">' + esc(p.host_name || '문파원') + ' 파티</span>' +
-      '<span class="mg-party__meta">' + (1 + accepted.length + pending.length) + '/4명' + (p.done ? ' · 완료' : '') + '</span>' +
+      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (pending.length ? ' · 신청 ' + pending.length + '명' : '') + (p.done ? ' · 완료' : '') + '</span>' +
       (iAmIn ? '<button type="button" class="mg-btn mg-btn--sm' + (p.done ? ' is-on' : '') + '" data-mg-done="' + esc(p.id) + '" data-mg-done-val="' + (p.done ? '0' : '1') + '">' + (p.done ? '완료 취소' : '완료 체크') + '</button>' : '') +
       '</div>';
     html += '<div class="mg-rows">' +
