@@ -8178,3 +8178,11 @@ body.is-pc-modal { overflow: hidden; }
   text-overflow: clip; line-height: 1.25; }
 .codex-mon--region .codex-mon__sub { font-size: 11px; color: rgba(238,248,242,.62); white-space: normal; line-height: 1.3; }
 .codex-mons { gap: 8px; }
+
+/* v667 — 보물상자 지역 칸: 아래 탭바에 마지막 칸이 가리지 않게 여백을 주고, 칸 높이를 조금 줄였습니다. */
+.screen--codex { padding-bottom: calc(46px + var(--safe-b)); }
+.codex-mon--region { padding: 8px 12px; }
+.codex-mon--region .codex-mon__body { gap: 2px; }
+.codex-mon--region .codex-mon__name { font-size: 12.5px; line-height: 1.2; }
+.codex-mon--region .codex-mon__sub { font-size: 10.5px; line-height: 1.25; }
+.codex-mons { gap: 7px; }
