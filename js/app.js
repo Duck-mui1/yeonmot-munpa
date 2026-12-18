@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v661';
+var APP_BUILD_VER = 'v662';
 
 (function () {
   'use strict';
@@ -3162,14 +3162,15 @@ var APP_BUILD_VER = 'v661';
     { key: 'blessing', title: '가호', sub: '가호 장식 100종 · 강화 · 개방 · 돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true },
-    { key: 'treasure', title: '보물상자', sub: '지역 19곳 · 상자 91개', mark: '상', ready: true }
+    { key: 'treasure', title: '보물상자', sub: '지역 19곳 · 상자 91개', mark: '상', ready: true },
+    { key: 'yeondan', title: '연단', sub: '연단 성장 30단계', mark: '단', ready: true }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3318,7 +3319,35 @@ var APP_BUILD_VER = 'v661';
     return html;
   }
 
+  /* v662 — 연단 성장. 원본 표에서 확인한 뼈대만 그리고, 확인 못 한 값은 「미확인」으로 둡니다. */
+  var YEONDAN = (typeof window !== 'undefined' && window.YM_YEONDAN) || null;
+  function renderYeondanScreen() {
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
+      '<header class="screen__head">' +
+      '<h2 class="screen__title">연단 성장</h2>' +
+      '<p class="screen__sub">연단 성장 30단계입니다. 종류는 공격·방어·유틸 세 가지입니다.</p>' +
+      '</header>';
+    if (!YEONDAN || !YEONDAN.steps) {
+      return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
+    }
+    html += '<p class="codex-count">30단계 표시</p>';
+    var rows = YEONDAN.steps.map(function (st) {
+      return [String(st.n), '미확인', '미확인', '미확인'];
+    });
+    html += gearTable(['단계', '능력치', '재료', '엽전'], rows);
+    html += '<p class="screen__sub" style="margin-top:10px">단계별 능력치·재료·엽전은 원본 표와 대조 중입니다. 확인된 값부터 채웁니다.</p>';
+    html += '<p class="screen__sub">연단술·연단 상점은 넣지 않았습니다.</p>';
+    return html;
+  }
+  function bindYeondanScreen() {
+    var body = $('#codex-body');
+    var back = body ? $('[data-codex-back]', body) : null;
+    if (back) { back.addEventListener('click', function () { CODEX.yeondanOpen = false; renderCodex(); }); }
+  }
+
   function codexSectionIcon(key) {
+    if (key === 'yeondan') { return '<span class="codex-item__emoji">단</span>'; }
+    if (key === 'treasure') { return '<span class="codex-item__emoji">◆</span>'; }
     if (key === 'dosul') {
       var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
       if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 30, lazy: true, label: '도술' }); }
@@ -3338,7 +3367,7 @@ var APP_BUILD_VER = 'v661';
   /* v580 (준형님 12/17 신고): 도감 하위 화면에서 폰 뒤로가기가 도감이 아니라 홈으로 튀던 문제.
      하위 화면과 그 위 상세 창을 단계로 세어, 뒤로가기가 한 단계 위로 가게 합니다. */
   function codexDepth() {
-    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen)) { return 0; }
+    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen)) { return 0; }
     var n = 1;                                   /* 하위 화면 자체 */
     if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
     if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
@@ -3355,6 +3384,7 @@ var APP_BUILD_VER = 'v661';
     if (CODEX.fieldOpen) { CODEX.fieldOpen = false; renderCodex(); return true; }
     if (CODEX.treasureRegion) { CODEX.treasureRegion = null; renderCodex(); return true; }
     if (CODEX.treasureOpen) { CODEX.treasureOpen = false; renderCodex(); return true; }
+    if (CODEX.yeondanOpen) { CODEX.yeondanOpen = false; renderCodex(); return true; }
     return false;
   }
 
@@ -3367,6 +3397,7 @@ var APP_BUILD_VER = 'v661';
     if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
     if (CODEX.fieldOpen) { body.innerHTML = renderFieldScreen(); bindFieldScreen(); return; }
     if (CODEX.treasureOpen) { body.innerHTML = renderTreasureScreen(); bindTreasureScreen(); return; }
+    if (CODEX.yeondanOpen) { body.innerHTML = renderYeondanScreen(); bindYeondanScreen(); return; }
 
     var html = '<header class="screen__head">' +
       '<p class="kicker">도감</p>' +
@@ -3406,6 +3437,7 @@ var APP_BUILD_VER = 'v661';
         else if (key === 'monster') { CODEX.monOpen = true; }
         else if (key === 'field') { CODEX.fieldOpen = true; }
         else if (key === 'treasure') { CODEX.treasureOpen = true; }
+        else if (key === 'yeondan') { CODEX.yeondanOpen = true; }
         else { return; }
         renderCodex();
       };

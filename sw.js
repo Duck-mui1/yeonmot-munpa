@@ -176,7 +176,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 서기 원본도 닫힌 흰 배경 틈새 0곳(닫힌 근백색 10곳 전부 그림)이라 무변경 · 나머지 아바타는 그대로
      · 크기 565x900 · 발밑 그림자 없음(그림자 제거 미적용)
 */
-var CACHE_NAME = 'yeonmot-munpa-v661';
+var CACHE_NAME = 'yeonmot-munpa-v662';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -239,6 +239,7 @@ var CORE_ASSETS = [
   './css/admin.css',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
+  './js/yeondan-data.js',
   './js/gear-attr-data.js',
   './assets/gear/items/cos_amo_000048_m_thumb.webp',
   './assets/gear/items/cos_amo_000048_w_thumb.webp',
