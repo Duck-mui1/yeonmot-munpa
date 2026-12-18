@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v721';
+var APP_BUILD_VER = 'v722';
 
 (function () {
   'use strict';
@@ -5425,6 +5425,23 @@ var APP_BUILD_VER = 'v721';
     if (it.set) { return (it.setLabel || '') + ' 세트'; }
     return '기본';
   }
+  /* v722 (준형님 12/18 확정): 개방은 강화에 붙어 있습니다.
+     강화 10·20·…·100에서 그 단계 개방이 함께 열리고, 개방 = floor(강화/10)입니다.
+     지금 값은 전설 무기 공격력만 확인됐습니다. */
+  function gearOpenStats(part, grade, enh) {
+    var out = {};
+    if (grade !== 'Legendary' || !part || part.kind !== 'Weapon') { return out; }
+    var step = Math.floor((Number(enh) || 0) / 10);
+    if (step < 1 || step > 10) { return out; }
+    var v = GEAR_OPEN_CUM_ATK[step];
+    if (v) { out.Attack = v; }
+    return out;
+  }
+  function gearOpenMax(part, grade) {
+    if (grade !== 'Legendary' || !part || part.kind !== 'Weapon') { return 0; }
+    return 10;
+  }
+
   function gearInfoSync(root) {
     var d = gearAttrData();
     if (!d || !root) { return; }
@@ -5435,16 +5452,22 @@ var APP_BUILD_VER = 'v721';
     var add = (enh > 0 && gr.enh[enh - 1]) ? gr.enh[enh - 1] : {};
     var base = gearInfoBase(part.key, CODEX.grade, gearInfoSel(part.key, CODEX.grade));
     var trMap = gearTranscendStats(part.key, CODEX.grade, CODEX.gearTr || 0);
+    var opMap = gearOpenStats(part, CODEX.grade, enh);
     $$('[data-gear-cell]', root).forEach(function (td) {
       var k = td.getAttribute('data-k');
       var f = td.getAttribute('data-f');
       var b = Number(base[k]) || 0;
       var a2 = Number((add || {})[k]) || 0;
       var t2 = Number(trMap[k]) || 0;
+      var o2 = Number(opMap[k]) || 0;
       if (f === 'base') { td.textContent = gearVal(k, b); }
       else if (f === 'add') { td.textContent = a2 > 0 ? '+' + gearVal(k, a2) : '-'; }
       else if (f === 'tr') { td.textContent = t2 > 0 ? '+' + gearVal(k, t2) : '-'; }
-      else { td.textContent = gearVal(k, b + a2 + t2); }
+      else if (f === 'open') { td.textContent = o2 > 0 ? '+' + gearVal(k, o2) : '-'; }
+      else { td.textContent = gearVal(k, b + a2 + t2 + o2); }
+    });
+    $$('[data-gear-openhead]', root).forEach(function (el) {
+      el.textContent = '개방 ' + Math.min(10, Math.floor(enh / 10));
     });
     $$('[data-gear-enhlab]', root).forEach(function (el) { el.textContent = '+' + enh; });
     $$('[data-gear-enhhead]', root).forEach(function (el) { el.textContent = '강화 +' + enh; });
@@ -5496,18 +5519,32 @@ var APP_BUILD_VER = 'v721';
     Object.keys(add || {}).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
     Object.keys(gearTranscendStats(part, CODEX.grade, trVal)).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
     var trMap = gearTranscendStats(part, CODEX.grade, trVal);
+    var openMaxStep = gearOpenMax(part, CODEX.grade);
+    var openVal = Math.min(10, Math.floor(enh / 10));
+    var opMap = gearOpenStats(part, CODEX.grade, enh);
     var rows = keys.map(function (k) {
       var b = Number(base[k]) || 0;
       var a2 = Number((add || {})[k]) || 0;
       var t2 = Number(trMap[k]) || 0;
+      var o2 = Number(opMap[k]) || 0;
       return '<tr><th scope="row">' + esc(d.statNames[k] || k) + '</th>' +
         '<td data-gear-cell data-k="' + esc(k) + '" data-f="base">' + gearVal(k, b) + '</td>' +
         '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="add">' + (a2 > 0 ? '+' + gearVal(k, a2) : '-') + '</td>' +
         '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="tr">' + (t2 > 0 ? '+' + gearVal(k, t2) : '-') + '</td>' +
-        '<td><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2 + t2) + '</b></td></tr>';
+        (openMaxStep ? '<td class="gear-info__open" data-gear-cell data-k="' + esc(k) + '" data-f="open">' + (o2 > 0 ? '+' + gearVal(k, o2) : '-') + '</td>' : '') +
+        '<td><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2 + t2 + o2) + '</b></td></tr>';
     }).join('');
-    html += '<div class="gear-info__tbl gear-info__tbl--wide"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th data-gear-trhead>돌파 +' + trVal + '</th><th>합계</th></tr></thead><tbody>' +
-      rows + '</tbody></table></div>';
+    html += '<div class="gear-info__tbl gear-info__tbl--wide"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th data-gear-trhead>돌파 +' + trVal + '</th>' +
+      (openMaxStep ? '<th class="gear-info__openhead" data-gear-openhead>개방 ' + openVal + '</th>' : '') +
+      '<th>합계</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>' +
+      (openMaxStep ? '<p class="gear-info__note gear-info__note--open">보라 칸이 개방입니다. 강화 10·20·…·100에서 1~10단계가 함께 열립니다(개방 값은 전설 무기 공격력만 확인됨).</p>' : '');
+
+    /* 강화 9·19·…·99에서 개방 안내 (v722) */
+    if (openMaxStep && enh % 10 === 9) {
+      var nextStep = Math.floor(enh / 10) + 1;
+      html += '<p class="gear-info__note gear-info__note--open">한 번 더 올려 개방하면 강화 ' + (enh + 1) + '이 되면서 ' + nextStep + '개방(공격력 ' + gearNum(GEAR_OPEN_CUM_ATK[nextStep]) + ')이 함께 열립니다.</p>';
+    }
 
     /* 강화 게이지 — 능력치 아래 */
     html += '<label class="gear-info__range">강화 <b data-gear-enhlab>+' + enh + '</b> / +' + max +
