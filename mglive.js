@@ -1,0 +1,22 @@
+const puppeteer=require('puppeteer-core');const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:844,deviceScaleFactor:2});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.evaluateOnNewDocument((t)=>{try{localStorage.setItem('ym.live.session',JSON.stringify({token:t}));}catch(e){}},fs.readFileSync('/tmp/stokB','utf8').trim());
+ await p.goto('https://duck-mui1.github.io/yeonmot-munpa/?cb='+Date.now(),{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,3500));
+ console.log('ver:', await p.evaluate(()=>window.APP_BUILD_VER||document.documentElement.getAttribute('data-ver')||'(none)'));
+ console.log('auth:', await p.evaluate(()=>{const a=document.querySelector('#auth-view');const m=document.querySelector('#main-view');return 'authHidden='+(a?getComputedStyle(a).display==='none':'?')+' mainHidden='+(m?m.hidden:'?');}));
+ await p.evaluate(()=>document.querySelector('.tab[data-tab=contents]').click());
+ await new Promise(r=>setTimeout(r,1200));
+ console.log('card:', await p.evaluate(()=>{const c=document.querySelector('.mg-card');return c?c.innerText.replace(/\n/g,' | '):'(no mg-card)';}));
+ await p.screenshot({path:'/downloads/v659_live_mgcard.png'});
+ await p.evaluate(()=>{const c=document.querySelector('[data-mg-open]');if(c)c.click();});
+ await new Promise(r=>setTimeout(r,1500));
+ console.log('parties:', await p.evaluate(()=>[...document.querySelectorAll('.mg-party')].map(x=>x.innerText.replace(/\n/g,' | ')).join(' /// ')||'(none)'));
+ await p.screenshot({path:'/downloads/v659_live_mgmodal.png',fullPage:false});
+ console.log('errors:',errs.slice(0,3).join(';')||'(none)');
+ await b.close();
+})();
