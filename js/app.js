@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v692';
+var APP_BUILD_VER = 'v693';
 
 (function () {
   'use strict';
@@ -1752,7 +1752,8 @@ var APP_BUILD_VER = 'v692';
    * 그 위에 「도깨비의 세계 · 문파 / 연못 / 물결이 모여…」를 놓습니다 (v50 시안).
    */
   function homeHead(clan) {
-    /* v692: 슬림 배너 — 한 줄에 [구분 · 문파][연못] …… [문파원 49/50], 아래 줄에 슬로건 */
+    /* v693: v691 대문 구성을 살리고 「문파원 49/50」 배지만 오른쪽 위로 올린 배너
+       (소제목 · 큰 제목 · 슬로건은 CSS flex order 로 줄을 나눕니다) */
     return '<header class="home-head" aria-label="연못">' +
       '<div class="home-head__pond" aria-hidden="true">' + ART.hero({ back: true }) + '</div>' +
       '<div class="home-head__text">' +
@@ -2585,15 +2586,10 @@ var APP_BUILD_VER = 'v692';
     /* 시안처럼 문파컨텐츠와 통계 사이에 마이홈 카드 (v691: 높이만 컴팩트하게 유지) */
     html += myHomeCard();
 
-    /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음 */
+    /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
+       v693 — 준형님 지시: 숫자 요약 줄(오늘의 물결 · 이번 주 출석 · 새 문파원)은 빼고
+              「오늘의 물결 남기기」 버튼과 포인트 배지만 한 줄로 남깁니다 */
     html += '<section class="home-brief" id="home-brief" aria-label="오늘의 문파 현황">' +
-      '<div class="home-brief__stats">' +
-      '<span class="brief-stat brief-stat--first"><strong>' + fmtNum(clan.today_waves) + '</strong><span>오늘의 물결</span></span>' +
-      '<span class="brief-dot" aria-hidden="true">·</span>' +
-      '<span class="brief-stat"><strong>' + fmtNum(clan.week_waves) + '</strong><span>이번 주 출석</span></span>' +
-      '<span class="brief-dot" aria-hidden="true">·</span>' +
-      '<span class="brief-stat"><strong>+' + fmtNum(clan.new_members_7d) + '</strong><span>새 문파원</span></span>' +
-      '</div>' +
       '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>' +
       '</section>';
 
