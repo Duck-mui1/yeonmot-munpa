@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v653';
+var APP_BUILD_VER = 'v654';
 
 (function () {
   'use strict';
@@ -4838,7 +4838,7 @@ var APP_BUILD_VER = 'v653';
 
   function gearEnhNote(kind) {
     if (kind === 'Weapon') { return '강화하면 공격력이 오릅니다. 값을 원본 표 그대로 보여 줍니다.'; }
-    return '강화하면 이 장비의 기본 능력치가 함께 오릅니다. 이동 속도는 오르지 않습니다.';
+    return '강화하면 이 장비의 기본 능력치가 함께 오릅니다. 강화로는 이동 속도가 오르지 않습니다(돌파로는 오릅니다).';
   }
 
   function renderGearCalc() {
