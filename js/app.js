@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v704';
+var APP_BUILD_VER = 'v705';
 
 (function () {
   'use strict';
@@ -3376,7 +3376,7 @@ var APP_BUILD_VER = 'v704';
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">연단 성장</h2>' +
-      '<p class="screen__sub">연단 성장은 개방 30까지이고, 개방 능력치 보상은 29회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' +
+      '<p class="screen__sub">연단 성장은 30단계(레벨 Lv.1~300)이고, 개방은 29회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' +
       '</header>';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
@@ -3396,8 +3396,10 @@ var APP_BUILD_VER = 'v704';
   }
   function renderYeondanOpen() {
     var lb = YEONDAN.lb || [];
-    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-    var total = stages;
+    /* v705 (준형님 12/18 확정): 개방은 29회까지. 30번째 행(성장 30단계)은 개방이 아니라 성장만 있는 구간입니다. */
+    var growthStages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+    var total = (YEONDAN.lb || []).length || (growthStages - 1);
+    var stages = growthStages;
     var open = Math.max(1, Math.min(total, CODEX.ydOpen || 1));
     var cur = ydOpenData(open) || {};
     var stage = open;                           /* n개방 = Lv.((n-1)*10+1)~n*10 구간 */
@@ -3431,7 +3433,7 @@ var APP_BUILD_VER = 'v704';
     html += '<div class="yd-opencond"><span>조건: 여섯 능력치 <b>Lv.' + hi + '</b></span>' +
       '<span>비용: <b>' + costTxt + '</b> · <b>' + coinTxt + '</b></span>' +
       '<span>개방 후 <b>Lv.' + afterLv + '</b></span></div>' +
-      (stage >= total ? '<p class="screen__sub" style="margin:2px 0 6px">' + total + '개방이 마지막 개방입니다. 개방 능력치 보상은 ' + ((YEONDAN.lb || []).length) + '회까지입니다.</p>' : '');
+      (stage >= total ? '<p class="screen__sub" style="margin:2px 0 6px">' + total + '개방이 마지막 개방입니다. Lv.' + (total * 10 + 1) + '~' + (growthStages * 10) + '은 개방 없이 성장만 하는 구간입니다.</p>' : '');
     html += '<div class="yd-cards">';
     var grpIdx = 0;
     YEONDAN.names.forEach(function (nm, i) {
@@ -3484,7 +3486,8 @@ var APP_BUILD_VER = 'v704';
   }
   function renderYeondanCalc() {
     var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-    var N = Math.max(1, Math.min(stages, CODEX.ydCalcOpen || stages));
+    var openMax = (YEONDAN.lb || []).length || (stages - 1);   /* 개방은 29회까지 (v705) */
+    var N = Math.max(1, Math.min(openMax, CODEX.ydCalcOpen || openMax));
     var M = Math.max(1, Math.min(10, CODEX.ydCalcLv || 10));
     var t = ydCalcTotals(N, M);
     var lo = (N - 1) * 10 + 1;
@@ -3492,7 +3495,7 @@ var APP_BUILD_VER = 'v704';
     var html = '<div class="yd-openpick">' +
       '<div class="yd-openpick__row"><span class="yd-openpick__lab">목표 개방</span>' +
       '<span class="yd-openpick__val">' + N + '개방</span></div>' +
-      '<input type="range" class="yd-range" min="1" max="' + stages + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
+      '<input type="range" class="yd-range" min="1" max="' + openMax + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
       '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
       '<span class="yd-openpick__val">Lv.' + lvAbs + ' <span class="yd-openpick__sub">(' + M + '/10)</span></span></div>' +
       '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
@@ -3568,7 +3571,8 @@ var APP_BUILD_VER = 'v704';
   function renderYeondanTable() {
     var first = YEONDAN.groups[0] && YEONDAN.groups[0].rows ? YEONDAN.groups[0].rows : [];
     var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 칸 하나는 Lv 하나 기준입니다.</p>';
-    for (var n = 1; n <= first.length; n++) {
+    var openRows = Math.min(first.length, (YEONDAN.lb || []).length || (first.length - 1));
+    for (var n = 1; n <= openRows; n++) {
       var st = YEONDAN.steps[n - 1] || {};
       var lo = (n - 1) * 10 + 1, hi = n * 10;
       var base = first[n - 1] || {};
@@ -3621,7 +3625,7 @@ var APP_BUILD_VER = 'v704';
     var openRange = $('[data-yd-openrange]', body);
     if (openRange) {
       openRange.addEventListener('input', function () {
-        var stageCount = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+        var stageCount = (YEONDAN.lb || []).length || 29;
         var n = Math.max(1, Math.min(stageCount, Number(openRange.value) || 1));
         CODEX.ydOpen = n;
         var cur = ydOpenData(n) || {};
@@ -3638,7 +3642,7 @@ var APP_BUILD_VER = 'v704';
         if (coin) { coin.textContent = ydpNum(cur.coin || 0); }
       });
       openRange.addEventListener('change', function () {
-        var stCount = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
+        var stCount = (YEONDAN.lb || []).length || 29;
         CODEX.ydOpen = Math.max(1, Math.min(stCount, Number(openRange.value) || 1));
         CODEX.ydLv = null;
         renderCodex();
