@@ -8992,7 +8992,7 @@ html { color-scheme: light; }
   accent-color: #c8a96a;
 }
 .ds-enh input[type="range"], .ds-trans input[type="range"] { height: 22px; }
-.yd-range { height: 26px; }
+.yd-range { height: 38px; padding: 0; }
 input[type="range"]::-webkit-slider-runnable-track,
 .ds-enh input[type="range"]::-webkit-slider-runnable-track,
 .ds-trans input[type="range"]::-webkit-slider-runnable-track,
@@ -9006,7 +9006,7 @@ input[type="range"]::-webkit-slider-thumb,
 .yd-range::-webkit-slider-thumb,
 .gear-info__range input::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none;
-  width: 18px; height: 18px; margin-top: -6px; border-radius: 50%;
+  width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
   background: #c8a96a !important; border: 2px solid #ffffff !important;
   box-shadow: 0 1px 4px rgba(30, 36, 54, .3);
 }
@@ -9225,3 +9225,22 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .yd-opencond b { color: #1e2436; font-size: 12.5px; }
 
 .yd-openpick__sub { color: #7a8494; font-size: 11px; font-weight: 600; }
+
+/* v708 (준형님 12/18): 폰에서 카드 좌우 여백 통일 — 오른쪽 정렬 값이 테두리에 붙지 않게. */
+#codex-body .yd-statrow { padding-left: 16px; padding-right: 16px; }
+#codex-body .yd-costline,
+#codex-body .yd-stage { padding-left: 16px; padding-right: 16px; }
+#codex-body .yd-openpick,
+#codex-body .yd-lvpick { padding: 10px 16px; }
+#codex-body .yd-opencond { padding: 8px 16px; }
+#codex-body .yd-shop__cols,
+#codex-body .yd-shop__row { padding-left: 16px; padding-right: 16px; }
+#codex-body .yd-shop__cols { padding-top: 2px; padding-bottom: 4px; }
+#codex-body .yd-row { padding: 9px 14px; }
+#codex-body .yd-card { padding: 9px 11px; }
+#codex-body .yd-lbcard .screen__sub { padding-left: 16px; padding-right: 16px; }
+#codex-body .yd-lbcard .yd-statrow:first-of-type { padding-top: 6px; }
+#codex-body .yd-lbcard .yd-statrow:last-of-type { padding-bottom: 10px; }
+.profile .avatar-card { padding-left: 16px; padding-right: 16px; }
+#codex-body .yd-tabs { padding: 4px; }
+#codex-body .yd-tab { border-radius: 8px; }
