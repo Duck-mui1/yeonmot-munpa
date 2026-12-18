@@ -8112,7 +8112,7 @@ body.is-pc-modal { overflow: hidden; }
 .mg-depart__t { flex: 1 1 auto; }
 
 /* v638: 티켓 선택 필수 + 파티장 티켓 사용 체크 */
-.mg-hint { margin: 0; font-size: 11px; opacity: .75; }
+.mg-hint { margin: 10px 0 2px; font-size: 11px; opacity: .75; }
 .mg-btn[disabled] { opacity: .45; }
 .mg-used { font: inherit; font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px dashed rgba(127,217,198,.4); background: transparent; color: inherit; }
 .mg-used.is-on { background: rgba(217,183,101,.9); color: #14210f; border-style: solid; border-color: rgba(217,183,101,.9); font-weight: 700; }
