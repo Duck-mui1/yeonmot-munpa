@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v716';
+var APP_BUILD_VER = 'v717';
 
 (function () {
   'use strict';
@@ -2271,7 +2271,12 @@ var APP_BUILD_VER = 'v716';
      숙제 데이터(js/homework-data.js)와 그리는 코드는 그대로 두었습니다. */
   var HW_ON = true;
   var HW_STORE = 'ym.hw.v1';
-  var HWS = { seg: 'daily' };
+  /* v717 (준형님 12/18): 숙제 체크를 문파원마다 따로 저장합니다(같은 기기에서 닉네임별). */
+  function hwStoreKey() {
+    var nk = (typeof myNick === 'function') ? myNick() : '';
+    return HW_STORE + (nk ? '.' + nk : '');
+  }
+  var HWS = { seg: 'daily', open: {} };
   function hwData() {
     return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [], server: [] };
   }
@@ -2290,7 +2295,7 @@ var APP_BUILD_VER = 'v716';
   function hwLoad() {
     var st = { daily: { key: '', done: {} }, weekly: { key: '', done: {} }, server: { key: '', done: {} } };
     try {
-      var raw = window.localStorage.getItem(HW_STORE);
+      var raw = window.localStorage.getItem(hwStoreKey());
       if (raw) {
         var o = JSON.parse(raw);
         ['daily', 'weekly', 'server'].forEach(function (k) {
@@ -2307,7 +2312,7 @@ var APP_BUILD_VER = 'v716';
     return st;
   }
   function hwSave(st) {
-    try { window.localStorage.setItem(HW_STORE, JSON.stringify(st)); } catch (e) { /* 무시 */ }
+    try { window.localStorage.setItem(hwStoreKey(), JSON.stringify(st)); } catch (e) { /* 무시 */ }
   }
   function homeworkHtml() {
     if (!HW_ON) { return ''; }
@@ -2338,6 +2343,23 @@ var APP_BUILD_VER = 'v716';
         '<span class="hw__box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
         '<span class="hw__main"><span class="hw__name">' + esc(it.n) + '</span>' +
         '<span class="hw__goal">' + esc(it.g) + '</span></span></button>';
+      /* v717 (준형님 12/18): 일일 임무·주간 임무를 누르면 예전 16개 목록이 펼쳐집니다. */
+      if (it.sub && HWS.open[it.n]) {
+        var subList = D[it.sub] || [];
+        var subDone = 0;
+        html += '<div class="hw__sub">' +
+          '<p class="hw__subhead">' + esc(it.n) + ' 세부 ' + subList.length + '개</p>';
+        subList.forEach(function (x) {
+          var k = 'sub:' + it.sub + ':' + x.n;
+          var son = !!done[k];
+          if (son) { subDone++; }
+          html += '<button type="button" class="hw__row hw__row--sub' + (son ? ' is-done' : '') + '" data-hw-item="' + esc(k) + '" data-hw-seg="' + seg + '" aria-pressed="' + (son ? 'true' : 'false') + '">' +
+            '<span class="hw__box" aria-hidden="true">' + (son ? '✓' : '') + '</span>' +
+            '<span class="hw__main"><span class="hw__name">' + esc(x.n) + '</span>' +
+            '<span class="hw__goal">' + esc(x.g) + '</span></span></button>';
+        });
+        html += '</div>';
+      }
     });
     html += '</div>';
     html += '<p class="hw__note">' + (seg === 'daily'
@@ -2357,6 +2379,19 @@ var APP_BUILD_VER = 'v716';
   function wireHomework() {
     var root = $('#sec-homework');
     if (!root) { return; }
+    $$('[data-hw-item]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var name = btn.getAttribute('data-hw-item') || '';
+        var segNow = btn.getAttribute('data-hw-seg') || 'daily';
+        var D2 = hwData();
+        var found = null;
+        (D2[segNow] || []).forEach(function (x) { if (x.n === name) { found = x; } });
+        if (found && found.sub) {
+          HWS.open[name] = !HWS.open[name];
+          hwRerender();
+        }
+      });
+    });
     $$('[data-hw-seg]', root).forEach(function (btn) {
       if (btn.classList.contains('hw__row')) { return; }
       btn.addEventListener('click', function () { HWS.seg = btn.getAttribute('data-hw-seg'); hwRerender(); });
@@ -2365,6 +2400,10 @@ var APP_BUILD_VER = 'v716';
       btn.addEventListener('click', function () {
         var seg = btn.getAttribute('data-hw-seg') === 'weekly' ? 'weekly' : 'daily';
         var name = btn.getAttribute('data-hw-item');
+        /* 세부 목록을 여는 항목(일일 임무·주간 임무)은 체크가 아니라 펼치기만 합니다. */
+        var D3 = hwData();
+        var hasSub = (D3[seg] || []).some(function (x) { return x.n === name && x.sub; });
+        if (hasSub) { return; }
         var st = hwLoad();
         if (st[seg].done[name]) { delete st[seg].done[name]; } else { st[seg].done[name] = 1; }
         hwSave(st);
