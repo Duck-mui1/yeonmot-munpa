@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v663';
+var APP_BUILD_VER = 'v664';
 
 (function () {
   'use strict';
@@ -3319,14 +3319,18 @@ var APP_BUILD_VER = 'v663';
     return html;
   }
 
-  /* v663 — 연단 성장. 원본 표에서 확인한 값만 채우고, 확인 못 한 칸은 「미확인」으로 둡니다. */
+  /* v664 — 연단 성장. 계열 이름은 준형 님 지시대로, 값은 원본 표에서 확인한 것만 채웁니다. */
   var YEONDAN = (typeof window !== 'undefined' && window.YM_YEONDAN) || null;
   function ydpNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function ydpAttr(v) {
+    if (v === null || v === undefined) { return '미확인'; }
+    return (Math.round(v * 100) / 100).toString();
+  }
   function renderYeondanScreen() {
     var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
       '<header class="screen__head">' +
       '<h2 class="screen__title">연단 성장</h2>' +
-      '<p class="screen__sub">연단 성장 30단계입니다. 계열 6가지가 있고, 계열마다 재료와 엽전은 같고 오르는 능력치가 다릅니다.</p>' +
+      '<p class="screen__sub">연단 성장 30단계입니다. 능력치 여섯 가지를 따로 올립니다.</p>' +
       '</header>';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
@@ -3334,20 +3338,20 @@ var APP_BUILD_VER = 'v663';
     var gi = Math.max(0, Math.min(YEONDAN.groups.length - 1, CODEX.ydGroup || 0));
     html += '<div class="codex-chips">';
     YEONDAN.groups.forEach(function (g, idx) {
-      html += '<button type="button" class="codex-chip' + (idx === gi ? ' is-on' : '') + '" data-yd-group="' + idx + '">계열 ' + (idx + 1) + '</button>';
+      html += '<button type="button" class="codex-chip' + (idx === gi ? ' is-on' : '') + '" data-yd-group="' + idx + '">' + esc(g.name) + '</button>';
     });
     html += '</div>';
     var grp = YEONDAN.groups[gi];
     var rows = grp.rows.map(function (r) {
       var st = YEONDAN.steps[r.n - 1] || {};
+      var stepCell = { raw: '<b>' + r.n + '</b>' + (st.point ? ' <span class="yd-point">' + ydpNum(st.point) + 'P</span>' : '') };
       var mat = (r.count === null || r.count === undefined) ? '미확인' : (r.slots + '칸 × ' + r.count + '개');
-      var coin = (r.cost === null || r.cost === undefined) ? '미확인' : (ydpNum(r.cost) + ' (칸당)');
-      return [String(r.n), (st.point === null || st.point === undefined) ? '미확인' : ydpNum(st.point), '미확인', mat, coin];
+      var coin = (r.cost === null || r.cost === undefined) ? '미확인' : ydpNum(r.cost);
+      return [stepCell, ydpAttr(r.attr), mat, coin];
     });
-    html += gearTable(['단계', '필요 연단 포인트', '능력치', '재료', '엽전'], rows);
-    html += '<p class="screen__sub" style="margin-top:10px">확인된 값: 단계별 필요 연단 포인트, 재료 칸 수와 개수, 엽전.</p>';
-    html += '<p class="screen__sub">재료는 단계 구간마다 다른 재료로 바뀝니다. 1~10단계·11~20단계·21~30단계가 각각 다른 재료입니다.</p>';
-    html += '<p class="screen__sub">계열 이름·재료 이름·능력치 항목은 원본 표와 대조 중이라 「미확인」으로 둡니다. 확인되는 대로 채웁니다.</p>';
+    html += gearTable(['단계', esc(grp.name), '재료', '엽전'], rows);
+    html += '<p class="screen__sub" style="margin-top:10px">단계 옆 숫자는 필요 연단 포인트입니다. 엽전은 재료 한 칸당 값이고, 재료는 단계 구간마다 다른 재료로 바뀝니다(1~10·11~20·21~30단계).</p>';
+    html += '<p class="screen__sub">재료 이름과 능력치 표기 단위는 원본 표에 없어 확인 중입니다. 확인되는 대로 채웁니다.</p>';
     html += '<p class="screen__sub">연단술·연단 상점은 넣지 않았습니다.</p>';
     return html;
   }
