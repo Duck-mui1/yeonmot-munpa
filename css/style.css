@@ -9828,3 +9828,148 @@ h1, h2, h3, h4 { font-weight: 800; }
 .gear-info__tbl th, .gear-info__tbl td,
 .pc__table th, .pc__table td,
 .codex-mon__pt, .codex-mon__cnt, .codex-count { font-variant-numeric: tabular-nums; }
+
+/* =========================================================
+   🔨 연못 두더지 뿅 (v744) — 3×3 흙구멍 · 60초 · 생명 3 (12/20)
+   · 수채화 한지 크림 톤 · 상단 HUD(점수·남은 시간·콤보·생명) + 9칸 판 + 시작/결과 화면
+   · 기존 .survival 껍데기를 그대로 쓰고 두더지 판만 새로 그립니다
+   ========================================================= */
+.mole {
+  background: radial-gradient(120% 62% at 50% 0%, rgba(255, 255, 255, 0.55), transparent 62%),
+    radial-gradient(90% 55% at 50% 100%, rgba(200, 169, 106, 0.30), transparent 72%),
+    rgba(252, 248, 238, 0.92);
+}
+.mole .survival__panel {
+  border-color: rgba(200, 169, 106, 0.48);
+  background: radial-gradient(120% 42% at 50% 102%, rgba(200, 169, 106, 0.30), transparent 72%),
+    linear-gradient(180deg, #fffdf8 0%, #fffbf2 28%, #fff8ec 66%, #fffdf8 100%);
+}
+.mole .survival__panel::after { border-color: rgba(200, 169, 106, 0.34); }
+.mole .survival__title { color: #5b4720; }
+.mole .survival__title em { color: #7a602a; border-color: rgba(200, 169, 106, 0.45); }
+.mole .survival__close { color: #7a602a; border-color: rgba(200, 169, 106, 0.45); background: rgba(255, 253, 248, 0.82); }
+.mole .survival__close:hover { color: #3a2f1c; }
+.mole .gd-stat { border-color: rgba(200, 169, 106, 0.42); background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 252, 244, 0.86)); }
+.mole .gd-stat__label { color: #7a602a; }
+.mole .gd-stat__value { color: #1e2436; }
+
+.mole__hud { gap: 5px; margin-bottom: 6px; }
+.mole__hud .gd-stat { padding: 5px 7px; gap: 0; }
+.mole__hud .gd-stat__label { font-size: 8.5px; letter-spacing: .04em; white-space: nowrap; }
+.mole__hud .gd-stat__value { font-size: 17px; line-height: 1.15; white-space: nowrap; }
+.mole__lives { display: inline-flex; gap: 1px; font-size: 15px !important; line-height: 1.25; }
+.mole__heart { color: rgba(176, 81, 108, 0.25); font-style: normal; }
+.mole__heart.is-on { color: #c04a63; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); }
+
+.mole__timer {
+  position: relative; z-index: 1; flex: none; height: 9px; margin: 0 2px 6px;
+  border-radius: 999px; border: 1px solid rgba(200, 169, 106, 0.45);
+  background: rgba(200, 169, 106, 0.14); overflow: hidden;
+}
+.mole__timer-fill {
+  display: block; height: 100%; width: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #ead08f, #d9a75e);
+  transition: width .12s linear;
+}
+.mole__timer.is-urgent .mole__timer-fill { background: linear-gradient(90deg, #eda0b3, #c04a63); }
+
+.mole__stage {
+  aspect-ratio: 1 / 0.94;
+  margin: 0 auto;
+  border-color: rgba(200, 169, 106, 0.5);
+  background: radial-gradient(120% 90% at 50% 38%, #fffaf0 0%, #f8eed9 52%, #efdfc2 100%);
+  box-shadow: inset 0 0 26px rgba(122, 96, 42, 0.16), 0 0 0 1px rgba(200, 169, 106, 0.10);
+}
+.mole__stage.is-shake { animation: moleShake .30s ease; }
+@keyframes moleShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-.5deg); }
+  45% { transform: translateX(5px) rotate(.5deg); }
+  70% { transform: translateX(-3px); }
+}
+.mole__board {
+  position: absolute; inset: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  gap: 4px; padding: 7px;
+}
+.mole-hole {
+  position: relative; display: flex; align-items: flex-end; justify-content: center;
+  min-width: 0; padding: 0; border: 0; border-radius: 16px; background: transparent;
+  overflow: visible; touch-action: manipulation; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.mole-hole:focus-visible { outline: 2px solid rgba(200, 169, 106, 0.85); outline-offset: -2px; }
+.mole-hole__pit {
+  position: absolute; left: 9%; right: 9%; bottom: 7%; height: 42%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 32%, #5c4127 0%, #775538 48%, #a67f57 74%, rgba(166, 127, 87, 0) 79%);
+  box-shadow: inset 0 5px 9px rgba(38, 24, 10, 0.42), 0 2px 0 rgba(255, 255, 255, 0.34);
+  opacity: .88; pointer-events: none;
+}
+.mole-hole__char {
+  position: relative; z-index: 2; display: block; width: 94%; height: 94%;
+  object-fit: contain; object-position: center bottom; pointer-events: none;
+  opacity: 0; transform: translateY(24%) scale(.72);
+  transition: transform .13s cubic-bezier(.34, 1.56, .64, 1), opacity .07s ease;
+  will-change: transform, opacity;
+}
+.mole-hole.is-up .mole-hole__char { opacity: 1; transform: translateY(0) scale(1); }
+.mole-hole.is-golden .mole-hole__char { filter: drop-shadow(0 0 9px rgba(246, 203, 86, 0.9)); }
+.mole-hole.is-duck .mole-hole__char { filter: drop-shadow(0 2px 4px rgba(70, 100, 130, 0.25)); }
+.mole-hole.is-toad .mole-hole__char { filter: drop-shadow(0 2px 4px rgba(80, 60, 110, 0.30)); }
+.mole-hole.is-bomb .mole-hole__char { filter: drop-shadow(0 2px 5px rgba(160, 40, 50, 0.32)); }
+.mole-hole.is-hit .mole-hole__char { animation: moleWhack .20s ease forwards; }
+@keyframes moleWhack {
+  0% { transform: scale(1) rotate(0); opacity: 1; }
+  45% { transform: scale(.82, .68) rotate(-5deg); opacity: 1; }
+  100% { transform: scale(.7, .5) rotate(4deg); opacity: 0; }
+}
+.mole-hole__fx {
+  position: absolute; left: 50%; top: 5%; z-index: 3; transform: translate(-50%, 8px);
+  font-size: 12px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; white-space: nowrap;
+  opacity: 0; pointer-events: none;
+  text-shadow: 0 1px 0 #fff, 0 0 6px rgba(255, 255, 255, 0.95), 0 0 2px #fff;
+}
+.mole-hole__fx--mole { color: #6b5220; }
+.mole-hole__fx--golden { color: #b8801a; }
+.mole-hole__fx--duck { color: #b04a3a; }
+.mole-hole__fx--toad { color: #5e4a86; }
+.mole-hole__fx--bomb { color: #b51f38; }
+.mole-hole__fx.is-show { animation: moleFx .76s ease-out both; }
+@keyframes moleFx {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(.86); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  62% { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -26px) scale(.96); }
+}
+
+.mole__intro { max-width: 304px; padding: 9px 12px 9px; }
+.mole__intro .gd-over__kicker { margin-bottom: 0; }
+.mole__intro .gd-over__title { margin-bottom: 4px; font-size: 18px; }
+.mole__rules { list-style: none; margin: 5px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.mole__rules li {
+  display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 9px;
+  border: 1px solid rgba(200, 169, 106, 0.34); background: rgba(255, 255, 255, 0.62);
+  font-size: 10px; line-height: 1.25; color: #4a3b22; letter-spacing: -.01em;
+}
+.mole__rules li img { flex: none; width: 24px; height: 24px; object-fit: contain; }
+.mole__rules li span { min-width: 0; word-break: keep-all; }
+.mole__rules li b { font-weight: 700; color: #3a2d18; margin-right: 3px; }
+.mole__rules li em { font-style: normal; font-weight: 700; color: #a9761f; }
+.mole__intro .btn { width: auto; min-width: 128px; }
+
+@media (max-width: 400px) {
+  .mole__hud { gap: 4px; }
+  .mole__hud .gd-stat { padding: 5px 5px; }
+  .mole__hud .gd-stat__value { font-size: 15px; }
+  .mole__hud .gd-stat__label { font-size: 8px; letter-spacing: 0; }
+  .mole__lives { font-size: 13px !important; }
+}
+@media (max-height: 640px) {
+  .mole .survival__panel { padding: 8px 10px calc(8px + var(--safe-b)); }
+  .mole .survival__head { padding: 0 2px 4px; }
+  .mole .survival__title { font-size: 15px; gap: 6px; }
+  .mole__hud { margin-bottom: 4px; }
+  .mole__timer { height: 7px; margin-bottom: 4px; }
+  .mole .survival__actions { padding-top: 6px; }
+  .mole .survival__hint { margin-top: 3px; }
+}

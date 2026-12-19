@@ -16,6 +16,7 @@
     survival: { name: '연못 생존기', mark: '🦆' },
     duckrun: { name: '오리 대모험', mark: '🐤' },
     bobble: { name: '연못보글', mark: '🫧' },
+    mole: { name: '연못 두더지 뿅', mark: '🔨' },   /* 12/20 준형 님 — 주간 순위·명예의 전당에 다른 미니게임과 함께 */
     battle: { name: '연못배틀보글', mark: '⚔️' }   /* 12/9 준형 님 — 배틀 주간 기록도 명예의 전당에 보관 */
   };
   var MEDAL = { 1: ['gold', '금'], 2: ['silver', '은'], 3: ['bronze', '동'] };
@@ -67,7 +68,7 @@
       return game === 'battle' ? '승/패 기록 없음' : '';
     }
     if (game === 'gyeongdan') { return '최고 ' + e.extra + '단계'; }
-    if (game === 'sinsupang' || game === 'sinsumoa') { return '콤보 ' + e.extra; }
+    if (game === 'sinsupang' || game === 'sinsumoa' || game === 'mole') { return '콤보 ' + e.extra; }
     if (game === 'battle') {   /* 배틀: extra = 방어승*1000+방어패 (서버 보관 규칙) */
       var w = Math.floor((Number(e.extra) || 0) / 1000), l = (Number(e.extra) || 0) % 1000;
       return w + '승 ' + l + '패';
