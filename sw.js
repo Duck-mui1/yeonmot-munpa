@@ -202,8 +202,12 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 어두운 남색(#252c40) 아이콘 박스 → 한지 크림 수채화 메달리온 + 은은한 금테 · 아이콘 옅은 그림자
      · 8개 미니게임 카드 파스텔 한지 틴트(크림·분홍·하늘·노랑·모래·연보라·장미·복숭아) + 따뜻한 한지 테두리
      · 카드 제목·설명·명예의 전당/주간 랭킹 칩 글씨도 한지 톤에 맞춤
+   v748 (2026-12-20) — 미니게임 목록 9종 아이콘 수채화 통일 (준형 님 승인 시안)
+     · 경단만들기·신수팡·신수모아·연못 생존기·오리 대모험·연못보글·연못 두더지 뿅·연못배틀보글·핀볼 이벤트
+       아이콘 9종을 같은 한지 수채화 타일 세트(200×200 WebP, assets/img/minigames/icons/)로 교체
+     · 메달리온 금테 하나만 보이게 타일 안쪽 그림만 가득 채움(.gm-mark__icon)
 */
-var CACHE_NAME = 'yeonmot-munpa-v747';
+var CACHE_NAME = 'yeonmot-munpa-v748';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -251,6 +255,15 @@ var CORE_ASSETS = [
   './assets/img/minigames/mole/toad.webp',
   './assets/img/minigames/mole/bomb.webp',
   './assets/img/minigames/mole/board-bg.webp',
+  './assets/img/minigames/icons/gyeongdan.webp',
+  './assets/img/minigames/icons/sinsupang.webp',
+  './assets/img/minigames/icons/sinsumoa.webp',
+  './assets/img/minigames/icons/survival.webp',
+  './assets/img/minigames/icons/duckrun.webp',
+  './assets/img/minigames/icons/bobble.webp',
+  './assets/img/minigames/icons/mole.webp',
+  './assets/img/minigames/icons/battle-bobble.webp',
+  './assets/img/minigames/icons/pinball.webp',
   './js/pinball-board.js',
   './js/pinball.js',
   './assets/bobble/bg_soft.webp',

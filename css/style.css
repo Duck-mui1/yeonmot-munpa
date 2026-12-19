@@ -10066,3 +10066,18 @@ h1, h2, h3, h4 { font-weight: 800; }
 .gm-card__chip { background: #fffdf9; border: 1px solid rgba(170, 145, 110, .55); color: #6f5624; }
 button.gm-card__chip:hover, button.gm-card__chip:focus-visible { background: rgba(200, 169, 106, .18); }
 button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgba(200, 169, 106, .12); }
+
+/* =========================================================
+   v748 — 미니게임 목록 9종 아이콘 수채화 통일 (12/20, 준형 님 승인 시안)
+   · 시안 3×3 타일에서 금테 바깥을 덜어낸 안쪽 그림만 잘라(200×200 WebP, 둥근 모서리 알파)
+     v747 한지 크림 메달리온 안에 가득 채워 테두리가 이중으로 보이지 않게 함
+   · 메달리온 금테 하나만 남기고, 9개 카드가 같은 수채화 타일 세트로 보이게
+   ========================================================= */
+.gm-card__mark img.gm-mark__icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 14px;
+  object-fit: cover;
+  filter: none;
+}
