@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v737';
+var APP_BUILD_VER = 'v738';
 
 (function () {
   'use strict';
@@ -113,27 +113,71 @@ var APP_BUILD_VER = 'v737';
   }
 
   var AVATAR_OPEN = false;
-  /* ---------- 프로필 그림 (일러스트 preset: / 내 사진 data:image/) ---------- */
-  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
+  var AVATAR_STYLE = null;   // v738: 프로필 그림 선택 창에서 고른 스타일 ('water' | 'cute')
+  /* ---------- 프로필 그림 (v738: 한지 수채화 9종 + 동화 일러스트 9종 · 내 사진) ----------
+     저장 값은 'preset:lotus' … 'preset:duck'(한지 수채화) / 'preset:lotus_cute' … 'preset:duck_cute'(동화 일러스트).
+     그림은 assets/img/avatars/<kind>.webp — 200×200 원형 메달리온(바깥은 투명) 입니다. */
+  var AVATAR_BASE = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
+  var AVATAR_STYLES = {
+    water: { label: '한지 수채화', emoji: '🎨', suffix: '' },
+    cute: { label: '동화 일러스트', emoji: '🐣', suffix: '_cute' }
+  };
+  var AVATAR_PRESETS = AVATAR_BASE.concat(AVATAR_BASE.map(function (k) { return k + '_cute'; }));
 
   function presetName(value) {
     if (typeof value !== 'string' || value.indexOf('preset:') !== 0) { return null; }
     var kind = value.slice(7);
     return AVATAR_PRESETS.indexOf(kind) === -1 ? null : kind;
   }
+  function avatarKindBase(kind) { return String(kind || '').replace(/_cute$/, ''); }
+  function avatarKindStyle(kind) { return /_cute$/.test(String(kind || '')) ? 'cute' : 'water'; }
+  function avatarKindLabel(kind) { return ART.avatarLabel[avatarKindBase(kind)] || avatarKindBase(kind); }
+  function avatarSrc(kind) { return './assets/img/avatars/' + kind + '.webp'; }
   function isImageAvatar(value) {
     return typeof value === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
   }
+
+  /* DB(update_my_avatar)가 아직 동화 일러스트 프리셋 키를 모를 때(22023)에는
+     같은 그림을 webp data URL 로 대신 저장합니다 — SQL 마이그레이션 전에도 고를 수 있게 하는 길입니다. */
+  var CUTE_DATA_URLS = {};
+  var CUTE_DATA_URL_PROMISES = {};
+  function cuteKindHint(avatar) {
+    if (!isImageAvatar(avatar)) { return null; }
+    var hint = store.get('avatarCuteHint', null);
+    if (!hint) { return null; }
+    var preset = presetName('preset:' + hint);
+    return preset && avatarKindStyle(preset) === 'cute' ? preset : null;
+  }
+  function loadCuteDataUrl(kind) {
+    if (CUTE_DATA_URLS[kind]) { return Promise.resolve(CUTE_DATA_URLS[kind]); }
+    if (!CUTE_DATA_URL_PROMISES[kind]) {
+      CUTE_DATA_URL_PROMISES[kind] = window.fetch(avatarSrc(kind)).then(function (res) {
+        if (!res.ok) { throw new Error('그림을 불러오지 못했어요.'); }
+        return res.blob();
+      }).then(function (blob) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function () { CUTE_DATA_URLS[kind] = String(reader.result || ''); resolve(CUTE_DATA_URLS[kind]); };
+          reader.onerror = function () { reject(new Error('그림을 읽지 못했어요.')); };
+          reader.readAsDataURL(blob);
+        });
+      }).catch(function (err) { delete CUTE_DATA_URL_PROMISES[kind]; throw err; });
+    }
+    return CUTE_DATA_URL_PROMISES[kind];
+  }
+
   function avatarInner(name, avatar) {
     var preset = presetName(avatar);
-    if (preset) { return ART.avatar(preset); }
+    if (preset) { return '<img class="avatar__img" src="' + avatarSrc(preset) + '" alt="" loading="lazy" decoding="async">'; }
     if (isImageAvatar(avatar)) { return '<img class="avatar__img" src="' + esc(avatar) + '" alt="">'; }
     return esc(initial(name));
   }
   /** 아바타 한 칸 — 일러스트/사진이 없으면 닉네임 첫 글자 */
   function avatarSpan(cls, name, avatar, inner) {
-    var painted = !!presetName(avatar) || isImageAvatar(avatar);
-    return '<span class="' + cls + (painted ? ' avatar--art' : '') + '" aria-hidden="true"' +
+    var preset = presetName(avatar);
+    var painted = !!preset || isImageAvatar(avatar);
+    var medal = !!preset || !!cuteKindHint(avatar);
+    return '<span class="' + cls + (painted ? ' avatar--art' : '') + (medal ? ' avatar--medal' : '') + '" aria-hidden="true"' +
       (painted ? '' : ' style="background:' + avatarStyle(name) + '"') + '>' +
       avatarInner(name, avatar) + (inner || '') + '</span>';
   }
@@ -8265,17 +8309,23 @@ var APP_BUILD_VER = 'v737';
       '<p class="screen__sub">' + (guest ? '체험 모드로 둘러보고 있어요' : '닉네임과 문파 생활을 이곳에서 확인해요') + '</p>' +
       '</header>';
 
-    /* 프로필 그림 — 연못 일러스트 9종 · 내 사진 · 기본 글자 */
+    /* 프로필 그림 — 한지 수채화 9종 · 동화 일러스트 9종 · 내 사진 · 기본 글자 */
     var currentAvatar = myAvatarValue();
     var presetNow = presetName(currentAvatar);
-    var photoNow = isImageAvatar(currentAvatar);
+    var cuteNow = presetNow ? null : cuteKindHint(currentAvatar);
+    var shownKind = presetNow || cuteNow;
+    var photoNow = isImageAvatar(currentAvatar) && !cuteNow;
+    var shownStyle = shownKind ? avatarKindStyle(shownKind) : null;
+    if (!AVATAR_OPEN) { AVATAR_STYLE = shownStyle || 'water'; }
+    else if (AVATAR_STYLE !== 'water' && AVATAR_STYLE !== 'cute') { AVATAR_STYLE = shownStyle || 'water'; }
+    var shownTitle = shownKind ? (AVATAR_STYLES[avatarKindStyle(shownKind)].label + ' · ' + avatarKindLabel(shownKind)) : null;
 
     html += '<section class="profile">' +
       '<div class="profile__top">' +
       avatarSpan('profile__avatar', name, myAvatarValue()) +
       '<div><div class="profile__name"><strong>' + esc(name) + '</strong>' +
       '<span class="role ' + roleClass + '">' + esc(roleLabel) + '</span></div>' +
-      '<p class="profile__now" id="avatar-now">' + (presetNow ? '연못 그림 · ' + esc(ART.avatarLabel[presetNow] || presetNow) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
+      '<p class="profile__now" id="avatar-now">' + (shownTitle ? esc(shownTitle) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
       /* v700 (준형님 12/18): 줄이 바뀔 때 가운데점이 줄 끝에 홀로 남지 않게, 구분점을 다음 항목 앞에 붙입니다. */
       '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="pm">' + esc(sinceText) + '부터</span>' +
       (myPno() ? '<span class="pm profile__no">핀볼 번호 ' + myPno() + '번</span>' : '') + '</p>' +
@@ -8283,14 +8333,13 @@ var APP_BUILD_VER = 'v737';
       '<button type="button" class="btn btn--ghost btn--small avatar-card__edit" id="avatar-edit" aria-expanded="' + (AVATAR_OPEN ? 'true' : 'false') + '" aria-controls="avatar-body">' + (AVATAR_OPEN ? '접기' : '프로필 수정') + '</button></div>' +
       '<div class="avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +
       '<div class="avatar-card__body" id="avatar-body"' + (AVATAR_OPEN ? '' : ' hidden') + '>' +
-      '<div class="avatar-presets" role="group" aria-label="연못 그림 고르기">' +
-      ART.avatarKinds.map(function (kind) {
-        var on = presetNow === kind;
-        return '<button type="button" class="avatar-pick' + (on ? ' is-active' : '') + '" data-preset="' + kind +
-          '" aria-pressed="' + on + '" aria-label="' + esc(ART.avatarLabel[kind]) + ' 그림">' +
-          ART.avatar(kind) + '<span>' + esc(ART.avatarLabel[kind]) + '</span></button>';
+      '<div class="avatar-styles" role="tablist" aria-label="프로필 그림 스타일">' +
+      ['water', 'cute'].map(function (st) {
+        return '<button type="button" class="avatar-style" role="tab" data-avatar-style="' + st + '" aria-selected="false">' +
+          AVATAR_STYLES[st].emoji + ' ' + AVATAR_STYLES[st].label + '</button>';
       }).join('') +
       '</div>' +
+      '<div class="avatar-presets" id="avatar-presets" role="group" aria-label="연못 그림 고르기"></div>' +
       '<div class="avatar-actions">' +
       '<button type="button" class="btn btn--ghost btn--small" id="avatar-upload">내 사진 올리기</button>' +
       '<button type="button" class="btn btn--quiet btn--small" id="avatar-reset"' + (currentAvatar ? '' : ' disabled') + '>기본 글자로</button>' +
@@ -8487,12 +8536,35 @@ var APP_BUILD_VER = 'v737';
     renderMe();
   }
 
-  /** avatar = 'preset:lotus' | data:image/… | null(기본 글자) */
+  function isCutePresetValue(value) {
+    var kind = presetName(value);
+    return !!kind && avatarKindStyle(kind) === 'cute';
+  }
+  /* DB가 아직 새 프리셋 키(예: preset:lotus_cute)를 모를 때 돌아오는 오류 */
+  function isPresetRejected(err) {
+    return !!(err && err.code === '22023' && /연못 그림이 아니/.test(String(err.message || '')));
+  }
+  /* 마이그레이션 전 임시 길 — 같은 동화 일러스트 그림을 작은 webp data URL로 저장 */
+  function saveCuteAsPhoto(kind) {
+    return loadCuteDataUrl(kind).then(function (dataUrl) {
+      return DB.updateMyAvatar(dataUrl).then(function (res) {
+        store.set('avatarCuteHint', kind);
+        setAvatarLocal(dataUrl);
+        refreshAvatarViews();
+        toast('프로필 그림을 바꿨어요');
+        return res;
+      });
+    });
+  }
+
+  /** avatar = 'preset:lotus' · 'preset:lotus_cute' · data:image/… · null(기본 글자) */
   function applyAvatar(avatar) {
     var value = avatar || null;
     var previous = myAvatarValue();
+    var previousHint = store.get('avatarCuteHint', null);
 
     setAvatarLocal(value);
+    if (isCutePresetValue(value)) { store.set('avatarCuteHint', presetName(value)); } else { store.remove('avatarCuteHint'); }
     if (!isLive()) {
       store.set('avatar', value);
       refreshAvatarViews();
@@ -8505,9 +8577,59 @@ var APP_BUILD_VER = 'v737';
       toast(value ? '프로필 그림을 바꿨어요' : '기본 글자로 돌려놓았어요');
       return res;
     }).catch(function (err) {
+      if (isCutePresetValue(value) && isPresetRejected(err)) {
+        return saveCuteAsPhoto(presetName(value)).catch(function (again) {
+          setAvatarLocal(previous);
+          if (previousHint) { store.set('avatarCuteHint', previousHint); } else { store.remove('avatarCuteHint'); }
+          refreshAvatarViews();
+          toast(errorMessage(again));
+        });
+      }
       setAvatarLocal(previous);
+      if (previousHint) { store.set('avatarCuteHint', previousHint); } else { store.remove('avatarCuteHint'); }
       refreshAvatarViews();
       toast(errorMessage(err));
+    });
+  }
+
+  /* v738: 고르기 9칸 — 고른 스타일(한지 수채화 / 동화 일러스트)의 그림 9종 */
+  function avatarPicksHtml(style, activeKind) {
+    var info = AVATAR_STYLES[style] || AVATAR_STYLES.water;
+    return AVATAR_BASE.map(function (base) {
+      var kind = base + info.suffix;
+      var on = activeKind === kind;
+      var label = ART.avatarLabel[base] || base;
+      return '<button type="button" class="avatar-pick' + (on ? ' is-active' : '') + '" data-preset="' + kind +
+        '" aria-pressed="' + on + '" aria-label="' + esc(info.label + ' ' + label) + ' 그림">' +
+        '<img class="avatar__img avatar-pick__img" src="' + avatarSrc(kind) + '" width="54" height="54" alt="" loading="lazy" decoding="async">' +
+        '<span>' + esc(label) + '</span></button>';
+    }).join('');
+  }
+
+  function currentAvatarKind() {
+    var cur = myAvatarValue();
+    return presetName(cur) || cuteKindHint(cur);
+  }
+
+  function paintAvatarPicker(host) {
+    if (!host) { return; }
+    var shownKind = currentAvatarKind();
+    var style = AVATAR_STYLE === 'cute' ? 'cute' : 'water';
+    $$('[data-avatar-style]', host).forEach(function (tab) {
+      var on = tab.getAttribute('data-avatar-style') === style;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var box = $('#avatar-presets', host);
+    if (!box) { return; }
+    box.innerHTML = avatarPicksHtml(style, shownKind);
+    $$('.avatar-pick', box).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var kind = btn.getAttribute('data-preset');
+        if (currentAvatarKind() === kind) { return; }
+        btn.classList.add('is-busy');
+        applyAvatar('preset:' + kind).then(function () { btn.classList.remove('is-busy'); });
+      });
     });
   }
 
@@ -8522,17 +8644,25 @@ var APP_BUILD_VER = 'v737';
       if (card) { card.classList.toggle('is-open', AVATAR_OPEN); }
       if (body) { body.hidden = !AVATAR_OPEN; }
       if (eb) { eb.textContent = AVATAR_OPEN ? '접기' : '프로필 수정'; eb.setAttribute('aria-expanded', AVATAR_OPEN ? 'true' : 'false'); }
+      if (AVATAR_OPEN) {
+        /* 선택 창을 열 때는 지금 쓰는 그림의 스타일이 기본 선택 */
+        var kind = currentAvatarKind();
+        AVATAR_STYLE = kind ? avatarKindStyle(kind) : 'water';
+        paintAvatarPicker(host);
+      }
     };
     if (eb) { eb.addEventListener('click', flip); }
 
-    $$('[data-preset]', host).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var kind = btn.getAttribute('data-preset');
-        if (presetName(myAvatarValue()) === kind) { return; }
-        btn.classList.add('is-busy');
-        applyAvatar('preset:' + kind).then(function () { btn.classList.remove('is-busy'); });
+    $$('[data-avatar-style]', host).forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        var style = tab.getAttribute('data-avatar-style') === 'cute' ? 'cute' : 'water';
+        if (AVATAR_STYLE === style) { return; }
+        AVATAR_STYLE = style;
+        paintAvatarPicker(host);
       });
     });
+
+    paintAvatarPicker(host);
 
     var fileInput = $('#avatar-file');
     var upload = $('#avatar-upload');

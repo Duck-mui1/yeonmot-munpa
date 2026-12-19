@@ -1828,7 +1828,7 @@
   /* 랭킹의 프로필 그림 한 칸 — 경단만들기와 같은 방식.
      DB의 avatar 는 ① 'preset:duck' 같은 일러스트 프리셋 문자열, ② data:image/... 사진, ③ 없음.
      app.js 가 넘겨주는 avatarHtml(일러스트 SVG·사진 <img>)로 그리고, 없으면 첫 글자. */
-  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
+  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck', 'lotus_cute', 'koi_cute', 'frog_cute', 'firefly_cute', 'moon_cute', 'leaf_cute', 'turtle_cute', 'lantern_cute', 'duck_cute'];
   function avatarPreset(value) {
     if (typeof value !== 'string' || value.indexOf('preset:') !== 0) { return null; }
     var kind = value.slice(7);
@@ -1846,9 +1846,9 @@
       if (painted) { return painted; }
     } else {
       var preset = avatarPreset(avatar);
-      var art = window.YM_ART;
-      if (preset && art && typeof art.avatar === 'function') {
-        return '<span class="gd-rank__avatar avatar--art" aria-hidden="true">' + art.avatar(preset) + '</span>';
+      if (preset) {
+        return '<span class="gd-rank__avatar avatar--art avatar--medal" aria-hidden="true">' +
+          '<img class="avatar__img" src="./assets/img/avatars/' + preset + '.webp" alt=""></span>';
       }
       var src = avatarImageSrc(avatar);
       if (src) {
