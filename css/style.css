@@ -9580,7 +9580,7 @@ body[data-tab-now="home"] .topbar__home {
 /* 홈 상단바 — 오른쪽에 수채화 연못 일러스트 */
 body[data-tab-now="home"] .topbar {
   background:
-    linear-gradient(90deg, rgba(250, 246, 238, 1) 0%, rgba(250, 246, 238, .96) 36%, rgba(250, 246, 238, .56) 60%, rgba(250, 246, 238, .10) 100%),
+    linear-gradient(90deg, rgba(250, 246, 238, 1) 0%, rgba(250, 246, 238, .97) 30%, rgba(250, 246, 238, .60) 48%, rgba(250, 246, 238, .14) 72%, rgba(250, 246, 238, 0) 100%),
     url("../assets/img/home-watercolor-bg.webp") right center / auto 100% no-repeat,
     #faf6ee;
   padding-bottom: 10px;
@@ -9590,12 +9590,17 @@ body[data-tab-now="home"] .topbar__brand .mark { width: 30px; height: 30px; }
 /* 홈 첫 카드가 상단바 바로 아래에서 시작하도록 (예전 대문 배너 여백 제거) */
 #screen-home { padding-top: 12px; }
 #home-body > .today:first-child { margin-top: 0; }
+@media (max-width: 400px) {
+  .topbar__games { gap: 3px; }
+  .topbar__game { padding: 5px 6px; font-size: 9px; gap: 2px; }
+  .topbar__game-icon { font-size: 10px; }
+}
 @media (max-width: 360px) {
   .topbar { padding-left: 10px; padding-right: 10px; }
-  .topbar__game { padding: 5px 6px; font-size: 9px; }
-  .topbar__text strong { font-size: 17px; }
-  body[data-tab-now="home"] .topbar__text strong { font-size: 20px; }
-  .topbar__motto { font-size: 10px; }
+  .topbar__game { padding: 5px 5px; font-size: 8.5px; }
+  .topbar__text strong { font-size: 16px; }
+  body[data-tab-now="home"] .topbar__text strong { font-size: 19px; }
+  .topbar__motto { font-size: 9.5px; }
 }
 
 /* v735 — 장비 정보: 0강일 때 기본과 같은 합계·강화·돌파·개방 열 숨김 */
