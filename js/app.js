@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v741';
+var APP_BUILD_VER = 'v742';
 
 (function () {
   'use strict';
@@ -3732,12 +3732,10 @@ var APP_BUILD_VER = 'v741';
     var ydTabs = [['growth', '성장'], ['table', '표'], ['shop', '상점']];
     var tab = 'growth';
     ydTabs.forEach(function (t) { if (CODEX.ydTab === t[0]) { tab = t[0]; } });
-    /* v735: h2는 「연단」으로, 성장 안내 부제는 성장 탭에서만 보입니다 */
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감</span></div>' +
-      '<header class="screen__head">' +
-      '<h2 class="screen__title">연단</h2>' +
-      (tab === 'growth' ? '<p class="screen__sub">연단 성장은 30단계(레벨 Lv.1~300)이고, 개방은 29회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' : '') +
-      '</header>';
+    /* v742 (준형 님 지시): 화살표 옆 한 줄 제목 「연단도감」 · 중복 큰 제목 제거 · 성장 안내 부제는 성장 탭에서만 */
+    var ydSub = tab === 'growth' ? '<p class="screen__sub">연단 성장은 30단계(레벨 Lv.1~300)이고, 개방은 29회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' : '';
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">연단도감</span></div>' +
+      (ydSub ? '<header class="screen__head">' + ydSub + '</header>' : '');
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
@@ -4417,7 +4415,7 @@ var APP_BUILD_VER = 'v741';
   }
   function renderTreasureScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_TREASURE) || [];
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감</span></div>';
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">보물상자도감</span></div>';
     if (!list.length) { return html + '<p class="screen__sub">상자 지도 자료를 불러오지 못했어요.</p>'; }
     var cur = null;
     if (CODEX.treasureRegion) {
@@ -4426,8 +4424,8 @@ var APP_BUILD_VER = 'v741';
     if (!cur) {
       var tot = 0;
       list.forEach(function (x) { tot += x.boxes.length; });
+      /* v742: 중복 큰 제목 「보물상자」 제거 — 화살표 옆 「보물상자도감」 한 줄로 정리 */
       html += '<header class="screen__head">' +
-        '<h2 class="screen__title">보물상자</h2>' +
         '<p class="screen__sub">지역 ' + list.length + '곳 · 상자 ' + tot + '개. 지역을 고르면 지도에 상자 자리가 나옵니다.</p>' +
         '</header>';
       html += '<div class="codex-mons">';
@@ -4485,9 +4483,8 @@ var APP_BUILD_VER = 'v741';
   /* ── 도감 · 도술 (v544) — 이미 있는 도술 아이콘(assets/dosul)을 그대로 씁니다 ── */
   function renderFieldScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감</span></div>' +
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">사냥터도감</span></div>' +
       '<header class="screen__head">' +
-      '<h2 class="screen__title">사냥터</h2>' +
       '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 곳이고, 확인되지 않은 곳은 「미확인」으로 적습니다.</p>' +
       '</header>';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
@@ -5014,9 +5011,8 @@ var APP_BUILD_VER = 'v741';
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
     var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
     var html = '<div class="screen-bar">' + codexBack() +
-      '<span class="screen-bar__kicker">도감</span></div>' +
+      '<span class="screen-bar__kicker">도술도감</span></div>' +
       '<header class="screen__head">' +
-      '<h2 class="screen__title">도술</h2>' +
       '<p class="screen__sub">계열별 도술의 이름·등급·재사용 대기시간입니다.</p>' +
       '</header>';
     if (!data || !data.skills) {
@@ -5076,11 +5072,10 @@ var APP_BUILD_VER = 'v741';
 
   function renderMonScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
-    var html = '<header class="screen__head">' +
-      '<h2 class="screen__title">몬스터</h2>' +
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">몬스터도감</span></div>' +
+      '<header class="screen__head">' +
       '<p class="screen__sub">이름·속성·능력치(체력 · 공격 순)입니다. 방어력은 원본 표에서 확인되지 않아 뺐습니다.</p>' +
       '</header>';
-    html = html.replace('<header class="screen__head">', '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감</span></div><header class="screen__head">');
     if (!list.length) { return html + '<p class="screen__sub">몬스터 자료를 불러오지 못했어요.</p>'; }
 
     html += '<div class="codex-chips">';
@@ -5306,9 +5301,8 @@ var APP_BUILD_VER = 'v741';
   }
 
   function renderBlessingScreen() {
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감</span></div>' +
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">가호도감</span></div>' +
       '<header class="screen__head">' +
-      '<h2 class="screen__title">가호</h2>' +
       '<p class="screen__sub">가호 장식 100종입니다. 무늬 5종 · 등급 4종 · 칸 5개이고, 기본 능력치는 칸과 상관없이 무늬와 등급으로 정해집니다.</p>' +
       '</header>';
     if (!BLESS || !BLESS.items) {
@@ -5611,15 +5605,14 @@ var APP_BUILD_VER = 'v741';
 
   function renderGearScreen() {
     if (!GEAR) {
-      return '<header class="screen__head"><h2 class="screen__title">장비</h2>' +
-        '<p class="screen__sub">자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></header>' +
+      return '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">장비도감</span></div>' +
+        '<header class="screen__head"><p class="screen__sub">자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></header>' +
         '<button type="button" class="btn btn--ghost" data-gear-back>← 도감으로</button>';
     }
     var part = gearPartInfo(CODEX.part) || GEAR.parts[0];
-    /* v735: 다른 도감 화면과 같이 breadcrumb는 「‹ 도감」, h2가 화면 제목 */
+    /* v742 (준형 님 지시): 화살표 옆 한 줄 제목 「장비도감」 — 아래 중복 큰 제목 「장비」 제거 */
     var html = '<div class="screen-bar">' + codexBack() +
-      '<span class="screen-bar__kicker">도감</span></div>' +
-      '<header class="screen__head"><h2 class="screen__title">장비</h2></header>';
+      '<span class="screen-bar__kicker">장비도감</span></div>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
     /* v644 — 준형 님 지시: 등급은 전설이 먼저 보이게 (가호·도술과 같은 순서) */
@@ -6143,8 +6136,9 @@ var APP_BUILD_VER = 'v741';
   function bindGearScreen() {
     var body = $('#codex-body');
     if (!body) { return; }
-    var back = $('[data-gear-back]', body) || $('[data-codex-back]', body);
-    if (back) { back.addEventListener('click', function () { CODEX.gearOpen = false; renderCodex(); }); }
+    $$('[data-gear-back], [data-codex-back]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () { CODEX.gearOpen = false; renderCodex(); });
+    });
     $$('[data-gear-grade]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.grade = btn.getAttribute('data-gear-grade');

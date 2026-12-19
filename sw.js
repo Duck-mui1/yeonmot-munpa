@@ -182,8 +182,13 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 도감 메인 7개 카드(장비·도술·가호·사냥터·몬스터·보물상자·연단): 파스텔 수채화 한지 틴트 + 따뜻한 한지 테두리·그림자 (녹색빛 카드 제거)
      · 아이콘 뒤 어두운 남색(#252c40) 슬롯 → 한지 크림 수채화 메달리온 + 은은한 금테 (도술 칸 아이콘 30→42px)
      · 도감 내부: 도술·가호 상세 모달 아이콘 박스, 장비 부위 칩·장비 고르기 아이콘, 가호 목록 아이콘, 글자 대체 타일 → 한지 크림 메달리온 · 사냥터 「몬스터」 뱃지·연단 탭 테두리 등 남은 예전 청록 → 금빛 크림
+   v742 (2026-12-19) — Pretendard 글꼴 통일 · 큰 제목 굵게 · 도감 헤더 한 줄 (준형 님 지시)
+     · index.html 에 Pretendard Variable Dynamic Subset(cdn.jsdelivr.net) 연결 · style.css --sans·--serif 모두 "Pretendard Variable", Pretendard 스택으로 통일
+     · 온라인일 때만 CDN 에서 워커를 돌지 않고 그대로 받고(교차 출처는 기존 fetch 핸들러가 통과), 오프라인·CDN 불통이면 시스템 글꼴로 대체
+     · 큰 제목·주요 제목(h1~h4 · 화면 제목 · 섹션·메뉴 카드·도감·모달 제목 · 상단바 제목) font-weight 800 · 숫자 표 tabular-nums
+     · 도감 하위 7화면(장비·도술·가호·사냥터·몬스터·보물상자·연단): 화살표 옆 「장비도감」… 한 줄 제목으로 정리, 중복 큰 제목 제거
 */
-var CACHE_NAME = 'yeonmot-munpa-v741';
+var CACHE_NAME = 'yeonmot-munpa-v742';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

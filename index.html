@@ -32,6 +32,9 @@ window.addEventListener('load',function(){[100,1500,4000].forEach(function(ms){s
 document.addEventListener('DOMContentLoaded',function(){var t=document.querySelector('.tab[data-tab=me]');if(!t){return;}var h=null;function show(){var a=localStorage.getItem('yeonmot-diag')||'[]';var o=document.createElement('pre');o.style.cssText='position:fixed;z-index:99999;left:0;right:0;top:0;bottom:0;margin:0;padding:12px;overflow:auto;background:#000;color:#9f9;font:11px/1.4 monospace;white-space:pre-wrap';o.textContent=JSON.parse(a).map(function(x){return JSON.stringify(x);}).join('\n\n');o.onclick=function(){o.remove();};document.body.appendChild(o);}
 t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:true});['touchend','touchmove','touchcancel'].forEach(function(ev){t.addEventListener(ev,function(){clearTimeout(h);},{passive:true});});});})();
 </script>
+<!-- v742: 앱 전체 글꼴 Pretendard(프리텐다드) — 동적 서브셋 웹폰트, 연결이 없으면 css 의 시스템 글꼴 스택으로 대체 -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="./css/style.css">
 <link rel="stylesheet" href="./css/admin.css">
 </head>
