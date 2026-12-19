@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v731';
+var APP_BUILD_VER = 'v732';
 
 (function () {
   'use strict';
@@ -2480,9 +2480,8 @@ var APP_BUILD_VER = 'v731';
       }
     });
     html += '</div>';
-    html += '<p class="hw__note">' + (seg === 'daily'
-      ? '일일 숙제는 매일 05시에 새로 시작해요. 체크는 이 기기에만 저장돼요.'
-      : '주간 숙제는 매주 새로 시작해요. 체크는 이 기기에만 저장돼요.') + '</p>';
+    /* v732 (준형님 12/19): 초기화 시점은 위 줄이 알려 주고, 체크는 v724부터 계정(서버)에 저장됩니다. */
+    html += '<p class="hw__note">체크는 계정에 저장돼요. 다른 기기에서도 같게 보여요.</p>';
     html += '</section>';
     return html;
   }
