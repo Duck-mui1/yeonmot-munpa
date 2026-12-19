@@ -895,13 +895,23 @@ button.gm-card__chip:active { transform: scale(.95); }
 .stat span { display: block; margin-top: 2px; font-size: 9.5px; color: var(--muted); }
 
 /* ---------------------------------------------------------
-   마이홈 카드 (v49 시안) — 방 그림 위에 말풍선 · 포인트
+   마이홈 카드 (v49 시안 → v729): 왼쪽 방 미리보기 + 오른쪽 3버튼
    --------------------------------------------------------- */
 .myhome {
   position: relative;
   display: block;
   width: 100%;
   margin-top: 12px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.myhome__roombtn {
+  position: relative;
+  display: block;
+  width: 100%;
   padding: 0;
   overflow: hidden;
   border-radius: 20px;
@@ -916,8 +926,8 @@ button.gm-card__chip:active { transform: scale(.95); }
   isolation: isolate;
   transition: border-color .2s ease, transform .16s ease;
 }
-.myhome:hover { border-color: rgba(200, 169, 106, 0.5); }
-.myhome:active { transform: scale(.995); }
+.myhome__roombtn:hover { border-color: rgba(200, 169, 106, 0.5); }
+.myhome__roombtn:active { transform: scale(.995); }
 .myhome__img {
   display: block;
   width: 100%;
@@ -8498,7 +8508,7 @@ body.is-trial .tabbar { grid-template-columns: repeat(5, 1fr); }
 .today__meta { color: #5a6472; }
 .today__weekly, .event__weekly { color: #7a602a; background: rgba(200, 169, 106, .16); border-color: rgba(200, 169, 106, .5); }
 
-.myhome { border: 1px solid var(--v688-line); box-shadow: 0 10px 26px rgba(30, 36, 54, .10); border-radius: 18px; }
+.myhome__roombtn { border: 1px solid var(--v688-line); box-shadow: 0 10px 26px rgba(30, 36, 54, .10); border-radius: 18px; }
 .myhome__points { color: #6f5624; border-color: rgba(200, 169, 106, .6); background: rgba(255, 255, 255, .9); }
 
 .stats { gap: 8px; }
@@ -9400,7 +9410,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 #home-body .today__title { color: #2c2620; }
 #home-body .today__meta { color: #7d7060; }
 #home-body .today__weekly { color: #7a6238; background: #f6edda; border-color: rgba(170, 145, 110, .45); }
-#home-body .myhome { border-color: rgba(170, 145, 110, .3); box-shadow: 0 8px 22px rgba(110, 86, 55, .12); }
+#home-body .myhome__roombtn { border-color: rgba(170, 145, 110, .3); box-shadow: 0 8px 22px rgba(110, 86, 55, .12); }
 #home-body .myhome__points { color: #6f5c42; border-color: rgba(170, 145, 110, .45); background: rgba(255, 252, 245, .92); }
 
 /* 오늘의 물결 — 깔끔한 크림 화이트 + 테두리, 포인트 배지 — 따뜻한 금빛 크림 */
@@ -9427,3 +9437,103 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 #home-body .shortcut[data-jump="sec-coupons"] .shortcut__count { background: #f8e2cc; color: #9a6534; }
 #home-body .shortcut[data-jump="sec-absences"] .shortcut__count { background: #f1dfe7; color: #8a5570; }
 #home-body .shortcut__count.is-zero { background: rgba(150, 130, 100, .14); color: #8a7c68; }
+
+/* =========================================================
+   v729 — 홈 마이홈 미리보기 1/4 배치 + 오른쪽 3버튼 (12/19, 준형 님 지시)
+   · 기본: 왼쪽 마이홈 방(가로 50% · 4:3 그대로 → 면적 1/4, 잘림 없음)
+           + 오른쪽 공지 · 숙제 · 만귀비경 3버튼(상태 요약 포함)
+   · 방을 한 번 누르면 3버튼이 숨고 방이 원래 크기(가로 100% · 4:3)로 확대
+   · 확대된 상태에서 방을 다시 누르면 마이홈 화면으로 이동
+   · 확대 상태 우상단 「접기」로 작은 상태로 복귀
+   ========================================================= */
+#home-body .myhome__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+#home-body .myhome__roombtn { align-self: start; }
+#home-body .myhome__side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+#home-body .myhome__act {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(170, 145, 110, .26);
+  background: #fffdf9;
+  box-shadow: 0 4px 14px rgba(120, 95, 60, .07);
+  font: inherit;
+  color: #2c2620;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease;
+}
+#home-body .myhome__act:hover { background: #fbf7ee; border-color: rgba(170, 145, 110, .55); }
+#home-body .myhome__act:active { transform: scale(.985); }
+#home-body .myhome__act-k {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #8a7c68;
+  letter-spacing: .01em;
+}
+#home-body .myhome__act-v {
+  display: block;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: #2c2620;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 방을 누르면 확대 — 3버튼 숨김 · 방 가로 100% · 4:3 원래 크기 */
+#home-body .myhome.is-expanded .myhome__row { display: block; }
+#home-body .myhome.is-expanded .myhome__side { display: none; }
+#home-body .myhome.is-expanded .myhome__roombtn { border-radius: 20px; }
+/* 확대 상태 우상단 「접기」 */
+#home-body .myhome__collapse {
+  display: none;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(170, 145, 110, .5);
+  background: rgba(255, 252, 245, .94);
+  color: #4a3f33;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(110, 86, 55, .18);
+  -webkit-tap-highlight-color: transparent;
+}
+#home-body .myhome.is-expanded .myhome__collapse { display: inline-flex; }
+#home-body .myhome__collapse svg { display: block; }
+/* 작은 상태에서는 방이 1/4 크기라 포인트 배지도 조금 작게 */
+#home-body .myhome:not(.is-expanded) .myhome__points {
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  gap: 3px;
+}
