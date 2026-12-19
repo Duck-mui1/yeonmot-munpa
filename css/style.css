@@ -8039,9 +8039,9 @@ body.pb-fs-open { overflow: hidden; }
 .mg-home__n { font-size: 11px; opacity: .65; }
 .mg-home__party { font-size: 12px; font-weight: 600; margin-top: 2px; }
 .mg-home__meta { font-size: 11px; opacity: .7; }
-.mg-home__people { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.mg-home__chip { font-size: 10px; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(170, 145, 110, .4); opacity: .85; }
-.mg-home__chip.is-used { background: rgba(200, 169, 106, .22); border-color: rgba(200, 169, 106, .55); opacity: 1; }
+.mg-home__people { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 11px; }
+.mg-home__who { padding: 1px 0; opacity: .8; }
+.mg-home__who.is-used { padding: 1px 6px; border-radius: 6px; background: rgba(200, 169, 106, .28); opacity: 1; font-weight: 600; }
 .hw__reset { margin: 2px 0 8px; font-size: 11px; opacity: .62; }
 .hw__seg { display: flex; gap: 8px; margin: 4px 0 10px; }
 .hw__segbtn { flex: 1; padding: 8px 6px; border-radius: 999px; border: 1px solid rgba(47, 122, 107, 0.315); background: rgba(255, 255, 255, 0.6); color: inherit; font: inherit; font-size: 13px; }
