@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v740';
+var APP_BUILD_VER = 'v741';
 
 (function () {
   'use strict';
@@ -2302,8 +2302,9 @@ var APP_BUILD_VER = 'v740';
       ? (p.depart_date === MG.today ? '오늘' : (p.depart_date > MG.today ? '내일' : p.depart_date))
       : '미정';
     var extra = mgHomeMyParties().length - 1;
+    /* 준형님 12/19 14:24: 이름에 테두리 상자를 두지 않고, 티켓을 쓴 사람만 배경을 채우고 ✓를 붙입니다. */
     var chips = people.map(function (x) {
-      return '<span class="mg-home__chip' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
+      return '<span class="mg-home__who' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
     }).join('');
     return '<button type="button" class="mg-home" id="mg-home-btn" aria-label="만귀비경 파티 현황 보기">' +
       '<span class="mg-home__top"><span class="mg-home__t">만귀비경 파티</span>' +
