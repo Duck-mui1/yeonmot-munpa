@@ -187,8 +187,12 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 온라인일 때만 CDN 에서 워커를 돌지 않고 그대로 받고(교차 출처는 기존 fetch 핸들러가 통과), 오프라인·CDN 불통이면 시스템 글꼴로 대체
      · 큰 제목·주요 제목(h1~h4 · 화면 제목 · 섹션·메뉴 카드·도감·모달 제목 · 상단바 제목) font-weight 800 · 숫자 표 tabular-nums
      · 도감 하위 7화면(장비·도술·가호·사냥터·몬스터·보물상자·연단): 화살표 옆 「장비도감」… 한 줄 제목으로 정리, 중복 큰 제목 제거
+   v744 (2026-12-20) — 🔨 연못 두더지 뿅 미니게임 추가 (준형 님 승인)
+     · 3×3 흙구멍 · 60초 · 생명 3개 · 5종 캐릭터(일반·황금 두더지, 아기 오리, 먹물 두꺼비, 빨간 폭탄)
+     · 미니게임 목록 카드 · 문파 랭킹 · 명예의 전당 · 주간 구간 보상(3,000/6,000/10,000/15,000/25,000점, 500P씩) 연동
+     · js/mole.js · assets/img/minigames/mole/ WebP 5종(각 5~7KB) 추가
 */
-var CACHE_NAME = 'yeonmot-munpa-v743';
+var CACHE_NAME = 'yeonmot-munpa-v744';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -229,6 +233,12 @@ var CORE_ASSETS = [
   './js/survival.js',
   './js/duckrun.js',
   './js/bobble.js',
+  './js/mole.js',
+  './assets/img/minigames/mole/mole.webp',
+  './assets/img/minigames/mole/golden.webp',
+  './assets/img/minigames/mole/duck.webp',
+  './assets/img/minigames/mole/toad.webp',
+  './assets/img/minigames/mole/bomb.webp',
   './js/pinball-board.js',
   './js/pinball.js',
   './assets/bobble/bg_soft.webp',

@@ -765,6 +765,23 @@
         return rpc('list_bobble_ranking', { p_token: t, p_limit: limit || 20 });
       });
     },
+    /* --- 🔨 연못 두더지 뿅 (v744 · 12/20) ---
+     *  점수는 그 판 점수(0 ~ 1억), p_combo 는 그 판 최고 콤보(0 ~ 9999).
+     *  다른 미니게임과 같은 주간 랭킹·명예의 전당·구간 보상 구조를 씁니다. */
+    submitMoleScore: function (score, combo) {
+      return withToken(function (t) {
+        return rpc('submit_mole_score', {
+          p_token: t,
+          p_score: Math.max(0, Math.floor(Number(score) || 0)),
+          p_combo: Math.max(0, Math.floor(Number(combo) || 0))
+        });
+      });
+    },
+    listMoleRanking: function (limit) {
+      return withToken(function (t) {
+        return rpc('list_mole_ranking', { p_token: t, p_limit: limit || 20 });
+      });
+    },
     /* --- ⚔️ 연못배틀보글 (12/8 준형 님: 비동기 로그 대결, 상위 5명) ---
      *  서버 함수는 migration-battle-01·02. 점수는 일반 연못보글 기록과 따로 갑니다. */
     battleStatus: function () {

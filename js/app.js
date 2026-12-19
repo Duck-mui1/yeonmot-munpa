@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v743';
+var APP_BUILD_VER = 'v744';
 
 (function () {
   'use strict';
@@ -411,7 +411,7 @@ var APP_BUILD_VER = 'v743';
   var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상', pinball_prize: '핀볼 경품', pinball_dup_item: '핀볼 중복 아이템 환급' };
   /* v488 (준형님 12/14 08:30 지시): 포인트 내역에 '무엇으로 받았는지'를 적는다.
      원장의 reason·ref 만 읽어서 문구를 만들고 새로 저장하지 않는다. 사유를 모르면 추측하지 않는다. */
-  var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', battle: '연못배틀보글' };
+  var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', mole: '연못 두더지 뿅', battle: '연못배틀보글' };
   function pointReasonText(r) {
     var reason = String((r && r.reason) || '');
     var ref = String((r && r.ref) || '');
@@ -9095,7 +9095,7 @@ var APP_BUILD_VER = 'v743';
      서버가 4개 게임 점수를 초기화하면(매주 월요일 0시 포함) 이 기기에 남은 옛 '내 최고'도 한 번 지웁니다.
      번호를 못 받아오면(네트워크·구버전 서버) 기존처럼 그냥 엽니다. 체험 모드는 영향 없음. */
   var EPOCH_KEY = 'ym.score_epoch';
-  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best', 'ym.duckrun.best', 'ym.bobble.best'];
+  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best', 'ym.duckrun.best', 'ym.bobble.best', 'ym.mole.best'];
   function openGameAfterEpoch(G, options) {
     var opened = false;
     function go() { if (!opened) { opened = true; window.YM_GAME_KEY_PREFIX = isLive() ? '' : 'yt.'; G.open(options); } }   /* 체험(서버 점수 없음)은 실제 문파원 '내 최고'·진행 저장과 다른 칸을 쓴다 */
@@ -9284,6 +9284,32 @@ var APP_BUILD_VER = 'v743';
   }
 
   /* ============================================================
+     🔨 연못 두더지 뿅 (미니게임, v744 · 12/20)
+     ============================================================ */
+  /** 🎮 미니게임 메뉴의 🔨 연못 두더지 뿅 → 3×3 흙구멍 두더지 게임을 엽니다.
+   *  점수 저장·랭킹·명예의 전당·주간 보상은 다른 미니게임과 같은 Supabase 함수를 씁니다. */
+  function openMole() {
+    var G = window.YM_MOLE;
+    if (!G) {
+      toast('연못 두더지 뿅을 불러오지 못했어요. 새로고침해 주세요.');
+      return;
+    }
+    var options = {
+      live: isLive(),
+      nickname: myNick(),
+      onToast: toast,
+      avatarHtml: function (name, avatar) {
+        return (presetName(avatar) || isImageAvatar(avatar)) ? avatarSpan('gd-rank__avatar', name, avatar) : '';
+      }
+    };
+    if (isLive()) {
+      options.submitScore = function (score, combo) { return DB.submitMoleScore(score, combo); };
+      options.listRanking = function () { return DB.listMoleRanking(20); };
+    }
+    openGameAfterEpoch(G, options);
+  }
+
+  /* ============================================================
      🎮 미니게임 전용 페이지 (v266: 드롭다운 → 전용 화면. 경단만들기 · 신수팡 · 신수모아 · 연못 생존기 · 오리 대모험, 연못보글 준비 중)
      ============================================================ */
   /** 🏅 각 미니게임 화면 머리의 '명예의 전당' 버튼 → 그 게임의 주차별 TOP5 */
@@ -9403,6 +9429,7 @@ var APP_BUILD_VER = 'v743';
     if (which === 'survival') { openSurvival(); return; }
     if (which === 'duckrun') { openDuckrun(); return; }
     if (which === 'bobble') { openBobble(); return; }
+    if (which === 'mole') { openMole(); return; }
     if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
     if (which === 'pinball') { openPinball(); return; }   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 여는 아이템 당첨 */
   }
@@ -9460,6 +9487,7 @@ var APP_BUILD_VER = 'v743';
     survival: { name: '연못 생존기', list: function () { return DB.listSurvivalRanking(20); } },
     duckrun: { name: '오리 대모험', list: function () { return DB.listDuckRanking(20); } },
     bobble: { name: '연못보글', list: function () { return DB.listBobbleRanking(20); } },
+    mole: { name: '연못 두더지 뿅', list: function () { return DB.listMoleRanking(20); } },
     battle: { name: '연못배틀보글', list: function () { return DB.battleStatus().then(function (d) { return (d && d.board) || []; }); } }
   };
   function closeWeeklyBoard() {
@@ -9475,7 +9503,7 @@ var APP_BUILD_VER = 'v743';
       return '초당점수 ' + (row.per_sec != null ? esc(String(row.per_sec)) : wkNum(row.best_score));
     }
     if (gid === 'battle') { return wkNum(row.survive_turns) + '턴'; }
-    if (gid === 'gyeongdan' || gid === 'bobble') { return wkNum(row.best_score) + (gid === 'bobble' ? '점' : ''); }
+    if (gid === 'gyeongdan' || gid === 'bobble' || gid === 'mole') { return wkNum(row.best_score) + (gid === 'gyeongdan' ? '' : '점'); }
     return wkNum(row.best_score);
   }
   function openWeeklyBoard(gid) {
@@ -9549,7 +9577,7 @@ var APP_BUILD_VER = 'v743';
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -9625,7 +9653,7 @@ var APP_BUILD_VER = 'v743';
       var t = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!t || !/-close$/.test(t.id || '')) { return; }
       var gid = t.id.replace(/-close$/, '');
-      if (['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble'].indexOf(gid) < 0) { return; }
+      if (['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole'].indexOf(gid) < 0) { return; }
       e.stopPropagation(); e.preventDefault();
       askLeaveGame(gid);
     }, true);
