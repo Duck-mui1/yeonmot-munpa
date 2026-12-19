@@ -23,6 +23,8 @@
   var BEST_KEY = 'ym.mole.best';
   var DURATION = 60000;
   var START_LIVES = 3;
+  var HIT_MS = 140;      /* 타격 시 눌리는 탄성(scaleY 0.86) 길이 */
+  var DOWN_MS = 280;     /* 내려가는 모션(translateY 105%) 뒤 DOM 비우기까지 유예 */
   var ASSET_DIR = 'assets/img/minigames/mole/';
   var TYPES = {
     mole:   { file: 'mole.webp',   label: '일반 두더지' },
@@ -83,7 +85,7 @@
     for (var i = 0; i < 9; i++) {
       html += '<button type="button" class="mole-hole" data-hole="' + i + '" aria-label="' + (i + 1) + '번 흙구멍">' +
         '<span class="mole-hole__pit" aria-hidden="true"></span>' +
-        '<img class="mole-hole__char" alt="" draggable="false">' +
+        '<span class="mole-hole__mask" aria-hidden="true"><img class="mole-hole__char" alt="" draggable="false"></span>' +
         '<span class="mole-hole__fx" aria-hidden="true"></span>' +
       '</button>';
     }
@@ -127,6 +129,7 @@
       clock: 0, startedAt: 0, endsAt: 0, nextSpawnAt: 0,
       score: 0, combo: 0, maxCombo: 0, lives: START_LIVES,
       holes: [null, null, null, null, null, null, null, null, null],   // { type, until }
+      down: [false, false, false, false, false, false, false, false, false],   // 내려가는 모션 중(타격·재출현 불가)
       lastHole: -1, raf: 0,
       hits: 0, spawns: 0, overReason: '', endedLeft: DURATION,
       submitted: false, pending: false, res: null, serverOff: false
@@ -143,39 +146,95 @@
 
   function $hole(i) { return el.holes && el.holes[i]; }
 
-  function paintHole(i, spawn, hit, fxText, fxType) {
+  /* 구멍마다 세대 번호 — 새 출현·판 리셋이 일어나면 이전 내려가기 타이머는 조용히 무시됩니다 */
+  var holeGen = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  var holeTimers = [null, null, null, null, null, null, null, null, null];
+
+  function clearHoleTimers(i) {
+    var t = holeTimers[i];
+    if (!t) { return; }
+    window.clearTimeout(t.hit);
+    window.clearTimeout(t.clean);
+    holeTimers[i] = null;
+  }
+
+  function resetHoleVisual(i) {
     var btn = $hole(i);
     if (!btn) { return; }
     var img = btn.querySelector('.mole-hole__char');
-    var fx = btn.querySelector('.mole-hole__fx');
-    if (spawn) {
-      var meta = TYPES[spawn.type] || TYPES.mole;
-      btn.classList.remove('is-hit', 'is-up');
-      btn.classList.remove('is-golden', 'is-duck', 'is-toad', 'is-bomb');
-      if (spawn.type !== 'mole') { btn.classList.add('is-' + spawn.type); }
-      img.src = ASSET_DIR + meta.file;
-      img.alt = meta.label;
-      btn.setAttribute('aria-label', (i + 1) + '번 흙구멍 · ' + meta.label);
-      /* 강제로 리플로를 거쳐 다시 올라오는 애니메이션이 처음부터 재생되게 합니다 */
-      void img.offsetWidth;
-      btn.classList.add('is-up');
-    } else {
-      btn.classList.remove('is-up');
-      if (hit) {
-        btn.classList.add('is-hit');
-        window.setTimeout(function () { btn.classList.remove('is-hit'); }, 200);
-      }
-      btn.setAttribute('aria-label', (i + 1) + '번 흙구멍');
+    btn.classList.remove('is-up', 'is-down', 'is-hit', 'is-golden', 'is-duck', 'is-toad', 'is-bomb');
+    btn.setAttribute('aria-label', (i + 1) + '번 흙구멍');
+    if (img) {
+      img.removeAttribute('src');
+      img.alt = '';
     }
-    if (fx && fxText) {
-      fx.className = 'mole-hole__fx mole-hole__fx--' + (fxType || 'mole');
-      fx.textContent = fxText;
-      void fx.offsetWidth;
-      fx.classList.add('is-show');
-      var fxNode = fx;
-      window.setTimeout(function () {
-        fxNode.classList.remove('is-show');
-      }, 780);
+  }
+
+  function showFx(i, fxText, fxType) {
+    var btn = $hole(i);
+    if (!btn || !fxText) { return; }
+    var fx = btn.querySelector('.mole-hole__fx');
+    if (!fx) { return; }
+    fx.className = 'mole-hole__fx mole-hole__fx--' + (fxType || 'mole');
+    fx.textContent = fxText;
+    void fx.offsetWidth;
+    fx.classList.add('is-show');
+    window.setTimeout(function () {
+      fx.classList.remove('is-show');
+    }, 780);
+  }
+
+  /* 등장 — 마스크 아래(translateY 105%)에서 .is-up(translateY 0)으로 쑥 올라옵니다 */
+  function paintSpawn(i, type) {
+    var btn = $hole(i);
+    if (!btn) { return; }
+    var img = btn.querySelector('.mole-hole__char');
+    if (!img) { return; }
+    var meta = TYPES[type] || TYPES.mole;
+    clearHoleTimers(i);
+    holeGen[i] += 1;
+    if (S && S.down) { S.down[i] = false; }
+    btn.classList.remove('is-up', 'is-down', 'is-hit', 'is-golden', 'is-duck', 'is-toad', 'is-bomb');
+    if (type !== 'mole') { btn.classList.add('is-' + type); }
+    img.src = ASSET_DIR + meta.file;
+    img.alt = '';
+    btn.setAttribute('aria-label', (i + 1) + '번 흙구멍 · ' + meta.label);
+    /* 강제로 리플로를 거쳐 아래에서 위로 올라오는 전환이 처음부터 재생되게 합니다 */
+    void img.offsetWidth;
+    btn.classList.add('is-up');
+  }
+
+  /* 퇴장 — 타격이면 눌리는 탄성(scaleY 0.86) 뒤, 시간이 다 됐으면 바로 아래로 쑥 내려가고
+     내려가는 모션이 끝난 뒤에 그림을 비웁니다. 내려가는 동안(S.down)은 타격·재출현 불가. */
+  function sendHoleDown(i, hit) {
+    var btn = $hole(i);
+    if (!btn) { return; }
+    clearHoleTimers(i);
+    var gen = ++holeGen[i];
+    if (S && S.down) { S.down[i] = true; }
+    btn.setAttribute('aria-label', (i + 1) + '번 흙구멍');
+    var timers = { hit: 0, clean: 0 };
+    holeTimers[i] = timers;
+    function slideDown() {
+      if (holeGen[i] !== gen) { return; }
+      /* 타격 애니메이션이 빠진 뒤의 제자리(translateY 0) 스타일을 먼저 반영해야
+         그 자리에서 아래(translateY 105%)로 내려가는 전환이 시작됩니다 */
+      btn.classList.remove('is-hit');
+      void btn.offsetWidth;
+      btn.classList.remove('is-up');
+      btn.classList.add('is-down');
+      timers.clean = window.setTimeout(function () {
+        if (holeGen[i] !== gen) { return; }
+        holeTimers[i] = null;
+        if (S && S.down) { S.down[i] = false; }
+        resetHoleVisual(i);
+      }, DOWN_MS);
+    }
+    if (hit) {
+      btn.classList.add('is-hit');
+      timers.hit = window.setTimeout(slideDown, HIT_MS);
+    } else {
+      slideDown();
     }
   }
 
@@ -210,11 +269,10 @@
     if (!S) { return; }
     for (var i = 0; i < 9; i++) {
       if (S.holes[i]) { S.holes[i] = null; }
-      var btn = $hole(i);
-      if (btn) {
-        btn.classList.remove('is-up', 'is-hit', 'is-golden', 'is-duck', 'is-toad', 'is-bomb');
-        btn.setAttribute('aria-label', (i + 1) + '번 흙구멍');
-      }
+      if (S.down) { S.down[i] = false; }
+      clearHoleTimers(i);
+      holeGen[i] += 1;
+      resetHoleVisual(i);
     }
   }
 
@@ -231,7 +289,9 @@
 
   function freeHoles() {
     var list = [];
-    for (var i = 0; i < 9; i++) { if (!S.holes[i]) { list.push(i); } }
+    for (var i = 0; i < 9; i++) {
+      if (!S.holes[i] && !(S.down && S.down[i])) { list.push(i); }
+    }
     return list;
   }
 
@@ -240,7 +300,7 @@
     var free = freeHoles();
     if (!free.length) { return null; }
     var idx;
-    if (forcedHole !== undefined && forcedHole !== null && !S.holes[forcedHole]) {
+    if (forcedHole !== undefined && forcedHole !== null && !S.holes[forcedHole] && !(S.down && S.down[forcedHole])) {
       idx = forcedHole;
     } else {
       var pick = free.length > 1 ? free.filter(function (x) { return x !== S.lastHole; }) : free;
@@ -253,7 +313,8 @@
     S.holes[idx] = { type: type, until: now + dur };
     S.lastHole = idx;
     S.spawns += 1;
-    paintHole(idx, { type: type });
+    if (S.down) { S.down[idx] = false; }
+    paintSpawn(idx, type);
     return idx;
   }
 
@@ -289,11 +350,13 @@
     if (!S || S.phase !== 'playing') { return null; }
     var h = S.holes[i];
     if (!h) { return null; }
+    if (S.down && S.down[i]) { return null; }
     var type = h.type;
     S.holes[i] = null;
     S.hits += 1;
     var r = applyHit(type);
-    paintHole(i, null, true, r.text, type);
+    sendHoleDown(i, true);
+    showFx(i, r.text, type);
     if (type === 'bomb' && el.stage) {
       el.stage.classList.remove('is-shake');
       void el.stage.offsetWidth;
@@ -318,7 +381,7 @@
       var h = S.holes[i];
       if (h && now >= h.until) {
         S.holes[i] = null;
-        paintHole(i, null, false);
+        sendHoleDown(i, false);
       }
     }
     /* 새 캐릭터 출현 — 경과에 따라 간격이 짧아지고 동시 출현 수가 늘어납니다 */
