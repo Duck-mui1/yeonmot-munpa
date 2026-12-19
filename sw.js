@@ -176,7 +176,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 서기 원본도 닫힌 흰 배경 틈새 0곳(닫힌 근백색 10곳 전부 그림)이라 무변경 · 나머지 아바타는 그대로
      · 크기 565x900 · 발밑 그림자 없음(그림자 제거 미적용)
 */
-var CACHE_NAME = 'yeonmot-munpa-v726';
+var CACHE_NAME = 'yeonmot-munpa-v727';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -374,6 +374,8 @@ var CORE_ASSETS = [
   /* 홈 마이홈 카드 그림 (v49) */
   './assets/img/myhome-starter.webp',
   './assets/img/myhome-starter-empty.webp',
+  /* 홈 대문 배너 수채화 한지 일러스트 (v727) */
+  './assets/img/home-watercolor-bg.webp',
   /* 도술 아이콘 106개 — 도술 계산기 8칸·고르기·결과 표 */
   './assets/blessing/1AH.webp',
   './assets/blessing/1AL.webp',
