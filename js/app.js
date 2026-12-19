@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v732';
+var APP_BUILD_VER = 'v733';
 
 (function () {
   'use strict';
@@ -1744,7 +1744,7 @@ var APP_BUILD_VER = 'v732';
           'alt="연못 마이홈" loading="lazy" decoding="async">') +
       '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
-      (canSeePoints() ? '<span class="myhome__points" data-points>–</span>' : '') +
+      /* v733 (준형님 12/19 11:01): 방 그림 위에 겹쳐 보이던 포인트 배지를 뺍니다. 카드 레이아웃은 그대로. */
       '</button>' +
       '<div class="myhome__side" id="myhome-side">' + side + '</div>' +
       '</div>' +
