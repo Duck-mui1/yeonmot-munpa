@@ -6460,6 +6460,7 @@ body.is-locked { overflow: hidden; }
 .mh-card__limited {
   font-size: 10px; color: #9c415c; border: 1px solid rgba(176, 81, 108, 0.5);
   border-radius: 6px; padding: 0 4px; margin-left: 2px;
+  white-space: nowrap;
 }
 .mh-card__price { font-size: 12px; margin: 0; opacity: .75; }
 .mh-card__was { opacity: .55; }
