@@ -16,9 +16,13 @@
 --        mole_scores를 비웁니다. 명예의 전당 저장 뒤 월요일 04:00 KST 주간 순위 포인트 지급
 --        (private.weekly_rank_payout)이 다른 게임과 같은 방식으로 1~5위를 지급합니다.
 --        (라이브 close_scores_and_reset은 손대지 않고, 보글 배틀처럼 00:05/00:15/00:35 KST에 따로 돕니다)
+--     7) private.queue_game_weekly 보완 안내 — 라이브의 게임별 구간표 case 문에
+--        `when 'mole' then array[3000, 6000, 10000, 15000, 25000]` 분기가 반드시 있어야 합니다.
+--        (12/20 오팅이가 라이브 DB에 반영 완료 · 자세한 안내는 아래 ②-보완 블록)
 --
 --  ■ 실행: Supabase 대시보드 → SQL Editor → 이 파일 전체를 붙여 넣고 Run (여러 번 실행해도 안전)
---    ※ 이 파일은 라이브 DB의 기존 함수(close_scores_and_reset, weekly_rank_payout)를 고치지 않습니다.
+--    ※ 이 파일은 라이브 DB의 기존 함수(close_scores_and_reset, weekly_rank_payout, queue_game_weekly)를
+--       새로 만들거나 덮지 않습니다.
 --  ■ 롤백: supabase/migration-mole-game-ROLLBACK.sql
 -- ============================================================================
 
@@ -82,13 +86,66 @@ begin
     if 'mole' = any (vals) then
       continue;
     end if;
-    vals := vals || 'mole';
+    vals := vals || 'mole'::text;   -- text[] || 타입 없는 리터럴은 배열 리터럴로 해석돼 22P02(malformed array literal)가 나므로 ::text 필수
     select string_agg(quote_literal(x) || '::text', ', ' order by x) into def_list from unnest(vals) x;
     execute format('alter table %s drop constraint %I', r.tbl, r.conname);
     execute format('alter table %s add constraint %I check (game = any (array[%s]))', r.tbl, r.conname, def_list);
     raise notice '게임 CHECK 확장: %.% → %', r.tbl, r.conname, def_list;
   end loop;
 end $fix$;
+
+
+-- ============================================================================
+-- ②-보완) 라이브 private.queue_game_weekly — 'mole' 구간표 분기 안내 (필수)
+--   라이브 private.queue_game_weekly(uuid, text, integer) 는 게임별 주간 달성 구간표를
+--   case 문으로 들고 있습니다(다른 게임 구간표는 그대로 유지):
+--       case p_game
+--         when 'gyeongdan' then array[...]
+--         ...
+--         when 'mole' then array[3000, 6000, 10000, 15000, 25000]   ← 이 분기가 반드시 있어야 함
+--         else raise exception 'queue_game_weekly: 모르는 게임이에요: %', p_game;
+--       end case
+--   'mole' 분기가 없으면 submit_mole_score 안에서 queue_game_weekly 호출이
+--   `queue_game_weekly: 모르는 게임이에요: mole` 로 실패합니다. 그런데 그 오류는 함수 안의
+--   `exception when others` 가 warning 으로 삼키기 때문에 점수·랭킹은 저장되지만
+--   주간 구간 보상(3,000 · 6,000 · 10,000 · 15,000 · 25,000점 → 구간마다 500P · 최대 2,500P)은
+--   조용히 빠집니다.
+--
+--   · 라이브 DB: 12/20 오팅이가 위 `when 'mole' then array[3000, 6000, 10000, 15000, 25000]` 한 줄을
+--     넣어 보완했습니다(이미 반영 완료 · 이 파일을 라이브 DB에 다시 실행할 필요 없음).
+--   · 이 파일은 private.queue_game_weekly 본문을 새로 만들거나 덮지 않습니다.
+--     (기존 게임 구간표와 다른 함수 본문을 건드리지 않기 위해서입니다)
+--   · 새 DB에 이 파일을 처음부터 실행할 때는 queue_game_weekly 정의에 그 'mole' 분기가 있는지
+--     먼저 확인해 주세요. 아래 확인 블록은 그 분기가 보이지 않으면 WARNING 만 남기고 실행을 막지 않습니다.
+-- ============================================================================
+do $queue_chk$
+declare
+  v_oid   oid;
+  v_src   text;
+  v_found integer := 0;
+  v_has_mole boolean := false;
+begin
+  for v_oid in
+    select p.oid
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'private'
+       and p.proname = 'queue_game_weekly'
+  loop
+    v_found := v_found + 1;
+    v_src := pg_get_functiondef(v_oid);
+    if v_src ~* 'when\s+''mole''\s+then\s+array\s*\[\s*3000\s*,\s*6000\s*,\s*10000\s*,\s*15000\s*,\s*25000\s*\]' then
+      v_has_mole := true;
+    end if;
+  end loop;
+  if v_found = 0 then
+    raise notice 'private.queue_game_weekly 함수가 없어 확인을 건너뜁니다(주간 구간 보상 대기열은 아직 연결되지 않음).';
+  elsif v_has_mole then
+    raise notice 'private.queue_game_weekly — mole 구간표 분기 확인 OK (array[3000, 6000, 10000, 15000, 25000])';
+  else
+    raise warning 'private.queue_game_weekly 에 mole 구간표 분기가 보이지 않습니다. case 문에 `when ''mole'' then array[3000, 6000, 10000, 15000, 25000]` 한 줄이 없으면 두더지 뿅 주간 구간 보상이 warning으로 삼켜져 조용히 지급되지 않습니다. 먼저 그 한 줄을 넣어 주세요.';
+  end if;
+end $queue_chk$;
 
 
 -- ============================================================================
