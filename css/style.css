@@ -9542,7 +9542,7 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 
 
 /* =========================================================
-   v735 — 슬림 상단바 통일 + 홈 대문 배너 합치기 (12/19, 준형 님 승인 시안)
+   v735 — 슬림 상단바 통일 + 홈 대문 배너 합치기 (12/19, 준형 님 승인 시안) · v737 모든 탭 상단바 수채화 통일
    · 상단바에서 「도깨비의 세계」 보조 문구를 빼고 「연못 v735」 오른쪽에 컴팩트 버튼 3개
    · 홈에서는 상단바 아래 줄에 슬로건 + 문파원 배지 (예전 큰 대문 배너 .home-head 를 대신함)
    · 시안: downloads/yeonmot_compact_header_mockup.png
@@ -9577,7 +9577,17 @@ body[data-tab-now="home"] .topbar__home {
   padding: 3px 8px; font-size: 10px; line-height: 1.3; white-space: nowrap;
 }
 .topbar__pills .pill--gold { background: rgba(196, 164, 98, .9); border-color: rgba(170, 140, 80, .9); color: #fffaf0; }
-/* 홈 상단바 — 오른쪽에 수채화 연못 일러스트 */
+/* v737 — 모든 탭 상단바에 수채화 연못 배경 (12/19, 준형 님 "홈에만 상단바그림이잇고 나머진 그림이 사라지네")
+   · 홈 외 탭: 1줄 슬림 상단바(높이 ~45px)라 일러스트를 가로 100%로 깔아 오른쪽 연못·연꽃·잉어가
+     버튼 위아래와 틈으로 은은하게 비치도록 함 (right center / 100% auto)
+   · 왼쪽은 한지 크림으로 덮어 「연못 v737」 글자가 선명하게 (글자 대비 유지) */
+.topbar {
+  background:
+    linear-gradient(90deg, rgba(250, 246, 238, 1) 0%, rgba(250, 246, 238, .98) 24%, rgba(250, 246, 238, .78) 40%, rgba(250, 246, 238, .30) 60%, rgba(250, 246, 238, 0) 82%),
+    url("../assets/img/home-watercolor-bg.webp") right center / 100% auto no-repeat,
+    #faf6ee;
+}
+/* 홈 상단바 — 2줄(연못 v737 + 슬로건·문파원 배지) 높이에 맞춰 일러스트를 세로 100%로 */
 body[data-tab-now="home"] .topbar {
   background:
     linear-gradient(90deg, rgba(250, 246, 238, 1) 0%, rgba(250, 246, 238, .97) 30%, rgba(250, 246, 238, .60) 48%, rgba(250, 246, 238, .14) 72%, rgba(250, 246, 238, 0) 100%),
