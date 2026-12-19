@@ -188,7 +188,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 큰 제목·주요 제목(h1~h4 · 화면 제목 · 섹션·메뉴 카드·도감·모달 제목 · 상단바 제목) font-weight 800 · 숫자 표 tabular-nums
      · 도감 하위 7화면(장비·도술·가호·사냥터·몬스터·보물상자·연단): 화살표 옆 「장비도감」… 한 줄 제목으로 정리, 중복 큰 제목 제거
 */
-var CACHE_NAME = 'yeonmot-munpa-v742';
+var CACHE_NAME = 'yeonmot-munpa-v743';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
