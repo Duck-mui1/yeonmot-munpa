@@ -2276,6 +2276,46 @@ var APP_BUILD_VER = 'v739';
     document.body.classList.add('is-pc-modal');
     wireMgModal();
   }
+  /* v740 (준형님 12/19, 오둥이 합의 B안): 홈 마이홈 카드 아래 만귀비경 파티 현황 카드.
+     파티가 있을 때만 그리고, 티켓은 사람별 사용 여부(✓)와 「티켓 n/4 사용」이 항상 같이 움직입니다. */
+  function mgHomeParty() {
+    var parties = MG.parties || [];
+    if (!parties.length) { return null; }
+    return mgMyParty() || parties[0];
+  }
+  function mgHomeCardInner() {
+    if (!isLive() || MG.status !== 'ok') { return ''; }
+    var p = mgHomeParty();
+    if (!p) { return ''; }
+    var acc = p.accepted || [];
+    var pend = p.pending || [];
+    var total = 1 + acc.length;
+    var people = [{ n: p.host_name || '문파원', u: !!p.host_used }].concat(acc.map(function (a) {
+      return { n: a.nickname || '문파원', u: !!a.ticket_used };
+    }));
+    var used = people.filter(function (x) { return x.u; }).length;
+    var dep = p.depart_date
+      ? (p.depart_date === MG.today ? '오늘' : (p.depart_date > MG.today ? '내일' : p.depart_date))
+      : '미정';
+    var extra = (MG.parties || []).length - 1;
+    var chips = people.map(function (x) {
+      return '<span class="mg-home__chip' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
+    }).join('');
+    return '<button type="button" class="mg-home" id="mg-home-btn" aria-label="만귀비경 파티 현황 보기">' +
+      '<span class="mg-home__top"><span class="mg-home__t">만귀비경 파티</span>' +
+      '<span class="mg-home__n">' + total + '/4명' + (pend.length ? ' · 신청 대기 ' + pend.length + '명' : '') +
+      (extra > 0 ? ' · 외 ' + extra + '개' : '') + '</span></span>' +
+      '<span class="mg-home__party">' + esc(p.host_name || '문파원') + ' 파티</span>' +
+      '<span class="mg-home__meta">티켓 ' + used + '/' + total + ' 사용 · 출발일 ' + esc(dep) + '</span>' +
+      '<span class="mg-home__people">' + chips + '</span></button>';
+  }
+  function mgHomeCardPaint() {
+    var el = $('#mg-home');
+    if (!el) { return; }
+    el.innerHTML = mgHomeCardInner();
+    var b = $('#mg-home-btn');
+    if (b) { b.addEventListener('click', function () { MG.open = true; mgLoad(); mgModalUpdate(); }); }
+  }
   function mgRerender() {
     var el = $('#sec-mg');
     if (el) {
@@ -2286,6 +2326,7 @@ var APP_BUILD_VER = 'v739';
     }
     mgModalUpdate();
     updateMhCardSummary();
+    mgHomeCardPaint();
   }
   function mgAct(promise) {
     MG.busy = true;
@@ -2821,6 +2862,9 @@ var APP_BUILD_VER = 'v739';
     /* 시안처럼 문파컨텐츠와 통계 사이에 마이홈 카드 (v691: 높이만 컴팩트하게 유지) */
     html += myHomeCard();
 
+    /* v740: 마이홈 카드 바로 아래 만귀비경 파티 현황 (파티가 있을 때만 내용이 채워집니다) */
+    html += '<div id="mg-home"></div>';
+
     /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
        v693 — 준형님 지시: 숫자 요약 줄(오늘의 물결 · 이번 주 출석 · 새 문파원)은 빼고
               「오늘의 물결 남기기」 버튼과 포인트 배지만 한 줄로 남깁니다 */
@@ -3055,6 +3099,7 @@ var APP_BUILD_VER = 'v739';
     hwSyncLoad(false);
     wireMgSection();
     mgLoad();
+    mgHomeCardPaint();
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
       b.addEventListener('click', function () { setContentsSeg(b.getAttribute('data-cseg')); });
     });

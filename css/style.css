@@ -8033,6 +8033,15 @@ body.pb-fs-open { overflow: hidden; }
 .dsd-lv__k { font-size: 12px; font-weight: 700; color: #94561a; margin-right: 6px; }
 
 /* v624: 숙제 칸 (준형님 지시 12/17) — 컨텐츠 맨 위 */
+.mg-home { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .9); border: 1px solid rgba(170, 145, 110, .35); box-shadow: 0 1px 2px rgba(120, 90, 50, .06); }
+.mg-home__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mg-home__t { font-size: 12px; font-weight: 700; }
+.mg-home__n { font-size: 11px; opacity: .65; }
+.mg-home__party { font-size: 12px; font-weight: 600; margin-top: 2px; }
+.mg-home__meta { font-size: 11px; opacity: .7; }
+.mg-home__people { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mg-home__chip { font-size: 10px; padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(170, 145, 110, .4); opacity: .85; }
+.mg-home__chip.is-used { background: rgba(200, 169, 106, .22); border-color: rgba(200, 169, 106, .55); opacity: 1; }
 .hw__reset { margin: 2px 0 8px; font-size: 11px; opacity: .62; }
 .hw__seg { display: flex; gap: 8px; margin: 4px 0 10px; }
 .hw__segbtn { flex: 1; padding: 8px 6px; border-radius: 999px; border: 1px solid rgba(47, 122, 107, 0.315); background: rgba(255, 255, 255, 0.6); color: inherit; font: inherit; font-size: 13px; }
