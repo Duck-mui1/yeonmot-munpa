@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v728';
+var APP_BUILD_VER = 'v729';
 
 (function () {
   'use strict';
@@ -1668,15 +1668,72 @@ var APP_BUILD_VER = 'v728';
   }
 
   /**
-   * 🏠 마이홈 카드 (v49 시안) — 초기 마이홈 그림 위에 말풍선과 포인트 배지.
-   * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 주고, 누르면 마이홈 탭으로 이동합니다.
+   * v729: 홈 마이홈 카드 오른쪽 3버튼(공지 · 숙제 · 만귀비경)의 상태 요약 글.
+   * 공지 = 새 소식 개수 · 숙제 = 오늘 일일 숙제 완료 수 · 만귀비경 = 오늘 품앗이 파티 요약.
+   */
+  function mhCardSummary(kind) {
+    if (kind === 'notice') {
+      var n = (S.notices || []).length;
+      return n ? ('새 소식 ' + fmtNum(n) + '개') : '공지 없음';
+    }
+    if (kind === 'hw') {
+      var D2 = hwData();
+      var list = (D2 && D2.daily) || [];
+      var st = hwLoad();
+      var done = (st.daily && st.daily.done) || {};
+      var c = list.filter(function (x) { return done[x.n]; }).length;
+      return '일일 ' + c + ' / ' + list.length;
+    }
+    if (kind === 'mg') {
+      if (!isLive()) { return '품앗이 보기'; }
+      if (MG.status === 'ok') {
+        var parties = MG.parties || [];
+        var people = 0;
+        parties.forEach(function (p) { people += 1 + ((p.accepted || []).length); });
+        if (!parties.length) { return '오늘 파티 없음'; }
+        return '파티 ' + parties.length + '개 · 참여 ' + people + '명';
+      }
+      if (MG.status === 'loading' || MG.status === 'idle') { return '불러오는 중…'; }
+      return '품앗이 보기';
+    }
+    return '';
+  }
+  /* 숙제 체크·서버 동기화·만귀비경 명단이 바뀌면 홈 마이홈 카드의 요약 글도 함께 갱신 */
+  function updateMhCardSummary() {
+    var card = $('#myhome-card');
+    if (!card) { return; }
+    $$('[data-mh-sum]', card).forEach(function (el) {
+      el.textContent = mhCardSummary(el.getAttribute('data-mh-sum'));
+    });
+  }
+
+  /**
+   * 🏠 마이홈 카드 — v729: 왼쪽 1/4 크기 방 미리보기 + 오른쪽 공지·숙제·만귀비경 3버튼.
+   * · 방을 한 번 누르면 3버튼이 숨고 방이 원래 크기(가로 100%, 4:3)로 확대됩니다.
+   * · 확대된 상태에서 방을 다시 누르면 마이홈 화면으로 이동합니다.
+   * · 확대 상태 우상단 「접기」로 작은 상태로 돌아갑니다.
+   * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 줍니다.
    */
   function myHomeCard() {
     /* v187: 「체험 모드로 둘러보기」(body.is-trial)에서만 크리스마스 세트 방 위에 버니 산타 아바타를
        오른쪽 구석에 세워 보여 줍니다. 실제 문파원(isLive)은 아래에서 renderCard()가 본인 방을 그리고,
        ?trial=1 외부 체험 링크는 is-trial 이 붙지 않으므로 둘 다 그대로입니다. */
     var trial = isTrialBrowse();
-    return '<button type="button" class="myhome' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
+    var acts = [
+      { kind: 'notice', label: '공지' },
+      { kind: 'hw', label: '숙제' },
+      { kind: 'mg', label: '만귀비경' }
+    ];
+    var side = '';
+    acts.forEach(function (a) {
+      side += '<button type="button" class="myhome__act" data-mh-act="' + a.kind + '">' +
+        '<span class="myhome__act-k">' + a.label + '</span>' +
+        '<span class="myhome__act-v" data-mh-sum="' + a.kind + '">' + esc(mhCardSummary(a.kind)) + '</span>' +
+        '</button>';
+    });
+    return '<section class="myhome' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈">' +
+      '<div class="myhome__row">' +
+      '<button type="button" class="myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 한 번 누르면 크게 보고, 다시 누르면 마이홈으로 이동해요">' +
       '<span class="myhome__room" data-room-slot>' +
       (trial
         ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.png" width="800" height="600" ' +
@@ -1688,7 +1745,12 @@ var APP_BUILD_VER = 'v728';
       '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
       (canSeePoints() ? '<span class="myhome__points" data-points>–</span>' : '') +
-      '</button>';
+      '</button>' +
+      '<div class="myhome__side" id="myhome-side">' + side + '</div>' +
+      '</div>' +
+      '<button type="button" class="myhome__collapse" id="myhome-collapse" aria-label="작게 접기">' +
+      '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>접기</button>' +
+      '</section>';
   }
 
   /** v692: 쿠폰 섹션 펼치기/접기 — 홈 바로가기 「쿠폰」과 섹션 안 「접기」 버튼이 함께 씁니다 */
@@ -2176,6 +2238,7 @@ var APP_BUILD_VER = 'v728';
       wireMgSection();
     }
     mgModalUpdate();
+    updateMhCardSummary();
   }
   function mgAct(promise) {
     MG.busy = true;
@@ -2400,11 +2463,13 @@ var APP_BUILD_VER = 'v728';
   }
   function hwRerender() {
     var el = $('#sec-homework');
-    if (!el) { return; }
-    var tmp = document.createElement('div');
-    tmp.innerHTML = homeworkHtml();
-    el.parentNode.replaceChild(tmp.firstChild, el);
-    wireHomework();
+    if (el) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = homeworkHtml();
+      el.parentNode.replaceChild(tmp.firstChild, el);
+      wireHomework();
+    }
+    updateMhCardSummary();
   }
   function wireHomework() {
     var root = $('#sec-homework');
@@ -2936,10 +3001,50 @@ var APP_BUILD_VER = 'v728';
     if (noticeMore) { noticeMore.addEventListener('click', function () { S.noticeAll = !S.noticeAll; renderHome(); }); }
 
     var myHomeEl = $('#myhome-card');
-    if (myHomeEl) {
-      myHomeEl.addEventListener('click', function () {
+    var myHomeRoom = $('#myhome-room');
+    if (myHomeEl && myHomeRoom) {
+      /* v729: 첫 탭 = 확대(3버튼 숨김, 방 가로 100%·4:3 원래 크기) · 확대 상태에서 다시 탭 = 마이홈 화면으로 */
+      myHomeRoom.addEventListener('click', function () {
+        if (!myHomeEl.classList.contains('is-expanded')) {
+          myHomeEl.classList.add('is-expanded');
+          myHomeRoom.setAttribute('aria-expanded', 'true');
+          return;
+        }
         if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
         switchTab('myhome');
+      });
+      var mhCollapse = $('#myhome-collapse');
+      if (mhCollapse) {
+        mhCollapse.addEventListener('click', function (e) {
+          e.stopPropagation();
+          myHomeEl.classList.remove('is-expanded');
+          myHomeRoom.setAttribute('aria-expanded', 'false');
+        });
+      }
+      /* 오른쪽 3버튼 — 공지: 공지 섹션으로 · 숙제: 컨텐츠 → 숙제 탭 · 만귀비경: 컨텐츠 → 만귀비경 탭 */
+      $$('[data-mh-act]', myHomeEl).forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var act = btn.getAttribute('data-mh-act');
+          if (act === 'notice') {
+            var sec = document.getElementById('sec-notices');
+            if (!sec) { return; }
+            if (typeof sec.scrollIntoView === 'function') { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            sec.classList.remove('is-flash');
+            void sec.offsetWidth;
+            sec.classList.add('is-flash');
+            window.setTimeout(function () { sec.classList.remove('is-flash'); }, 1300);
+          } else if (act === 'hw') {
+            HWS.seg = 'daily';
+            CSEG = 'hw';
+            switchTab('contents');
+            setContentsSeg('hw');
+          } else if (act === 'mg') {
+            CSEG = 'mg';
+            switchTab('contents');
+            setContentsSeg('mg');
+          }
+        });
       });
       if (isLive() && myId() && window.YM_MYHOME && window.YM_MYHOME.renderCard) {
         window.YM_MYHOME.renderCard(myHomeEl, { api: DB.myhome, myId: myId() });
