@@ -9539,3 +9539,83 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
   font-size: 10px;
   gap: 3px;
 }
+
+
+/* =========================================================
+   v735 — 슬림 상단바 통일 + 홈 대문 배너 합치기 (12/19, 준형 님 승인 시안)
+   · 상단바에서 「도깨비의 세계」 보조 문구를 빼고 「연못 v735」 오른쪽에 컴팩트 버튼 3개
+   · 홈에서는 상단바 아래 줄에 슬로건 + 문파원 배지 (예전 큰 대문 배너 .home-head 를 대신함)
+   · 시안: downloads/yeonmot_compact_header_mockup.png
+   ========================================================= */
+.topbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+}
+.topbar__row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.topbar__brand-btn { padding: 2px 4px; margin: -2px -4px; gap: 7px; min-width: 0; }
+.topbar__brand .mark { width: 28px; height: 28px; }
+.topbar__text strong { font-size: 18px; letter-spacing: .06em; }
+.topbar__ver { font-size: 9.5px; margin-left: 4px; }
+.topbar__games { margin-left: auto; gap: 4px; flex-wrap: nowrap; }
+.topbar__game { padding: 5px 7px; font-size: 9.5px; gap: 3px; }
+.topbar__game-icon { font-size: 11px; }
+.topbar__home { display: none; }
+body[data-tab-now="home"] .topbar__home {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; margin-top: 2px; min-width: 0;
+}
+.topbar__motto {
+  min-width: 0; font-size: 10.5px; line-height: 1.35; color: #4a3f33; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.topbar__pills { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.topbar__pills .pill {
+  background: rgba(150, 132, 100, .88); border-color: rgba(130, 112, 82, .9); color: #fbf7ee;
+  padding: 3px 8px; font-size: 10px; line-height: 1.3; white-space: nowrap;
+}
+.topbar__pills .pill--gold { background: rgba(196, 164, 98, .9); border-color: rgba(170, 140, 80, .9); color: #fffaf0; }
+/* 홈 상단바 — 오른쪽에 수채화 연못 일러스트 */
+body[data-tab-now="home"] .topbar {
+  background:
+    linear-gradient(90deg, rgba(250, 246, 238, 1) 0%, rgba(250, 246, 238, .96) 36%, rgba(250, 246, 238, .56) 60%, rgba(250, 246, 238, .10) 100%),
+    url("../assets/img/home-watercolor-bg.webp") right center / auto 100% no-repeat,
+    #faf6ee;
+  padding-bottom: 10px;
+}
+body[data-tab-now="home"] .topbar__text strong { font-size: 22px; letter-spacing: .08em; }
+body[data-tab-now="home"] .topbar__brand .mark { width: 30px; height: 30px; }
+/* 홈 첫 카드가 상단바 바로 아래에서 시작하도록 (예전 대문 배너 여백 제거) */
+#screen-home { padding-top: 12px; }
+#home-body > .today:first-child { margin-top: 0; }
+@media (max-width: 360px) {
+  .topbar { padding-left: 10px; padding-right: 10px; }
+  .topbar__game { padding: 5px 6px; font-size: 9px; }
+  .topbar__text strong { font-size: 17px; }
+  body[data-tab-now="home"] .topbar__text strong { font-size: 20px; }
+  .topbar__motto { font-size: 10px; }
+}
+
+/* v735 — 장비 정보: 0강일 때 기본과 같은 합계·강화·돌파·개방 열 숨김 */
+.gear-info__tbl.is-plain .gear-info__add,
+.gear-info__tbl.is-plain .gear-info__open,
+.gear-info__tbl.is-plain .gear-info__openhead,
+.gear-info__tbl.is-plain .gear-info__tot { display: none; }
+.gear-info__tbl.is-plain th[scope=row] { width: 55%; }
+/* v735 — 장비 정보 하단 안내 접힘 */
+.gear-info__more { margin-top: 10px; font-size: 11.5px; color: #5a6472; }
+.gear-info__more summary { cursor: pointer; font-weight: 700; color: #6f5c42; }
+.gear-info__more .gear-info__note { margin: 6px 0 0; }
+
+/* v735 — 복권 「꼭 알아둘 안내」 접힘 */
+.mhl-fold__sum {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  cursor: pointer; list-style: none; color: #1e2436;
+}
+.mhl-fold__sum::-webkit-details-marker { display: none; }
+.mhl-fold__more { flex: none; font-size: 11px; font-weight: 700; color: #7a602a; }
+.mhl-fold__more::after { content: ' ▾'; display: inline-block; }
+.mhl-fold[open] .mhl-fold__more::after { transform: rotate(180deg); }
+.mhl-fold[open] .mhl-rules { margin-top: 10px; }

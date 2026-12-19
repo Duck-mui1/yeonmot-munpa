@@ -437,12 +437,11 @@
       '</div>',
 
       '<div class="ds-head">',
-      '  <p class="ds-head__kicker">도깨비의 세계</p>',
       '  <h2 class="ds-head__title"><svg class="ds-head__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
       '<path d="M20 4v5.1L11.3 17.8H6.9v-4.4L15.6 4.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
       '<path d="M4.3 19.7 8 16M3.5 15.3l5.2 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
       '계산기</h2>',
-      '  <p class="ds-head__sub"><b>단일 보스 DPS</b>와 자동사냥 <b>자사계산기</b>(분당 처치·버티기)를 따로 계산합니다</p>',
+      '  <p class="ds-head__sub">전투 계산을 모드별로 따로 봅니다</p>',
       '</div>',
 
       '<div class="ds-lead">',
@@ -472,13 +471,13 @@
       '  <div class="ds-sec__head"><span class="ds-sec__num">3</span><h3>도술 장착 8칸</h3><span class="ds-hint">칸을 누르면 도술을 고릅니다</span></div>',
       '  <p class="ds-sec__sub">게임의 도술 칸과 같습니다. <b>기본 1~5칸</b>에 같은 계열 3개가 들어가면 그 계열 <b>신식·궁극기(R)</b>가 열립니다.</p>',
       '  <div class="ds-slots" id="ds-slots"></div>',
-      '  <div class="ds-subhead"><b>신식 · 궁극기</b><span>기본 1~5칸 구성으로만 결정됩니다</span></div>',
+      '  <div class="ds-subhead"><b>신식 · 궁극기</b></div>',
       '  <div class="ds-sin" id="ds-sin"></div>',
       '</section>',
 
       '<section class="ds-sec ds-sec--order" id="ds-order-sec">',
       '  <div class="ds-sec__head"><span class="ds-sec__num">4</span><h3>사용 순서 설정</h3><span class="ds-hint" id="ds-order-hint">시전 · DPS 계산 순서</span></div>',
-      '  <p class="ds-sec__sub">전투에서 도술이 나가는 순서입니다. <b>장착 칸과 따로</b> 정해서, 신식 조건(기본 1~5칸)은 그대로 두고 <b>원하는 순서</b>로 바꿀 수 있습니다. 궁극기(R)도 원하는 자리에 놓을 수 있어요.</p>',
+      '  <p class="ds-sec__sub">전투에서 도술이 나가는 순서입니다. <b>장착 칸과 따로</b> 정해서, 신식 조건은 그대로 두고 <b>원하는 순서</b>로 바꿀 수 있습니다. 궁극기(R)도 원하는 자리에 놓을 수 있어요.</p>',
       '  <div class="ds-order" id="ds-order"></div>',
       '</section>',
 
@@ -502,13 +501,13 @@
       '</section>',
 
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-num">8</span><h3>자사계산기</h3><span class="ds-hint" id="ds-hunt-hint"></span></div>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-num">8</span><h3>자사 결과</h3><span class="ds-hint" id="ds-hunt-hint"></span></div>',
       '  <p class="ds-sec__sub">자동사냥 사냥터에서 <b>분당 몇 마리</b> 잡는지 계산합니다. 몹이 <b>평타 몇 방</b>에 죽는지만 넣으면, 지금 8칸 세팅으로 마리별 체력을 따라가며 시뮬레이션합니다.</p>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
       '<section class="ds-sec ds-sec--rose km" id="km-sec">',
-      '  <div class="ds-sec__head"><h3>🎭 기만계산기</h3><span class="ds-hint">신식 3회째 쿨 -50% 순서</span></div>',
+      '  <div class="ds-sec__head"><h3>기만 신식 순서 찾기</h3><span class="ds-hint">3회째 신식 쿨 -50%</span></div>',
       '  <div class="km-body" id="km-body"></div>',
       '</section>',
 
@@ -1513,10 +1512,8 @@
     var c = huntCritInfo(h);
     var nm = Number(h.normalMobDmgPct) || 0;
     var dd = huntDodgeInfo(h);
-    return num(h.maxMobs, 0) + '마리 · ' + num(h.respawnSec, 1) + '초 · 평타 ' + num(huntAutoInterval(h), 2) +
-      '초 · 치명타 적중 ' + group(c.hit) + ' → ' + critPct(c.pct) + '%' +
-      (dd.known ? ' · 회피 ' + group(dd.dodge) + ' → 빗나감 ' + critPct(dd.pct) + '%' : ' · 회피 미입력') +
-      (nm > 0 ? ' · 일반 요괴 +' + num(nm, 2) + '%' : '');
+    /* v735: 상세 수치는 아래 입력 칸과 「치명타 적중 → 확률」 줄에 있어, 머리 힌트는 핵심만 남깁니다 */
+    return num(h.maxMobs, 0) + '마리 · ' + num(h.respawnSec, 1) + '초';
   }
 
   function huntGroundSummary(g) {

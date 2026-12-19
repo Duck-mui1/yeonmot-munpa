@@ -1410,15 +1410,13 @@
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
     wrap.innerHTML =
+      /* v735: 탭 이름과 겹치는 eyebrow를 빼고, 히어로 통계는 중복을 덜어 한 줄로 정리 */
       '<section class="mhl-hero">' +
-        '<p class="mhl-hero__eyebrow">CHRISTMAS SEASON · 12월 한정</p>' +
         '<h3 class="mhl-hero__title">🎄 크리스마스 포인트 복권</h3>' +
         '<p class="mhl-hero__desc">12월 한 달, 연못에 띄워 보내는 크리스마스 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
         '<div class="mhl-hero__stats">' +
-          '<div class="mhl-stat"><span class="mhl-stat__label">내 보유 포인트</span><b class="mhl-stat__value" id="mh-lottery-bal">–</b></div>' +
-          '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩</span></div>' +
-          '<div class="mhl-stat"><span class="mhl-stat__label">회차당 총 200장</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
-          '<div class="mhl-stat"><span class="mhl-stat__label">회차별 주 5장</span><b class="mhl-stat__value">회차마다 따로</b></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩 · 회차별 주 5장</span></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">한 회차 구성</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
         '</div>' +
       '</section>' +
       '<section class="mhl-card">' +
@@ -1451,15 +1449,16 @@
         }).join('') +
         '</tbody></table>' +
         '<p class="mhl-muted mhl-table__note">구성 비율은 200장 기준이에요. 살 때마다 남은 장수 안에서 추첨하므로 실제 당첨 확률은 남은 당첨권 수에 따라 달라져요.</p>' +
-        '<div class="mhl-poolsum"><div class="mhl-poolsum__card"><span>당첨</span><b>110장</b><span class="mhl-poolsum__pct">55%</span></div><div class="mhl-poolsum__card mhl-poolsum__card--miss"><span>미당첨</span><b>90장</b><span class="mhl-poolsum__pct">45%</span></div></div>' +
       '</section>' +
       '<section class="mhl-card">' +
         '<div class="mhl-card__head"><h4 class="mhl-card__title">회차별 당첨자</h4><span class="mhl-card__badge">1~3등 공개</span></div>' +
         '<div id="mh-lottery-winners"><p class="mhl-muted">회차를 불러오면 함께 보여드릴게요.</p></div>' +
       '</section>' +
+      /* v735: 긴 안내문은 접어 두고 필요할 때 펼칩니다 */
       '<section class="mhl-card">' +
-        '<div class="mhl-card__head"><h4 class="mhl-card__title">꼭 알아둘 안내</h4></div>' +
+        '<details class="mhl-fold"><summary class="mhl-fold__sum"><span class="mhl-card__title">꼭 알아둘 안내</span><span class="mhl-fold__more">펼쳐 보기</span></summary>' +
         '<ol class="mhl-rules">' + LOTTERY_RULES.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' +
+        '</details>' +
       '</section>' +
       '<section class="mhl-card">' +
         '<div class="mhl-card__head"><h4 class="mhl-card__title">궁금한 점</h4></div>' +
@@ -1535,7 +1534,9 @@
           '<p class="mhl-progress__text">남은 복권 <b>' + esc(String(r.remaining)) + '/200장</b> · ' + esc(String(sold)) + '장 판매됨</p>' +
           (r.t1 === 0 ? '<p class="mhl-chip-row"><span class="mhl-badge mhl-badge--closed">1등 마감</span></p>' : '') +
           '<p class="mhl-chip">' + (r.t1 != null && r.t2 != null && r.t3 != null
-            ? '남은 1등 ' + esc(String(r.t1)) + '장 · 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장'
+            ? (r.t1 === 0
+              ? '남은 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장'
+              : '남은 1등 ' + esc(String(r.t1)) + '장 · 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장')
             : '남은 1~3등 ' + esc(String(r.hi_remaining != null ? r.hi_remaining : '–')) + '장') + '</p>';
       }
     }
@@ -1713,7 +1714,7 @@
       '<div id="mh-lottery" class="mh-panel" hidden></div>' +
       '<div id="mh-points" class="mh-panel" hidden></div>' +
       '<div id="mh-visitlist" class="mh-panel" hidden></div>' +
-      (visiting() ? '' : '<p class="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>') +
+      (visiting() ? '' : '<p class="mh-note" id="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>') +
       '</div>';
     $$('.mh-tab', M.body).forEach(function (b) {
       b.addEventListener('click', function () { pickTab(b.getAttribute('data-mh')); });
@@ -1787,6 +1788,9 @@
     $('#mh-lottery').hidden = sub !== 'lottery';
     $('#mh-points').hidden = sub !== 'points';
     $('#mh-visitlist').hidden = sub !== 'visitlist';
+    /* v735: 「내 가방에서 가구 배치…」 안내는 내 가방 탭에서만 보입니다 */
+    var mhNote = $('#mh-note', M.body);
+    if (mhNote) { mhNote.hidden = sub !== 'room'; }
     if (sub === 'room') { renderRoom(); }
     if (sub === 'shop') { renderShop(); }
     if (sub === 'lottery') { renderLottery(); }
