@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v730';
+var APP_BUILD_VER = 'v731';
 
 (function () {
   'use strict';
@@ -2344,16 +2344,40 @@ var APP_BUILD_VER = 'v730';
     return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [], server: [] };
   }
   function hwNow() { return new Date(Date.now() + 9 * 3600000); } /* KST 벽시계 */
+  function hwPad2(n) { return (n < 10 ? '0' : '') + n; }
+  function hwKeyOf(d) { return d.getUTCFullYear() + '-' + hwPad2(d.getUTCMonth() + 1) + '-' + hwPad2(d.getUTCDate()); }
+  /* 매칭서버 주기 — 2026-12-30 05시에 한 번 초기화하고 2주마다 반복합니다(준형님 12/19).
+     기준일은 그 2주 전 수요일인 2026-12-16 으로 잡아 계산합니다. */
+  var HW_SERVER_ANCHOR = Date.UTC(2026, 11, 16);
   function hwPeriodKey(seg) {
-    /* 일일은 매일 05시, 주간은 매주 수요일 05시에 새로 시작합니다(원본 event 표 문구). */
+    /* 일일은 매일 05시, 주간은 매주 수요일 05시, 매칭서버는 2주마다 수요일 05시에 새로 시작합니다. */
     var d = hwNow();
     d.setUTCHours(d.getUTCHours() - 5);
-    if (seg === 'daily') {
-      return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
-    }
+    if (seg === 'daily') { return hwKeyOf(d); }
     var back = (d.getUTCDay() - 3 + 7) % 7;
-    var wed = new Date(d.getTime() - back * 86400000);
-    return wed.getUTCFullYear() + '-' + (wed.getUTCMonth() + 1) + '-' + wed.getUTCDate();
+    var wed = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - back * 86400000);
+    if (seg !== 'server') { return hwKeyOf(wed); }
+    var weeks = Math.floor((wed.getTime() - HW_SERVER_ANCHOR) / (7 * 86400000));
+    if (weeks % 2 !== 0) { weeks -= 1; }
+    return hwKeyOf(new Date(HW_SERVER_ANCHOR + weeks * 7 * 86400000));
+  }
+  /* 이번 주기가 끝나고 체크가 비워지는 시각(KST 벽시계) */
+  function hwNextReset(seg) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(hwPeriodKey(seg));
+    if (!m) { return null; }
+    var span = seg === 'daily' ? 1 : (seg === 'server' ? 14 : 7);
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + span * 86400000 + 5 * 3600000);
+  }
+  function hwResetLabel(seg) {
+    var d = hwNextReset(seg);
+    if (!d) { return ''; }
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][d.getUTCDay()];
+    return '다음 초기화 ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일(' + wd + ') 05:00';
+  }
+  /* 서버가 예전 형식(0 없는 날짜)으로 저장한 값과도 맞물리도록 숫자로 비교합니다. */
+  function hwNormKey(v) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || ''));
+    return m ? (+m[1]) + '-' + (+m[2]) + '-' + (+m[3]) : String(v || '');
   }
   function hwLoad() {
     var st = { daily: { key: '', done: {} }, weekly: { key: '', done: {} }, server: { key: '', done: {} } };
@@ -2388,7 +2412,7 @@ var APP_BUILD_VER = 'v730';
       var changed = false;
       (rows || []).forEach(function (r) {
         if (!r || !st[r.seg]) { return; }
-        if (String(r.period) !== String(st[r.seg].key)) { return; }
+        if (hwNormKey(r.period) !== hwNormKey(st[r.seg].key)) { return; }
         if (r.on && !st[r.seg].done[r.item]) { st[r.seg].done[r.item] = 1; changed = true; }
         if (!r.on && st[r.seg].done[r.item]) { delete st[r.seg].done[r.item]; changed = true; }
       });
@@ -2421,11 +2445,12 @@ var APP_BUILD_VER = 'v730';
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
       '<button type="button" class="hw__segbtn' + (seg === 'weekly' ? ' is-on' : '') + '" data-hw-seg="weekly" aria-pressed="' + (seg === 'weekly' ? 'true' : 'false') + '">주간 ' + (D.weekly || []).length + '</button>' +
-      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">서버매칭</button>' +
-      '</div>';
+      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">매칭서버</button>' +
+      '</div>' +
+      '<p class="hw__reset">' + esc(hwResetLabel(seg)) + '</p>';
     if (!list.length) {
       html += '<p class="hw__note" style="margin:0 0 8px;">' + (seg === 'server'
-        ? '원본 임무 표에는 일일·주간 구분만 있고 서버매칭 구분이 없어, 여기에 넣을 항목을 아직 확인하지 못했어요.'
+        ? '원본 임무 표에는 일일·주간 구분만 있고 매칭서버 구분이 없어, 여기에 넣을 항목을 아직 확인하지 못했어요.'
         : '아직 항목이 없어요.') + '</p></section>';
       return html;
     }
