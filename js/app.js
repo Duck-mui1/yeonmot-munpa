@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v742';
+var APP_BUILD_VER = 'v743';
 
 (function () {
   'use strict';
@@ -3803,18 +3803,23 @@ var APP_BUILD_VER = 'v742';
         : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
       '<span data-yd-calccond2>' + (canOpen ? ('개방 후 <b>Lv.' + (lo + 10) + '</b>') : '') + '</span></div>';
 
-    var sumVals = [0, 0, 0, 0, 0, 0];
-    lb.forEach(function (x) { (x.vals || []).forEach(function (v, i) { sumVals[i] += v; }); });
-    var showVals = canOpen ? ((lb[N] || {}).vals || []) : sumVals;
-    html += '<div class="menu-card"><h3 class="menu-card__title">' + (canOpen ? '다음 개방에서 오르는 능력치' : (openMax + '개방까지 개방 보상 합계')) + '</h3>' +
+    var prevIdx = canOpen ? (N - 1) : (openMax - 2);
+    var prevVals = (prevIdx >= 0 && lb[prevIdx] && lb[prevIdx].vals) ? lb[prevIdx].vals : [0, 0, 0, 0, 0, 0];
+    var showVals = canOpen
+      ? ((lb[N] || {}).vals || [])
+      : (((lb[openMax - 1] || {}).vals) || [0, 0, 0, 0, 0, 0]);
+    html += '<div class="menu-card"><h3 class="menu-card__title">' + (canOpen ? '다음 개방에서 바뀌는 능력치' : (openMax + '개방 능력치')) + '</h3>' +
       '<p class="screen__sub" style="margin:0 0 6px">' + (canOpen
-        ? ((N + 1) + '회차 개방 보상입니다.')
-        : (openMax + '개방은 마지막이라 더 개방이 없습니다. 위 값은 ' + lb.length + '번 개방해서 받은 보상 합계입니다.')) + '</p>';
+        ? ((N + 1) + '회차 개방 후 값입니다. 앞 숫자는 지금 ' + N + '개방 값이고, 괄호는 오르는 만큼입니다.')
+        : ('개방 값은 회차마다 그 값으로 바뀌고 더하지 않습니다. 괄호는 직전 개방보다 오르는 만큼입니다.')) + '</p>';
     YEONDAN.names.forEach(function (nm, i) {
       var v = showVals[i] == null ? null : Math.round(showVals[i] * 100) / 100;
+      var pv = prevVals[i] == null ? null : Math.round(prevVals[i] * 100) / 100;
+      var inc = (v == null || pv == null) ? null : Math.round((v - pv) * 100) / 100;
       html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val">' + (canOpen ? '<span class="yd-statrow__from">0</span> → ' : '') +
-        '<b>' + (v == null ? '확인 중' : ydpNum(v)) + '</b></span></div>';
+        '<span class="yd-statrow__val">' + ((canOpen && pv != null) ? '<span class="yd-statrow__from">' + ydpNum(pv) + ' →</span> ' : '') +
+        '<b>' + (v == null ? '확인 중' : ydpNum(v)) + '</b>' +
+        (inc == null ? '' : ' <span class="yd-statrow__from">(+' + ydpNum(inc) + ')</span>') + '</span></div>';
     });
     /* v735: 개방 1회 비용은 아래 「필요한 재화」 카드의 「다음 개방」 줄에 있어 여기서는 뺍니다 */
     html += '</div>';
@@ -3834,13 +3839,13 @@ var APP_BUILD_VER = 'v742';
     html += '</div>';
 
     html += '<div class="menu-card"><h3 class="menu-card__title">여기까지 누적 능력치 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
+      '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>성장 능력치에 그 회차 개방 값을 더한 총합입니다. 개방 값은 회차마다 그 값으로 바뀝니다.</p>';
     YEONDAN.names.forEach(function (nm, i) {
       var grow = Math.round(t.attrs[i] * 100) / 100;
       var bonus = Math.round(t.openVals[i] * 100) / 100;
       html += '<div class="yd-statrow yd-statrow--calc"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
         '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round((grow + bonus) * 100) / 100) + '</b>' +
-        '<span class="yd-statrow__from">성장 +' + ydpNum(grow) + ' · 개방 +' + ydpNum(bonus) + '</span></span></div>';
+        '<span class="yd-statrow__from">성장 +' + ydpNum(grow) + ' · 개방 ' + ydpNum(bonus) + '</span></span></div>';
     });
     html += '</div>';
 
@@ -3963,12 +3968,18 @@ var APP_BUILD_VER = 'v742';
       }
     });
     var openMat = 0, coinOpen = 0, openVals = [0, 0, 0, 0, 0, 0];
+    /* v743 (준형 님 12/19, 오즈 클뜯 정정): 개방 능력치는 회차마다 「개방 후 값」으로 바뀝니다.
+       원본 attributealchemygrowth는 개방 회차마다 묶음 하나만 가리키고(합산 아님),
+       게임 화면도 1개방 25 → 2개방 30처럼 바뀌는 값으로 보여 줍니다.
+       재료·엽전은 회차마다 드는 값이라 그대로 더합니다. */
     for (var k = 0; k < N - 1; k += 1) {
       var lb = (YEONDAN.lb || [])[k];
       if (!lb) { break; }
       openMat += lb.count || 0;
       coinOpen += lb.coin || 0;
-      (lb.vals || []).forEach(function (v, i) { openVals[i] += v; });
+    }
+    if (N >= 2) {
+      openVals = (((YEONDAN.lb || [])[N - 2] || {}).vals || [0, 0, 0, 0, 0, 0]).slice();
     }
     return { N: N, M: M, attrs: attrs, mats: mats, coinGrow: coinGrow, openMat: openMat, coinOpen: coinOpen, openVals: openVals, coinAll: coinGrow + coinOpen };
   }
@@ -3990,7 +4001,7 @@ var APP_BUILD_VER = 'v742';
     if (c2) { c2.innerHTML = canOpen ? ('개방 후 <b>Lv.' + (lo + 10) + '</b>') : ''; }
     var sub = $('[data-yd-calcsub]', body);
     if (sub) {
-      sub.textContent = '여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.';
+      sub.textContent = '성장 능력치에 그 회차 개방 값을 더한 총합입니다. 개방 값은 회차마다 그 값으로 바뀝니다.';
     }
   }
 
@@ -4106,6 +4117,15 @@ var APP_BUILD_VER = 'v742';
       var openCost = lbRow
         ? '<div class="yd-row__cost yd-row__cost--open">개방 비용: ' + ydOpenMatName(n) + ' ' + (lbRow.count == null ? '미확인' : ydpNum(lbRow.count) + '개') + ' · 엽전 ' + (lbRow.coin == null ? '미확인' : ydpNum(lbRow.coin)) + '</div>'
         : '';
+      /* v743 (준형 님 12/19): 구간마다 개방 후 값과 그때 오르는 만큼을 함께 적습니다. */
+      var prevLbRow = (n >= 1) ? (((YEONDAN.lb || [])[n - 1] || {}).vals || []) : [];
+      var lbValLine = (lbRow && lbRow.vals)
+        ? '<div class="yd-row__cost yd-row__cost--lb">개방 후 값: ' + lbRow.vals.map(function (v, i) {
+            var pv = prevLbRow[i] == null ? 0 : prevLbRow[i];
+            var inc = Math.round((v - pv) * 100) / 100;
+            return esc(YEONDAN.names[i]) + ' ' + ydpNum(Math.round(v * 100) / 100) + ' (+' + ydpNum(inc) + ')';
+          }).join(' · ') + '</div>'
+        : '';
       if (n === 19) {
         html += '<p class="yd-matnote">여기부터 개방 재료가 금강요혼석으로 바뀝니다(20회차~).</p>';
       }
@@ -4113,15 +4133,20 @@ var APP_BUILD_VER = 'v742';
         ' <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span>' +
         ' <span class="yd-lv">' + (canOpen ? ('개방 후 Lv.' + (hi + 1)) : '마지막 구간') + '</span></div>' +
         '<div class="yd-row__attrs">' + attrLine + '</div>' +
-        '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div>' + openCost + '</div>';
+        '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div>' + openCost + lbValLine + '</div>';
     }
     html += '<p class="screen__sub">0개방부터 시작합니다. 각 회차 구간 끝(0개방은 Lv.10)까지 올리면 다음 개방이 가능해지고, 개방하면 레벨이 하나 올라갑니다(0개방 → Lv.11). 29개방은 Lv.291~300으로 더 개방이 없습니다.</p>';
     /* v735: 행마다 이미 「개방 비용」이 있으니 이 카드는 개방 보상 능력치만 보여 줍니다 */
     if (YEONDAN.lb && YEONDAN.lb.length) {
-      html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 보상 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
-      html += '<p class="screen__sub" style="margin:0 0 6px">개방할 때 한 번에 받는 능력치입니다.</p>';
-      YEONDAN.lb.forEach(function (x) {
-        var stat = x.vals ? x.vals.map(function (v, i) { return YEONDAN.names[i] + ' +' + (Math.round(v * 100) / 100); }).join(' · ') : '미확인';
+      html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 값 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
+      html += '<p class="screen__sub" style="margin:0 0 6px">개방하면 그 회차 값으로 바뀝니다(더하지 않습니다). 괄호는 직전 개방보다 오르는 만큼입니다.</p>';
+      YEONDAN.lb.forEach(function (x, xi) {
+        var prev = (xi >= 1 && YEONDAN.lb[xi - 1].vals) ? YEONDAN.lb[xi - 1].vals : [];
+        var stat = x.vals ? x.vals.map(function (v, i) {
+          var pv = prev[i] == null ? 0 : prev[i];
+          var inc = Math.round((v - pv) * 100) / 100;
+          return YEONDAN.names[i] + ' ' + (Math.round(v * 100) / 100) + ' (+' + inc + ')';
+        }).join(' · ') : '미확인';
         html += '<div class="yd-lb"><span class="yd-lb__n">' + x.n + '개방</span>' +
           '<span class="yd-lb__stat">' + esc(stat) + '</span></div>';
       });
