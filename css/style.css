@@ -9289,3 +9289,134 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .gear-info__range input[type=range] { width: 100%; max-width: 100%; box-sizing: border-box; }
 /* v722: 슬라이더 손잡이가 양끝에서 4px 넘치던 것 */
 .gear-info__range input[type=range] { width: calc(100% - 10px); margin: 6px 5px 0; }
+
+/* =========================================================
+   v727 — 홈 「수채화 한지」 분위기 (12/19, 준형 님 승인 시안)
+   · 시안: downloads/yeonmot_current_layout_watercolor.png
+   · 배치·기능은 그대로 두고 색·질감만 밝은 한지 크림 수채화 톤으로
+   · 상단 바·하단 탭바: 한지 크림 #FAF6EE + 진한 먹갈색 #2C2620
+   · 대문 배너: 글씨 없는 수채화 일러스트(assets/img/home-watercolor-bg.webp)
+     + 왼쪽 밝은 그라데이션으로 먹갈색 글씨가 선명하게
+   · 홈 카드·버튼·뱃지만 덮고, 다른 탭의 v688 톤은 그대로 둡니다
+   ========================================================= */
+
+/* ---------- 상단 바 — 밝은 한지 크림 ---------- */
+.topbar {
+  background: rgba(250, 246, 238, .97);
+  border-bottom: 1px solid rgba(176, 152, 116, .38);
+  box-shadow: 0 2px 10px rgba(110, 86, 55, .07);
+}
+.topbar__brand-btn { color: #2c2620; }
+.topbar__brand .mark > ellipse { display: none; }   /* 밝은 바탕에서는 연꽃 아래 검은 연못 그늘을 뺍니다 */
+.topbar__text strong { color: #2c2620; }
+.topbar__text strong small, .topbar__ver { color: #8a7a64; opacity: 1; }
+.topbar__sub { color: #8a7a64; }
+.topbar__game,
+.topbar__game--shop,
+.topbar__game--home,
+.topbar__game--paw {
+  background: #f6f0e4;
+  border-color: rgba(170, 145, 110, .5);
+  color: #4a3f33;
+}
+.topbar__game:hover,
+.topbar__game--shop:hover,
+.topbar__game--home:hover,
+.topbar__game--paw:hover {
+  background: #efe7d6;
+  border-color: rgba(170, 145, 110, .82);
+}
+.topbar__game[aria-expanded="true"] { background: #ede2cf; border-color: rgba(160, 132, 92, .9); color: #2c2620; }
+.topbar__live { background: #f6f0e4; border-color: rgba(170, 145, 110, .45); color: #5a5042; }
+
+/* ---------- 하단 탭바 — 한지 크림 + 활성 탭 연한 분홍·복숭아 ---------- */
+.tabbar {
+  background: linear-gradient(180deg, rgba(250, 246, 238, .98) 0%, rgba(247, 242, 232, .99) 100%);
+  border-top: 1px solid rgba(176, 152, 116, .36);
+  box-shadow: 0 -8px 24px rgba(110, 86, 55, .08);
+}
+.tab { color: #8a8173; }
+.tab.is-active {
+  color: #2c2620;
+  background: linear-gradient(135deg, rgba(247, 219, 211, .85) 0%, rgba(240, 238, 224, .9) 100%);
+  font-weight: 700;
+}
+.tab.is-active::after { background: radial-gradient(circle, rgba(240, 180, 168, .4), transparent 70%); }
+.tab:active { background: rgba(224, 196, 170, .25); }
+
+/* ---------- 홈 화면 바탕 — 따뜻한 한지 ---------- */
+#screen-home {
+  background:
+    radial-gradient(120% 34% at 100% 0%, rgba(214, 227, 208, .40), transparent 62%),
+    radial-gradient(110% 30% at 0% 0%, rgba(247, 221, 213, .34), transparent 60%),
+    linear-gradient(180deg, #faf6ee 0%, #f8f3e8 46%, #f6f0e4 100%);
+}
+
+/* ---------- 대문 배너 — 수채화 연못 일러스트 + 먹갈색 글씨 ---------- */
+#home-body .home-head {
+  background:
+    linear-gradient(90deg, #f7f3e5 0%, rgba(247, 243, 229, .96) 22%, rgba(247, 243, 229, .58) 40%, rgba(247, 243, 229, 0) 60%),
+    url("../assets/img/home-watercolor-bg.webp") right center / auto 100% no-repeat,
+    linear-gradient(180deg, #faf6ec 0%, #f4eee0 100%);
+  border: 1px solid rgba(176, 152, 116, .48);
+  box-shadow: 0 10px 24px rgba(110, 86, 55, .13);
+}
+#home-body .home-head__pond { display: none; }   /* v727: 옛 남색 연못 SVG 대신 수채화 일러스트 */
+#home-body .home-head__text .kicker { color: #6f5c42; }
+#home-body .home-head__text .screen__title { color: #2c2620; }
+#home-body .home-head__text .screen__sub { color: #4a3f33; }
+#home-body .home-head__pills .pill {
+  background: rgba(150, 132, 100, .88) !important;
+  border-color: rgba(130, 112, 82, .9);
+  color: #fbf7ee !important;
+}
+#home-body .home-head__pills .pill--gold {
+  background: rgba(196, 164, 98, .9) !important;
+  border-color: rgba(170, 140, 80, .9);
+  color: #fffaf0 !important;
+}
+
+/* ---------- 홈 카드 · 버튼 · 뱃지 ---------- */
+#home-body .today,
+#home-body .home-brief,
+#home-body .shortcut,
+#home-body .notice {
+  background: #fffdf9;
+  border-color: rgba(170, 145, 110, .26);
+  box-shadow: 0 4px 14px rgba(120, 95, 60, .07);
+}
+#home-body .today__eyebrow { color: #6f5c42; }
+#home-body .today__more { color: #8a7c68; }
+#home-body .today__item { background: #fbf7ee; border-color: rgba(170, 145, 110, .24); }
+#home-body .today__item:hover { background: #fffdf9; border-color: rgba(170, 145, 110, .55); }
+#home-body .today__time { background: linear-gradient(135deg, #ab9569 0%, #9a8459 100%); color: #fff9ec; }
+#home-body .today__title { color: #2c2620; }
+#home-body .today__meta { color: #7d7060; }
+#home-body .today__weekly { color: #7a6238; background: #f6edda; border-color: rgba(170, 145, 110, .45); }
+#home-body .myhome { border-color: rgba(170, 145, 110, .3); box-shadow: 0 8px 22px rgba(110, 86, 55, .12); }
+#home-body .myhome__points { color: #6f5c42; border-color: rgba(170, 145, 110, .45); background: rgba(255, 252, 245, .92); }
+
+/* 오늘의 물결 — 깔끔한 크림 화이트 + 테두리, 포인트 배지 — 따뜻한 금빛 크림 */
+#home-body .home-brief .wave-btn--bar {
+  background: #fffdf9;
+  border: 1px solid rgba(170, 145, 110, .45);
+  color: #5f5544;
+  box-shadow: none;
+}
+#home-body .home-brief .wave-btn--bar:hover { background: #fbf6ec; }
+#home-body .home-brief .wave-btn--bar.is-done { background: #f7f3ea; color: #8a7c68; }
+#home-body .home-brief .pt-chip {
+  background: #f8ebc9;
+  border: 1px solid rgba(196, 164, 98, .6);
+  color: #6f5624;
+}
+
+/* 2×2 바로가기 — 파스텔 분홍 · 세이지 · 피치 숫자 뱃지 */
+#home-body .shortcut__icon { background: #f4e9d9; color: #8a6a2e; }
+#home-body .shortcut:hover { border-color: rgba(170, 145, 110, .6); }
+#home-body .shortcut:active, #home-body .shortcut.is-active { background: #fbf7ee; border-color: rgba(170, 145, 110, .7); }
+#home-body .shortcut[data-jump="sec-notices"] .shortcut__count { background: #f8d9da; color: #9c415c; }
+#home-body .shortcut[data-jump="sec-guides"] .shortcut__count { background: #dce9dc; color: #3f6b57; }
+#home-body .shortcut[data-jump="sec-coupons"] .shortcut__count { background: #f8e2cc; color: #9a6534; }
+#home-body .shortcut[data-jump="sec-absences"] .shortcut__count { background: #f1dfe7; color: #8a5570; }
+#home-body .shortcut__count.is-zero { background: rgba(150, 130, 100, .14); color: #8a7c68; }
