@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v738';
+var APP_BUILD_VER = 'v739';
 
 (function () {
   'use strict';
@@ -4259,7 +4259,7 @@ var APP_BUILD_VER = 'v738';
     if (key === 'treasure') { return CODEX_ICON_TREASURE; }
     if (key === 'dosul') {
       var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
-      if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 30, lazy: true, label: '도술' }); }
+      if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 42, lazy: true, label: '도술' }); }
       return '<span class="codex-item__emoji">🔮</span>';
     }
     if (key === 'monster') {

@@ -9660,3 +9660,127 @@ body[data-tab-now="home"] .topbar__brand .mark { width: 30px; height: 30px; }
 .mhl-fold__more::after { content: ' ▾'; display: inline-block; }
 .mhl-fold[open] .mhl-fold__more::after { transform: rotate(180deg); }
 .mhl-fold[open] .mhl-rules { margin-top: 10px; }
+
+/* =========================================================
+   v739 — 도감 아이콘 배경 · 카드 수채화 한지 톤 통일 (12/19, 준형 님 "도감에 아이콘보면 예전 녹색분위기… 비슷한스타일로 바꿔줘")
+   · 도감 메인 7개 카드: 파스텔 수채화 한지 틴트 + 따뜻한 한지 테두리·그림자
+   · 아이콘 뒤 어두운 남색(#252c40) 슬롯 → 한지 크림 수채화 메달리온 + 은은한 금테
+   · 도감 내부(장비·도술·가호·사냥터·연단)에 남은 예전 청록 액센트도 따뜻한 금빛으로
+   ========================================================= */
+
+/* ---------- 도감 메인: 7개 카드 수채화 파스텔 ---------- */
+.codex-list { gap: 12px; }
+.codex-item, .codex-item.is-ready {
+  --cx-card: #fbf2e4; --cx-tint: #f8ead2; --cx-tint2: #ecd9b8;
+  background:
+    radial-gradient(120% 100% at 88% 0%, rgba(255, 255, 255, .7) 0%, rgba(255, 255, 255, 0) 58%),
+    var(--cx-card);
+  border: 1px solid rgba(170, 145, 110, .34);
+  box-shadow: 0 4px 14px rgba(120, 95, 60, .08);
+}
+.codex-item:nth-child(6n+1) { --cx-card: #fbf2e4; --cx-tint: #f8ead2; --cx-tint2: #ecd9b8; }
+.codex-item:nth-child(6n+2) { --cx-card: #f9eef0; --cx-tint: #f6e1e6; --cx-tint2: #e9cad2; }
+.codex-item:nth-child(6n+3) { --cx-card: #eff2f5; --cx-tint: #e6ecef; --cx-tint2: #d3dde2; }
+.codex-item:nth-child(6n+4) { --cx-card: #faf1dd; --cx-tint: #f5e6c4; --cx-tint2: #e6d2a6; }
+.codex-item:nth-child(6n+5) { --cx-card: #f6eee5; --cx-tint: #f1e3d3; --cx-tint2: #e0cbb3; }
+.codex-item:nth-child(6n+6) { --cx-card: #f4eff7; --cx-tint: #ebe2f2; --cx-tint2: #d8cae5; }
+.codex-item:nth-child(7) { --cx-card: #f8eff1; --cx-tint: #f2e2e6; --cx-tint2: #e0c7ce; }
+
+/* 아이콘 메달리온 — 어두운 남색(#252c40) → 한지 크림 수채화 틴트 + 금테 */
+.codex-item__ic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+  background:
+    radial-gradient(120% 95% at 30% 14%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, .30) 48%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(70% 60% at 78% 88%, rgba(200, 169, 106, .14), rgba(200, 169, 106, 0) 70%),
+    linear-gradient(160deg, #fffbf3 0%, var(--cx-tint, #f6e9d2) 58%, var(--cx-tint2, #e6d2b0) 100%);
+  border: 1px solid rgba(170, 145, 110, .50);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .85),
+    inset 0 -2px 4px rgba(150, 118, 74, .10),
+    0 0 0 1.5px rgba(200, 169, 106, .32),
+    0 3px 8px rgba(110, 86, 55, .16);
+  overflow: hidden;
+}
+.codex-item__ic > img { width: 42px; height: 42px; filter: drop-shadow(0 2px 2px rgba(80, 58, 28, .28)); }
+.codex-item__emoji { font-size: 28px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(80, 58, 28, .28)); }
+.codex-item__ic .ds-ico {
+  box-shadow: 0 0 0 1px rgba(110, 86, 55, .30), 0 0 0 2px rgba(200, 169, 106, .45), 0 2px 5px rgba(90, 68, 36, .28) !important;
+}
+.codex-item__ic .ds-ico img { filter: drop-shadow(0 1px 1px rgba(80, 58, 28, .22)); }
+
+/* ---------- 도감 내부: 남은 어두운 슬롯 ---------- */
+/* 도술·가호 상세 모달 머리 아이콘 박스 */
+.dsd__ico {
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background:
+    radial-gradient(115% 90% at 32% 16%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .36) 45%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(158deg, #fffbf2 0%, #f6ead4 52%, #e7d4b2 100%);
+  border: 1px solid rgba(170, 145, 110, .55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    inset 0 -3px 6px rgba(150, 118, 74, .15),
+    0 0 0 2px rgba(200, 169, 106, .20),
+    0 4px 10px rgba(110, 86, 55, .18);
+}
+.dsd__ico img { border-radius: 11px; }
+.dsd__ico__fallback { color: #7a602a; }
+
+/* 장비 부위 칩 */
+.codex-part { border-color: rgba(170, 145, 110, .34); background: #fffdf9; color: #4a3f33; }
+.codex-part.is-active { background: linear-gradient(135deg, #f7e9cf, #efd9b1); border-color: rgba(170, 145, 110, .75); color: #2c2620; font-weight: 700; }
+.codex-part__ico {
+  background: linear-gradient(158deg, #fffbf2, #f0e1c6);
+  border-radius: 7px;
+  border: 1px solid rgba(170, 145, 110, .48);
+  padding: 1px;
+  box-sizing: border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 3px rgba(110, 86, 55, .15);
+}
+
+/* 장비 고르기 */
+.gear-pick__item { background: #fffdf9; border-color: rgba(170, 145, 110, .30); }
+.gear-pick__item.is-active { border-color: rgba(170, 145, 110, .7); background: #fbf1e0; }
+.gear-pick__ico {
+  border-radius: 13px;
+  border: 1px solid rgba(170, 145, 110, .48);
+  padding: 4px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(115% 90% at 32% 16%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .36) 45%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(158deg, #fffbf2 0%, #f3e5cb 55%, #e6d2b0 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    inset 0 -2px 4px rgba(150, 118, 74, .12),
+    0 0 0 2px rgba(200, 169, 106, .16),
+    0 3px 7px rgba(110, 86, 55, .16);
+}
+
+/* 사냥터 몬스터 수 뱃지 — 예전 청록 → 따뜻한 금빛 크림 */
+.codex-mon__cnt { background: rgba(200, 169, 106, .20); color: #6f5624; }
+.codex-mon__cnt--none { background: rgba(150, 130, 100, .14); color: #8a7c68; }
+.codex-mon__pt--unk { background: rgba(150, 130, 100, .12); color: #7d7060; }
+
+/* 아이콘 없는 자리 글자 타일 */
+.codex-mon__fallback, .codex-skill__fallback, .codex-card__mark {
+  background: linear-gradient(158deg, #fffbf2, #efe0c5);
+  color: #7a602a;
+  border: 1px solid rgba(170, 145, 110, .45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), 0 2px 5px rgba(110, 86, 55, .14);
+}
+
+/* 가호 목록 아이콘 — 흰 박스 → 은은한 한지 크림 메달리온 */
+.codex-skill__ic {
+  background: linear-gradient(158deg, #fffcf5 0%, #f8efe0 100%);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(170, 145, 110, .30), 0 2px 5px rgba(110, 86, 55, .10);
+}
+
+/* 연단 탭 활성 테두리 */
+.yd-tab.is-on { border-color: #1e2436; }
