@@ -10007,3 +10007,62 @@ h1, h2, h3, h4 { font-weight: 800; }
   .mole .survival__actions { padding-top: 6px; }
   .mole .survival__hint { margin-top: 3px; }
 }
+
+/* =========================================================
+   v747 — 미니게임 목록 아이콘 배경 수채화 한지 톤 통일 (12/20, 준형 님 "미니게임 아이콘 배경도 도감처럼")
+   · v739 도감 메인 카드와 같은 파스텔 수채화 한지 틴트 + 크림 메달리온 + 은은한 금테
+   · 어두운 남색(#252c40) 아이콘 슬롯을 없애 한지 수채화 화면에 자연스럽게 어우러지게
+   ========================================================= */
+
+/* ---------- 미니게임 카드: 파스텔 수채화 한지 틴트 (첫 카드 위에 gm-page__head div가 있어 nth-of-type 2부터) ---------- */
+.gm-card {
+  --gm-card: #fbf2e4; --gm-tint: #f8ead2; --gm-tint2: #ecd9b8;
+  background:
+    radial-gradient(120% 100% at 88% 0%, rgba(255, 255, 255, .7) 0%, rgba(255, 255, 255, 0) 58%),
+    var(--gm-card);
+  border: 1px solid rgba(170, 145, 110, .34) !important;
+  box-shadow: 0 4px 14px rgba(120, 95, 60, .08);
+}
+.gm-card:nth-of-type(6n+2) { --gm-card: #fbf2e4; --gm-tint: #f8ead2; --gm-tint2: #ecd9b8; }   /* 경단만들기 — 한지 크림 */
+.gm-card:nth-of-type(6n+3) { --gm-card: #f9eef0; --gm-tint: #f6e1e6; --gm-tint2: #e9cad2; }   /* 신수팡 — 분홍 손빛 */
+.gm-card:nth-of-type(6n+4) { --gm-card: #eff2f5; --gm-tint: #e6ecef; --gm-tint2: #d3dde2; }   /* 신수모아 — 안개빛 하늘 */
+.gm-card:nth-of-type(6n+5) { --gm-card: #faf1dd; --gm-tint: #f5e6c4; --gm-tint2: #e6d2a6; }   /* 연못 생존기 — 햇살 노랑 */
+.gm-card:nth-of-type(6n+6) { --gm-card: #f6eee5; --gm-tint: #f1e3d3; --gm-tint2: #e0cbb3; }   /* 오리 대모험 — 따뜻한 모래빛 */
+.gm-card:nth-of-type(6n+7) { --gm-card: #f4eff7; --gm-tint: #ebe2f2; --gm-tint2: #d8cae5; }   /* 연못보글 — 연보라 */
+.gm-card:nth-of-type(6n+8) { --gm-card: #f8eff1; --gm-tint: #f2e2e6; --gm-tint2: #e0c7ce; }   /* 연못 두더지 뿅 — 장미빛 */
+.gm-card:nth-of-type(6n+9) { --gm-card: #fcf1e4; --gm-tint: #f8e3d0; --gm-tint2: #ecd0b4; }   /* 연못배틀보글 — 복숭아빛 */
+.gm-page .gm-card.gm-card--event { --gm-card: #f4eff7; --gm-tint: #ebe2f2; --gm-tint2: #d8cae5; }
+
+/* ---------- 아이콘 메달리온 — 어두운 남색 → 한지 크림 수채화 틴트 + 금테 ---------- */
+.gm-card__mark {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  background:
+    radial-gradient(120% 95% at 30% 14%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, .30) 48%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(70% 60% at 78% 88%, rgba(200, 169, 106, .16), rgba(200, 169, 106, 0) 70%),
+    linear-gradient(160deg, #fffbf3 0%, var(--gm-tint, #f6e9d2) 58%, var(--gm-tint2, #e6d2b0) 100%);
+  border: 1px solid rgba(170, 145, 110, .50);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .85),
+    inset 0 -2px 4px rgba(150, 118, 74, .10),
+    0 0 0 1.5px rgba(200, 169, 106, .32),
+    0 3px 8px rgba(110, 86, 55, .16);
+  color: #7a602a;
+}
+.gm-card__mark img,
+.gm-card__mark > span[aria-hidden="true"] {
+  filter: drop-shadow(0 2px 2px rgba(80, 58, 28, .28));
+}
+.gm-card__mark > span[aria-hidden="true"] { border-radius: 8px; }
+
+/* ---------- 카드 안 글씨·칩 — 한지 톤에 맞춤 ---------- */
+.gm-page__title { color: #2c2620; }
+.gm-page__note { color: #7a6a52; }
+.gm-page__close { color: #4a3f33; border-color: rgba(170, 145, 110, .55); background: #fffdf9; }
+.gm-card__body b { color: #2c2620; }
+.gm-card__body em { color: #6b5a42; }
+.gm-card__chip { background: #fffdf9; border: 1px solid rgba(170, 145, 110, .55); color: #6f5624; }
+button.gm-card__chip:hover, button.gm-card__chip:focus-visible { background: rgba(200, 169, 106, .18); }
+button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgba(200, 169, 106, .12); }
