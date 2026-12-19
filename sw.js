@@ -177,7 +177,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 크기 565x900 · 발밑 그림자 없음(그림자 제거 미적용)
    v738 (2026-12-19) — 프로필 그림 2스타일 18종 — 한지 수채화 9종(preset:lotus…duck) + 동화 일러스트 9종(preset:lotus_cute…duck_cute)
      · 내정보 프로필 선택 창에 스타일 탭 2개(🎨 한지 수채화 / 🐣 동화 일러스트) · 원형 메달리온 200×200 webp(assets/img/avatars/)
-     · DB가 새 키를 모를 때(22023)는 같은 그림을 작은 webp data URL로 저장 · supabase/migration-avatar-cute.sql 실행 후에는 짧은 키
+     · DB가 새 키를 모를 때(마이그레이션 전)는 같은 그림을 작은 webp data URL로 바로 저장(거절 응답 없이) · supabase/migration-avatar-cute.sql 실행 뒤 AVATAR_CUTE_PRESET_SQL_READY=true 로 짧은 키 저장
 */
 var CACHE_NAME = 'yeonmot-munpa-v738';
 var CACHE_PREFIX = 'yeonmot-munpa-';

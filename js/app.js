@@ -137,8 +137,12 @@ var APP_BUILD_VER = 'v738';
     return typeof value === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
   }
 
-  /* DB(update_my_avatar)가 아직 동화 일러스트 프리셋 키를 모를 때(22023)에는
-     같은 그림을 webp data URL 로 대신 저장합니다 — SQL 마이그레이션 전에도 고를 수 있게 하는 길입니다. */
+  /* DB(update_my_avatar)가 아직 동화 일러스트 프리셋 키를 모를 때에는
+     같은 그림을 webp data URL 로 대신 저장합니다 — SQL 마이그레이션 전에도 고를 수 있게 하는 길입니다.
+     supabase/migration-avatar-cute.sql 을 실행해 DB가 새 키(preset:lotus_cute…)를 받아들이게 되면
+     아래 AVATAR_CUTE_PRESET_SQL_READY 를 true 로 바꿔 주세요(그 전에는 거절 400 응답이 콘솔에 남지 않도록
+     처음부터 data URL 로 저장하고, true 인데도 거절되면 그때 data URL 로 넘어갑니다). */
+  var AVATAR_CUTE_PRESET_SQL_READY = false;
   var CUTE_DATA_URLS = {};
   var CUTE_DATA_URL_PROMISES = {};
   function cuteKindHint(avatar) {
@@ -8573,6 +8577,14 @@ var APP_BUILD_VER = 'v738';
     }
 
     refreshAvatarViews();
+    if (isCutePresetValue(value) && !AVATAR_CUTE_PRESET_SQL_READY) {
+      return saveCuteAsPhoto(presetName(value)).catch(function (again) {
+        setAvatarLocal(previous);
+        if (previousHint) { store.set('avatarCuteHint', previousHint); } else { store.remove('avatarCuteHint'); }
+        refreshAvatarViews();
+        toast(errorMessage(again));
+      });
+    }
     return DB.updateMyAvatar(value).then(function (res) {
       toast(value ? '프로필 그림을 바꿨어요' : '기본 글자로 돌려놓았어요');
       return res;
