@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v739';
+var APP_BUILD_VER = 'v740';
 
 (function () {
   'use strict';
@@ -2278,10 +2278,14 @@ var APP_BUILD_VER = 'v739';
   }
   /* v740 (준형님 12/19, 오둥이 합의 B안): 홈 마이홈 카드 아래 만귀비경 파티 현황 카드.
      파티가 있을 때만 그리고, 티켓은 사람별 사용 여부(✓)와 「티켓 n/4 사용」이 항상 같이 움직입니다. */
+  /* 준형님 12/19 14:18: 카드는 파티장·수락된 파티원에게만. 신청 대기자와 남의 파티는 홈에 뜨지 않습니다. */
+  function mgHomeMyParties() {
+    return (MG.parties || []).filter(function (p) {
+      return p.host_id === MG.me || (p.accepted || []).some(function (a) { return a.member_id === MG.me; });
+    });
+  }
   function mgHomeParty() {
-    var parties = MG.parties || [];
-    if (!parties.length) { return null; }
-    return mgMyParty() || parties[0];
+    return mgHomeMyParties()[0] || null;
   }
   function mgHomeCardInner() {
     if (!isLive() || MG.status !== 'ok') { return ''; }
@@ -2297,7 +2301,7 @@ var APP_BUILD_VER = 'v739';
     var dep = p.depart_date
       ? (p.depart_date === MG.today ? '오늘' : (p.depart_date > MG.today ? '내일' : p.depart_date))
       : '미정';
-    var extra = (MG.parties || []).length - 1;
+    var extra = mgHomeMyParties().length - 1;
     var chips = people.map(function (x) {
       return '<span class="mg-home__chip' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
     }).join('');
