@@ -8007,6 +8007,7 @@ body.pb-fs-open { overflow: hidden; }
 .dsd-lv__k { font-size: 12px; font-weight: 700; color: #94561a; margin-right: 6px; }
 
 /* v624: 숙제 칸 (준형님 지시 12/17) — 컨텐츠 맨 위 */
+.hw__reset { margin: 2px 0 8px; font-size: 11px; opacity: .62; }
 .hw__seg { display: flex; gap: 8px; margin: 4px 0 10px; }
 .hw__segbtn { flex: 1; padding: 8px 6px; border-radius: 999px; border: 1px solid rgba(47, 122, 107, 0.315); background: rgba(255, 255, 255, 0.6); color: inherit; font: inherit; font-size: 13px; }
 .hw__segbtn.is-on { background: #e9d4a8; color: #111122; font-weight: 700; border-color: rgba(200, 169, 106, 0.9); }
