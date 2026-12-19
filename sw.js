@@ -191,8 +191,11 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 3×3 흙구멍 · 60초 · 생명 3개 · 5종 캐릭터(일반·황금 두더지, 아기 오리, 먹물 두꺼비, 빨간 폭탄)
      · 미니게임 목록 카드 · 문파 랭킹 · 명예의 전당 · 주간 구간 보상(3,000/6,000/10,000/15,000/25,000점, 500P씩) 연동
      · js/mole.js · assets/img/minigames/mole/ WebP 5종(각 5~7KB) 추가
+   v745 (2026-12-20) — 연못 두더지 뿅 게임판 배경 적용 (준형 님 "배경이미지 너무 밋밋해")
+     · 연못가 연꽃·물결·이끼·흙섬 수채화 배경(board-bg.webp 720×720, 약 60KB)을 3×3 판 전체에 깔고
+     · 9칸 흙구멍을 중앙 흙섬 안에 배치(보드 패딩 조정 · 빈 흙구멍 테두리·그림자 보완 · 판 정사각 1:1)
 */
-var CACHE_NAME = 'yeonmot-munpa-v744';
+var CACHE_NAME = 'yeonmot-munpa-v745';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -239,6 +242,7 @@ var CORE_ASSETS = [
   './assets/img/minigames/mole/duck.webp',
   './assets/img/minigames/mole/toad.webp',
   './assets/img/minigames/mole/bomb.webp',
+  './assets/img/minigames/mole/board-bg.webp',
   './js/pinball-board.js',
   './js/pinball.js',
   './assets/bobble/bg_soft.webp',
