@@ -19,6 +19,13 @@
 --     7) private.queue_game_weekly 보완 안내 — 라이브의 게임별 구간표 case 문에
 --        `when 'mole' then array[3000, 6000, 10000, 15000, 25000]` 분기가 반드시 있어야 합니다.
 --        (12/20 오팅이가 라이브 DB에 반영 완료 · 자세한 안내는 아래 ②-보완 블록)
+--     8) 12/20 05:52 라이브 보완(오팅이) — submit_mole_score 안의 queue_game_weekly 호출
+--        3번째 인자를 보상액(v_total)이 아니라 원점수(v_best)로 정정. 3번째 인자는 보상액이
+--        아니라 원점수 자리라서, 보상액(500~2,500)을 넘기면 구간표(3,000~25,000점)에 한 번도
+--        닿지 않아 주간 구간 보상이 0건이 되던 문제를 고쳤습니다. 이 파일에 반영됨.
+--        ※ 라이브 private.weekly_rank_payout 의 주간 참가상(100P) 참가자 합집합 보완은
+--           live 전용 수정으로 이 파일에는 포함되지 않습니다(이 파일은 weekly_rank_payout을
+--           새로 만들거나 덮지 않음 · 별도 수정 파일은 저장소에 아직 없음).
 --
 --  ■ 실행: Supabase 대시보드 → SQL Editor → 이 파일 전체를 붙여 넣고 Run (여러 번 실행해도 안전)
 --    ※ 이 파일은 라이브 DB의 기존 함수(close_scores_and_reset, weekly_rank_payout, queue_game_weekly)를
@@ -231,12 +238,14 @@ begin
          and to_char(p.week, 'YYYYMMDD') = to_char(v_week, 'YYYYMMDD')
          and p.paid_at is null and p.voided_at is null;
 
+      -- 3번째 인자는 보상액이 아니라 '원점수' 자리다(구간표 3,000~25,000점과 비교해 보상액을 정함).
+      -- 보상액(v_total, 500~2,500)을 넘기면 구간표에 한 번도 닿지 않아 대기열이 0건이 되므로 v_best를 넘긴다.
       if to_regprocedure('private.queue_game_weekly(uuid,text,integer)') is not null then
-        perform private.queue_game_weekly(v_actor.member_id, 'mole', v_total);
+        perform private.queue_game_weekly(v_actor.member_id, 'mole', v_best);
       elsif to_regprocedure('private.queue_game_weekly(uuid,text,bigint)') is not null then
-        perform private.queue_game_weekly(v_actor.member_id, 'mole', v_total::bigint);
+        perform private.queue_game_weekly(v_actor.member_id, 'mole', v_best::bigint);
       elsif to_regprocedure('private.queue_game_weekly(uuid,text,numeric)') is not null then
-        perform private.queue_game_weekly(v_actor.member_id, 'mole', v_total::numeric);
+        perform private.queue_game_weekly(v_actor.member_id, 'mole', v_best::numeric);
       end if;
 
       select coalesce(max(p.total_amt), 0) into v_after
