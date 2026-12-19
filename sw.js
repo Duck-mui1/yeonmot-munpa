@@ -175,8 +175,11 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 앉기 원본은 갇힌 흰 배경 틈새 0곳(닫힌 근백색 24곳 전부 흰 동정 깃·흰 버선·눈 흰자/하이라이트·신발 꽃 무늬 같은 그림) → 투과 처리 없음, 가장자리 흰 픽셀 0(서기 원본 0) · 서기 원본 닫힌 근백색 10곳도 전부 그림
      · 서기 원본도 닫힌 흰 배경 틈새 0곳(닫힌 근백색 10곳 전부 그림)이라 무변경 · 나머지 아바타는 그대로
      · 크기 565x900 · 발밑 그림자 없음(그림자 제거 미적용)
+   v738 (2026-12-19) — 프로필 그림 2스타일 18종 — 한지 수채화 9종(preset:lotus…duck) + 동화 일러스트 9종(preset:lotus_cute…duck_cute)
+     · 내정보 프로필 선택 창에 스타일 탭 2개(🎨 한지 수채화 / 🐣 동화 일러스트) · 원형 메달리온 200×200 webp(assets/img/avatars/)
+     · DB가 새 키를 모를 때(22023)는 같은 그림을 작은 webp data URL로 저장 · supabase/migration-avatar-cute.sql 실행 후에는 짧은 키
 */
-var CACHE_NAME = 'yeonmot-munpa-v737';
+var CACHE_NAME = 'yeonmot-munpa-v738';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -376,6 +379,25 @@ var CORE_ASSETS = [
   './assets/img/myhome-starter-empty.webp',
   /* 홈 대문 배너 수채화 한지 일러스트 (v727) */
   './assets/img/home-watercolor-bg.webp',
+  /* 프로필 그림 18종 — 한지 수채화 9 · 동화 일러스트 9 (v738) */
+  './assets/img/avatars/lotus.webp',
+  './assets/img/avatars/koi.webp',
+  './assets/img/avatars/frog.webp',
+  './assets/img/avatars/firefly.webp',
+  './assets/img/avatars/moon.webp',
+  './assets/img/avatars/leaf.webp',
+  './assets/img/avatars/turtle.webp',
+  './assets/img/avatars/lantern.webp',
+  './assets/img/avatars/duck.webp',
+  './assets/img/avatars/lotus_cute.webp',
+  './assets/img/avatars/koi_cute.webp',
+  './assets/img/avatars/frog_cute.webp',
+  './assets/img/avatars/firefly_cute.webp',
+  './assets/img/avatars/moon_cute.webp',
+  './assets/img/avatars/leaf_cute.webp',
+  './assets/img/avatars/turtle_cute.webp',
+  './assets/img/avatars/lantern_cute.webp',
+  './assets/img/avatars/duck_cute.webp',
   /* 도술 아이콘 106개 — 도술 계산기 8칸·고르기·결과 표 */
   './assets/blessing/1AH.webp',
   './assets/blessing/1AL.webp',

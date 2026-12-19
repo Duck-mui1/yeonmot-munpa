@@ -2658,7 +2658,7 @@
      배경 이미지(background-image:url(preset:duck))로 넣으면 그림이 그려지지 않아
      빈 원이 되므로, app.js 가 넘겨주는 avatarHtml(일러스트 SVG·사진 <img>)로 그립니다.
      단독 실행 등으로 넘겨받지 못하면 YM_ART 로 직접 그립니다. */
-  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
+  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck', 'lotus_cute', 'koi_cute', 'frog_cute', 'firefly_cute', 'moon_cute', 'leaf_cute', 'turtle_cute', 'lantern_cute', 'duck_cute'];
   function avatarPreset(value) {
     if (typeof value !== 'string' || value.indexOf('preset:') !== 0) { return null; }
     var kind = value.slice(7);
@@ -2676,9 +2676,9 @@
       if (painted) { return painted; }
     } else {
       var preset = avatarPreset(avatar);
-      var art = window.YM_ART;
-      if (preset && art && typeof art.avatar === 'function') {
-        return '<span class="gd-rank__avatar avatar--art" aria-hidden="true">' + art.avatar(preset) + '</span>';
+      if (preset) {
+        return '<span class="gd-rank__avatar avatar--art avatar--medal" aria-hidden="true">' +
+          '<img class="avatar__img" src="./assets/img/avatars/' + preset + '.webp" alt=""></span>';
       }
       var src = avatarImageSrc(avatar);
       if (src) {

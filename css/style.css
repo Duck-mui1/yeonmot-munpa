@@ -2588,6 +2588,32 @@ body.is-locked { overflow: hidden; }
 }
 .avatar-pick:active { transform: scale(.97); }
 .avatar-pick .avatar-art { width: 54px; height: 54px; border-radius: 13px; box-shadow: 0 3px 10px rgba(30, 36, 54, 0.12); }
+/* v738: 프로필 그림 2스타일(한지 수채화 · 동화 일러스트 18종) — 원형 메달리온 webp */
+.avatar-pick .avatar__img.avatar-pick__img { width: 54px; height: 54px; border-radius: 50%; box-shadow: 0 3px 10px rgba(30, 36, 54, 0.12); background: #ffffff; }
+.msg__avatar.avatar--medal,
+.member__avatar.avatar--medal,
+.profile__avatar.avatar--medal,
+.gd-rank__avatar.avatar--medal,
+.hof-row__avatar.avatar--medal,
+.avatar--xs.avatar--medal { border-radius: 50%; }
+.avatar--medal .avatar__img { border-radius: 50%; }
+.avatar-styles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px 14px 0; }
+.avatar-style {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 8px 6px; border-radius: 11px;
+  border: 1px solid rgba(47, 122, 107, 0.22);
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--muted); font-size: 11.5px; font-weight: 650; letter-spacing: -0.01em;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: border-color .2s ease, background .2s ease, color .2s ease;
+}
+.avatar-style.is-active {
+  border-color: rgba(176, 81, 108, 0.5);
+  background: rgba(176, 81, 108, 0.13);
+  color: #1e2436;
+  box-shadow: 0 2px 8px rgba(176, 81, 108, 0.12);
+}
+.avatar-style:focus-visible { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
 .avatar-pick.is-active {
   border-color: rgba(176, 81, 108, 0.5);
   background: rgba(176, 81, 108, 0.11);

@@ -1799,7 +1799,7 @@
     return html;
   }
 
-  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
+  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck', 'lotus_cute', 'koi_cute', 'frog_cute', 'firefly_cute', 'moon_cute', 'leaf_cute', 'turtle_cute', 'lantern_cute', 'duck_cute'];
   function avatarPreset(value) {
     if (typeof value !== 'string' || value.indexOf('preset:') !== 0) { return null; }
     var kind = value.slice(7);
@@ -1817,9 +1817,9 @@
       if (painted) { return painted; }
     } else {
       var preset = avatarPreset(avatar);
-      var art = window.YM_ART;
-      if (preset && art && typeof art.avatar === 'function') {
-        return '<span class="gd-rank__avatar avatar--art" aria-hidden="true">' + art.avatar(preset) + '</span>';
+      if (preset) {
+        return '<span class="gd-rank__avatar avatar--art avatar--medal" aria-hidden="true">' +
+          '<img class="avatar__img" src="./assets/img/avatars/' + preset + '.webp" alt=""></span>';
       }
       var src = avatarImageSrc(avatar);
       if (src) {

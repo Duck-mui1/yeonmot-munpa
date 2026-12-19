@@ -1260,7 +1260,7 @@ end;
 $fn$;
 
 -- 프로필 그림 바꾸기
---   · 'preset:lotus' … 'preset:duck' (앱이 그리는 연못 그림 9종)
+--   · 'preset:lotus' … 'preset:duck' (한지 수채화 9종) · 'preset:lotus_cute' … 'preset:duck_cute' (동화 일러스트 9종)
 --   · 'data:image/(jpeg|png|webp);base64,…' (브라우저에서 128×128 로 줄인 내 사진)
 --   · null / '' → 기본(닉네임 첫 글자)
 create or replace function public.update_my_avatar(
@@ -1290,7 +1290,10 @@ begin
   if v_avatar ~ '^preset:' then
     if v_avatar not in ('preset:lotus', 'preset:koi', 'preset:frog', 'preset:firefly',
                         'preset:moon', 'preset:leaf', 'preset:turtle', 'preset:lantern',
-                        'preset:duck') then
+                        'preset:duck',
+                        'preset:lotus_cute', 'preset:koi_cute', 'preset:frog_cute', 'preset:firefly_cute',
+                        'preset:moon_cute', 'preset:leaf_cute', 'preset:turtle_cute', 'preset:lantern_cute',
+                        'preset:duck_cute') then
       raise exception '고를 수 있는 연못 그림이 아니에요.' using errcode = '22023';
     end if;
   elsif v_avatar ~ '^data:image/(jpeg|png|webp);base64,' then
@@ -1311,7 +1314,7 @@ begin
       raise exception '프로필 사진은 48KB 이하로 줄여 주세요.' using errcode = '22023';
     end if;
   else
-    raise exception '프로필 그림은 연못 그림 9종이나 사진만 쓸 수 있어요.' using errcode = '22023';
+    raise exception '프로필 그림은 연못 그림 18종이나 사진만 쓸 수 있어요.' using errcode = '22023';
   end if;
 
   update private.members set avatar = v_avatar where id = v_actor.member_id;
