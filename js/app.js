@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v735';
+var APP_BUILD_VER = 'v736';
 
 (function () {
   'use strict';
@@ -2444,9 +2444,10 @@ var APP_BUILD_VER = 'v735';
       '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
       '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
-      '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일</button>' +
-      '<button type="button" class="hw__segbtn' + (seg === 'weekly' ? ' is-on' : '') + '" data-hw-seg="weekly" aria-pressed="' + (seg === 'weekly' ? 'true' : 'false') + '">주간</button>' +
-      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">매칭서버</button>' +
+      /* v736 (준형님 12/19 11:12): 세 구분 버튼 모두 「이름 + 개수」로 같은 표기를 씁니다. */
+      '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
+      '<button type="button" class="hw__segbtn' + (seg === 'weekly' ? ' is-on' : '') + '" data-hw-seg="weekly" aria-pressed="' + (seg === 'weekly' ? 'true' : 'false') + '">주간 ' + (D.weekly || []).length + '</button>' +
+      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">매칭서버 ' + (D.server || []).length + '</button>' +
       '</div>' +
       '<p class="hw__reset">' + esc(hwResetLabel(seg)) + '</p>';
     if (!list.length) {
