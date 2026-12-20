@@ -261,10 +261,11 @@
     if (rare.length) {
       var first = out.indexOf(rare[0]);
       var last = out.indexOf(rare[rare.length - 1]);
+      /* v785 (준형님 12/21): 등급 줄 → 합계 줄 → 11종 순서로 올렸습니다. */
       var withRows = out.slice(0, first);
       withRows.push({ type: 'group', label: '희귀 장비' });
-      withRows = withRows.concat(out.slice(first, last + 1));
       withRows.push({ type: 'sum', label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
+      withRows = withRows.concat(out.slice(first, last + 1));
       withRows = withRows.concat(out.slice(last + 1));
       return withRows;
     }
