@@ -10193,9 +10193,9 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-block--coin .hp-cmp th:nth-child(1), .hp-block--coin .hp-cmp td:nth-child(1) { width: 0; padding: 0; }
 .hp-block--coin .hp-cmp th:nth-child(2), .hp-block--coin .hp-cmp td:nth-child(2) { width: 18px; }
 .hp-block--coin .hp-cmp th, .hp-block--coin .hp-cmp td { padding: 6px 1px; white-space: nowrap !important; word-break: keep-all; }
-.hp-block--coin .hp-cmp td { font-size: 8.5px; letter-spacing: -0.1px; }
+.hp-block--coin .hp-cmp td { font-size: 9px; letter-spacing: -0.1px; }
 /* 넓은 칸용 규칙(td.hp-cmp__cell--wide)이 엽전 칸에 걸리면 글씨가 커지고 줄이 접히므로 엽전 표에서는 끕니다 */
-.hp-block--coin .hp-cmp td.hp-cmp__cell--wide { font-size: 8.5px; white-space: nowrap; line-height: 1.2; }
+.hp-block--coin .hp-cmp td.hp-cmp__cell--wide { font-size: 9px; white-space: nowrap; line-height: 1.2; }
 .hp-block__unit { margin-left: 6px; font-size: 10px; font-weight: 600; color: #8a9a90; }
 .hp-block__title { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #1e2436; }
 .hp-cmp__rowhead .hp-itico { margin-right: 6px; vertical-align: -4px; }

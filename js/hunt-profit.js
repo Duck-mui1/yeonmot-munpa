@@ -127,7 +127,8 @@
     if (/^Equip_/i.test(gname) || EQUIP_IDS[id]) { return '장비'; }
     if (/Recipe/i.test(gname)) { return '제작 도안'; }
     /* v791 (준형님 12/21): 제작 재료·입장권·상자·가속권·수집품·기타는 「전리품」 한 구역으로 묶습니다. */
-    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname) || /^timedungeon_/i.test(gname)) { return '전리품'; }
+    /* v792 (준형님 12/21): 철광석·옷감 같은 제작 재료와 신기 가루는 「재료」 구역으로 옮깁니다. */
+    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname) || /^timedungeon_/i.test(gname)) { return '재료'; }
     if (/^SecretDen_Ticket/i.test(gname)) { return '전리품'; }
     if (/Box$/i.test(gname) || /Pouch$/i.test(gname)) { return '전리품'; }
     if (/^Field_Accel_/i.test(gname)) { return '전리품'; }
@@ -142,6 +143,26 @@
   /* v789 (준형님 12/21): 표가 길어져 정수·도안은 합계 줄 하나로 접어 둡니다(누르면 펼쳐짐).
      두 화면(계산기 품목 표 · 몹 상세 드랍 표)이 같은 규칙을 씁니다. */
   function isJeongsu(nm) { return /정수$/.test(nm) && nm !== '태양의 정수'; }
+  /* v792 (준형님 12/21): 전리품 구역 순서 — 만귀령패(어려움→보통→쉬움) → 가속권(10분→5분) → 상자 → 나머지 */
+  var LOOT_RANK = {
+    '만귀령패 [어려움]': 0, '만귀령패 [보통]': 1, '만귀령패 [쉬움]': 2,
+    '영기 수련 가속권 (10분)': 3, '영기 수련 가속권 (5분)': 4,
+    '단이 담긴 상자': 5, '신기 가루가 담긴 상자': 6, '행운의 엽전 꾸러미': 7, '흑전이 담긴 상자': 8
+  };
+  function lootRank(nm) { return LOOT_RANK[nm] !== undefined ? LOOT_RANK[nm] : 20; }
+  /* 재료 구역 순서 — 곡옥 → 천향 이슬 → 성심향 → 태양의 정수 → 정수 4종 → 제작 재료 → 그 밖의 재료 */
+  var CRAFT_RANK = { '철 주괴': 0, '철광석': 1, '고급 옷감': 2, '옷감': 3, '강화 피혁': 4, '피혁': 5, '고급 보석': 6, '보석': 7, '신기 가루': 8 };
+  function matOrder(r) {
+    var MAT_RANK2 = { '초승달 곡옥': 0, '천향 이슬': 1, '성심향': 2, '태양의 정수': 3 };
+    if (MAT_RANK2[r.label || r.name] !== undefined) { return MAT_RANK2[r.label || r.name]; }
+    if (isJeongsu(r.label || r.name)) { return 4; }
+    if (/^Field_CraftMat/i.test(r.g || '') || /^CraftMat_/i.test(r.g || '') || /^timedungeon_/i.test(r.g || '')) {
+      /* 제작 재료 안에서는 상위 등급이 위 — 철 주괴 → 철광석, 고급 옷감 → 옷감 … (v792) */
+      var cr = CRAFT_RANK[r.label || r.name];
+      return 5 + (cr === undefined ? 0.9 : cr * 0.01);
+    }
+    return 6;
+  }
   function foldKeyOf(cls, label, grade) {
     if (cls === '재료' && isJeongsu(label)) { return 'jeongsu'; }
     if (cls === '제작 도안' && grade === 4) { return 'recipeL'; }
@@ -273,7 +294,7 @@
           /* 같은 이름이 id만 달리해 두 번 들어 있는 품목(초승달 곡옥·철광석 등)은 한 줄로 */
           if (seen['n:' + it[1]]) { return; }
           seen['n:' + it[1]] = 1;
-          out.push({ key: 'it' + it[0], label: it[1], itemId: it[0], cls: cls,
+          out.push({ key: 'it' + it[0], label: it[1], itemId: it[0], cls: cls, g: gname,
             grade: itemGradeRank(it[0]), exp: itemExpBest(it[0]) });
         });
       });
@@ -291,8 +312,7 @@
     var mats = out.filter(function (r) { return r.cls === '재료'; });
     var rest = out.filter(function (r) { return r.cls !== '재료'; });
     mats.sort(function (a, b) {
-      var ra = MAT_RANK[a.label] !== undefined ? MAT_RANK[a.label] : (isJeongsu(a.label) ? 4 : 5);
-      var rb = MAT_RANK[b.label] !== undefined ? MAT_RANK[b.label] : (isJeongsu(b.label) ? 4 : 5);
+      var ra = matOrder(a), rb = matOrder(b);
       if (ra !== rb) { return ra - rb; }
       return b.exp - a.exp;
     });
@@ -348,7 +368,13 @@
         });
       });
     });
-    out.sort(function (a, b) { return b.exp - a.exp; });
+    out.sort(function (a, b) {
+      var ra = lootRank(a.label), rb = lootRank(b.label);
+      if (ra !== rb) { return ra - rb; }
+      var ga = a.grade === 5 ? 99 : -a.grade, gb = b.grade === 5 ? 99 : -b.grade;
+      if (ga !== gb) { return ga - gb; }
+      return b.exp - a.exp;
+    });
     return out;
   }
 
@@ -367,7 +393,6 @@
     for (var k = 0; k < cols.length; k++) {
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
         '<em>' + (zoneName(cols[k]) ? twoLine(zoneName(cols[k])) : '미확인') + '</em>' +
-        '<span>' + (stagePower(cols[k]) ? '권장 ' + powTxt(stagePower(cols[k])) : '권장 미확인') + '</span>' +
         '</th>';
     }
     html += '</tr></thead><tbody>';
@@ -637,7 +662,8 @@
        분류별로 묶고, 같은 분류 안에서는 확률 높은 순입니다. */
     rows.forEach(function (r) {
       r.cls = catOf(r.id, r.name, r.g);
-      r.fold = foldKeyOf(r.cls, r.name, itemGradeRank(r.id));
+      r.grade = itemGradeRank(r.id);
+      r.fold = foldKeyOf(r.cls, r.name, r.grade);
     });
     /* 같은 이름이 id만 달리해 두 번 들어 있는 품목은 확률 높은 쪽 한 줄만 남깁니다 */
     var byName = {};
@@ -647,12 +673,7 @@
     });
     rows = Object.keys(byName).map(function (k) { return byName[k]; });
     /* 재료 구역 순서는 계산기 품목 표와 같게 — 곡옥 → 천향 이슬 → 성심향 → 태양의 정수 → 정수 4종 → 나머지 */
-    var MR = { '초승달 곡옥': 0, '천향 이슬': 1, '성심향': 2, '태양의 정수': 3 };
-    function matRank(r) {
-      if (r.cls !== '재료') { return 0; }
-      if (MR[r.name] !== undefined) { return MR[r.name]; }
-      return isJeongsu(r.name) ? 4 : 5;
-    }
+    function matRank(r) { return r.cls === '재료' ? matOrder({ label: r.name, g: r.g }) : 0; }
     rows.sort(function (a, b) {
       var ia = CAT_ORDER.indexOf(a.cls), ib = CAT_ORDER.indexOf(b.cls);
       if (ia < 0) { ia = 99; }
@@ -660,6 +681,12 @@
       if (ia !== ib) { return ia - ib; }
       var ma = matRank(a), mb = matRank(b);
       if (ma !== mb) { return ma - mb; }
+      if (a.cls === '전리품') {
+        var la = lootRank(a.name), lb = lootRank(b.name);
+        if (la !== lb) { return la - lb; }
+        var qa = a.grade === 5 ? 99 : -a.grade, qb = b.grade === 5 ? 99 : -b.grade;
+        if (qa !== qb) { return qa - qb; }
+      }
       return b.p - a.p;
     });
     return rows;
