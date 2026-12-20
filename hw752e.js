@@ -1,0 +1,20 @@
+const puppeteer=require('puppeteer-core');
+const fs=require('fs');
+(async()=>{
+ const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await b.newPage();
+ await p.setViewport({width:390,height:1400,deviceScaleFactor:2});
+ await p.evaluateOnNewDocument((tk)=>{ try{ localStorage.setItem('ym.live.session', JSON.stringify({token:tk})); }catch(e){} }, fs.readFileSync('/tmp/stokB.txt','utf8').trim());
+ await p.goto(process.argv[2],{waitUntil:'networkidle2',timeout:60000});
+ await new Promise(r=>setTimeout(r,3500));
+ const m0=await p.evaluate(()=>{const v=document.querySelector('.myhome__act-v[data-mh-sum="hw"]'); const r=v.getBoundingClientRect(); const lh=parseFloat(getComputedStyle(v).lineHeight)||15; return {txt:v.textContent.replace(/\n/g,' | '),w:r.width,h:r.height,lines:Math.round(r.height/lh),actH:v.closest('.myhome__act').getBoundingClientRect().height};});
+ console.log('empty:',JSON.stringify(m0));
+ const card=await p.$('#myhome-card'); if(card) await card.screenshot({path:'/downloads/hw752_home.png'});
+ const m1=await p.evaluate(()=>{const v=document.querySelector('.myhome__act-v[data-mh-sum="hw"]'); v.textContent='일일 67% · 주간 25%\n매칭 0%'; const r=v.getBoundingClientRect(); const lh=parseFloat(getComputedStyle(v).lineHeight)||15; return {w:r.width,h:r.height,lines:Math.round(r.height/lh),actH:v.closest('.myhome__act').getBoundingClientRect().height,scrollH:v.scrollHeight};});
+ console.log('filled67:',JSON.stringify(m1));
+ const card2=await p.$('#myhome-card'); if(card2) await card2.screenshot({path:'/downloads/hw752_home_filled.png'});
+ const m2=await p.evaluate(()=>{const v=document.querySelector('.myhome__act-v[data-mh-sum="hw"]'); v.textContent='일일 100% · 주간 100%\n매칭 100%'; const r=v.getBoundingClientRect(); const lh=parseFloat(getComputedStyle(v).lineHeight)||15; return {w:r.width,h:r.height,lines:Math.round(r.height/lh),actH:v.closest('.myhome__act').getBoundingClientRect().height};});
+ console.log('filled100:',JSON.stringify(m2));
+ const card3=await p.$('#myhome-card'); if(card3) await card3.screenshot({path:'/downloads/hw752_home_100.png'});
+ await b.close();
+})();
