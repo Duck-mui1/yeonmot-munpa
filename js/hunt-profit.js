@@ -10,7 +10,7 @@
   var STAGE_WINDOW = 2;          /* 지금 단계 앞뒤로 보여 줄 단계 수 (2 → 5개 버튼) */
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
-  var state = { stage: 1, base: 60, killSec: 3, minutes: 60, expand: false, codexSaved: null,
+  var state = { stage: 1, base: 60, killSec: 3, minutes: 60, expand: false, codexSaved: null, folds: {},
     cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
@@ -137,6 +137,22 @@
   }
   /* 분류 표시 순서 — 계산기 품목 표와 몹 드랍 표의 분류 줄에 같이 씁니다 */
   var CAT_ORDER = ['단', '재료', '강화 주문서', '도술강화서', '장비', '제작 도안', '제작 재료', '입장권', '상자', '가속권', '수집품', '기타'];
+
+  /* v789 (준형님 12/21): 표가 길어져 정수·도안은 합계 줄 하나로 접어 둡니다(누르면 펼쳐짐).
+     두 화면(계산기 품목 표 · 몹 상세 드랍 표)이 같은 규칙을 씁니다. */
+  function isJeongsu(nm) { return /정수$/.test(nm) && nm !== '태양의 정수'; }
+  function foldKeyOf(cls, label, grade) {
+    if (cls === '재료' && isJeongsu(label)) { return 'jeongsu'; }
+    if (cls === '제작 도안' && grade === 4) { return 'recipeL'; }
+    if (cls === '제작 도안' && grade === 3) { return 'recipeH'; }
+    return null;
+  }
+  function foldLabel(key, n) {
+    if (key === 'jeongsu') { return '정수 4종'; }
+    if (key === 'recipeL') { return '전설 도안 ' + n + '종'; }
+    if (key === 'recipeH') { return '영웅 도안 ' + n + '종'; }
+    return '묶음';
+  }
 
   var DAN_ROWS = [
     { id: 1040, label: '정기단' },
@@ -268,6 +284,34 @@
       if (ga !== gb) { return ga - gb; }
       return b.exp - a.exp;
     });
+    /* v789 (준형님 12/21): 재료 구역 순서 — 초승달 곡옥 → 천향 이슬 → 성심향 → 태양의 정수 → 정수 4종 묶음 → 나머지 재료 */
+    var MAT_RANK = { '초승달 곡옥': 0, '천향 이슬': 1, '성심향': 2, '태양의 정수': 3 };
+    var mats = out.filter(function (r) { return r.cls === '재료'; });
+    var rest = out.filter(function (r) { return r.cls !== '재료'; });
+    mats.sort(function (a, b) {
+      var ra = MAT_RANK[a.label] !== undefined ? MAT_RANK[a.label] : (isJeongsu(a.label) ? 4 : 5);
+      var rb = MAT_RANK[b.label] !== undefined ? MAT_RANK[b.label] : (isJeongsu(b.label) ? 4 : 5);
+      if (ra !== rb) { return ra - rb; }
+      return b.exp - a.exp;
+    });
+    out = mats.concat(rest);
+    /* 정수·도안은 합계 줄 하나로 접습니다 */
+    var emitted = {};
+    var folded = [];
+    out.forEach(function (r) {
+      var k = foldKeyOf(r.cls, r.label, r.grade);
+      if (k) {
+        r.fold = k;
+        if (!emitted[k]) {
+          emitted[k] = 1;
+          var members = out.filter(function (x) { return foldKeyOf(x.cls, x.label, x.grade) === k; });
+          folded.push({ type: 'sum', group: true, fold: k, label: foldLabel(k, members.length),
+            members: members.map(function (x) { return x.itemId; }) });
+        }
+      }
+      folded.push(r);
+    });
+    out = folded;
     /* 희귀 장비 묶음 — 등급 줄 하나에 단계별 합계 값을 같이 적고, 그 아래에 11종이 이어집니다. */
     var rare = out.filter(function (r) { return r.grade === 2 && r.cls === '장비'; });
     if (rare.length) {
@@ -328,7 +372,10 @@
           var better = unit === 'hour' ? (sBest === null || v > sBest) : (sBest === null || v < sBest);
           if (better) { sBest = v; sIdx = i; }
         });
-        html += '<tr class="hp-cmp__sum' + (row.group ? ' hp-cmp__grp' : '') + '"><td class="hp-cmp__ico"></td><td class="hp-cmp__rowhead">' + row.label + '</td>';
+        var open = row.fold ? !!state.folds[row.fold] : false;
+        var foldAttr = row.fold ? ' data-hp-fold="' + row.fold + '"' : '';
+        var mark = row.fold ? (open ? '▾ ' : '▸ ') : '';
+        html += '<tr class="hp-cmp__sum' + (row.group ? ' hp-cmp__grp' : '') + (row.fold ? ' hp-cmp__fold' : '') + '"' + foldAttr + '><td class="hp-cmp__ico"></td><td class="hp-cmp__rowhead">' + mark + row.label + '</td>';
         for (var i3 = 0; i3 < cols.length; i3++) {
           var stx = fmt(sums[i3], unit);
           var wide2 = String(stx).length > 9 ? ' hp-cmp__cell--wide' : '';
@@ -345,7 +392,8 @@
         var better = unit === 'hour' ? (best === null || v > best) : (best === null || v < best);
         if (better) { best = v; bestIdx = i; }
       });
-      html += '<tr><td class="hp-cmp__ico">' + itemIconOf(row.itemId) + '</td>' +
+      var rowHide = row.fold && !state.folds[row.fold];
+      html += '<tr' + (row.fold ? ' data-hp-foldbody="' + row.fold + '"' : '') + (rowHide ? ' hidden' : '') + '><td class="hp-cmp__ico">' + itemIconOf(row.itemId) + '</td>' +
         '<td class="hp-cmp__rowhead" title="' + row.label + '">' + row.label + '</td>';
       for (var i2 = 0; i2 < cols.length; i2++) {
         var txt = fmt(vals[i2], unit);
@@ -497,7 +545,7 @@
     var span = varied ? 1 : 0;
     var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>분류</th>' +
       (span ? '<th>개수</th>' : '') + '<th>확률</th><th>1마리 기대</th></tr></thead><tbody>';
-    var cols = span ? 5 : 4, lastCls = null;
+    var cols = span ? 5 : 4, lastCls = null, emitted = {};
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       /* 분류별 묶음 줄 (v788) */
@@ -505,10 +553,22 @@
         out += '<tr class="hp-tbl__grp"><td colspan="' + cols + '">' + r.cls + '</td></tr>';
         lastCls = r.cls;
       }
+      /* 정수·도안은 합계 줄 하나로 접습니다 (v789) — 확률 합과 1마리 기대 합을 같이 적습니다 */
+      if (r.fold && !emitted[r.fold]) {
+        emitted[r.fold] = 1;
+        var mem = rows.filter(function (x) { return x.fold === r.fold; });
+        var psum = 0, esum = 0;
+        mem.forEach(function (x) { psum += x.p; esum += x.p * ((x.lo + x.hi) / 2); });
+        var open = !!state.folds[r.fold];
+        out += '<tr class="hp-tbl__grp hp-tbl__fold" data-hp-fold="' + r.fold + '"><td colspan="2">' +
+          (open ? '▾ ' : '▸ ') + foldLabel(r.fold, mem.length) + '</td>' +
+          (span ? '<td></td>' : '') + '<td>' + pct(psum) + '</td><td>' + expNum(esum) + '</td></tr>';
+      }
+      var hide = r.fold && !state.folds[r.fold];
       var exp = r.p * ((r.lo + r.hi) / 2);
       var ico = (window.YM_ITEM_ICON || {})[r.id];
       var nameCell = (ico ? '<img class="hp-itico" src="' + ico + '" alt="" width="18" height="18" loading="lazy">' : '') + r.name;
-      out += '<tr><td class="hp-itname">' + nameCell + '</td><td>' + (r.cls || '—') + '</td>' +
+      out += '<tr' + (r.fold ? ' data-hp-foldbody="' + r.fold + '"' : '') + (hide ? ' hidden' : '') + '><td class="hp-itname">' + nameCell + '</td><td>' + (r.cls || '—') + '</td>' +
         (span ? '<td>' + r.lo + '~' + r.hi + '</td>' : '') +
         '<td>' + pct(r.p) + '</td><td>' + expNum(exp) + '</td></tr>';
     }
@@ -542,7 +602,10 @@
     }
     /* v788 (준형님 12/21): 거르지 않고 그 단계 드랍에 있는 품목을 전부 표시합니다.
        분류별로 묶고, 같은 분류 안에서는 확률 높은 순입니다. */
-    rows.forEach(function (r) { r.cls = catOf(r.id, r.name, r.g); });
+    rows.forEach(function (r) {
+      r.cls = catOf(r.id, r.name, r.g);
+      r.fold = foldKeyOf(r.cls, r.name, itemGradeRank(r.id));
+    });
     /* 같은 이름이 id만 달리해 두 번 들어 있는 품목은 확률 높은 쪽 한 줄만 남깁니다 */
     var byName = {};
     rows.forEach(function (r) {
@@ -550,11 +613,20 @@
       if (!prev || r.p > prev.p) { byName[r.name] = r; }
     });
     rows = Object.keys(byName).map(function (k) { return byName[k]; });
+    /* 재료 구역 순서는 계산기 품목 표와 같게 — 곡옥 → 천향 이슬 → 성심향 → 태양의 정수 → 정수 4종 → 나머지 */
+    var MR = { '초승달 곡옥': 0, '천향 이슬': 1, '성심향': 2, '태양의 정수': 3 };
+    function matRank(r) {
+      if (r.cls !== '재료') { return 0; }
+      if (MR[r.name] !== undefined) { return MR[r.name]; }
+      return isJeongsu(r.name) ? 4 : 5;
+    }
     rows.sort(function (a, b) {
       var ia = CAT_ORDER.indexOf(a.cls), ib = CAT_ORDER.indexOf(b.cls);
       if (ia < 0) { ia = 99; }
       if (ib < 0) { ib = 99; }
       if (ia !== ib) { return ia - ib; }
+      var ma = matRank(a), mb = matRank(b);
+      if (ma !== mb) { return ma - mb; }
       return b.p - a.p;
     });
     return rows;
@@ -1086,6 +1158,15 @@
       }
       if (t.closest('.hp-mobm__x') || (t.closest('[data-hp-mobm-close]') && !t.closest('.hp-mobm__card'))) {
         closeMobModal();
+        e.preventDefault();
+        return;
+      }
+      var foldRow = t.closest('[data-hp-fold]');
+      if (foldRow) {
+        var fk = foldRow.getAttribute('data-hp-fold');
+        state.folds[fk] = !state.folds[fk];
+        renderProfit();
+        if (state.mobModal) { openMobModal(state.mobModal.name, state.mobModal.stage); }
         e.preventDefault();
         return;
       }

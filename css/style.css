@@ -10293,3 +10293,8 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 /* v788 (준형님 12/21): 「주로 가는 단계」 바로 아래 그 단계 지역 이름과 권장 전투력 */
 .hp-base__zone { margin: 4px 0 2px; font-size: 11px; color: #40584a; }
 .hp-base__zone b { color: #1e6b45; }
+/* v789: 정수·도안 합계 줄은 눌러서 접고 펼칩니다 */
+.hp-cmp__fold, .hp-tbl__fold { cursor: pointer; }
+.hp-cmp__fold .hp-cmp__rowhead { font-weight: 800; color: #2f4a3a; }
+.hp-tbl__fold td { cursor: pointer; }
+.hp-cmp tr[hidden], .hp-tbl tr[hidden] { display: none !important; }
