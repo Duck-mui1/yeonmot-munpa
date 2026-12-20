@@ -589,6 +589,26 @@
     for (var i = 0; i < bars.length; i++) { bars[i].innerHTML = stageBar(); }
   }
 
+  /* 단계 지도 배경 — 좌표 변환값이 확인된 지도만 깔립니다 */
+  function mapBg(stageNo) {
+    var B = window.YM_HUNT_MAPBG || {};
+    var key = (B.stages || {})[String(stageNo)];
+    var m = key && (B.maps || {})[key];
+    if (!m) { return null; }
+    var b = m.b;
+    return {
+      img: './assets/map/' + m.img + '.png',
+      est: m.fit === 'est',
+      x0: (0 - m.a) / b, x1: (m.w - m.a) / b,
+      z0: (m.c - m.h) / b, z1: m.c / b
+    };
+  }
+  function mapPending(stageNo) {
+    var P = (window.YM_HUNT_MAPBG || {}).pending || {};
+    for (var k in P) { if ((P[k] || []).indexOf(stageNo) >= 0) { return k; } }
+    return null;
+  }
+
   function stageBlock(stageNo) {
     var st = stageOf(stageNo);
     if (!st) { return ''; }
@@ -613,6 +633,8 @@
     });
     var pad = 4;
     minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+    var bg = mapBg(stageNo);
+    if (bg) { minX = bg.x0; maxX = bg.x1; minZ = bg.z0; maxZ = bg.z1; }
     var areaSel = state.mapArea[stageNo];
     if (areaSel !== undefined && areaSel !== null && M.areas[areaSel]) {
       var aa = M.areas[areaSel];
@@ -642,11 +664,18 @@
     });
     html += '</div>';
     var aspect = h / (w || 1);
-    var boxH = Math.round(Math.min(420, Math.max(260, 240 * aspect)));
-    html += '<div class="hp-mapbox" style="height:' + boxH + 'px"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
-    M.areas.forEach(function (a) {
-      html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="#8a7b64" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
-      html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#6b5c46" stroke="#f7f3ea" stroke-width="' + (w / 200).toFixed(2) + '" paint-order="stroke" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
+    var boxH = Math.round(Math.min(420, Math.max(bg ? 320 : 260, (bg ? 320 : 240) * aspect)));
+    var boxStyle = bg ? ('aspect-ratio:' + (bg.x1 - bg.x0).toFixed(3) + '/' + (bg.z1 - bg.z0).toFixed(3) + ';height:auto') : ('height:' + boxH + 'px');
+    html += '<div class="hp-mapbox' + (bg ? ' hp-mapbox--bg' : '') + '" style="' + boxStyle + '"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
+    if (bg) {
+      html += '<g transform="translate(' + bg.x0.toFixed(2) + ',' + bg.z1.toFixed(2) + ') scale(1,-1)">' +
+        '<image x="0" y="0" width="' + (bg.x1 - bg.x0).toFixed(2) + '" height="' + (bg.z1 - bg.z0).toFixed(2) + '" preserveAspectRatio="none" href="' + bg.img + '"/></g>';
+    }
+    M.areas.forEach(function (a, ai) {
+      html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="' + (bg ? '#fffdf6' : '#8a7b64') + '" stroke-opacity="' + (bg ? '0.95' : '1') + '" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
+      var lab = bg ? a.n.replace('MonsterArea', '') : a.n.replace('MonsterArea', '구역 ');
+      var ly = a.z - a.r - (bg ? w / 55 : w / 90) - (bg && (ai % 2) ? w / 17 : 0);
+      html += '<text x="' + a.x + '" y="' + ly.toFixed(2) + '" font-size="' + (bg ? (w / 62) : (w / 48)).toFixed(2) + '" fill="' + (bg ? '#2b2116' : '#6b5c46') + '" stroke="' + (bg ? '#fffdf6' : '#f7f3ea') + '" stroke-width="' + (bg ? (w / 130) : (w / 200)).toFixed(2) + '" paint-order="stroke" text-anchor="middle">' + lab + '</text>';
     });
     var hidden = state.hiddenMobs[stageNo] || {};
     var focus = state.mapFocus[stageNo];
@@ -654,7 +683,7 @@
       if (hidden[p[2]]) { return; }
       var c = COLORS[p[2] % COLORS.length];
       var op = (focus === undefined || focus === null || focus === p[2]) ? 0.9 : 0.12;
-      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="' + op + '"/>';
+      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (bg ? (w / 80) : (w / 150)).toFixed(2) + '" fill="' + c + '"' + (bg ? ' stroke="#1b140c" stroke-opacity="0.55" stroke-width="' + (w / 620).toFixed(2) + '"' : '') + ' opacity="' + op + '"/>';
     });
     html += '</svg></div>';
     html += '<div class="hp-mapctl">';
@@ -678,6 +707,12 @@
         ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
     });
     html += '</div>';
+    if (bg) {
+      html += '<p class="hp-zone__line">지도 배경 — 클라 지도 그림(1024×1024)에 클라 배치 좌표를 그대로 얹었습니다. 구역 원·스폰 점 위치는 원본 좌표 그대로입니다.' +
+        (bg.est ? ' 이 지도 그림의 좌표 변환은 <b>추정</b>입니다(오즈 확인 대기).' : '') + '</p>';
+    } else if (mapPending(stageNo)) {
+      html += '<p class="hp-zone__line hp-zone__line--unk">지도 배경 <b>미확인</b> — 이 단계가 쓰는 지도 그림은 확보했지만 좌표 변환값이 아직 확인되지 않아 배경 없이 좌표만 표시합니다.</p>';
+    }
     var named = M.mobs.filter(function (m) { return m[1]; }).length;
     html += '<p class="hp-zone__line hp-zone__line--unk">좌표 출처 — 클라 배치 원본(UnityFS 번들 district 자산)에서 직접 뽑았습니다. 구역 원 반경·스폰 지점 좌표 그대로입니다.';
     if (named < M.mobs.length) {
