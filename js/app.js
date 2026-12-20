@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v749';
+var APP_BUILD_VER = 'v750';
 
 (function () {
   'use strict';
@@ -2436,6 +2436,8 @@ var APP_BUILD_VER = 'v749';
   function hwData() {
     return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [], server: [] };
   }
+  /* v750: 이름이 같은 항목(연단술 교환 5개)은 k 로 구분합니다. 화면에는 이름만 보입니다. */
+  function hwItemKey(it) { return (it && it.k) ? it.k : (it && it.n) || ''; }
   function hwNow() { return new Date(Date.now() + 9 * 3600000); } /* KST 벽시계 */
   function hwPad2(n) { return (n < 10 ? '0' : '') + n; }
   function hwKeyOf(d) { return d.getUTCFullYear() + '-' + hwPad2(d.getUTCMonth() + 1) + '-' + hwPad2(d.getUTCDate()); }
@@ -2531,12 +2533,30 @@ var APP_BUILD_VER = 'v749';
     var seg = HWS.seg === 'server' ? 'server' : (HWS.seg === 'weekly' ? 'weekly' : 'daily');
     var list = D[seg] || [];
     var done = (st[seg] && st[seg].done) || {};
-    var count = list.filter(function (x) { return done[x.n]; }).length;
+    var count = list.filter(function (x) { return done[hwItemKey(x)]; }).length;
     /* v735: 탭 이름 「숙제」와 같은 제목을 피하고, 구분별 제목으로 바꿈 · 하위탭 숫자는 제목 옆 완료 수만 남김 */
     var hwTitle = seg === 'weekly' ? '이번 주 숙제' : (seg === 'server' ? '매칭서버 숙제' : '오늘의 숙제');
     var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
       '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
       '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
+      /* v750 (준형님 직접 지시 12/20): 일일·주간·매칭 진행률을 세 줄 표로 보여 줍니다.
+         분모는 목록 길이에서 그대로 오므로 항목을 넣고 빼면 저절로 따라갑니다. */
+      (function () {
+        var rows = [['daily', '일일'], ['weekly', '주간'], ['server', '매칭']];
+        var out = '<div class="hw__prog" role="table" aria-label="숙제 진행률">';
+        rows.forEach(function (r) {
+          var L2 = D[r[0]] || [];
+          var D2 = (st[r[0]] && st[r[0]].done) || {};
+          var c2 = L2.filter(function (x) { return D2[hwItemKey(x)]; }).length;
+          var pct = L2.length ? Math.round(c2 / L2.length * 100) : 0;
+          out += '<div class="hw__progrow' + (r[0] === seg ? ' is-on' : '') + '" role="row">' +
+            '<span class="hw__progname">' + r[1] + '</span>' +
+            '<span class="hw__prognum">' + c2 + '/' + L2.length + '</span>' +
+            '<span class="hw__progeq">=</span>' +
+            '<span class="hw__progpct">' + pct + '%</span></div>';
+        });
+        return out + '</div>';
+      })() +
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
       /* v736 (준형님 12/19 11:12): 세 구분 버튼 모두 「이름 + 개수」로 같은 표기를 씁니다. */
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
@@ -2552,9 +2572,10 @@ var APP_BUILD_VER = 'v749';
     }
     html += '<div class="hw__list">';
     list.forEach(function (it) {
-      var on = !!done[it.n];
-      html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(it.n) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      var on = !!done[hwItemKey(it)];
+      html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(hwItemKey(it)) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         '<span class="hw__box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+        (it.ic ? '<img class="hw__ic" src="' + esc(it.ic) + '" alt="" width="22" height="22">' : '') +
         '<span class="hw__main"><span class="hw__name">' + esc(it.n) + '</span>' +
         '<span class="hw__goal">' + esc(it.g) + '</span></span></button>';
       /* v717 (준형님 12/18): 일일 임무·주간 임무를 누르면 예전 16개 목록이 펼쳐집니다. */
@@ -2600,7 +2621,7 @@ var APP_BUILD_VER = 'v749';
         var segNow = btn.getAttribute('data-hw-seg') || 'daily';
         var D2 = hwData();
         var found = null;
-        (D2[segNow] || []).forEach(function (x) { if (x.n === name) { found = x; } });
+        (D2[segNow] || []).forEach(function (x) { if (hwItemKey(x) === name) { found = x; } });
         if (found && found.sub) {
           HWS.open[name] = !HWS.open[name];
           hwRerender();
@@ -2617,7 +2638,7 @@ var APP_BUILD_VER = 'v749';
         var name = btn.getAttribute('data-hw-item');
         /* 세부 목록을 여는 항목(일일 임무·주간 임무)은 체크가 아니라 펼치기만 합니다. */
         var D3 = hwData();
-        var hasSub = (D3[seg] || []).some(function (x) { return x.n === name && x.sub; });
+        var hasSub = (D3[seg] || []).some(function (x) { return hwItemKey(x) === name && x.sub; });
         if (hasSub) { return; }
         var st = hwLoad();
         var nowOn;
