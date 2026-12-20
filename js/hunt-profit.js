@@ -436,7 +436,8 @@
         });
         var sIdx = -1, sBest = null;
         sums.forEach(function (v, i) {
-          if (v === null || !isFinite(v) || v <= 0) { return; }
+          /* v801 (준형님 12/21): 0으로 보이는 줄에도 초록은 한 칸 붙습니다 — 0을 빼고 고르면 강조가 사라집니다 */
+          if (v === null || !isFinite(v) || v < 0) { return; }
           var dv = dispNum(fmt(v, unit), unit);
           if (dv === null) { return; }
           if (sBest === null) { sIdx = i; sBest = dv; return; }
@@ -460,7 +461,8 @@
       vals.forEach(function (v, i) {
         if (v === null || v === BLANK) { return; }
         var dv = dispNum(fmt(v, unit), unit);
-        if (dv === null || !(dv > 0)) { return; }
+        /* v801 (준형님 12/21): 0.000으로 보이는 줄도 강조를 건너뛰지 않습니다 */
+        if (dv === null) { return; }
         if (best === null) { bestIdx = i; best = dv; return; }
         /* v800: 같으면 오른쪽(높은 단계)으로 밀어 줍니다 */
         if (unit === 'hour' ? dv >= best : dv <= best) { bestIdx = i; best = dv; }
@@ -482,7 +484,8 @@
       var vals2 = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, bestRow, unit) : null; });
       var bi = 0, bv = null, bDisp = null;
       vals2.forEach(function (v, i) {
-        if (v === BLANK || v === null || !isFinite(v) || !(v > 0)) { return; }
+        /* v801: 0으로 보이는 줄도 요약 대상입니다 */
+        if (v === BLANK || v === null || !isFinite(v) || v < 0) { return; }
         var dv = dispNum(fmt(v, unit), unit);
         if (dv === null) { return; }
         if (bv === null) { bv = v; bi = i; bDisp = dv; return; }
@@ -547,7 +550,7 @@
       if (m) { return parseFloat(m[1].replace(/,/g, '')) * 60; }
       m = t.match(/^([\d,\.]+)\s*초/);
       if (m) { return parseFloat(m[1].replace(/,/g, '')); }
-      return null;
+      /* v801: 엽전 줄은 드랍 시간 탭에서도 만 단위 범위로 적히므로, 시간 단위가 없으면 범위로 읽습니다 */
     }
     m = t.match(/~\s*([\d,\.]+)만/);
     if (m) { return parseFloat(m[1].replace(/,/g, '')) * 10000; }
