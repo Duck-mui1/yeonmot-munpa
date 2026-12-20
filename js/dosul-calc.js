@@ -190,13 +190,12 @@
      🛡 기본 공격 회피 → 요귀 공격 빗나감 확률(%) (v761 · 준형 님 12/20 지시로 식 교체)
      클라이언트 설정값(fbdatacombatconfig)과 깨비지지 표기를 따릅니다.
        확률(%) = 1 − (1.8 × 요귀 명중 ÷ (요귀 명중 + 내 기본 공격 회피)) × 100
-       → 하한 10% ~ 상한 100% 로 자르고 소수점 한 자리로 반올림
+       → 하한 0% ~ 상한 100.1% 로 자르고 소수점 한 자리로 반올림
      · 클라 값: HitDivCorr_Val = 1.8(명중 계수) · HitRateDiv_Val = 1000(1000분율 기준)
-       HitRateMin_Val = 0.1 · HitRateMax_Val = 1001 → 같은 표의 SkillHitRateMax_Val = 1000 이 100%이므로
-       명중률은 1000분율입니다. 하한 0.01% · 상한 100.1% → 화면에서는 0% / 100%로 자릅니다.
+       HitRateMin_Val = 0.1 · HitRateMax_Val = 1001 → 1000분율로 읽어 하한 0.01%(화면 0%) · 상한 100.1%를 그대로 씁니다.
      · 이전 식(2026-11-28 덱깨비 근사식)은 (회피 − 정확도) ÷ 18, 0~90% 였습니다.
      · 사냥터 명중은 dosul-data.js 의 huntGrounds[].dodgeAcc(요귀 공격 정확도=명중)에 있습니다. */
-  var DODGE_RULE = (HUNT && HUNT.dodgeRule) || { corr: 1.8, min: 10, max: 100 };
+  var DODGE_RULE = (HUNT && HUNT.dodgeRule) || { corr: 1.8, min: 0, max: 100.1 };
 
   function huntDodgePct(dodge, acc) {
     /* v68 — 회피나 명중을 모르면(null · 빈칸 · NaN) 0%: 빗나감을 계산하지 않고 맞는 피해를 그대로 둡니다.
@@ -206,8 +205,8 @@
     var a = Number(acc);
     if (!isFinite(d) || !isFinite(a)) { return 0; }
     var corr = Number(DODGE_RULE.corr) || 1.8;
-    var lo = Number(DODGE_RULE.min); if (!isFinite(lo)) { lo = 10; }
-    var hi = Number(DODGE_RULE.max); if (!isFinite(hi)) { hi = 100; }
+    var lo = Number(DODGE_RULE.min); if (!isFinite(lo)) { lo = 0; }
+    var hi = Number(DODGE_RULE.max); if (!isFinite(hi)) { hi = 100.1; }
     var p = (a + d) > 0 ? (1 - corr * a / (a + d)) * 100 : 100;
     if (p < lo) { p = lo; }
     if (p > hi) { p = hi; }
@@ -216,8 +215,8 @@
 
   function huntDodgeRule() {
     var corr = Number(DODGE_RULE.corr) || 1.8;
-    var lo = Number(DODGE_RULE.min); if (!isFinite(lo)) { lo = 10; }
-    var hi = Number(DODGE_RULE.max); if (!isFinite(hi)) { hi = 100; }
+    var lo = Number(DODGE_RULE.min); if (!isFinite(lo)) { lo = 0; }
+    var hi = Number(DODGE_RULE.max); if (!isFinite(hi)) { hi = 100.1; }
     return { corr: corr, min: lo, max: hi, cap: hi, per: null };
   }
 

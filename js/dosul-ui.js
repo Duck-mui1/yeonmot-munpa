@@ -1444,7 +1444,7 @@
 
   /* ---------------------------------------------------------
      🛡 기본 공격 회피 → 요귀 공격 빗나감 확률 (v67)
-     · 식은 클라이언트 설정값·깨비지지 표기와 같습니다 (v761) — 1 − 1.8×명중÷(명중+회피), 하한 10%·상한 100%.
+     · 식은 클라이언트 설정값·깨비지지 표기와 같습니다 (v761) — 1 − 1.8×명중÷(명중+회피), 하한 0%·상한 100.1%.
      · 사냥터 선택: 그 사냥터의 dodgeAcc(요귀 공격 정확도)로 계산해 엔진(dodgePct)에 넘기고,
        엔진은 맞는 피해에 (1 − 확률)을 곱해 버티기를 계산합니다.
      · 직접 입력(비경): 정확도를 「요귀 공격 정확도」 칸으로 계산합니다.
@@ -1466,7 +1466,7 @@
     if (!(acc >= 0)) { acc = null; }
     var known = dodge !== null && acc !== null;
     var pct = known && C.huntDodgePct ? C.huntDodgePct(dodge, acc) : 0;
-    var rule = C.huntDodgeRule ? C.huntDodgeRule() : { corr: 1.8, min: 10, max: 100, cap: 100 };
+    var rule = C.huntDodgeRule ? C.huntDodgeRule() : { corr: 1.8, min: 0, max: 100.1, cap: 100.1 };
     return {
       dodge: dodge, acc: acc, pct: pct, known: known, cap: rule.max, min: rule.min, corr: rule.corr,
       atCap: known && pct >= rule.max - 1e-9, atFloor: known && pct <= rule.min + 1e-9,
@@ -1766,7 +1766,7 @@
         '기본은 <b>비선공</b> — 처음엔 안 맞고 <b>내가 평타·도술로 한 번이라도 때린 몹만</b> 죽을 때까지 반격합니다(다시 살아나면 또 얌전). ' +
         '체력이 <b>발동 %</b> 이하로 떨어지면 장착한 <b>헌신 회복 도술</b>(생명의 흐름·생명의 축복)을 <b>맨 먼저</b> 씁니다 — 회복량은 위 <b>내 공격력</b>과 그 도술의 <b>강화 단계</b>로 계산합니다. ' +
         '<b>체력 자연 회복</b>을 적으면 인게임처럼 <b>5초마다</b> 그만큼 즉시 회복합니다. ' +
-        '<b>기본 공격 회피</b>를 적으면 <b>1 − 1.8×요귀 공격 정확도÷(요귀 공격 정확도+내 회피)</b>로 빗나감 확률이 나와(하한 10%·상한 100%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다.</p>',
+        '<b>기본 공격 회피</b>를 적으면 <b>1 − 1.8×요귀 공격 정확도÷(요귀 공격 정확도+내 회피)</b>로 빗나감 확률이 나와(하한 0%·상한 100.1%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다.</p>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">몹 반격</span><div class="ds-segs">' + aggroBtns + '</div></div>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">반격 박자</span><div class="ds-segs">' + counterBtns + '</div></div>',
       '<p class="ds-hunt__qnote"><b>개별 반격</b>은 <b>우리가 정한 가정</b>이에요(게임에서 확인된 규칙 아님) — 몹마다 <b>처음 맞은 순간 바로 1방</b>, 그 뒤 <b>몹 공격 주기마다 1방</b>씩 죽을 때까지 때립니다. 다시 맞아도 박자는 그대로(첫 반격 중복 없음), 몹이 죽으면 멈추고 다시 살아나면 새로 시작합니다. 선공이면 살아나는 즉시 시작. 같은 시각에 몹 공격과 회복이 겹치면 <b>몹 공격을 먼저</b> 반영합니다. 「평균 차감」은 때리는 몹 수 × 몹 1방 ÷ 주기를 시간에 걸쳐 연속으로 뺍니다.</p>',
