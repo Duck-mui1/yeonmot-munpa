@@ -403,6 +403,10 @@
   function refreshZone(stageOverride) {
     var card = document.querySelector('.codex-modal__card');
     if (!card) { return; }
+    if (!state.mobModal) {
+      var stray = document.querySelectorAll('.hp-mobm');
+      for (var si = 0; si < stray.length; si++) { stray[si].parentNode.removeChild(stray[si]); }
+    }
     var stageNo = stageOverride || stageFromModal();
     var old = card.querySelector('.hp-zone');
     if (old) { old.parentNode.removeChild(old); }
@@ -515,7 +519,21 @@
       var zoom = state.mapZoom[stageNo] || 1;
       if (zoom <= 1) { return; }
       state.mapPan[stageNo] = { x: cur.x - dxPx * k, z: cur.z - dzPx * k };
-      refreshZone();
+      applyView();
+    }
+    /* 끌 때마다 DOM을 다시 그리면 포인터 캡처가 끊겨 판이 조금만 움직입니다.
+       그래서 끌기는 viewBox만 직접 옮깁니다. */
+    function applyView() {
+      var bx = parseFloat(svg.getAttribute('data-bx'));
+      var bz = parseFloat(svg.getAttribute('data-bz'));
+      var bw = parseFloat(svg.getAttribute('data-bw'));
+      var bh = parseFloat(svg.getAttribute('data-bh'));
+      if (!(bw > 0) || !(bh > 0)) { return; }
+      var zoom = state.mapZoom[stageNo] || 1;
+      var pan = state.mapPan[stageNo] || { x: 0, z: 0 };
+      var w2 = bw / zoom, h2 = bh / zoom;
+      var cx = bx + bw / 2 + pan.x, cz = bz + bh / 2 + pan.z;
+      svg.setAttribute('viewBox', (cx - w2 / 2).toFixed(1) + ' ' + (cz - h2 / 2).toFixed(1) + ' ' + w2.toFixed(1) + ' ' + h2.toFixed(1));
     }
     svg.style.touchAction = 'none';
     var pts = {};
@@ -642,6 +660,7 @@
       minX = aa.x - aa.r - padA; maxX = aa.x + aa.r + padA;
       minZ = aa.z - aa.r - padA; maxZ = aa.z + aa.r + padA;
     }
+    var baseX = minX, baseZ = minZ, baseW = maxX - minX, baseH = maxZ - minZ;
     var w = maxX - minX, h = maxZ - minZ;
     var zoom = state.mapZoom[stageNo] || 1;
     var pan = state.mapPan[stageNo] || { x: 0, z: 0 };
@@ -666,7 +685,7 @@
     var aspect = h / (w || 1);
     var boxH = Math.round(Math.min(420, Math.max(bg ? 320 : 260, (bg ? 320 : 240) * aspect)));
     var boxStyle = bg ? ('aspect-ratio:' + (bg.x1 - bg.x0).toFixed(3) + '/' + (bg.z1 - bg.z0).toFixed(3) + ';height:auto') : ('height:' + boxH + 'px');
-    html += '<div class="hp-mapbox' + (bg ? ' hp-mapbox--bg' : '') + '" style="' + boxStyle + '"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
+    html += '<div class="hp-mapbox' + (bg ? ' hp-mapbox--bg' : '') + '" style="' + boxStyle + '"><svg class="hp-map-svg" data-bx="' + (baseX).toFixed(1) + '" data-bz="' + (baseZ).toFixed(1) + '" data-bw="' + (baseW).toFixed(1) + '" data-bh="' + (baseH).toFixed(1) + '" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
     if (bg) {
       html += '<g transform="translate(' + bg.x0.toFixed(2) + ',' + bg.z1.toFixed(2) + ') scale(1,-1)">' +
         '<image x="0" y="0" width="' + (bg.x1 - bg.x0).toFixed(2) + '" height="' + (bg.z1 - bg.z0).toFixed(2) + '" preserveAspectRatio="none" href="' + bg.img + '"/></g>';
@@ -808,6 +827,11 @@
     var bar = node.querySelector('[data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
     bindMapPan(node, stageNo);
+    /* 지도 위에 남아 클릭을 가로채는 몹 상세 오버레이 정리 */
+    if (!state.mobModal) {
+      var stray = document.querySelectorAll('.hp-mobm');
+      for (var si = 0; si < stray.length; si++) { stray[si].parentNode.removeChild(stray[si]); }
+    }
   }
 
   function ensure() {
@@ -890,6 +914,8 @@
         return;
       }
       var monRow = t.closest('.codex-mon');
+      /* 사냥터도감의 지역 줄도 .codex-mon 을 씁니다 — 몹 줄이 아니면 몹 상세를 열지 않습니다 */
+      if (monRow && (monRow.hasAttribute('data-zone-mon') || monRow.hasAttribute('data-treasure'))) { monRow = null; }
       if (monRow && monRow.querySelector('.codex-mon__name')) {
         openMobModal(monRow.querySelector('.codex-mon__name').textContent.trim());
         e.preventDefault();
