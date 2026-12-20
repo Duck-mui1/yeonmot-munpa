@@ -124,7 +124,7 @@
       for (var j = 0; j < list.length; j++) { if (list[j][0] === itemId) { idx = j; } }
       if (idx >= 0) { return ((st.g[i][1] || 0) / DROP_DEN) / list.length; }
     }
-    return 0;
+    return null;   /* 이 단계 드랍 묶음에 없음 → 빈칸 (0과 구분) */
   }
 
   function curOf(st) { return st.cur || null; }
@@ -158,12 +158,15 @@
       return { lo: kills * c[0], hi: kills * c[1] };
     }
     var p = itemProb(st, row.itemId);
+    if (p === null) { return BLANK; }   /* 드랍 목록에 없음 → 빈칸 */
     if (!(p > 0)) { return 0; }
     if (unit === 'hour') { return kills * p; }
     return kills > 0 ? 3600 / (kills * p) : null;
   }
 
+  var BLANK = { blank: true };
   function fmt(v, unit) {
+    if (v === BLANK) { return ''; }
     if (v && typeof v === 'object') { return num(v.lo) + ' ~ ' + num(v.hi); }
     if (v === null || v === undefined || !isFinite(v)) { return '미확인'; }
     if (unit === 'hour') { return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3)); }
@@ -256,7 +259,7 @@
       var bestRow = rows[0];
       var vals2 = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, bestRow, unit) : null; });
       var bi = 0, bv = null;
-      vals2.forEach(function (v, i) { if (v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
+      vals2.forEach(function (v, i) { if (v !== BLANK && v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
       if (bv !== null) {
         html += '<p class="hp-summary">' + bestRow.label + '은(는) <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
       }
