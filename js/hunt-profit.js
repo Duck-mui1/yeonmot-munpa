@@ -549,6 +549,105 @@
     for (var i = 0; i < bars.length; i++) { bars[i].innerHTML = stageBar(); }
   }
 
+  function stageBlock(stageNo) {
+    var st = stageOf(stageNo);
+    if (!st) { return ''; }
+    var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
+    var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8', '#b03a4a', '#4b8b8b', '#8a6d1f', '#5b5bb0'];
+    var html = '<div class="hp-zone">';
+    html += '<div data-hp-bar="1"></div>';
+    if (!M) {
+      html += '<p class="hp-zone__line">지도 자료 <b>미확인</b> — 이 단계 배치 파일이 없습니다.</p>';
+      html += '</div>';
+      return html;
+    }
+    /* 좌표 범위 → SVG viewBox */
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    M.areas.forEach(function (a) {
+      minX = Math.min(minX, a.x - a.r); maxX = Math.max(maxX, a.x + a.r);
+      minZ = Math.min(minZ, a.z - a.r); maxZ = Math.max(maxZ, a.z + a.r);
+    });
+    M.spots.forEach(function (p) {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]);
+    });
+    var pad = 4;
+    minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+    var areaSel = state.mapArea[stageNo];
+    if (areaSel !== undefined && areaSel !== null && M.areas[areaSel]) {
+      var aa = M.areas[areaSel];
+      var padA = Math.max(aa.r * 0.3, 3);
+      minX = aa.x - aa.r - padA; maxX = aa.x + aa.r + padA;
+      minZ = aa.z - aa.r - padA; maxZ = aa.z + aa.r + padA;
+    }
+    var w = maxX - minX, h = maxZ - minZ;
+    var zoom = state.mapZoom[stageNo] || 1;
+    var pan = state.mapPan[stageNo] || { x: 0, z: 0 };
+    if (zoom !== 1 || pan.x || pan.z) {
+      var cx = (minX + maxX) / 2 + pan.x, cz = (minZ + maxZ) / 2 + pan.z;
+      w = w / zoom; h = h / zoom;
+      minX = cx - w / 2; minZ = cz - h / 2;
+    }
+    html += '<div class="hp-mstage">';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo - 1) + '"' + (stageNo <= 1 ? ' disabled' : '') + '>‹</button>';
+    html += '<span class="hp-mstage__cur">' + stageNo + '단계</span>';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo + 1) + '"' + (stageNo >= 112 ? ' disabled' : '') + '>›</button>';
+    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
+    html += '</div>';
+    html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
+    html += '<div class="hp-marea">';
+    html += '<button type="button" class="hp-marea__b' + ((areaSel === undefined || areaSel === null) ? ' is-on' : '') + '" data-hp-marea="all">전체</button>';
+    M.areas.forEach(function (a2, ai) {
+      html += '<button type="button" class="hp-marea__b' + (areaSel === ai ? ' is-on' : '') + '" data-hp-marea="' + ai + '">구역 ' + (ai + 1) + '</button>';
+    });
+    html += '</div>';
+    var aspect = h / (w || 1);
+    var boxH = Math.round(Math.min(420, Math.max(260, 240 * aspect)));
+    html += '<div class="hp-mapbox" style="height:' + boxH + 'px"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
+    M.areas.forEach(function (a) {
+      html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="#8a7b64" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
+      html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#6b5c46" stroke="#f7f3ea" stroke-width="' + (w / 200).toFixed(2) + '" paint-order="stroke" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
+    });
+    var hidden = state.hiddenMobs[stageNo] || {};
+    var focus = state.mapFocus[stageNo];
+    M.spots.forEach(function (p) {
+      if (hidden[p[2]]) { return; }
+      var c = COLORS[p[2] % COLORS.length];
+      var op = (focus === undefined || focus === null || focus === p[2]) ? 0.9 : 0.12;
+      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="' + op + '"/>';
+    });
+    html += '</svg></div>';
+    html += '<div class="hp-mapctl">';
+    html += '<button type="button" data-hp-zoom="in">＋</button>';
+    html += '<button type="button" data-hp-zoom="out">－</button>';
+    html += '<button type="button" data-hp-zoom="reset">↺</button>';
+    html += '</div>';
+    html += '<div class="hp-mobpick">';
+    html += '<button type="button" class="hp-mobpick__all" data-hp-moball="1">전부 켜기</button>';
+    html += '<button type="button" class="hp-mobpick__all" data-hp-moball="0">전부 끄기</button>';
+    html += '</div>';
+    html += '<div class="hp-legend">';
+    var counts = {};
+    M.spots.forEach(function (p) { counts[p[2]] = (counts[p[2]] || 0) + 1; });
+    M.mobs.forEach(function (m, i) {
+      var off = hidden[i] ? ' is-off' : '';
+      var ico = m[2] ? '<img class="hp-legend__ico" src="./assets/mon/' + m[2] + '.webp" alt="" width="20" height="20" loading="lazy">' : '';
+      var on = (focus === i) ? ' is-focus' : '';
+      html += '<button type="button" class="hp-legend__item' + off + on + '" data-hp-focus="' + i + '">' +
+        '<i class="hp-legend__dot" data-hp-mob="' + i + '" title="숨기기/보이기" style="background:' + COLORS[i % COLORS.length] + '"></i>' + ico + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
+        ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
+    });
+    html += '</div>';
+    var named = M.mobs.filter(function (m) { return m[1]; }).length;
+    html += '<p class="hp-zone__line hp-zone__line--unk">좌표 출처 — 클라 배치 원본(UnityFS 번들 district 자산)에서 직접 뽑았습니다. 구역 원 반경·스폰 지점 좌표 그대로입니다.';
+    if (named < M.mobs.length) {
+      html += ' 몹 ' + M.mobs.length + '종 중 ' + named + '종만 이름표에 있고 나머지는 <b>이름 미확인</b>입니다.';
+    }
+    html += '</p>';
+    html += '</div>';
+    return html;
+  }
+
   function profitShell() {
     var html = '';
     html += '<section class="ds-sec ds-sec--hunt" id="hp-sec">';
