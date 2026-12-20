@@ -18,7 +18,7 @@
     { n: '흑전교환', g: '흑전 교환하기', ic: './assets/mat/danessence_1040.png' },
     { n: '비경 · 일반 비경', g: '일반 비경 참여하기', ic: './assets/mat/hw/hw_introspection.png', glyph: 1 },
     { n: '비경 · 이벤트 비경', g: '이벤트 비경 참여하기', ic: './assets/mat/hw/hw_event.png', glyph: 1 },
-    { n: '비경 · 환영 비무', g: '환영 비무 참여하기', ic: './assets/mat/hw/hw_siege.png', glyph: 1 },
+    { n: '비경 · 환영 비무', g: '환영 비무 참여하기', ic: './assets/mat/hw/hw_battlecontents.png', glyph: 1 },
     { n: '일일 임무', g: '일일 임무 마치기 · 눌러서 16개 펼치기', sub: 'legacyDaily', ic: './assets/mat/hw/hw_quest.png', glyph: 1 },
     /* 12/20 준형님 직접 지시: 불가살이 아이콘은 앱에 이미 있는 불가살이(요물) 그림을 씁니다. */
     { n: '불가살이 레이드', g: '불가살이 레이드 참여하기', ic: './assets/mon/raid_undying_thumb.webp' },
