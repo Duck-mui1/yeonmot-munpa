@@ -6,7 +6,7 @@
      · 4종 균등 · 드랍 확률은 클라 가중치로 낸 추정치
    · 모르는 값은 「미확인」으로 둡니다. */
 (function () {
-  var SHOW_ZONE_BLOCK = false;   /* 도감 이면 화면 도식 — 좌표 확인 전까지 보류(준형 님 21:45) */
+  var SHOW_ZONE_BLOCK = true;    /* 도감 이면 화면 지도 — 클라 배치 원본 좌표(구역 513·스폰 7,695) */
   var STAGE_WINDOW = 2;          /* 지금 단계 앞뒤로 보여 줄 단계 수 (2 → 5개 버튼) */
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
@@ -332,6 +332,7 @@
     html += itemTable(rows, null, false);
     html += '<p class="ds-hunt__qnote"><b>확률</b>은 클라 가중치(묶음 값 ÷ 묶음 합계)로 낸 <b>추정치</b>입니다. 한 묶음에 아이템이 여러 개면 묶음 확률을 아이템 수로 나눴습니다.</p>';
     html += '<p class="ds-hunt__qnote"><b>출처</b> — fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster.</p>';
+    html += stageBlock(st.s);
     box.innerHTML = html;
   }
 
@@ -466,28 +467,50 @@
   function stageBlock(stageNo) {
     var st = stageOf(stageNo);
     if (!st) { return ''; }
-    var spots = st.spots || 0;
+    var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
     var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8'];
     var html = '<div class="hp-zone">';
     html += '<div data-hp-bar="1"></div>';
-    html += '<p class="hp-zone__line"><b>배치 도식</b> — 스팟 ' + (spots || '미확인') + '곳 · 스팟마다 몹 3종</p>';
-    html += '<div class="hp-map">';
-    for (var k = 0; k < (spots || 4); k++) {
-      html += '<div class="hp-map__spot"><span class="hp-map__no">스팟 ' + (k + 1) + '</span><span class="hp-map__dots">';
-      for (var m = 0; m < 3; m++) {
-        var idx = (k + m) % 4;
-        html += '<i class="hp-map__dot" style="background:' + COLORS[idx] + '"></i>';
-      }
-      html += '</span></div>';
+    if (!M) {
+      html += '<p class="hp-zone__line">지도 자료 <b>미확인</b> — 이 단계 배치 파일이 없습니다.</p>';
+      html += '</div>';
+      return html;
     }
-    html += '</div>';
+    /* 좌표 범위 → SVG viewBox */
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    M.areas.forEach(function (a) {
+      minX = Math.min(minX, a.x - a.r); maxX = Math.max(maxX, a.x + a.r);
+      minZ = Math.min(minZ, a.z - a.r); maxZ = Math.max(maxZ, a.z + a.r);
+    });
+    M.spots.forEach(function (p) {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]);
+    });
+    var pad = 4;
+    minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+    var w = maxX - minX, h = maxZ - minZ;
+    html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
+    html += '<svg class="hp-map-svg" style="width:100%;height:auto;background:#f7f3ea;border-radius:8px" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
+    M.areas.forEach(function (a) {
+      html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="#8a7b64" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
+      html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#8a7b64" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
+    });
+    M.spots.forEach(function (p) {
+      var c = COLORS[p[2] % COLORS.length];
+      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="0.9"/>';
+    });
+    html += '</svg>';
     html += '<div class="hp-legend">';
-    for (var n = 0; n < 4; n++) {
-      html += '<span class="hp-legend__item"><i style="background:' + COLORS[n] + '"></i>' + (st.mobs[n] || '미확인') + '</span>';
-    }
+    M.mobs.forEach(function (m, i) {
+      html += '<span class="hp-legend__item"><i style="background:' + COLORS[i % COLORS.length] + '"></i>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) + '</span>';
+    });
     html += '</div>';
-    html += '<p class="hp-zone__line hp-zone__line--unk">지도 좌표 — <b>미확인</b>. 위 도식은 스팟 수만 반영한 배치 그림입니다(실제 좌표 아님).</p>';
-    html += '<p class="hp-zone__line hp-zone__line--unk">몹 이름은 도감 순서로 붙인 값이라 <b>틀릴 수 있습니다</b>.</p>';
+    var named = M.mobs.filter(function (m) { return m[1]; }).length;
+    html += '<p class="hp-zone__line hp-zone__line--unk">좌표 출처 — 클라 배치 원본(UnityFS 번들 district 자산)에서 직접 뽑았습니다. 구역 원 반경·스폰 지점 좌표 그대로입니다.';
+    if (named < M.mobs.length) {
+      html += ' 몹 ' + M.mobs.length + '종 중 ' + named + '종만 이름표에 있고 나머지는 <b>이름 미확인</b>입니다.';
+    }
+    html += '</p>';
     html += '</div>';
     return html;
   }
