@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {} };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -351,7 +351,15 @@
       var k = scale();
       if (!k) { return; }
       var cur = state.mapPan[stageNo] || { x: 0, z: 0 };
-      var zoom = state.mapZoom[stageNo] || 1;
+      var areaSel = state.mapArea[stageNo];
+    if (areaSel !== undefined && areaSel !== null && M.areas[areaSel]) {
+      var aa = M.areas[areaSel];
+      var padA = Math.max(aa.r * 0.35, 3);
+      minX = aa.x - aa.r - padA; maxX = aa.x + aa.r + padA;
+      minZ = aa.z - aa.r - padA; maxZ = aa.z + aa.r + padA;
+      w = maxX - minX; h = maxZ - minZ;
+    }
+    var zoom = state.mapZoom[stageNo] || 1;
       if (zoom <= 1) { return; }
       state.mapPan[stageNo] = { x: cur.x - dxPx * k, z: cur.z - dzPx * k };
       renderDrop();
@@ -575,6 +583,12 @@
     html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
     html += '</div>';
     html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
+    html += '<div class="hp-marea">';
+    html += '<button type="button" class="hp-marea__b' + ((areaSel === undefined || areaSel === null) ? ' is-on' : '') + '" data-hp-marea="all">전체</button>';
+    M.areas.forEach(function (a2, ai) {
+      html += '<button type="button" class="hp-marea__b' + (areaSel === ai ? ' is-on' : '') + '" data-hp-marea="' + ai + '">구역 ' + (ai + 1) + '</button>';
+    });
+    html += '</div>';
     var aspect = h / (w || 1);
     var boxH = Math.round(Math.min(420, Math.max(260, 240 * aspect)));
     html += '<div class="hp-mapbox" style="height:' + boxH + 'px"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
@@ -678,6 +692,15 @@
           cur = mode === 'in' ? Math.min(cur * 1.5, 8) : Math.max(cur / 1.5, 1);
           state.mapZoom[stg2] = cur;
         }
+        renderDrop();
+        e.preventDefault();
+        return;
+      }
+      var ma = t.closest('[data-hp-marea]');
+      if (ma) {
+        var mv = ma.getAttribute('data-hp-marea');
+        state.mapArea[state.stage] = (mv === 'all') ? null : parseInt(mv, 10);
+        state.mapZoom[state.stage] = 1; state.mapPan[state.stage] = { x: 0, z: 0 };
         renderDrop();
         e.preventDefault();
         return;
