@@ -92,7 +92,7 @@
   }
 
   var DAN_ROWS = [
-    { id: 1040, label: '정기단', note: '표 이름 문파하트' },
+    { id: 1040, label: '정기단' },
     { id: 1041, label: '영기단' },
     { id: 1042, label: '천지단' },
     { id: 1043, label: '조화단' }
