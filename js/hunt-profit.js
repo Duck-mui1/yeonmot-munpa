@@ -108,6 +108,18 @@
     { id: 1043, label: '조화단' }
   ];
 
+  /* 사냥터 이름 — 도감 지역(CODEX_ZONE)의 이면 N단계 항목 */
+  function zoneName(s) {
+    var zone = '140' + ('00' + s).slice(-3);
+    var list = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === zone && list[i].ko) {
+        return String(list[i].ko).replace(/^이면\s*\d+단계\s*:\s*/, '');
+      }
+    }
+    return null;
+  }
+
   function stagePower(s) {
     var zone = '140' + ('00' + s).slice(-3);
     var list = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
@@ -246,7 +258,7 @@
     for (var k = 0; k < cols.length; k++) {
       var stk = stageOf(cols[k]);
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
-        '<em>' + (stk && stk.mobs[0] ? stk.mobs[0].replace('이면 속 ', '') : '미확인') + '</em>' +
+        '<em>' + (zoneName(cols[k]) || '미확인') + '</em>' +
         '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
         '<i class="hp-cmp__x" data-hp-del="' + cols[k] + '">×</i></th>';
     }
