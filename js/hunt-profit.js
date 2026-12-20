@@ -28,7 +28,6 @@
 
   function pct(v) {
     if (!isFinite(v)) { return '미확인'; }
-    if (v > 0 && v < 0.000005) { return '<0.001%'; }
     if (v >= 0.01) { return (v * 100).toFixed(1) + '%'; }
     if (v >= 0.00001) { return (v * 100).toFixed(3) + '%'; }
     return (v * 100).toFixed(4) + '%';
@@ -558,11 +557,8 @@
     if (v === BLANK) { return ''; }
     if (v && typeof v === 'object') { return manNo(v.lo) + '~' + man(v.hi); }   /* 30.96~46.44만 — 만은 구간 끝에 한 번 */
     if (v === null || v === undefined || !isFinite(v)) { return '미확인'; }
-    if (unit === 'hour') {
-      /* v798: 0으로 보이면 오해가 생기므로 아주 작은 값은 <0.001로 적습니다 */
-      if (v > 0 && v < 0.001) { return '<0.001'; }
-      return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3));
-    }
+    /* v799 (준형님 12/21): <0.001 표기는 모르는 사람이 있어 되돌립니다 — 아주 작은 값도 0.000으로 적습니다. */
+    if (unit === 'hour') { return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3)); }
     if (v <= 0) { return '—'; }
     if (v < 60) { return Math.round(v) + '초'; }
     if (v < 3600) { return Math.round(v / 60) + '분'; }
