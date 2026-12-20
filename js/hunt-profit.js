@@ -261,10 +261,10 @@
     if (rare.length) {
       var first = out.indexOf(rare[0]);
       var last = out.indexOf(rare[rare.length - 1]);
-      /* v785 (준형님 12/21): 등급 줄 → 합계 줄 → 11종 순서로 올렸습니다. */
+      /* v785 (준형님 12/21): 등급 줄 하나에 단계별 합계 값을 같이 적고, 그 아래에 11종이 이어집니다.
+         별도의 「희귀 장비 합계」 줄은 두지 않습니다. */
       var withRows = out.slice(0, first);
-      withRows.push({ type: 'group', label: '희귀 장비' });
-      withRows.push({ type: 'sum', label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
+      withRows.push({ type: 'sum', group: true, label: '희귀 장비', members: rare.map(function (r) { return r.itemId; }) });
       withRows = withRows.concat(out.slice(first, last + 1));
       withRows = withRows.concat(out.slice(last + 1));
       return withRows;
@@ -318,7 +318,7 @@
           var better = unit === 'hour' ? (sBest === null || v > sBest) : (sBest === null || v < sBest);
           if (better) { sBest = v; sIdx = i; }
         });
-        html += '<tr class="hp-cmp__sum"><td class="hp-cmp__rowhead">' + row.label + '</td>';
+        html += '<tr class="hp-cmp__sum' + (row.group ? ' hp-cmp__grp' : '') + '"><td class="hp-cmp__rowhead">' + row.label + '</td>';
         for (var i3 = 0; i3 < cols.length; i3++) {
           var stx = fmt(sums[i3], unit);
           var wide2 = String(stx).length > 9 ? ' hp-cmp__cell--wide' : '';
