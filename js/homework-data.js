@@ -30,8 +30,8 @@
     /* 12/20 준형님 직접 지시: 교환 항목을 맨 위로 모읍니다. 그룹 안 순서는 화폐 순서
        (엽전 → 단각 → 단 → 화금석 혼탁한·정제된·무결한)이고, 주간에는 엽전 교환이 없어 단각교환이 먼저 옵니다.
        연단술 교환 5개는 화면 이름이 같고, 그 화폐(화금석 3종) 아이콘으로 구분합니다. 이름이 겹치므로 저장 키는 k 로 따로 둡니다. */
-    { n: '단각교환 · 기운발현 재료 4종', g: '기운발현 재료 4종 교환하기' },
-    { n: '단각교환 · 가호 주머니 10개', g: '가호 주머니 10개 교환하기' },
+    { n: '단각교환 · 기운발현 재료 4종', g: '기운발현 재료 4종 교환하기', ic: './assets/mat/dangak_dan.png' },
+    { n: '단각교환 · 가호 주머니 10개', g: '가호 주머니 10개 교환하기', ic: './assets/mat/dangak_dan.png' },
     { n: '연단술 요혼석 교환', k: '연단술·요혼석·혼탁한', g: '연단술에서 요혼석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_01.png' },
     { n: '연단술 금옥석 교환', k: '연단술·금옥석·혼탁한', g: '연단술에서 금옥석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_01.png' },
     { n: '연단술 요혼석 교환', k: '연단술·요혼석·정제된', g: '연단술에서 요혼석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_02.png' },
@@ -88,8 +88,10 @@
   ];
 
   var SERVER = [
-    { n: '낙화의 전장 · 5만 점', g: '낙화의 전장에서 5만 점 달성하기' },
-    { n: '낙화의 전장 · 요혼석 300개', g: '낙화의 전장에서 요혼석 300개 모으기' }
+    /* 12/20 준형님 지적: 매칭숙제에도 아이콘. 낙화의 전장은 도감 지역 키가 interserver_field 라
+       게임 메뉴의 interserver 아이콘을 씁니다(오즈 메뉴아이콘 80종). */
+    { n: '낙화의 전장 · 5만 점', g: '낙화의 전장에서 5만 점 달성하기', ic: './assets/mat/hw/hw_interserver.png', glyph: 1 },
+    { n: '낙화의 전장 · 요혼석 300개', g: '낙화의 전장에서 요혼석 300개 모으기', ic: './assets/mat/hw/hw_interserver.png', glyph: 1 }
   ];
 
   global.YM_HOMEWORK = { daily: DAILY, weekly: WEEKLY, server: SERVER, legacyDaily: LEGACY_DAILY, legacyWeekly: LEGACY_WEEKLY };
