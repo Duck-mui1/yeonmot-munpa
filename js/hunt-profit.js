@@ -283,7 +283,7 @@
   /* 한 묶음 = 작은 제목 + 단계별 비교 표 */
   function cmpBlock(title, rows, cols, unit, withSummary) {
     var html = '<div class="hp-block"><p class="hp-block__title">' + title + '</p>';
-    html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__rowhead">지표</th>';
+    html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__ico"></th><th class="hp-cmp__rowhead">품목</th>';
     for (var k = 0; k < cols.length; k++) {
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
         '<em>' + (zoneName(cols[k]) ? twoLine(zoneName(cols[k])) : '미확인') + '</em>' +
@@ -292,11 +292,11 @@
     }
     html += '</tr></thead><tbody>';
     if (!rows.length) {
-      html += '<tr><td class="hp-cmp__rowhead">표시할 품목이 없습니다</td><td colspan="' + cols.length + '"></td></tr>';
+      html += '<tr><td class="hp-cmp__ico"></td><td class="hp-cmp__rowhead">표시할 품목이 없습니다</td><td colspan="' + cols.length + '"></td></tr>';
     }
     rows.forEach(function (row) {
       if (row.type === 'group') {
-        html += '<tr class="hp-cmp__grp"><td colspan="' + (cols.length + 1) + '">' + row.label + '</td></tr>';
+        html += '<tr class="hp-cmp__grp"><td colspan="' + (cols.length + 2) + '">' + row.label + '</td></tr>';
         return;
       }
       if (row.type === 'sum') {
@@ -318,7 +318,7 @@
           var better = unit === 'hour' ? (sBest === null || v > sBest) : (sBest === null || v < sBest);
           if (better) { sBest = v; sIdx = i; }
         });
-        html += '<tr class="hp-cmp__sum' + (row.group ? ' hp-cmp__grp' : '') + '"><td class="hp-cmp__rowhead">' + row.label + '</td>';
+        html += '<tr class="hp-cmp__sum' + (row.group ? ' hp-cmp__grp' : '') + '"><td class="hp-cmp__ico"></td><td class="hp-cmp__rowhead">' + row.label + '</td>';
         for (var i3 = 0; i3 < cols.length; i3++) {
           var stx = fmt(sums[i3], unit);
           var wide2 = String(stx).length > 9 ? ' hp-cmp__cell--wide' : '';
@@ -335,8 +335,8 @@
         var better = unit === 'hour' ? (best === null || v > best) : (best === null || v < best);
         if (better) { best = v; bestIdx = i; }
       });
-      var ico = itemIconOf(row.itemId);
-      html += '<tr><td class="hp-cmp__rowhead">' + ico + row.label + '</td>';
+      html += '<tr><td class="hp-cmp__ico">' + itemIconOf(row.itemId) + '</td>' +
+        '<td class="hp-cmp__rowhead" title="' + row.label + '">' + row.label + '</td>';
       for (var i2 = 0; i2 < cols.length; i2++) {
         var txt = fmt(vals[i2], unit);
         /* 엽전처럼 값이 길면 칸 안에서 두 줄로 접어 옆 칸을 침범하지 않게 합니다 (v782) */
