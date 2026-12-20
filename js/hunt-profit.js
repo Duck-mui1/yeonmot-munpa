@@ -413,6 +413,13 @@
     var tab = state.tab || 'dan';
     state.cols = colsFor(state.base);
     var cols = state.cols;
+    /* v785 (준형님 12/21): 제목 옆 단계 표시가 열 범위를 따라가게 합니다(예전엔 처음 값에 고정). */
+    var rangeHint = document.getElementById('hp-range-hint');
+    if (rangeHint) {
+      rangeHint.textContent = cols.length > 1
+        ? ('이면 ' + cols[0] + '~' + cols[cols.length - 1] + '단계')
+        : ('이면 ' + state.base + '단계');
+    }
     var html = '';
     html += '<div class="hp-badge">스팟 하나 혼자 · 상한 180마리/분 · 4종 균등 · 확률은 게임 자료의 드랍 가중치 기준</div>';
 
@@ -863,7 +870,7 @@
   function profitShell() {
     var html = '';
     html += '<section class="ds-sec ds-sec--hunt" id="hp-sec">';
-    html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익 비교</h3><span class="ds-hint">' +
+    html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익 비교</h3><span class="ds-hint" id="hp-range-hint">' +
       (function () {
         var c0 = colsFor(state.base);
         return c0.length > 1 ? ('이면 ' + c0[0] + '~' + c0[c0.length - 1] + '단계') : ('이면 ' + state.base + '단계');
