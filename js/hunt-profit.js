@@ -10,7 +10,7 @@
   var STAGE_WINDOW = 2;          /* 지금 단계 앞뒤로 보여 줄 단계 수 (2 → 5개 버튼) */
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
-  var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
+  var state = { stage: 1, base: 60, killSec: 3, minutes: 60, expand: false, codexSaved: null,
     cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
@@ -36,6 +36,16 @@
     if (!D) { return null; }
     for (var i = 0; i < D.stages.length; i++) { if (D.stages[i].s === n) { return D.stages[i]; } }
     return null;
+  }
+
+  /* 주로 가는 단계 기준 5단계 — 윗 2개 · 선택 · 아래 2개 (1·112 경계는 있는 만큼) */
+  function colsFor(base) {
+    var start = base - 2;
+    if (start < 1) { start = 1; }
+    if (start > 108) { start = 108; }
+    var out = [];
+    for (var n = start; n <= start + 4 && n <= 112; n++) { out.push(n); }
+    return out;
   }
 
   /* 단계 버튼 줄 — 지금 단계 앞뒤 STAGE_WINDOW개, 양 끝은 있는 것만 */
@@ -212,6 +222,7 @@
     if (!box || !D) { return; }
     var unit = state.unit || 'hour';
     var tab = state.tab || 'dan';
+    state.cols = colsFor(state.base);
     var cols = state.cols;
     var html = '';
     html += '<div class="hp-badge">스팟 하나 혼자 · 상한 180마리/분 · 4종 균등 · 확률은 게임 자료의 드랍 가중치 기준</div>';
@@ -224,9 +235,15 @@
     html += '<button type="button" class="ds-link" data-hp-pm-all="1">모두 같은 값</button>';
     html += '<button type="button" class="ds-link" data-hp-pm-all="0">비우기</button></div>';
 
-    /* 사냥터 추가 */
-    html += '<div data-hp-bar="1"></div>';
-    html += '<p class="hp-zone__line">위 단계 버튼을 누르면 <b>비교 열로 추가</b>됩니다. 열 머리글을 누르면 그 열만 크게 봅니다.</p>';
+    /* 주로 가는 단계 — 이걸 고르면 앞뒤 2단계까지 5단계가 자동으로 나옵니다 */
+    html += '<div class="hp-base">';
+    html += '<span class="hp-base__lbl">주로 가는 단계</span>';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-base="' + (state.base - 1) + '"' + (state.base <= 1 ? ' disabled' : '') + '>‹</button>';
+    html += '<b class="hp-base__cur">' + state.base + '단계</b>';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-base="' + (state.base + 1) + '"' + (state.base >= 112 ? ' disabled' : '') + '>›</button>';
+    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + state.base + '" data-hp-base-in="1" aria-label="주로 가는 단계">';
+    html += '</div>';
+    html += '<p class="hp-zone__line">' + cols[0] + '~' + cols[cols.length - 1] + '단계 5개를 한 줄로 비교합니다.</p>';
 
     /* 탭 + 단위 */
     html += '<div class="hp-tabs">';
@@ -269,7 +286,7 @@
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
         '<em>' + (zoneName(cols[k]) || '미확인') + '</em>' +
         '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
-        '<i class="hp-cmp__x" data-hp-del="' + cols[k] + '">×</i></th>';
+        '</th>';
     }
     html += '</tr></thead><tbody>';
     if (!rows.length) {
@@ -322,7 +339,9 @@
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var exp = r.p * ((r.lo + r.hi) / 2);
-      out += '<tr><td>' + r.name + '</td><td>' + (r.cls || '—') + '</td>' +
+      var ico = (window.YM_ITEM_ICON || {})[r.id];
+      var nameCell = (ico ? '<img class="hp-itico" src="' + ico + '" alt="" width="18" height="18" loading="lazy">' : '') + r.name;
+      out += '<tr><td class="hp-itname">' + nameCell + '</td><td>' + (r.cls || '—') + '</td>' +
         (span ? '<td>' + r.lo + '~' + r.hi + '</td>' : '') +
         '<td>' + pct(r.p) + '</td><td>' + expNum(exp) + '</td></tr>';
     }
@@ -360,10 +379,10 @@
   }
 
   /* 사냥터도감 단계 창의 지도만 다시 그립니다 */
-  function refreshZone() {
+  function refreshZone(stageOverride) {
     var card = document.querySelector('.codex-modal__card');
     if (!card) { return; }
-    var stageNo = stageFromModal();
+    var stageNo = stageOverride || stageFromModal();
     var old = card.querySelector('.hp-zone');
     if (old) { old.parentNode.removeChild(old); }
     if (!stageNo) { return; }
@@ -738,7 +757,7 @@
 
   function boot() {
     D = window.YM_HUNT_PROFIT || null;
-    state.cols.forEach(function (c) { if (!(state.perMin[c] > 0)) { state.perMin[c] = 60; } });
+    for (var i = 1; i <= 112; i++) { if (!(state.perMin[i] > 0)) { state.perMin[i] = 60; } }
     ensure();
     var page = document.getElementById('dosul-body');
     if (page && window.MutationObserver) {
@@ -753,10 +772,10 @@
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
-      var del = t.closest('[data-hp-del]');
-      if (del) {
-        var dv = parseInt(del.getAttribute('data-hp-del'), 10);
-        if (state.cols.length > 1) { state.cols = state.cols.filter(function (x) { return x !== dv; }); render(); }
+      var bnav = t.closest('[data-hp-base]');
+      if (bnav && !bnav.disabled) {
+        var bn = parseInt(bnav.getAttribute('data-hp-base'), 10);
+        if (bn >= 1 && bn <= 112) { state.base = bn; render(); }
         e.preventDefault();
         return;
       }
@@ -786,7 +805,7 @@
       var mst = t.closest('[data-hp-mstage]');
       if (mst && !mst.disabled) {
         var nn = parseInt(mst.getAttribute('data-hp-mstage'), 10);
-        if (nn >= 1 && nn <= 112) { state.stage = nn; refreshZone(); }
+        if (nn >= 1 && nn <= 112) { state.stage = nn; refreshZone(nn); }
         e.preventDefault();
         return;
       }
@@ -858,14 +877,7 @@
       var st = t.closest('[data-hp-stage]');
       if (st && !st.disabled) {
         var n = parseInt(st.getAttribute('data-hp-stage'), 10);
-        if (n >= 1 && n <= 112) {
-          state.stage = n;
-          if (state.cols.indexOf(n) < 0) {
-            state.cols = state.cols.concat([n]);
-            if (!(state.perMin[n] > 0)) { state.perMin[n] = state.perMin[state.cols[0]] || 60; }
-          }
-          render();
-        }
+        if (n >= 1 && n <= 112) { state.stage = n; refreshZone(n); }
         e.preventDefault();
         return;
       }
@@ -893,21 +905,21 @@
         render();
         return;
       }
+      if (t.getAttribute('data-hp-base-in')) {
+        var bv = parseInt(t.value, 10);
+        if (bv >= 1 && bv <= 112) { state.base = bv; render(); }
+        return;
+      }
       if (t.getAttribute('data-hp-mstage-in') !== null && t.getAttribute('data-hp-mstage-in') !== undefined && t.getAttribute('data-hp-mstage-in') !== '') {
         var sv3 = parseInt(t.value, 10);
-        if (sv3 >= 1 && sv3 <= 112) { state.stage = sv3; refreshZone(); }
+        if (sv3 >= 1 && sv3 <= 112) { state.stage = sv3; refreshZone(sv3); }
         return;
       }
       var k = t.getAttribute('data-hp');
       if (!k) { return; }
       if (k === 'stage') {
         var sv = parseInt(t.value, 10) || 1;
-        var nn = Math.max(1, Math.min(112, sv));
-        state.stage = nn;
-        if (state.cols.indexOf(nn) < 0) {
-          state.cols = state.cols.concat([nn]);
-          if (!(state.perMin[nn] > 0)) { state.perMin[nn] = state.perMin[state.cols[0]] || 60; }
-        }
+        state.base = Math.max(1, Math.min(112, sv));
         render();
       }
     });
