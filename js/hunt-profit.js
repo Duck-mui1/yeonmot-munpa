@@ -6,10 +6,12 @@
      · 4종 균등 · 드랍 확률은 클라 가중치로 낸 추정치
    · 모르는 값은 「미확인」으로 둡니다. */
 (function () {
+  var SHOW_ZONE_BLOCK = false;   /* 도감 이면 화면 도식 — 좌표 확인 전까지 보류(준형 님 21:45) */
   var STAGE_WINDOW = 2;          /* 지금 단계 앞뒤로 보여 줄 단계 수 (2 → 5개 버튼) */
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
-  var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null };
+  var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
+    cols: [1, 20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [] };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -89,30 +91,183 @@
     return out;
   }
 
+  var DAN_ROWS = [
+    { id: 1040, label: '정기단', note: '표 이름 문파하트' },
+    { id: 1041, label: '영기단' },
+    { id: 1042, label: '천지단' },
+    { id: 1043, label: '조화단' }
+  ];
+
+  function stagePower(s) {
+    var zone = '140' + ('00' + s).slice(-3);
+    var list = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === zone || String(list[i].mk) === zone) {
+        return list[i].power || 0;
+      }
+    }
+    return 0;
+  }
+
+  function killsPerHour(s) {
+    var pm = state.perMin[s];
+    if (!(pm > 0)) { return 0; }
+    return Math.min(pm * 60, SPOT_CAP_PER_HOUR);
+  }
+
+  /* 그 단계에서 아이템 하나가 한 마리당 나올 확률 */
+  function itemProb(st, itemId) {
+    var total = 0, i;
+    for (i = 0; i < st.g.length; i++) { total += st.g[i][1] || 0; }
+    for (i = 0; i < st.g.length; i++) {
+      var list = (D.groupItems && D.groupItems[st.g[i][0]]) || [];
+      var idx = -1;
+      for (var j = 0; j < list.length; j++) { if (list[j][0] === itemId) { idx = j; } }
+      if (idx >= 0) { return (total > 0 ? (st.g[i][1] || 0) / total : 0) / list.length; }
+    }
+    return 0;
+  }
+
+  function curOf(st) { return st.cur || null; }
+
+  function rowsFor(tab) {
+    if (tab === 'dan') {
+      return DAN_ROWS.map(function (r) { return { key: 'dan' + r.id, label: r.label + (r.note ? ' (' + r.note + ')' : ''), itemId: r.id }; });
+    }
+    if (tab === 'coin') { return [{ key: 'coin', label: '엽전 (1시간)' }]; }
+    var ids = state.itemPicks || [];
+    return ids.map(function (id) {
+      var nm = itemName(id);
+      return { key: 'it' + id, label: nm, itemId: id };
+    });
+  }
+
+  function itemName(id) {
+    var st = stageOf(state.cols[0]) || D.stages[0];
+    for (var i = 0; i < st.g.length; i++) {
+      var list = (D.groupItems && D.groupItems[st.g[i][0]]) || [];
+      for (var j = 0; j < list.length; j++) { if (list[j][0] === id) { return list[j][1]; } }
+    }
+    return '아이템 ' + id;
+  }
+
+  function cellValue(st, row, unit) {
+    var kills = killsPerHour(st.s);
+    if (row.key === 'coin') {
+      var c = curOf(st);
+      if (!c) { return null; }
+      return { lo: kills * c[0], hi: kills * c[1] };
+    }
+    var p = itemProb(st, row.itemId);
+    if (!(p > 0)) { return 0; }
+    if (unit === 'hour') { return kills * p; }
+    return kills > 0 ? 3600 / (kills * p) : null;
+  }
+
+  function fmt(v, unit) {
+    if (v && typeof v === 'object') { return num(v.lo) + ' ~ ' + num(v.hi); }
+    if (v === null || v === undefined || !isFinite(v)) { return '미확인'; }
+    if (unit === 'hour') { return v >= 1 ? num(v) : v.toFixed(2); }
+    if (v <= 0) { return '—'; }
+    if (v < 60) { return Math.round(v) + '초'; }
+    if (v < 3600) { return Math.round(v / 60) + '분'; }
+    return (v / 3600).toFixed(1) + '시간';
+  }
+
   function renderProfit() {
     var box = document.getElementById('hp-body');
     if (!box || !D) { return; }
-    var r = calc();
-    if (!r) { return; }
-    var st = r.st;
+    var unit = state.unit || 'hour';
+    var tab = state.tab || 'dan';
+    var cols = state.cols;
     var html = '';
-    html += '<p class="ds-hunt__gsum">' + st.s + '단계 · ' + (st.mobs || []).join(' · ') + (st.named ? ' · <b>네임드 제외</b>' : '') + '</p>';
-    html += '<div class="ds-hunt__res">';
-    html += '<div class="ds-hunt__big"><b>' + num(r.kills) + '</b><em>마리</em><span>' + state.minutes + '분 처치 · 분당 ' + num(r.rate) + '마리' + (r.capped ? ' · 스팟 상한 초과 · ' + CAP_PER_MIN + '으로 계산됨' : '') + '</span></div>';
-    html += '<div class="ds-hunt__big"><b>' + (st.cur ? num(st.cur[0] * r.kills) + ' ~ ' + num(st.cur[1] * r.kills) : '미확인') + '</b><em>엽전</em><span>화폐 드랍 기대량</span></div>';
+    html += '<div class="hp-badge">스팟 하나 혼자 · 상한 180마리/분 · 4종 균등 · 드랍 확률은 클라 가중치 추정치</div>';
+
+    /* 분당 마릿수 입력 */
+    html += '<div class="hp-pm"><span>분당 마릿수</span>';
+    for (var c = 0; c < cols.length; c++) {
+      html += '<label class="hp-pm__f"><em>' + cols[c] + '단계</em><input type="number" min="1" max="600" step="1" data-hp-pm="' + cols[c] + '" value="' + (state.perMin[cols[c]] || '') + '"></label>';
+    }
+    html += '<button type="button" class="ds-link" data-hp-pm-all="1">모두 같은 값</button>';
+    html += '<button type="button" class="ds-link" data-hp-pm-all="0">비우기</button></div>';
+
+    /* 사냥터 추가 */
+    html += '<div data-hp-bar="1"></div>';
+    html += '<p class="hp-zone__line">위 단계 버튼을 누르면 <b>비교 열로 추가</b>됩니다. 열 머리글을 누르면 그 열만 크게 봅니다.</p>';
+
+    /* 탭 + 단위 */
+    html += '<div class="hp-tabs">';
+    [['dan', '단'], ['coin', '엽전'], ['item', '아이템']].forEach(function (t) {
+      html += '<button type="button" class="hp-tab' + (tab === t[0] ? ' is-on' : '') + '" data-hp-tab="' + t[0] + '">' + t[1] + '</button>';
+    });
+    html += '<span class="hp-tabs__gap"></span>';
+    html += '<button type="button" class="hp-unit' + (unit === 'hour' ? ' is-on' : '') + '" data-hp-unit="hour">1시간 개수</button>';
+    html += '<button type="button" class="hp-unit' + (unit === 'time' ? ' is-on' : '') + '" data-hp-unit="time">드랍 시간</button>';
     html += '</div>';
-    if (r.capped) {
-      html += '<p class="ds-hunt__calc">한 마리 ' + state.killSec + '초면 시간당 ' + num(r.perHour) + '마리인데, 스팟 하나 상한이 ' + num(SPOT_CAP_PER_HOUR) + '마리라 상한으로 계산했습니다.</p>';
+
+    if (true) {
+      html += '<div class="hp-picks"><span>아이템 고르기</span><select data-hp-itempick="1"><option value="">— 고르기 —</option>';
+      var seen = {};
+      cols.forEach(function (sn) {
+        var st = stageOf(sn);
+        if (!st) { return; }
+        st.g.forEach(function (g) {
+          ((D.groupItems && D.groupItems[g[0]]) || []).forEach(function (it) {
+            if (seen[it[0]]) { return; }
+            seen[it[0]] = 1;
+            html += '<option value="' + it[0] + '">' + it[1] + '</option>';
+          });
+        });
+      });
+      html += '</select></div>';
     }
-    if (!(r.rate > 0)) {
-      html += '<p class="ds-hunt__calc">분당 마릿수를 넣어 주세요.</p>';
-    } else {
-      html += itemTable(r.rows, r.kills, true);
+
+    var rows = rowsFor(tab);
+    html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__rowhead">지표</th>';
+    for (var k = 0; k < cols.length; k++) {
+      var stk = stageOf(cols[k]);
+      html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
+        '<em>' + (stk && stk.mobs[0] ? stk.mobs[0].replace('이면 속 ', '') : '미확인') + '</em>' +
+        '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
+        '<i class="hp-cmp__x" data-hp-del="' + cols[k] + '">×</i></th>';
     }
-    html += '<p class="ds-hunt__qnote"><b>가정</b> — 스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한입니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
-      '드랍 확률은 클라 가중치(묶음 값 ÷ 묶음 합계)로 낸 <b>추정치</b>입니다. 상점에서 파는 품목이 아니라 엽전 환산은 화폐 드랍에만 했습니다.</p>';
-    html += '<p class="ds-hunt__qnote"><b>출처</b> — fbdataactormonster · fbdataattributemonster(HuntingField_N) · fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster. ' +
-      '이름표에 없는 아이템은 「이름 미확인」으로 두었습니다.</p>';
+    html += '</tr></thead><tbody>';
+    if (!rows.length) {
+      html += '<tr><td class="hp-cmp__rowhead">아이템을 고르면 줄이 생깁니다</td><td colspan="' + cols.length + '"></td></tr>';
+    }
+    rows.forEach(function (row) {
+      var vals = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, row, unit) : null; });
+      var best = null, bestIdx = -1;
+      vals.forEach(function (v, i) {
+        if (v && typeof v === 'object') { v = v.hi; }
+        if (v === null || !isFinite(v) || v <= 0) { return; }
+        var better = unit === 'hour' ? (best === null || v > best) : (best === null || v < best);
+        if (better) { best = v; bestIdx = i; }
+      });
+      html += '<tr><td class="hp-cmp__rowhead">' + row.label + '</td>';
+      for (var i2 = 0; i2 < cols.length; i2++) {
+        html += '<td' + (i2 === bestIdx ? ' class="is-best"' : '') + '>' + fmt(vals[i2], unit) + '</td>';
+      }
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+
+    /* 요약 한 줄 */
+    if (rows.length) {
+      var bestRow = rows[0];
+      var vals2 = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, bestRow, unit) : null; });
+      var bi = 0, bv = null;
+      vals2.forEach(function (v, i) { if (v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
+      if (bv !== null) {
+        html += '<p class="hp-summary">' + bestRow.label + '은(는) <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
+      }
+    }
+
+    html += '<details class="hp-zone__fold"><summary>가정과 출처</summary>' +
+      '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
+      '확률은 <b>한 마리당 확률</b>이며 클라 가중치(묶음 값 ÷ 묶음 합계, 묶음에 아이템이 여러 개면 아이템 수로 나눔)로 낸 <b>추정치</b>입니다.</p>' +
+      '<p class="ds-hunt__qnote">출처 — fbdataactormonster · fbdataattributemonster(HuntingField_N) · fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster · fbdatazonedistrict. ' +
+      '권장 전투력은 도감 지역 자료. 이름표에 없는 아이템은 「이름 미확인」.</p></details>';
     box.innerHTML = html;
   }
 
@@ -147,6 +302,19 @@
     box.innerHTML = html;
   }
 
+  function refreshModal() {
+    var card = document.querySelector('.codex-modal__card');
+    if (!card) { return; }
+    var box = card.querySelector('.hp-zone');
+    if (!box) { return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = stageBlock(state.stage);
+    var node = tmp.firstChild;
+    var bar = node.querySelector('[data-hp-bar]');
+    if (bar) { bar.innerHTML = stageBar(); }
+    card.replaceChild(node, box);
+  }
+
   function render() {
     renderProfit();
     renderDrop();
@@ -157,15 +325,7 @@
   function profitShell() {
     var html = '';
     html += '<section class="ds-sec ds-sec--hunt" id="hp-sec">';
-    html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익</h3><span class="ds-hint">이면 사냥터 112단계</span></div>';
-    html += '<div data-hp-bar="1"></div>';
-    html += '<div class="ds-hunt">';
-    html += '<label class="ds-hunt__f"><span>한 마리 잡는 데 (초)</span><input type="number" min="0.2" max="60" step="0.1" data-hp="killSec" value="' + state.killSec + '"></label>';
-    html += '<label class="ds-hunt__f"><span>분당 처치 마릿수</span><input type="number" min="1" max="600" step="1" data-hp="perMin" value="' + Math.round(60 / state.killSec) + '"><em class="hp-cap">스팟 상한 ' + CAP_PER_MIN + '마리/분</em></label>';
-    html += '<label class="ds-hunt__f"><span>계산 시간</span><select data-hp="minutes">' +
-      [10, 30, 60, 120].map(function (m) { return '<option value="' + m + '"' + (m === state.minutes ? ' selected' : '') + '>' + m + '분</option>'; }).join('') +
-      '</select></label>';
-    html += '</div>';
+    html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익 비교</h3><span class="ds-hint">이면 112단계</span></div>';
     html += '<div id="hp-body"></div>';
     html += '</section>';
     return html;
@@ -256,14 +416,75 @@
     addCodexCard();
   }
 
+
+  /* ── 도감 이면 단계별 몹 화면에 배치·드랍 붙이기 (v765) ───────────── */
+  function stageFromModal() {
+    var card = document.querySelector('.codex-modal__card');
+    if (!card || !D) { return 0; }
+    var title = (card.querySelector('.codex-modal__title') || card).innerText || '';
+    var m = title.match(/이면\s*(\d+)\s*단계/);
+    if (m) {
+      var n = parseInt(m[1], 10);
+      if (n >= 1 && n <= 112) { return n; }
+    }
+    return 0;
+  }
+
+  function stageBlock(stageNo) {
+    var st = stageOf(stageNo);
+    if (!st) { return ''; }
+    var spots = st.spots || 0;
+    var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8'];
+    var html = '<div class="hp-zone">';
+    html += '<div data-hp-bar="1"></div>';
+    html += '<p class="hp-zone__line"><b>배치 도식</b> — 스팟 ' + (spots || '미확인') + '곳 · 스팟마다 몹 3종</p>';
+    html += '<div class="hp-map">';
+    for (var k = 0; k < (spots || 4); k++) {
+      html += '<div class="hp-map__spot"><span class="hp-map__no">스팟 ' + (k + 1) + '</span><span class="hp-map__dots">';
+      for (var m = 0; m < 3; m++) {
+        var idx = (k + m) % 4;
+        html += '<i class="hp-map__dot" style="background:' + COLORS[idx] + '"></i>';
+      }
+      html += '</span></div>';
+    }
+    html += '</div>';
+    html += '<div class="hp-legend">';
+    for (var n = 0; n < 4; n++) {
+      html += '<span class="hp-legend__item"><i style="background:' + COLORS[n] + '"></i>' + (st.mobs[n] || '미확인') + '</span>';
+    }
+    html += '</div>';
+    html += '<p class="hp-zone__line hp-zone__line--unk">지도 좌표 — <b>미확인</b>. 위 도식은 스팟 수만 반영한 배치 그림입니다(실제 좌표 아님).</p>';
+    html += '<p class="hp-zone__line hp-zone__line--unk">몹 이름은 도감 순서로 붙인 값이라 <b>틀릴 수 있습니다</b>.</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function injectIntoModal() {
+    if (!SHOW_ZONE_BLOCK) { return; }
+    var card = document.querySelector('.codex-modal__card');
+    if (!card || !D) { return; }
+    var stageNo = stageFromModal();
+    var box = card.querySelector('.hp-zone');
+    if (!stageNo) { if (box) { box.parentNode.removeChild(box); } return; }
+    if (box) { return; }
+    state.stage = stageNo;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = stageBlock(stageNo);
+    var node = wrap.firstChild;
+    card.appendChild(node);
+    var bar = node.querySelector('[data-hp-bar]');
+    if (bar) { bar.innerHTML = stageBar(); }
+  }
+
   function ensure() {
     addProfitButton();
     mountProfit();
-    addCodexCard();
+    if (SHOW_ZONE_BLOCK) { addCodexCard(); }
   }
 
   function boot() {
     D = window.YM_HUNT_PROFIT || null;
+    state.cols.forEach(function (c) { if (!(state.perMin[c] > 0)) { state.perMin[c] = 60; } });
     ensure();
     var page = document.getElementById('dosul-body');
     if (page && window.MutationObserver) {
@@ -277,10 +498,41 @@
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
+      var del = t.closest('[data-hp-del]');
+      if (del) {
+        var dv = parseInt(del.getAttribute('data-hp-del'), 10);
+        if (state.cols.length > 1) { state.cols = state.cols.filter(function (x) { return x !== dv; }); render(); }
+        e.preventDefault();
+        return;
+      }
+      var tab = t.closest('[data-hp-tab]');
+      if (tab) { state.tab = tab.getAttribute('data-hp-tab'); render(); e.preventDefault(); return; }
+      var un = t.closest('[data-hp-unit]');
+      if (un) { state.unit = un.getAttribute('data-hp-unit'); render(); e.preventDefault(); return; }
+      var all = t.closest('[data-hp-pm-all]');
+      if (all) {
+        var mode = all.getAttribute('data-hp-pm-all');
+        if (mode === '1') {
+          var first = state.perMin[state.cols[0]] || 60;
+          state.cols.forEach(function (c) { state.perMin[c] = first; });
+        } else {
+          state.cols.forEach(function (c) { state.perMin[c] = ''; });
+        }
+        render();
+        e.preventDefault();
+        return;
+      }
       var st = t.closest('[data-hp-stage]');
       if (st && !st.disabled) {
         var n = parseInt(st.getAttribute('data-hp-stage'), 10);
-        if (n >= 1 && n <= 112) { state.stage = n; render(); }
+        if (n >= 1 && n <= 112) {
+          state.stage = n;
+          if (state.cols.indexOf(n) < 0) {
+            state.cols = state.cols.concat([n]);
+            if (!(state.perMin[n] > 0)) { state.perMin[n] = state.perMin[state.cols[0]] || 60; }
+          }
+          render();
+        }
         e.preventDefault();
         return;
       }
@@ -294,25 +546,34 @@
     }, true);
     document.addEventListener('change', function (e) {
       var t = e.target;
-      var k = t.getAttribute && t.getAttribute('data-hp');
-      if (!k) { return; }
-      if (k === 'killSec') { var ksRaw = parseFloat(t.value); state.killSec = !(ksRaw > 0) ? 0 : Math.max(0.2, Math.min(60, ksRaw)); }
-      if (k === 'perMin') {
-        var pmRaw = parseFloat(t.value);
-        if (!(pmRaw > 0)) { state.killSec = 0; }
-        else {
-          var pm = Math.min(600, pmRaw);
-          state.killSec = Math.round((60 / pm) * 10) / 10;
-          if (state.killSec < 0.2) { state.killSec = 0.2; }
-        }
+      if (!t || !t.getAttribute) { return; }
+      var pm = t.getAttribute('data-hp-pm');
+      if (pm) {
+        var sn = parseInt(pm, 10);
+        var v = parseFloat(t.value);
+        state.perMin[sn] = v > 0 ? Math.min(600, v) : '';
+        render();
+        return;
       }
-      if (k === 'minutes') { state.minutes = parseInt(t.value, 10) || 60; }
-      if (k === 'stage') { var sv = parseInt(t.value, 10) || 1; state.stage = Math.max(1, Math.min(112, sv)); }
-      render();
-      var ks = document.querySelector('[data-hp="killSec"]');
-      var pmi = document.querySelector('[data-hp="perMin"]');
-      if (ks) { ks.value = state.killSec > 0 ? state.killSec : ''; }
-      if (pmi) { pmi.value = state.killSec > 0 ? Math.round(60 / state.killSec) : ''; }
+      if (t.getAttribute('data-hp-itempick')) {
+        var id = parseInt(t.value, 10);
+        if (id && state.itemPicks.indexOf(id) < 0) { state.itemPicks = state.itemPicks.concat([id]); }
+        state.tab = 'item';
+        render();
+        return;
+      }
+      var k = t.getAttribute('data-hp');
+      if (!k) { return; }
+      if (k === 'stage') {
+        var sv = parseInt(t.value, 10) || 1;
+        var nn = Math.max(1, Math.min(112, sv));
+        state.stage = nn;
+        if (state.cols.indexOf(nn) < 0) {
+          state.cols = state.cols.concat([nn]);
+          if (!(state.perMin[nn] > 0)) { state.perMin[nn] = state.perMin[state.cols[0]] || 60; }
+        }
+        render();
+      }
     });
   }
 
