@@ -18,6 +18,14 @@
     if (n === null || n === undefined || !isFinite(n)) { return '미확인'; }
     return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
+  /* 받침 유무로 조사 고르기 — josa('정기단','은','는') → '정기단은' */
+  function josa(word, withFinal, withoutFinal) {
+    var w = String(word || '');
+    var c = w.charCodeAt(w.length - 1);
+    var has = (c >= 0xAC00 && c <= 0xD7A3) ? ((c - 0xAC00) % 28) > 0 : false;
+    return w + (has ? withFinal : withoutFinal);
+  }
+
   function pct(v) {
     if (!isFinite(v)) { return '미확인'; }
     if (v >= 0.01) { return (v * 100).toFixed(1) + '%'; }
@@ -316,7 +324,7 @@
       var bi = 0, bv = null;
       vals2.forEach(function (v, i) { if (v !== BLANK && v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
       if (bv !== null) {
-        html += '<p class="hp-summary">' + bestRow.label + '은(는) <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
+        html += '<p class="hp-summary">' + josa(bestRow.label, '은', '는') + ' <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
       }
     }
 
