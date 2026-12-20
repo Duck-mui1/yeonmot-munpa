@@ -10,7 +10,7 @@
   var STAGE_WINDOW = 2;          /* 지금 단계 앞뒤로 보여 줄 단계 수 (2 → 5개 버튼) */
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
-  var state = { stage: 1, base: 60, killSec: 3, minutes: 60, expand: false, codexSaved: null, folds: {},
+  var state = { stage: 1, base: 60, killSec: 3, minutes: 60, expand: false, codexSaved: null, folds: {}, view: 'item',
     cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
@@ -126,17 +126,18 @@
     if (/^Field_GrowthMaterial_/i.test(gname)) { return '재료'; }
     if (/^Equip_/i.test(gname) || EQUIP_IDS[id]) { return '장비'; }
     if (/Recipe/i.test(gname)) { return '제작 도안'; }
-    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname) || /^timedungeon_/i.test(gname)) { return '제작 재료'; }
-    if (/^SecretDen_Ticket/i.test(gname)) { return '입장권'; }
-    if (/Box$/i.test(gname) || /Pouch$/i.test(gname)) { return '상자'; }
-    if (/^Field_Accel_/i.test(gname)) { return '가속권'; }
-    if (/^Collection_/i.test(gname) || /^Field_Relic/i.test(gname)) { return '수집품'; }
+    /* v791 (준형님 12/21): 제작 재료·입장권·상자·가속권·수집품·기타는 「전리품」 한 구역으로 묶습니다. */
+    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname) || /^timedungeon_/i.test(gname)) { return '전리품'; }
+    if (/^SecretDen_Ticket/i.test(gname)) { return '전리품'; }
+    if (/Box$/i.test(gname) || /Pouch$/i.test(gname)) { return '전리품'; }
+    if (/^Field_Accel_/i.test(gname)) { return '전리품'; }
+    if (/^Collection_/i.test(gname) || /^Field_Relic/i.test(gname)) { return '전리품'; }
     if (nm && nm.indexOf('도술') >= 0 && (nm.indexOf('요령서') >= 0 || nm.indexOf('강화') >= 0)) { return '도술강화서'; }
     if (nm && (nm.indexOf('비법서') >= 0 || nm.indexOf('주문서') >= 0)) { return '강화 주문서'; }
-    return '기타';
+    return '전리품';
   }
   /* 분류 표시 순서 — 계산기 품목 표와 몹 드랍 표의 분류 줄에 같이 씁니다 */
-  var CAT_ORDER = ['단', '재료', '강화 주문서', '도술강화서', '장비', '제작 도안', '제작 재료', '입장권', '상자', '가속권', '수집품', '기타'];
+  var CAT_ORDER = ['단', '재료', '강화 주문서', '도술강화서', '장비', '제작 도안', '전리품'];
 
   /* v789 (준형님 12/21): 표가 길어져 정수·도안은 합계 줄 하나로 접어 둡니다(누르면 펼쳐짐).
      두 화면(계산기 품목 표 · 몹 상세 드랍 표)이 같은 규칙을 씁니다. */
@@ -151,6 +152,7 @@
     if (key === 'jeongsu') { return '정수 4종'; }
     if (key === 'recipeL') { return '전설 도안 ' + n + '종'; }
     if (key === 'recipeH') { return '영웅 도안 ' + n + '종'; }
+    if (key === 'loot') { return '전리품 ' + n + '종'; }
     return '묶음';
   }
 
@@ -267,7 +269,7 @@
           if (seen[it[0]]) { return; }
           seen[it[0]] = 1;
           var cls = catOf(it[0], it[1], gname);
-          if (cls === '단') { return; }
+          if (cls === '단' || cls === '전리품') { return; }   /* 단은 위 묶음, 전리품은 「전리품」 탭에서 따로 */
           /* 같은 이름이 id만 달리해 두 번 들어 있는 품목(초승달 곡옥·철광석 등)은 한 줄로 */
           if (seen['n:' + it[1]]) { return; }
           seen['n:' + it[1]] = 1;
@@ -323,6 +325,30 @@
       withRows = withRows.concat(out.slice(last + 1));
       return withRows;
     }
+    return out;
+  }
+
+  /* 전리품 탭 — 그 5단계 드랍 중 「전리품」 분류만 모읍니다 (v791) */
+  function lootRows() {
+    var cols = state.cols || [];
+    var seen = {}, out = [];
+    cols.forEach(function (sn) {
+      var st = stageOf(sn);
+      if (!st) { return; }
+      st.g.forEach(function (g) {
+        var gname = String(g[0] || '');
+        ((D.groupItems && D.groupItems[g[0]]) || []).forEach(function (it) {
+          if (seen[it[0]]) { return; }
+          seen[it[0]] = 1;
+          if (catOf(it[0], it[1], gname) !== '전리품') { return; }
+          if (seen['n:' + it[1]]) { return; }
+          seen['n:' + it[1]] = 1;
+          out.push({ key: 'it' + it[0], label: it[1], itemId: it[0], cls: '전리품',
+            grade: itemGradeRank(it[0]), exp: itemExpBest(it[0]) });
+        });
+      });
+    });
+    out.sort(function (a, b) { return b.exp - a.exp; });
     return out;
   }
 
@@ -521,13 +547,20 @@
 
     /* 단위만 남기고 탭은 없앴습니다 — 세 묶음을 위에서 아래로 이어 붙입니다 (v782) */
     html += '<div class="hp-tabs">';
+    html += '<button type="button" class="hp-unit' + (state.view !== 'loot' ? ' is-on' : '') + '" data-hp-view="item">아이템</button>';
+    html += '<button type="button" class="hp-unit' + (state.view === 'loot' ? ' is-on' : '') + '" data-hp-view="loot">전리품</button>';
     html += '<button type="button" class="hp-unit' + (unit === 'hour' ? ' is-on' : '') + '" data-hp-unit="hour">1시간 개수</button>';
     html += '<button type="button" class="hp-unit' + (unit === 'time' ? ' is-on' : '') + '" data-hp-unit="time">드랍 시간</button>';
     html += '</div>';
 
-    html += cmpBlock('엽전', rowsFor('coin'), cols, unit, false);
-    html += cmpBlock('단', rowsFor('dan'), cols, unit, true);
-    html += cmpBlock('아이템', allItemRows(), cols, unit, false);
+    if (state.view === 'loot') {
+      /* v791 (준형님 12/21): 전리품은 따로 탭에서 봅니다 — 표가 짧아 합계 줄은 두지 않습니다. */
+      html += cmpBlock('전리품', lootRows(), cols, unit, false);
+    } else {
+      html += cmpBlock('엽전', rowsFor('coin'), cols, unit, false);
+      html += cmpBlock('단', rowsFor('dan'), cols, unit, true);
+      html += cmpBlock('아이템', allItemRows(), cols, unit, false);
+    }
 
     html += '<details class="hp-zone__fold"><summary>가정과 출처</summary>' +
       '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
@@ -1209,6 +1242,8 @@
       }
       var tab = t.closest('[data-hp-tab]');
       if (tab) { state.tab = tab.getAttribute('data-hp-tab'); render(); e.preventDefault(); return; }
+      var vw = t.closest('[data-hp-view]');
+      if (vw) { state.view = vw.getAttribute('data-hp-view'); render(); e.preventDefault(); return; }
       var un = t.closest('[data-hp-unit]');
       if (un) { state.unit = un.getAttribute('data-hp-unit'); render(); e.preventDefault(); return; }
       var all = t.closest('[data-hp-pm-all]');
