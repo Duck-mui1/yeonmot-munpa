@@ -178,7 +178,7 @@
   }
 
   /* 그 단계에서 아이템 하나가 한 마리당 나올 확률 */
-  var DROP_DEN = 100000000;   /* 가중치 ÷ 1억 = 한 마리당 확률 (2026-12-20 깨비지지 5개 조건 대조로 확정) */
+  var DROP_DEN = 100000000;   /* 가중치 ÷ 1억 = 한 마리당 확률 — 확률 분모 1억 확정(12/20, 깨비지지 대조: 0.3211%↔0.321%, 눈금 최대 100,000,000=100%) */
   function itemProb(st, itemId) {
     for (var i = 0; i < st.g.length; i++) {
       var list = (D.groupItems && D.groupItems[st.g[i][0]]) || [];
