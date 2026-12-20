@@ -489,7 +489,7 @@
     if (tab === 'dan') {
       return DAN_ROWS.map(function (r) { return { key: 'dan' + r.id, label: r.label + (r.note ? ' (' + r.note + ')' : ''), itemId: r.id }; });
     }
-    if (tab === 'coin') { return [{ key: 'coin', label: '엽전' }]; }
+    if (tab === 'coin') { return [{ key: 'coin', label: '' }]; }   /* v797: 구역 제목과 겹쳐 이름 칸은 비웁니다 */
     var ids = state.itemPicks || [];
     return ids.map(function (id) {
       var nm = itemName(id);
@@ -588,21 +588,16 @@
     html += '<p class="hp-zone__line">' + cols[0] + '~' + cols[cols.length - 1] + '단계 5개를 한 줄로 비교합니다.</p>';
 
     /* 단위만 남기고 탭은 없앴습니다 — 세 묶음을 위에서 아래로 이어 붙입니다 (v782) */
+    /* v797 (준형님 12/21): 탭을 나누지 않고 엽전 → 단 → 아이템 → 전리품을 한 흐름으로 이어 붙입니다. */
     html += '<div class="hp-tabs">';
-    html += '<button type="button" class="hp-unit' + (state.view !== 'loot' ? ' is-on' : '') + '" data-hp-view="item">아이템</button>';
-    html += '<button type="button" class="hp-unit' + (state.view === 'loot' ? ' is-on' : '') + '" data-hp-view="loot">전리품</button>';
     html += '<button type="button" class="hp-unit' + (unit === 'hour' ? ' is-on' : '') + '" data-hp-unit="hour">1시간 개수</button>';
     html += '<button type="button" class="hp-unit' + (unit === 'time' ? ' is-on' : '') + '" data-hp-unit="time">드랍 시간</button>';
     html += '</div>';
 
-    if (state.view === 'loot') {
-      /* v791 (준형님 12/21): 전리품은 따로 탭에서 봅니다 — 표가 짧아 합계 줄은 두지 않습니다. */
-      html += cmpBlock('전리품', lootRows(), cols, unit, false);
-    } else {
-      html += cmpBlock('엽전', rowsFor('coin'), cols, unit, false);
-      html += cmpBlock('단', rowsFor('dan'), cols, unit, true);
-      html += cmpBlock('아이템', allItemRows(), cols, unit, false);
-    }
+    html += cmpBlock('엽전', rowsFor('coin'), cols, unit, false);
+    html += cmpBlock('단', rowsFor('dan'), cols, unit, true);
+    html += cmpBlock('아이템', allItemRows(), cols, unit, false);
+    html += cmpBlock('전리품', lootRows(), cols, unit, false);
 
     html += '<details class="hp-zone__fold"><summary>가정과 출처</summary>' +
       '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
@@ -1290,8 +1285,6 @@
       }
       var tab = t.closest('[data-hp-tab]');
       if (tab) { state.tab = tab.getAttribute('data-hp-tab'); render(); e.preventDefault(); return; }
-      var vw = t.closest('[data-hp-view]');
-      if (vw) { state.view = vw.getAttribute('data-hp-view'); render(); e.preventDefault(); return; }
       var un = t.closest('[data-hp-unit]');
       if (un) { state.unit = un.getAttribute('data-hp-unit'); render(); e.preventDefault(); return; }
       var all = t.closest('[data-hp-pm-all]');
