@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v759';
+var APP_BUILD_VER = 'v760';
 
 (function () {
   'use strict';
@@ -3875,9 +3875,14 @@ var APP_BUILD_VER = 'v759';
 
     html += '<div class="menu-card"><h3 class="menu-card__title">필요한 재화 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
       '<p class="screen__sub" style="margin:0 0 6px">위 누적 능력치와 같은 목표까지 드는 값입니다.</p>' +
-      '<div class="yd-costline"><span>' + ydOpenMatSummary() + '</span>' +
-      '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinAll) + '</span>' +
-      '<span class="yd-costline__note">성장 + 개방 합계</span></div>' +
+      (t.openMatLow || t.openMatHigh
+        ? ('<div class="yd-costline"><span>' +
+            (t.openMatLow ? matInline('soul_common', '요혼석 ' + ydpNum(t.openMatLow) + '개') : '') +
+            (t.openMatHigh ? ((t.openMatLow ? ' ' : '') + matInline('soul_diamond', '금강요혼석 ' + ydpNum(t.openMatHigh) + '개')) : '') +
+            '</span><span class="yd-costline__note">개방 ' + (t.N - 1) + '회차까지</span></div>')
+        : '') +
+      '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + ydpNum(t.coinAll) + '</span>' +
+      '<span class="yd-costline__note">성장 ' + ydpNum(t.coinGrow) + ' + 개방 ' + ydpNum(t.coinOpen) + '</span></div>' +
       '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
       '<span>중급 연단고 ' + ydpNum(t.mats.mid) + '개</span>' +
       '<span>상급 연단고 ' + ydpNum(t.mats.high) + '개</span></div>';
@@ -3991,7 +3996,7 @@ var APP_BUILD_VER = 'v759';
         if (r.cost != null) { coinGrow += r.cost * lvs; }
       }
     });
-    var openMat = 0, coinOpen = 0, openVals = [0, 0, 0, 0, 0, 0];
+    var openMat = 0, openMatLow = 0, openMatHigh = 0, coinOpen = 0, openVals = [0, 0, 0, 0, 0, 0];
     /* v743 (준형 님 12/19, 오즈 클뜯 정정): 개방 능력치는 회차마다 「개방 후 값」으로 바뀝니다.
        원본 attributealchemygrowth는 개방 회차마다 묶음 하나만 가리키고(합산 아님),
        게임 화면도 1개방 25 → 2개방 30처럼 바뀌는 값으로 보여 줍니다.
@@ -4000,12 +4005,14 @@ var APP_BUILD_VER = 'v759';
       var lb = (YEONDAN.lb || [])[k];
       if (!lb) { break; }
       openMat += lb.count || 0;
+      /* v760 (준형님 12/20 지적): 개방 재료도 회차에 따라 요혼석(1~19회차)과 금강요혼석(20~29회차)으로 나눠 셉니다. */
+      if ((k + 1) <= 19) { openMatLow += lb.count || 0; } else { openMatHigh += lb.count || 0; }
       coinOpen += lb.coin || 0;
     }
     if (N >= 2) {
       openVals = (((YEONDAN.lb || [])[N - 2] || {}).vals || [0, 0, 0, 0, 0, 0]).slice();
     }
-    return { N: N, M: M, attrs: attrs, mats: mats, coinGrow: coinGrow, openMat: openMat, coinOpen: coinOpen, openVals: openVals, coinAll: coinGrow + coinOpen };
+    return { N: N, M: M, attrs: attrs, mats: mats, coinGrow: coinGrow, openMat: openMat, openMatLow: openMatLow, openMatHigh: openMatHigh, coinOpen: coinOpen, openVals: openVals, coinAll: coinGrow + coinOpen };
   }
   /* v709 (준형님 12/18): 드래그 중에도 조건 줄·설명 문장은 바로 갱신해 값이 어긋나 보이지 않게 합니다. */
   function paintCalcLight(N, M) {
