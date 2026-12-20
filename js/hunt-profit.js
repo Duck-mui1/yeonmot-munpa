@@ -282,7 +282,7 @@
 
   /* 한 묶음 = 작은 제목 + 단계별 비교 표 */
   function cmpBlock(title, rows, cols, unit, withSummary) {
-    var html = '<div class="hp-block"><p class="hp-block__title">' + title + '</p>';
+    var html = '<div class="hp-block' + (title === '엽전' ? ' hp-block--coin' : '') + '"><p class="hp-block__title">' + title + '</p>';
     html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__ico"></th><th class="hp-cmp__rowhead">품목</th>';
     for (var k = 0; k < cols.length; k++) {
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
@@ -363,7 +363,7 @@
     if (tab === 'dan') {
       return DAN_ROWS.map(function (r) { return { key: 'dan' + r.id, label: r.label + (r.note ? ' (' + r.note + ')' : ''), itemId: r.id }; });
     }
-    if (tab === 'coin') { return [{ key: 'coin', label: '엽전 (1시간)' }]; }
+    if (tab === 'coin') { return [{ key: 'coin', label: '엽전' }]; }
     var ids = state.itemPicks || [];
     return ids.map(function (id) {
       var nm = itemName(id);

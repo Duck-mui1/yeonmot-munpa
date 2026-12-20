@@ -10187,6 +10187,12 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-cmp__x { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 10px; color: #c0cbc3; cursor: pointer; }
 .hp-cmp__rowhead { text-align: left !important; color: #40584a; font-weight: 600; }
 .hp-block { margin: 12px 0 4px; }
+/* v787 (준형님 12/21): 엽전 표만 숫자 구간이 한 줄에 들어가게 넓게 잡고, 좁은 화면에서는 옆으로 밉니다 */
+.hp-block--coin .hp-cmp { min-width: 524px; table-layout: auto; }
+.hp-block--coin .hp-cmp th:nth-child(1), .hp-block--coin .hp-cmp td:nth-child(1) { width: 22px; }
+.hp-block--coin .hp-cmp th:nth-child(2), .hp-block--coin .hp-cmp td:nth-child(2) { width: 40px; }
+.hp-block--coin .hp-cmp td { white-space: nowrap; font-size: 10px; }
+.hp-block--coin .hp-cmp th { white-space: nowrap; }
 .hp-block__title { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #1e2436; }
 .hp-cmp__rowhead .hp-itico { margin-right: 6px; vertical-align: -4px; }
 .hp-cmp td.is-best { background: #e6f6ea; color: #1e6b45; font-weight: 700; border-radius: 6px; }
