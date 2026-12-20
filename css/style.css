@@ -8058,14 +8058,10 @@ body.pb-fs-open { overflow: hidden; }
 .hw__name { font-size: 13px; font-weight: 600; }
 .hw__goal { font-size: 11px; opacity: .72; }
 .hw__note { margin: 8px 0 0; font-size: 11px; opacity: .6; line-height: 1.5; }
-/* v750 (준형님 직접 지시 12/20): 일일·주간·매칭 진행률 표 · 항목 아이콘 */
-.hw__prog { display: grid; gap: 3px; margin: 2px 0 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(47, 122, 107, 0.2); background: rgba(255, 255, 255, 0.55); }
-.hw__progrow { display: grid; grid-template-columns: 40px 1fr 12px 46px; align-items: center; gap: 4px; font-size: 12.5px; }
-.hw__progrow.is-on { font-weight: 700; }
-.hw__progname { opacity: .85; }
-.hw__prognum, .hw__progpct { text-align: right; font-variant-numeric: tabular-nums; }
-.hw__progeq { text-align: center; opacity: .55; }
+/* v750: 숙제 항목 아이콘 */
 .hw__ic { flex: 0 0 auto; border-radius: 5px; }
+/* v752 (준형님 12/20 16:49): 홈 숙제 칸은 퍼센트 세 개가 들어가야 해서 두 줄까지 접히게 둡니다. */
+#home-body .myhome__act-v[data-mh-sum="hw"] { white-space: pre-line; overflow: visible; text-overflow: clip; font-size: 11px; line-height: 1.35; }
 
 /* v626: 문파컨텐츠 카드 — 1단계 사진+제목, 2단계 주차·참여인원 */
 .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

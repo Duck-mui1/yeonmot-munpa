@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v751';
+var APP_BUILD_VER = 'v752';
 
 (function () {
   'use strict';
@@ -1727,12 +1727,20 @@ var APP_BUILD_VER = 'v751';
       return n ? ('새 소식 ' + fmtNum(n) + '개') : '공지 없음';
     }
     if (kind === 'hw') {
+      /* v752 (준형님 12/20 16:49): 홈 숙제 칸은 개수 대신 일일·주간·매칭 퍼센트를 보여 줍니다.
+         분모는 항목 목록 길이에서 그대로 오므로 하드코딩이 없습니다. */
       var D2 = hwData();
-      var list = (D2 && D2.daily) || [];
       var st = hwLoad();
-      var done = (st.daily && st.daily.done) || {};
-      var c = list.filter(function (x) { return done[x.n]; }).length;
-      return '일일 ' + c + ' / ' + list.length;
+      var parts = [];
+      [['daily', '일일'], ['weekly', '주간'], ['server', '매칭']].forEach(function (r) {
+        var list2 = (D2 && D2[r[0]]) || [];
+        var done2 = (st[r[0]] && st[r[0]].done) || {};
+        var c2 = list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
+        var pct2 = list2.length ? Math.round(c2 / list2.length * 100) : 0;
+        parts.push(r[1] + ' ' + pct2 + '%');
+      });
+      /* 카드 폭이 좁아 두 줄로 나눕니다: 「일일 67% · 주간 25%」 / 「매칭 0%」 */
+      return parts.slice(0, 2).join(' · ') + '\n' + parts[2];
     }
     if (kind === 'mg') {
       if (!isLive()) { return '품앗이 보기'; }
@@ -2539,24 +2547,6 @@ var APP_BUILD_VER = 'v751';
     var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
       '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
       '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
-      /* v750 (준형님 직접 지시 12/20): 일일·주간·매칭 진행률을 세 줄 표로 보여 줍니다.
-         분모는 목록 길이에서 그대로 오므로 항목을 넣고 빼면 저절로 따라갑니다. */
-      (function () {
-        var rows = [['daily', '일일'], ['weekly', '주간'], ['server', '매칭']];
-        var out = '<div class="hw__prog" role="table" aria-label="숙제 진행률">';
-        rows.forEach(function (r) {
-          var L2 = D[r[0]] || [];
-          var D2 = (st[r[0]] && st[r[0]].done) || {};
-          var c2 = L2.filter(function (x) { return D2[hwItemKey(x)]; }).length;
-          var pct = L2.length ? Math.round(c2 / L2.length * 100) : 0;
-          out += '<div class="hw__progrow' + (r[0] === seg ? ' is-on' : '') + '" role="row">' +
-            '<span class="hw__progname">' + r[1] + '</span>' +
-            '<span class="hw__prognum">' + c2 + '/' + L2.length + '</span>' +
-            '<span class="hw__progeq">=</span>' +
-            '<span class="hw__progpct">' + pct + '%</span></div>';
-        });
-        return out + '</div>';
-      })() +
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
       /* v736 (준형님 12/19 11:12): 세 구분 버튼 모두 「이름 + 개수」로 같은 표기를 씁니다. */
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
