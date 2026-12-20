@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [1, 20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [] };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [] };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -166,7 +166,7 @@
   function fmt(v, unit) {
     if (v && typeof v === 'object') { return num(v.lo) + ' ~ ' + num(v.hi); }
     if (v === null || v === undefined || !isFinite(v)) { return '미확인'; }
-    if (unit === 'hour') { return v >= 1 ? num(v) : v.toFixed(2); }
+    if (unit === 'hour') { return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3)); }
     if (v <= 0) { return '—'; }
     if (v < 60) { return Math.round(v) + '초'; }
     if (v < 3600) { return Math.round(v / 60) + '분'; }
