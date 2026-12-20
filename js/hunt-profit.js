@@ -713,12 +713,6 @@
     });
     html += '</div>';
     html += '<div data-hp-bar="1"></div>';
-    html += '<div class="hp-mstage">';
-    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo - 1) + '"' + (stageNo <= 1 ? ' disabled' : '') + '>‹</button>';
-    html += '<span class="hp-mstage__cur">' + stageNo + '단계</span>';
-    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo + 1) + '"' + (stageNo >= 112 ? ' disabled' : '') + '>›</button>';
-    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
-    html += '</div>';
     html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
     html += '<div class="hp-marea">';
     html += '<button type="button" class="hp-marea__b' + ((areaSel === undefined || areaSel === null) ? ' is-on' : '') + '" data-hp-marea="all">전체</button>';
@@ -1011,7 +1005,8 @@
       if (k === 'stage') {
         var sv = parseInt(t.value, 10) || 1;
         state.base = Math.max(1, Math.min(112, sv));
-        render();
+        state.stage = state.base;
+        refreshZone(state.base);
       }
     });
   }
