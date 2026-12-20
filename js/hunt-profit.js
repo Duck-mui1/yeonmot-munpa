@@ -158,6 +158,19 @@
     return 0;
   }
 
+  /* 사냥터 이름을 뜻이 끊기지 않게 두 줄로 — 「동구밖 깊은 곳」 → 「동구밖」+「깊은 곳」 */
+  function twoLine(name) {
+    var w = String(name || '').split(' ').filter(function (x) { return x; });
+    if (w.length < 2) { return name; }
+    var best = 1, bestDiff = 1e9, total = name.length;
+    for (var i = 1; i < w.length; i++) {
+      var head = w.slice(0, i).join(' ').length;
+      var diff = Math.abs(head - (total - head - 1));
+      if (diff < bestDiff) { bestDiff = diff; best = i; }
+    }
+    return w.slice(0, best).join(' ') + '<br>' + w.slice(best).join(' ');
+  }
+
   function killsPerHour(s) {
     var pm = state.perMin[s];
     if (!(pm > 0)) { return 0; }
@@ -292,7 +305,7 @@
     for (var k = 0; k < cols.length; k++) {
       var stk = stageOf(cols[k]);
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
-        '<em>' + (zoneName(cols[k]) || '미확인') + '</em>' +
+        '<em>' + (zoneName(cols[k]) ? twoLine(zoneName(cols[k])) : '미확인') + '</em>' +
         '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
         '</th>';
     }
@@ -678,7 +691,11 @@
   function profitShell() {
     var html = '';
     html += '<section class="ds-sec ds-sec--hunt" id="hp-sec">';
-    html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익 비교</h3><span class="ds-hint">이면 112단계</span></div>';
+    html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익 비교</h3><span class="ds-hint">' +
+      (function () {
+        var c0 = colsFor(state.base);
+        return c0.length > 1 ? ('이면 ' + c0[0] + '~' + c0[c0.length - 1] + '단계') : ('이면 ' + state.base + '단계');
+      })() + '</span></div>';
     html += '<div id="hp-body"></div>';
     html += '</section>';
     return html;
