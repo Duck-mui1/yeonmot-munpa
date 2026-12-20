@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v758';
+var APP_BUILD_VER = 'v759';
 
 (function () {
   'use strict';
@@ -3560,7 +3560,7 @@ var APP_BUILD_VER = 'v758';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -3577,10 +3577,11 @@ var APP_BUILD_VER = 'v758';
     soul_heaven: './assets/mat/soul_heaven.webp',
     soul_diamond: './assets/mat/soul_diamond.webp',
     /* v643 — 12/18 오전 패치로 서광·청휘·하광의 곡옥이 「초승달 곡옥」 한 종류로 합쳐졌습니다.
-       그림은 기존 곡옥 세 장 중 은색(하광) 그림을 임시로 씁니다 — 색은 아직 확인 전(추정)입니다. */
-    orb_cheonghwi: './assets/mat/orb_hagwang.webp',
-    orb_seogwang: './assets/mat/orb_hagwang.webp',
-    orb_hagwang: './assets/mat/orb_hagwang.webp',
+       v759 — 초승달 곡옥 그림을 연단 상점의 「초승달 곡옥」 칸 아이콘(준형 님 12/18 게임 화면에서 확인한 그림)으로 바꿨습니다.
+       은색 임시 그림을 쓰던 것을 초록 곡옥 그림으로 교체합니다. 세 키 모두 같은 그림을 가리킵니다. */
+    orb_cheonghwi: './assets/mat/orb_crescent.png',
+    orb_seogwang: './assets/mat/orb_crescent.png',
+    orb_hagwang: './assets/mat/orb_crescent.png',
     /* 임시: 게임 화면에서 잘라낸 도술강화요령서 아이콘. 진짜 아이콘 리소스가 나오면 이 파일만 교체 */
     tmp_dosul_manual: './assets/mat/tmp_dosul_manual.webp'
   };
@@ -5019,6 +5020,19 @@ var APP_BUILD_VER = 'v758';
     if (effBox) { effBox.innerHTML = dsdEnhEffHtml(id, L); }
   }
 
+  /* v759 (준형님 12/20 지시): 도술 강화 개방 재료는 강에 따라 다릅니다.
+     원본 fbdataskilllimitbreakmaterial 10행에서 확인했습니다 —
+     10~50강 개방은 요혼석(110000000), 60~100강 개방은 금강요혼석(110000040)이 듭니다.
+     51~99강은 초승달 곡옥(110000030)이 함께 듭니다. */
+  function dsdMatKind(oc) {
+    var n = String(oc);
+    if (n === '110000030') { return 'orb'; }
+    if (n === '110000040') { return 'gold'; }
+    return 'soul';
+  }
+  function dsdMatIcon(kind) { return kind === 'orb' ? 'orb_seogwang' : (kind === 'gold' ? 'soul_diamond' : 'soul_common'); }
+  function dsdMatName(kind) { return kind === 'orb' ? '초승달 곡옥' : (kind === 'gold' ? '금강요혼석' : '요혼석'); }
+
   function renderDosulEnhance() {
     var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
     if (!rows.length) { return '<p class="screen__sub">도술 강화 자료를 불러오지 못했어요.</p>'; }
@@ -5033,30 +5047,116 @@ var APP_BUILD_VER = 'v758';
     chips += '</div>';
     /* v612 (오즈 대조 확인 12/17): 51~99단계에는 초승달 곡옥(원본 110000030)이 함께 듭니다.
        수량은 원본 f9 그대로이고 51~99 합이 2,484개입니다. */
-    /* v629 (오즈 대조 확인 12/17): 10단위 개방 행은 4번째 값이 엽전, 5번째 값이 요혼석 개수입니다.
-       (10단계 200,000 / 20단계 600,000 / 30단계 1,200,000 / 40단계 2,000,000 / 50단계 3,000,000 /
-        60단계 10,500,000 / 70단계 29,000,000 / 80단계 64,000,000 / 90단계 125,000,000 / 100단계 210,000,000)
-       그 전에는 이 엽전이 화면에서 빠져 있었습니다. */
+    /* v629 (오즈 대조 확인 12/17): 10단위 개방 행의 엽전은
+       10단계 200,000 / 20단계 600,000 / 30단계 1,200,000 / 40단계 2,000,000 / 50단계 3,000,000 /
+       60단계 10,500,000 / 70단계 29,000,000 / 80단계 64,000,000 / 90단계 125,000,000 / 100단계 210,000,000 입니다.
+       v759: 개방 행도 재료 ID를 함께 들고 있어(요혼석·금강요혼석) 아래 공통 처리로 그립니다. */
     var body = shown.map(function (r) {
       var lv = r[0], book = r[1], coin = r[2], oc = r[3], os = r[4];
       var matCell = '';
       var coinVal = coin;
-      if (lv % 10 === 0 && !coin && oc && os) {
-        matCell = { raw: matInline('soul_common', gearNum(os) + '개') };
-        coinVal = oc;
-      } else if (oc && os) {
-        matCell = String(oc) === '110000030'
-          ? { raw: matInline('orb_seogwang', gearNum(os) + '개') }
-          : { raw: matInline('soul_common', gearNum(os) + '개') };
+      if (oc && os) {
+        var kind = dsdMatKind(oc);
+        var nm = (lv % 10 === 0) ? dsdMatName(kind) + ' ' : '';
+        matCell = { raw: matInline(dsdMatIcon(kind), nm + gearNum(os) + '개') };
       }
       var bookCell = book ? { raw: matInline('tmp_dosul_manual', gearNum(book) + '권') } : '';
       return ['+' + lv, bookCell, matCell, gearNum(coinVal)];
     });
     return '<div class="menu-card">' +
-      '<p class="screen__sub" style="margin:0 0 6px">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 개방 비용으로 요혼석과 엽전이 함께 들고, 51~99단계는 초승달 곡옥이 함께 듭니다.</p>' +
+      '<p class="screen__sub" style="margin:0 0 6px">단계별로 드는 요령서·재료·엽전입니다. 10강 단위 개방은 10~50강이 요혼석, 60~100강이 금강요혼석과 엽전이 함께 들고, 51~99강은 초승달 곡옥이 함께 듭니다.</p>' +
       chips +
       gearTable(['강화', '요령서', '재료', '엽전'], body) +
       '</div>';
+  }
+
+  /* v758 (준형님 12/20 지시): 도감 → 도술 「계산기」 탭.
+     현재 강화와 목표 강화를 넣으면 그 사이에 드는 요령서·재료·엽전을 구간별로 더해 보여 줍니다.
+     값은 강화 탭과 같은 원본 표(window.YM_DOSUL_ENH)만 씁니다. 추측값을 넣지 않습니다. */
+  function dsdCalcTotals(cur, goal) {
+    var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
+    var from = Math.max(0, Math.min(100, cur)) + 1;
+    var to = Math.max(0, Math.min(100, goal));
+    var blocks = [];
+    var sum = { book: 0, soul: 0, gold: 0, orb: 0, coin: 0 };
+    var b = null;
+    rows.forEach(function (r) {
+      var lv = r[0];
+      if (lv < from || lv > to) { return; }
+      var book = r[1] || 0;
+      var coin = r[2] || 0;
+      var oc = r[3] || 0;
+      var os = r[4] || 0;
+      var soul = 0, gold = 0, orb = 0;
+      if (oc && os) {
+        var kind = dsdMatKind(oc);
+        if (kind === 'orb') { orb = os; } else if (kind === 'gold') { gold = os; } else { soul = os; }
+      }
+      var bi = Math.floor((lv - 1) / 10);
+      if (!b || b.i !== bi) {
+        b = { i: bi, from: lv, to: lv, book: 0, soul: 0, gold: 0, orb: 0, coin: 0 };
+        blocks.push(b);
+      }
+      b.to = lv;
+      b.book += book; b.soul += soul; b.gold += gold; b.orb += orb; b.coin += coin;
+      sum.book += book; sum.soul += soul; sum.gold += gold; sum.orb += orb; sum.coin += coin;
+    });
+    return { blocks: blocks, sum: sum, from: from, to: to };
+  }
+
+  function dsdCalcMatCell(soul, gold, orb, compact) {
+    var out = '';
+    if (soul) { out += matInline('soul_common', (compact ? '' : '요혼석 ') + gearNum(soul) + '개'); }
+    if (gold) { out += (out ? ' ' : '') + matInline('soul_diamond', (compact ? '' : '금강요혼석 ') + gearNum(gold) + '개'); }
+    if (orb) { out += (out ? ' ' : '') + matInline('orb_seogwang', (compact ? '' : '초승달 곡옥 ') + gearNum(orb) + '개'); }
+    return out || '—';
+  }
+
+  function renderDosulCalc() {
+    var cur = Math.max(0, Math.min(99, CODEX.dosulCalcCur || 0));
+    var goal = Math.max(1, Math.min(100, CODEX.dosulCalcGoal || 10));
+    var t = dsdCalcTotals(cur, goal);
+    var html = '<div class="menu-card">' +
+      '<div class="yd-openpick">' +
+      '<div class="yd-openpick__row"><span class="yd-openpick__lab">현재 강화</span>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-dsd-calc-step="cur" data-dir="-1" aria-label="현재 강화 하나 줄이기">−</button>' +
+        '<input type="number" class="yd-numin" data-dsd-calc-cur inputmode="numeric" min="0" max="99" step="1" value="' + cur + '" aria-label="현재 강화"><span class="yd-numunit">강</span>' +
+        '<button type="button" class="yd-step" data-dsd-calc-step="cur" data-dir="1" aria-label="현재 강화 하나 늘리기">+</button>' +
+      '</span></div>' +
+      '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">목표 강화</span>' +
+      '<span class="yd-numwrap">' +
+        '<button type="button" class="yd-step" data-dsd-calc-step="goal" data-dir="-1" aria-label="목표 강화 하나 줄이기">−</button>' +
+        '<input type="number" class="yd-numin" data-dsd-calc-goal inputmode="numeric" min="1" max="100" step="1" value="' + goal + '" aria-label="목표 강화"><span class="yd-numunit">강</span>' +
+        '<button type="button" class="yd-step" data-dsd-calc-step="goal" data-dir="1" aria-label="목표 강화 하나 늘리기">+</button>' +
+      '</span></div>' +
+      '</div></div>';
+    if (!t.blocks.length) {
+      return html + '<div class="menu-card"><p class="screen__sub">목표 강화를 현재 강화보다 높게 넣어 주세요.</p></div>';
+    }
+    var rows = t.blocks.map(function (b) {
+      var lab = (b.from === b.to) ? (b.from + '강') : (b.from + '~' + b.to + '강');
+      if (b.from >= 51) { lab += ' <span class="dsd__sub">†</span>'; }
+      return [{ raw: lab },
+        { raw: b.book ? matInline('tmp_dosul_manual', gearNum(b.book) + '권') : '—' },
+        { raw: dsdCalcMatCell(b.soul, b.gold, b.orb, true) },
+        gearNum(b.coin)];
+    });
+    html += '<div class="menu-card"><h3 class="menu-card__title">구간별 재료 <span class="codex-count">' + t.blocks.length + '구간</span></h3>' +
+      gearTable(['구간', '요령서', '재료', '엽전'], rows) +
+      '<p class="screen__sub" style="margin:8px 0 0">재료는 요혼석·금강요혼석·초승달 곡옥입니다. 10강 단위 칸은 개방 비용(10~50강 요혼석, 60~100강 금강요혼석 + 엽전)이 함께 든 구간입니다. † 표시한 51강 이상은 12/16 패치 뒤 값이라 확인 중입니다.</p>' +
+      '</div>';
+    var sumLines = '';
+    if (t.sum.soul) { sumLines += '<div class="yd-costline"><span>' + matInline('soul_common', '요혼석 ' + gearNum(t.sum.soul) + '개') + '</span></div>'; }
+    if (t.sum.gold) { sumLines += '<div class="yd-costline"><span>' + matInline('soul_diamond', '금강요혼석 ' + gearNum(t.sum.gold) + '개') + '</span></div>'; }
+    if (t.sum.orb) { sumLines += '<div class="yd-costline"><span>' + matInline('orb_seogwang', '초승달 곡옥 ' + gearNum(t.sum.orb) + '개') + '</span></div>'; }
+    html += '<div class="menu-card"><h3 class="menu-card__title">총합 <span class="codex-count">' + cur + '→' + goal + '강</span></h3>' +
+      '<div class="yd-costline"><span>' + matInline('tmp_dosul_manual', '요령서 ' + gearNum(t.sum.book) + '권') + '</span></div>' +
+      sumLines +
+      '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + gearNum(t.sum.coin) + '</span>' +
+      '<span class="yd-costline__note">강화 ' + (t.to - t.from + 1) + '회분</span></div>' +
+      '</div>';
+    return html;
   }
 
   function renderDosulScreen() {
@@ -5065,17 +5165,25 @@ var APP_BUILD_VER = 'v758';
     var html = '<div class="screen-bar">' + codexBack() +
       '<span class="screen-bar__kicker">도술도감</span></div>' +
       '<header class="screen__head">' +
-      '<p class="screen__sub">계열별 도술의 이름·등급·재사용 대기시간입니다.</p>' +
+      '<p class="screen__sub">' + (CODEX.dosulTab === 'enh'
+        ? '단계별로 드는 요령서·재료·엽전입니다.'
+        : (CODEX.dosulTab === 'calc'
+          ? '현재 강화와 목표 강화 사이에 드는 재료와 엽전을 계산합니다.'
+          : '계열별 도술의 이름·등급·재사용 대기시간입니다.')) + '</p>' +
       '</header>';
     if (!data || !data.skills) {
       return html + '<p class="screen__sub">도술 자료를 불러오지 못했어요.</p>';
     }
     html += '<div class="codex-tabs">' +
-      '<button type="button" class="codex-tab' + (CODEX.dosulTab !== 'enh' ? ' is-active' : '') + '" data-dosul-tab="info">정보</button>' +
+      '<button type="button" class="codex-tab' + (!CODEX.dosulTab || CODEX.dosulTab === 'info' ? ' is-active' : '') + '" data-dosul-tab="info">정보</button>' +
       '<button type="button" class="codex-tab' + (CODEX.dosulTab === 'enh' ? ' is-active' : '') + '" data-dosul-tab="enh">강화</button>' +
+      '<button type="button" class="codex-tab' + (CODEX.dosulTab === 'calc' ? ' is-active' : '') + '" data-dosul-tab="calc">계산기</button>' +
       '</div>';
     if (CODEX.dosulTab === 'enh') {
       return html + renderDosulEnhance();
+    }
+    if (CODEX.dosulTab === 'calc') {
+      return html + renderDosulCalc();
     }
     var byStyle = {};
     data.skills.forEach(function (sk) { (byStyle[sk.st] = byStyle[sk.st] || []).push(sk); });
@@ -5269,6 +5377,29 @@ var APP_BUILD_VER = 'v758';
     $$('[data-dosul-range]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.dosulRange = btn.getAttribute('data-dosul-range');
+        renderCodex();
+      });
+    });
+    $$('[data-dsd-calc-step]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var which = btn.getAttribute('data-dsd-calc-step');
+        var d = parseInt(btn.getAttribute('data-dir'), 10) || 0;
+        if (which === 'cur') { CODEX.dosulCalcCur = Math.max(0, Math.min(99, (CODEX.dosulCalcCur || 0) + d)); }
+        else { CODEX.dosulCalcGoal = Math.max(1, Math.min(100, (CODEX.dosulCalcGoal || 10) + d)); }
+        renderCodex();
+      });
+    });
+    $$('[data-dsd-calc-cur]', body).forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var v = parseInt(inp.value, 10);
+        CODEX.dosulCalcCur = isNaN(v) ? 0 : Math.max(0, Math.min(99, v));
+        renderCodex();
+      });
+    });
+    $$('[data-dsd-calc-goal]', body).forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var v = parseInt(inp.value, 10);
+        CODEX.dosulCalcGoal = isNaN(v) ? 10 : Math.max(1, Math.min(100, v));
         renderCodex();
       });
     });
