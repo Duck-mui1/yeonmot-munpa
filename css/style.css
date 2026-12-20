@@ -10186,3 +10186,4 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-mapctl { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 .hp-mapctl button { width: 30px; height: 30px; border: 1px solid #cfd8cd; background: #fff; border-radius: 8px; font-size: 15px; color: #40584a; cursor: pointer; }
 .hp-legend__item em { font-style: normal; color: #8a9a8c; font-size: 10.5px; }
+.hp-legend__ico { width: 20px; height: 20px; border-radius: 4px; object-fit: cover; }

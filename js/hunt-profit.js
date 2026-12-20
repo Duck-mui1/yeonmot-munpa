@@ -334,6 +334,78 @@
     html += '<p class="ds-hunt__qnote"><b>출처</b> — fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster.</p>';
     html += stageBlock(st.s);
     box.innerHTML = html;
+    bindMapPan(box, st.s);
+  }
+
+  /* 지도 끌어서 이동 · Ctrl+휠 확대 · 두 손가락 확대 */
+  function bindMapPan(box, stageNo) {
+    var svg = box.querySelector('.hp-map-svg');
+    if (!svg) { return; }
+    var drag = null;
+    function scale() {
+      var vb = svg.viewBox.baseVal;
+      var r = svg.getBoundingClientRect();
+      return r.width ? (vb.width / r.width) : 0;
+    }
+    function panBy(dxPx, dzPx) {
+      var k = scale();
+      if (!k) { return; }
+      var cur = state.mapPan[stageNo] || { x: 0, z: 0 };
+      var zoom = state.mapZoom[stageNo] || 1;
+      if (zoom <= 1) { return; }
+      state.mapPan[stageNo] = { x: cur.x - dxPx * k, z: cur.z - dzPx * k };
+      renderDrop();
+    }
+    svg.style.touchAction = 'none';
+    var pts = {};
+    var pinch = null;
+    svg.addEventListener('pointerdown', function (e) {
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2) {
+        var a = pts[ids[0]], b = pts[ids[1]];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: state.mapZoom[stageNo] || 1 };
+        drag = null;
+        return;
+      }
+      if ((state.mapZoom[stageNo] || 1) <= 1) { return; }
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    svg.addEventListener('pointermove', function (e) {
+      if (pts[e.pointerId]) { pts[e.pointerId] = { x: e.clientX, y: e.clientY }; }
+      var pids = Object.keys(pts);
+      if (pinch && pids.length === 2) {
+        var pa = pts[pids[0]], pb = pts[pids[1]];
+        var d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+        if (pinch.d > 0) {
+          var nz = Math.min(Math.max(pinch.z * (d / pinch.d), 1), 8);
+          if (Math.abs(nz - (state.mapZoom[stageNo] || 1)) > 0.02) {
+            state.mapZoom[stageNo] = nz;
+            if (nz === 1) { state.mapPan[stageNo] = { x: 0, z: 0 }; }
+            renderDrop();
+          }
+        }
+        return;
+      }
+      if (!drag || e.pointerId !== drag.id) { return; }
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) < 3 && Math.abs(dy) < 3) { return; }
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      panBy(dx, dy);
+      svg = box.querySelector('.hp-map-svg') || svg;
+    });
+    svg.addEventListener('pointerup', function (e) { drag = null; if (e && pts[e.pointerId]) { delete pts[e.pointerId]; } if (Object.keys(pts).length < 2) { pinch = null; } });
+    svg.addEventListener('pointercancel', function (e) { drag = null; pinch = null; if (e && pts[e.pointerId]) { delete pts[e.pointerId]; } });
+    svg.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) { return; }
+      e.preventDefault();
+      var cur = state.mapZoom[stageNo] || 1;
+      cur = e.deltaY < 0 ? Math.min(cur * 1.2, 8) : Math.max(cur / 1.2, 1);
+      state.mapZoom[stageNo] = cur;
+      if (cur === 1) { state.mapPan[stageNo] = { x: 0, z: 0 }; }
+      renderDrop();
+    }, { passive: false });
   }
 
   function refreshModal() {
@@ -523,8 +595,9 @@
     M.spots.forEach(function (p) { counts[p[2]] = (counts[p[2]] || 0) + 1; });
     M.mobs.forEach(function (m, i) {
       var off = hidden[i] ? ' is-off' : '';
+      var ico = m[2] ? '<img class="hp-legend__ico" src="./assets/mon/' + m[2] + '.webp" alt="" width="20" height="20" loading="lazy">' : '';
       html += '<button type="button" class="hp-legend__item' + off + '" data-hp-mob="' + i + '">' +
-        '<i style="background:' + COLORS[i % COLORS.length] + '"></i>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
+        '<i style="background:' + COLORS[i % COLORS.length] + '"></i>' + ico + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
         ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
     });
     html += '</div>';
