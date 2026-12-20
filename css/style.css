@@ -10187,12 +10187,16 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-cmp__x { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 10px; color: #c0cbc3; cursor: pointer; }
 .hp-cmp__rowhead { text-align: left !important; color: #40584a; font-weight: 600; }
 .hp-block { margin: 12px 0 4px; }
-/* v787 (준형님 12/21): 엽전 표만 숫자 구간이 한 줄에 들어가게 넓게 잡고, 좁은 화면에서는 옆으로 밉니다 */
-.hp-block--coin .hp-cmp { min-width: 524px; table-layout: auto; }
-.hp-block--coin .hp-cmp th:nth-child(1), .hp-block--coin .hp-cmp td:nth-child(1) { width: 22px; }
-.hp-block--coin .hp-cmp th:nth-child(2), .hp-block--coin .hp-cmp td:nth-child(2) { width: 40px; }
-.hp-block--coin .hp-cmp td { white-space: nowrap; font-size: 10px; }
-.hp-block--coin .hp-cmp th { white-space: nowrap; }
+/* v788 (준형님 12/21): 엽전 구간을 만 단위로 줄여 다섯 단계가 한 화면에 다 들어가게 합니다.
+   엽전 줄은 아이콘이 없어 아이콘 칸을 0으로 두고, 이름 칸을 좁혀 숫자 칸을 넓힙니다. */
+.hp-block--coin .hp-cmp { min-width: 0; table-layout: fixed; width: 100%; }
+.hp-block--coin .hp-cmp th:nth-child(1), .hp-block--coin .hp-cmp td:nth-child(1) { width: 0; padding: 0; }
+.hp-block--coin .hp-cmp th:nth-child(2), .hp-block--coin .hp-cmp td:nth-child(2) { width: 18px; }
+.hp-block--coin .hp-cmp th, .hp-block--coin .hp-cmp td { padding: 6px 1px; white-space: nowrap !important; word-break: keep-all; }
+.hp-block--coin .hp-cmp td { font-size: 8.5px; letter-spacing: -0.1px; }
+/* 넓은 칸용 규칙(td.hp-cmp__cell--wide)이 엽전 칸에 걸리면 글씨가 커지고 줄이 접히므로 엽전 표에서는 끕니다 */
+.hp-block--coin .hp-cmp td.hp-cmp__cell--wide { font-size: 8.5px; white-space: nowrap; line-height: 1.2; }
+.hp-block__unit { margin-left: 6px; font-size: 10px; font-weight: 600; color: #8a9a90; }
 .hp-block__title { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #1e2436; }
 .hp-cmp__rowhead .hp-itico { margin-right: 6px; vertical-align: -4px; }
 .hp-cmp td.is-best { background: #e6f6ea; color: #1e6b45; font-weight: 700; border-radius: 6px; }
@@ -10274,10 +10278,16 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
   .hp-cmp thead th em { display: block; white-space: normal; overflow: visible; text-overflow: clip; font-size: 8.5px; line-height: 1.12; word-break: keep-all; }
   .hp-cmp thead th b { font-size: 11px; }
   .hp-cmp thead th em { font-size: 9px; line-height: 1.15; }
-  .hp-cmp thead th span { display: none; }
+  /* v788 (준형님 12/21): 열 머리글에 그 단계 권장 전투력을 다시 보이게 합니다(만 단위로 줄여 적음) */
+  .hp-cmp thead th span { display: block; white-space: normal; line-height: 1.1; font-size: 8.5px; color: #7d8f84; word-break: keep-all; }
   .hp-cmp__rowhead { font-size: 10.5px; }
 }
 
 /* 몹 드랍 표 아이템 아이콘 (v775) */
+/* v788: 몹 드랍 표 분류 묶음 줄 */
+.hp-tbl__grp td { background: #f1f6f1; color: #2f4a3a; font-weight: 800; font-size: 11px; text-align: left; padding: 5px 8px; }
 .hp-itname { display: flex; align-items: center; gap: 5px; }
 .hp-itico { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; flex: none; }
+/* v788 (준형님 12/21): 「주로 가는 단계」 바로 아래 그 단계 지역 이름과 권장 전투력 */
+.hp-base__zone { margin: 4px 0 2px; font-size: 11px; color: #40584a; }
+.hp-base__zone b { color: #1e6b45; }

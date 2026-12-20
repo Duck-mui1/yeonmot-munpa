@@ -115,15 +115,28 @@
     return out;
   }
 
-  /* 드랍 표시 대상 — 단·강화 주문서·도술강화서·장비만 (나머지 전리품은 숨김) */
+  /* 품목 분류 — 클라 드랍 묶음 이름으로 그 품목의 실제 분류를 냅니다 (v788: 거르지 않고 전부 표시) */
   var EQUIP_IDS = {10000001:1,10100001:1,10200001:1,10300001:1,10400001:1,11000001:1,11100001:1,11200001:1,11300001:1,11400001:1,11500001:1,10010011:1,10110011:1,10210011:1,10310011:1,10410011:1,11010011:1,11110011:1,11210011:1,11310011:1,11410011:1,11510011:1};
-  function itemClass(id, nm) {
+  function catOf(id, nm, g) {
+    var gname = String(g || '');
     if (id >= 1040 && id <= 1043) { return '단'; }
+    /* 묶음 이름 표기가 SKill·Equip 처럼 대소문자가 섞여 있어 대소문자 무시로 맞춥니다 */
+    if (/^Field_GrowthMaterial_SKill_/i.test(gname)) { return '도술강화서'; }
+    if (/^Field_GrowthMaterial_Equip_/i.test(gname)) { return '강화 주문서'; }
+    if (/^Field_GrowthMaterial_/i.test(gname)) { return '재료'; }
+    if (/^Equip_/i.test(gname) || EQUIP_IDS[id]) { return '장비'; }
+    if (/Recipe/i.test(gname)) { return '제작 도안'; }
+    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname) || /^timedungeon_/i.test(gname)) { return '제작 재료'; }
+    if (/^SecretDen_Ticket/i.test(gname)) { return '입장권'; }
+    if (/Box$/i.test(gname) || /Pouch$/i.test(gname)) { return '상자'; }
+    if (/^Field_Accel_/i.test(gname)) { return '가속권'; }
+    if (/^Collection_/i.test(gname) || /^Field_Relic/i.test(gname)) { return '수집품'; }
     if (nm && nm.indexOf('도술') >= 0 && (nm.indexOf('요령서') >= 0 || nm.indexOf('강화') >= 0)) { return '도술강화서'; }
     if (nm && (nm.indexOf('비법서') >= 0 || nm.indexOf('주문서') >= 0)) { return '강화 주문서'; }
-    if (EQUIP_IDS[id]) { return '장비'; }
-    return null;
+    return '기타';
   }
+  /* 분류 표시 순서 — 계산기 품목 표와 몹 드랍 표의 분류 줄에 같이 씁니다 */
+  var CAT_ORDER = ['단', '재료', '강화 주문서', '도술강화서', '장비', '제작 도안', '제작 재료', '입장권', '상자', '가속권', '수집품', '기타'];
 
   var DAN_ROWS = [
     { id: 1040, label: '정기단' },
@@ -228,41 +241,38 @@
   function allItemRows() {
     var cols = state.cols || [];
     var seen = {}, out = [];
-    var buckets = { '강화 주문서': [], '도술강화서': [], '장비': [] };
+    /* v788 (준형님 12/21): 거르지 않고 그 5단계 드랍에 있는 품목을 전부 넣습니다(단은 위 묶음에서 따로). */
     cols.forEach(function (sn) {
       var st = stageOf(sn);
       if (!st) { return; }
       st.g.forEach(function (g) {
+        var gname = String(g[0] || '');
         ((D.groupItems && D.groupItems[g[0]]) || []).forEach(function (it) {
           if (seen[it[0]]) { return; }
           seen[it[0]] = 1;
-          var cls = itemClass(it[0], it[1]);
-          if (cls && buckets[cls]) { buckets[cls].push(it); }
+          var cls = catOf(it[0], it[1], gname);
+          if (cls === '단') { return; }
+          /* 같은 이름이 id만 달리해 두 번 들어 있는 품목(초승달 곡옥·철광석 등)은 한 줄로 */
+          if (seen['n:' + it[1]]) { return; }
+          seen['n:' + it[1]] = 1;
+          out.push({ key: 'it' + it[0], label: it[1], itemId: it[0], cls: cls,
+            grade: itemGradeRank(it[0]), exp: itemExpBest(it[0]) });
         });
       });
     });
-    Object.keys(buckets).forEach(function (cls) {
-      buckets[cls].forEach(function (it) {
-        out.push({ key: 'it' + it[0], label: it[1], itemId: it[0], cls: cls,
-          grade: itemGradeRank(it[0]), exp: itemExpBest(it[0]) });
-      });
-    });
-    /* v783 (준형님 12/21): 높은 등급이 위 — 전설 → 영웅 → 희귀 → 일반, 등급 미확인은 맨 아래.
-       같은 등급 안에서는 1시간 기대 개수 많은 순. */
+    /* 배치 순서 — 재료가 맨 위, 그 뒤 전설 → 영웅 → 희귀 → 일반, 등급을 못 읽은 품목은 맨 아래.
+       같은 자리에서는 1시간 기대 개수 많은 순. */
     out.sort(function (a, b) {
-      var ga = a.grade === 5 ? 99 : -a.grade;
-      var gb = b.grade === 5 ? 99 : -b.grade;
+      var ga = a.cls === '재료' ? -100 : (a.grade === 5 ? 99 : -a.grade);
+      var gb = b.cls === '재료' ? -100 : (b.grade === 5 ? 99 : -b.grade);
       if (ga !== gb) { return ga - gb; }
       return b.exp - a.exp;
     });
-    /* v784 (준형님 12/21): 희귀 장비 묶음에만 등급 줄과 합계 줄을 넣습니다.
-       다른 등급은 지시를 받은 뒤에 붙입니다. */
+    /* 희귀 장비 묶음 — 등급 줄 하나에 단계별 합계 값을 같이 적고, 그 아래에 11종이 이어집니다. */
     var rare = out.filter(function (r) { return r.grade === 2 && r.cls === '장비'; });
     if (rare.length) {
       var first = out.indexOf(rare[0]);
       var last = out.indexOf(rare[rare.length - 1]);
-      /* v785 (준형님 12/21): 등급 줄 하나에 단계별 합계 값을 같이 적고, 그 아래에 11종이 이어집니다.
-         별도의 「희귀 장비 합계」 줄은 두지 않습니다. */
       var withRows = out.slice(0, first);
       withRows.push({ type: 'sum', group: true, label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
       withRows = withRows.concat(out.slice(first, last + 1));
@@ -282,12 +292,12 @@
 
   /* 한 묶음 = 작은 제목 + 단계별 비교 표 */
   function cmpBlock(title, rows, cols, unit, withSummary) {
-    var html = '<div class="hp-block' + (title === '엽전' ? ' hp-block--coin' : '') + '"><p class="hp-block__title">' + title + '</p>';
+    var html = '<div class="hp-block' + (title === '엽전' ? ' hp-block--coin' : '') + '"><p class="hp-block__title">' + title + (title === '엽전' ? '<span class="hp-block__unit">만 단위</span>' : '') + '</p>';
     html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__ico"></th><th class="hp-cmp__rowhead">품목</th>';
     for (var k = 0; k < cols.length; k++) {
       html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
         '<em>' + (zoneName(cols[k]) ? twoLine(zoneName(cols[k])) : '미확인') + '</em>' +
-        '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
+        '<span>' + (stagePower(cols[k]) ? '권장 ' + powTxt(stagePower(cols[k])) : '권장 미확인') + '</span>' +
         '</th>';
     }
     html += '</tr></thead><tbody>';
@@ -395,9 +405,26 @@
   }
 
   var BLANK = { blank: true };
+  /* v788 (준형님 12/21): 엽전 구간은 만 단위로 줄여 적습니다 — 309,600 → 30.96만 */
+  function man(n) {
+    if (n === null || n === undefined || !isFinite(n)) { return '미확인'; }
+    var m = n / 10000;
+    var t = m >= 1000 ? m.toFixed(0) : (m >= 100 ? m.toFixed(1) : m.toFixed(2));
+    return t + '만';
+  }
+  /* 권장 전투력 — 열 머리글처럼 좁은 곳에서는 만 단위로 줄여 적습니다 (740,000 → 74만) */
+  function manNo(n) { return man(n).replace(/만$/, ''); }
+  function powTxt(p) {
+    if (!(p > 0)) { return '미확인'; }
+    if (p >= 10000) {
+      var m = p / 10000;
+      return (m >= 100 ? String(Math.round(m)) : m.toFixed(1).replace(/\.0$/, '')) + '만';
+    }
+    return num(p);
+  }
   function fmt(v, unit) {
     if (v === BLANK) { return ''; }
-    if (v && typeof v === 'object') { return num(v.lo) + ' ~ ' + num(v.hi); }
+    if (v && typeof v === 'object') { return manNo(v.lo) + '~' + man(v.hi); }   /* 30.96~46.44만 — 만은 구간 끝에 한 번 */
     if (v === null || v === undefined || !isFinite(v)) { return '미확인'; }
     if (unit === 'hour') { return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3)); }
     if (v <= 0) { return '—'; }
@@ -439,6 +466,9 @@
     html += '<button type="button" class="hp-mstage__nav" data-hp-base="' + (state.base + 1) + '"' + (state.base >= 112 ? ' disabled' : '') + '>›</button>';
     html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + state.base + '" data-hp-base-in="1" aria-label="주로 가는 단계">';
     html += '</div>';
+    /* v788 (준형님 12/21): 단계를 고르는 곳에 그 단계 지역 이름과 권장 전투력을 같이 적습니다. */
+    var baseZone = zoneName(state.base), basePow = stagePower(state.base);
+    html += '<p class="hp-base__zone">' + state.base + '단계 · ' + (baseZone || '지역 미확인') + ' · 권장 전투력 ' + (basePow ? num(basePow) : '미확인') + '</p>';
     html += '<p class="hp-zone__line">' + cols[0] + '~' + cols[cols.length - 1] + '단계 5개를 한 줄로 비교합니다.</p>';
 
     /* 단위만 남기고 탭은 없앴습니다 — 세 묶음을 위에서 아래로 이어 붙입니다 (v782) */
@@ -456,7 +486,7 @@
       '확률은 <b>한 마리당 확률</b>이며 클라 가중치 ÷ 1억으로 계산했습니다(묶음에 아이템이 여러 개면 아이템 수로 나눔). 깨비지지 화면 값 5개 조건과 0.1% 안에서 맞아 확정했습니다.</p>' +
       '<p class="ds-hunt__qnote">게임 클라이언트 자료 기준. ' +
       '권장 전투력은 도감 지역 자료. ' +
-      '<b>표시 기준</b> — 단·강화 주문서·도술강화서·장비만 표시하고, 컬렉션 조각·도감용·제작 재료 같은 전리품은 표에서 뺐습니다. ' +
+      '<b>표시 기준</b> — 그 단계 드랍 표에 있는 품목을 모두 표시합니다(단은 위 묶음에서 따로). 분류는 클라 드랍 묶음 이름으로 나눴습니다. ' +
       '그 단계 드랍 묶음에 없는 항목은 0이 아니라 빈칸입니다(0에 가까운 값과 구분).</p></details>';
     box.innerHTML = html;
   }
@@ -467,8 +497,14 @@
     var span = varied ? 1 : 0;
     var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>분류</th>' +
       (span ? '<th>개수</th>' : '') + '<th>확률</th><th>1마리 기대</th></tr></thead><tbody>';
+    var cols = span ? 5 : 4, lastCls = null;
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
+      /* 분류별 묶음 줄 (v788) */
+      if (r.cls !== lastCls) {
+        out += '<tr class="hp-tbl__grp"><td colspan="' + cols + '">' + r.cls + '</td></tr>';
+        lastCls = r.cls;
+      }
       var exp = r.p * ((r.lo + r.hi) / 2);
       var ico = (window.YM_ITEM_ICON || {})[r.id];
       var nameCell = (ico ? '<img class="hp-itico" src="' + ico + '" alt="" width="18" height="18" loading="lazy">' : '') + r.name;
@@ -476,18 +512,18 @@
         (span ? '<td>' + r.lo + '~' + r.hi + '</td>' : '') +
         '<td>' + pct(r.p) + '</td><td>' + expNum(exp) + '</td></tr>';
     }
-    if (!rows.length) { out += '<tr><td colspan="' + (span ? 5 : 4) + '">표시 대상 드랍이 잡히지 않습니다</td></tr>'; }
+    if (!rows.length) { out += '<tr><td colspan="' + cols + '">드랍이 잡히지 않습니다</td></tr>'; }
     out += '</tbody></table>';
     return out;
   }
   function classLine(rows) {
-    var order = ['단', '강화 주문서', '도술강화서', '장비'], cnt = {}, out = [];
+    var order = CAT_ORDER, cnt = {}, out = [];
     rows.forEach(function (r) { if (r.cls) { cnt[r.cls] = (cnt[r.cls] || 0) + 1; } });
     order.forEach(function (k) { if (cnt[k]) { out.push(k + ' ' + cnt[k] + '종'); } });
     return out.join(' · ');
   }
 
-  /* 한 단계의 표시 대상 드랍 줄 — 단·강화 주문서·도술강화서·장비만 */
+  /* 한 단계의 드랍 줄 — 드랍 표에 있는 품목 전부 (v788) */
   function dropRows(stageNo) {
     var st = stageOf(stageNo);
     if (!st || !D) { return []; }
@@ -501,11 +537,26 @@
         var it = list[j];
         var lo = it[2] === null || it[2] === undefined ? 1 : it[2];
         var hi = it[3] === null || it[3] === undefined ? lo : it[3];
-        rows.push({ id: it[0], name: it[1], lo: lo, hi: hi, p: each, count: 0 });
+        rows.push({ id: it[0], name: it[1], lo: lo, hi: hi, p: each, count: 0, g: String(gname) });
       }
     }
-    rows = rows.filter(function (r) { var c = itemClass(r.id, r.name); if (c) { r.cls = c; } return !!c; });
-    rows.sort(function (a, b) { return b.p - a.p; });
+    /* v788 (준형님 12/21): 거르지 않고 그 단계 드랍에 있는 품목을 전부 표시합니다.
+       분류별로 묶고, 같은 분류 안에서는 확률 높은 순입니다. */
+    rows.forEach(function (r) { r.cls = catOf(r.id, r.name, r.g); });
+    /* 같은 이름이 id만 달리해 두 번 들어 있는 품목은 확률 높은 쪽 한 줄만 남깁니다 */
+    var byName = {};
+    rows.forEach(function (r) {
+      var prev = byName[r.name];
+      if (!prev || r.p > prev.p) { byName[r.name] = r; }
+    });
+    rows = Object.keys(byName).map(function (k) { return byName[k]; });
+    rows.sort(function (a, b) {
+      var ia = CAT_ORDER.indexOf(a.cls), ib = CAT_ORDER.indexOf(b.cls);
+      if (ia < 0) { ia = 99; }
+      if (ib < 0) { ib = 99; }
+      if (ia !== ib) { return ia - ib; }
+      return b.p - a.p;
+    });
     return rows;
   }
 
