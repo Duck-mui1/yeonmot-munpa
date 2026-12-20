@@ -10289,7 +10289,7 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-itname { display: flex; align-items: center; gap: 5px; }
 /* v789 (준형님 12/21): 아이콘 원본 비율이 달라 cover로는 세로로 긴 그림(곡옥·금옥석)이 확대돼
    다른 아이콘보다 커 보였습니다. 표의 아이콘은 모두 contain으로 같은 크기 상자 안에 맞춥니다. */
-.hp-itico { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; flex: none; }
+.hp-itico { width: 18px; height: 18px; box-sizing: border-box; padding: 2px; border-radius: 3px; object-fit: contain; flex: none; }
 /* v788 (준형님 12/21): 「주로 가는 단계」 바로 아래 그 단계 지역 이름과 권장 전투력 */
 .hp-base__zone { margin: 4px 0 2px; font-size: 11px; color: #40584a; }
 .hp-base__zone b { color: #1e6b45; }

@@ -127,8 +127,9 @@
     if (/^Equip_/i.test(gname) || EQUIP_IDS[id]) { return '장비'; }
     if (/Recipe/i.test(gname)) { return '제작 도안'; }
     /* v791 (준형님 12/21): 제작 재료·입장권·상자·가속권·수집품·기타는 「전리품」 한 구역으로 묶습니다. */
-    /* v792 (준형님 12/21): 철광석·옷감 같은 제작 재료와 신기 가루는 「재료」 구역으로 옮깁니다. */
-    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname) || /^timedungeon_/i.test(gname)) { return '재료'; }
+    /* v793 (준형님 12/21): 철광석·옷감 같은 제작 재료는 「제작 재료」 구역(희귀 장비 아래)으로, 신기 가루는 전리품으로. */
+    if (/^Field_CraftMat/i.test(gname) || /^CraftMat_/i.test(gname)) { return '제작 재료'; }
+    if (/^timedungeon_/i.test(gname)) { return '제작 재료'; }   /* 신기 가루 — 제작 재료 맨 아래 단독 줄 */
     if (/^SecretDen_Ticket/i.test(gname)) { return '전리품'; }
     if (/Box$/i.test(gname) || /Pouch$/i.test(gname)) { return '전리품'; }
     if (/^Field_Accel_/i.test(gname)) { return '전리품'; }
@@ -138,7 +139,7 @@
     return '전리품';
   }
   /* 분류 표시 순서 — 계산기 품목 표와 몹 드랍 표의 분류 줄에 같이 씁니다 */
-  var CAT_ORDER = ['단', '재료', '강화 주문서', '도술강화서', '장비', '제작 도안', '전리품'];
+  var CAT_ORDER = ['단', '재료', '강화 주문서', '도술강화서', '장비', '제작 도안', '제작 재료', '전리품'];
 
   /* v789 (준형님 12/21): 표가 길어져 정수·도안은 합계 줄 하나로 접어 둡니다(누르면 펼쳐짐).
      두 화면(계산기 품목 표 · 몹 상세 드랍 표)이 같은 규칙을 씁니다. */
@@ -151,6 +152,12 @@
   };
   function lootRank(nm) { return LOOT_RANK[nm] !== undefined ? LOOT_RANK[nm] : 20; }
   /* 재료 구역 순서 — 곡옥 → 천향 이슬 → 성심향 → 태양의 정수 → 정수 4종 → 제작 재료 → 그 밖의 재료 */
+  /* 고급 제작 재료 묶음 (v793) */
+  var CRAFT_HIGH = { '철 주괴': 1, '고급 옷감': 1, '강화 피혁': 1, '고급 보석': 1 };
+  function craftRankOf(nm) {
+    if (nm === '신기 가루') { return 2; }
+    return CRAFT_HIGH[nm] ? 0 : 1;
+  }
   var CRAFT_RANK = { '철 주괴': 0, '철광석': 1, '고급 옷감': 2, '옷감': 3, '강화 피혁': 4, '피혁': 5, '고급 보석': 6, '보석': 7, '신기 가루': 8 };
   function matOrder(r) {
     var MAT_RANK2 = { '초승달 곡옥': 0, '천향 이슬': 1, '성심향': 2, '태양의 정수': 3 };
@@ -167,6 +174,7 @@
     if (cls === '재료' && isJeongsu(label)) { return 'jeongsu'; }
     if (cls === '제작 도안' && grade === 4) { return 'recipeL'; }
     if (cls === '제작 도안' && grade === 3) { return 'recipeH'; }
+    if (cls === '제작 재료') { return label === '신기 가루' ? null : (CRAFT_HIGH[label] ? 'craftHigh' : 'craftLow'); }
     return null;
   }
   function foldLabel(key, n) {
@@ -174,6 +182,9 @@
     if (key === 'recipeL') { return '전설 도안 ' + n + '종'; }
     if (key === 'recipeH') { return '영웅 도안 ' + n + '종'; }
     if (key === 'loot') { return '전리품 ' + n + '종'; }
+    if (key === 'craftHigh') { return '고급 제작 재료 ' + n + '종'; }
+    if (key === 'craftLow') { return '일반 제작 재료 ' + n + '종'; }
+    if (key === 'rareGear') { return '희귀 장비 합계'; }
     return '묶음';
   }
 
@@ -305,6 +316,10 @@
       var ga = a.cls === '재료' ? -100 : (a.grade === 5 ? 99 : -a.grade);
       var gb = b.cls === '재료' ? -100 : (b.grade === 5 ? 99 : -b.grade);
       if (ga !== gb) { return ga - gb; }
+      if (a.cls === '제작 재료' && b.cls === '제작 재료') {
+        var ha = craftRankOf(a.label), hb = craftRankOf(b.label);
+        if (ha !== hb) { return ha - hb; }
+      }
       return b.exp - a.exp;
     });
     /* v789 (준형님 12/21): 재료 구역 순서 — 초승달 곡옥 → 천향 이슬 → 성심향 → 태양의 정수 → 정수 4종 묶음 → 나머지 재료 */
@@ -340,7 +355,9 @@
       var first = out.indexOf(rare[0]);
       var last = out.indexOf(rare[rare.length - 1]);
       var withRows = out.slice(0, first);
-      withRows.push({ type: 'sum', group: true, label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
+      /* v793 (준형님 12/21): 희귀 장비도 다른 묶음처럼 접습니다(기본 접힘). */
+      rare.forEach(function (r) { r.fold = 'rareGear'; });
+      withRows.push({ type: 'sum', group: true, fold: 'rareGear', label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
       withRows = withRows.concat(out.slice(first, last + 1));
       withRows = withRows.concat(out.slice(last + 1));
       return withRows;
@@ -681,6 +698,10 @@
       if (ia !== ib) { return ia - ib; }
       var ma = matRank(a), mb = matRank(b);
       if (ma !== mb) { return ma - mb; }
+      if (a.cls === '제작 재료' && b.cls === '제작 재료') {
+        var ha2 = craftRankOf(a.name), hb2 = craftRankOf(b.name);
+        if (ha2 !== hb2) { return ha2 - hb2; }
+      }
       if (a.cls === '전리품') {
         var la = lootRank(a.name), lb = lootRank(b.name);
         if (la !== lb) { return la - lb; }
