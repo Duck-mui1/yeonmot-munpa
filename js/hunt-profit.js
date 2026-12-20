@@ -569,10 +569,12 @@
       minX = cx - w / 2; minZ = cz - h / 2;
     }
     html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
-    html += '<svg class="hp-map-svg" style="width:100%;height:auto;background:#f7f3ea;border-radius:8px" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
+    var aspect = h / (w || 1);
+    var boxH = Math.round(Math.min(420, Math.max(260, 240 * aspect)));
+    html += '<div class="hp-mapbox" style="height:' + boxH + 'px"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
     M.areas.forEach(function (a) {
       html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="#8a7b64" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
-      html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#8a7b64" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
+      html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#6b5c46" stroke="#f7f3ea" stroke-width="' + (w / 200).toFixed(2) + '" paint-order="stroke" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
     });
     var hidden = state.hiddenMobs[stageNo] || {};
     M.spots.forEach(function (p) {
@@ -580,7 +582,7 @@
       var c = COLORS[p[2] % COLORS.length];
       html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="0.9"/>';
     });
-    html += '</svg>';
+    html += '</svg></div>';
     html += '<div class="hp-mapctl">';
     html += '<button type="button" data-hp-zoom="in">＋</button>';
     html += '<button type="button" data-hp-zoom="out">－</button>';
