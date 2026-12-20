@@ -66,7 +66,7 @@
       var st = stageOf(s);
       if (!st) { continue; }
       out += '<button type="button" class="hp-stage' + (d === 0 ? ' is-on' : '') + '" data-hp-stage="' + s + '">' +
-        '<b>' + s + '</b><em>' + (st.named ? '네임드 제외' : num(st.hp)) + '</em></button>';
+        '<b>' + s + '</b></button>';
     }
     out += '<button type="button" class="hp-stage__nav" data-hp-stage="' + (state.stage + (STAGE_WINDOW + 1)) + '"' +
       (state.stage + STAGE_WINDOW >= 112 ? ' disabled' : '') + ' aria-label="더 뒤 단계">›</button>';
