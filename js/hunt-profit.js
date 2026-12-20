@@ -437,10 +437,11 @@
         var sIdx = -1, sBest = null;
         sums.forEach(function (v, i) {
           if (v === null || !isFinite(v) || v <= 0) { return; }
-          var dv = dispNum(fmt(v, unit));
+          var dv = dispNum(fmt(v, unit), unit);
           if (dv === null) { return; }
           if (sBest === null) { sIdx = i; sBest = dv; return; }
-          if (unit === 'hour' ? dv > sBest : dv < sBest) { sIdx = i; sBest = dv; }
+          /* v800: 같으면 오른쪽(높은 단계)으로 밀어 줍니다 */
+          if (unit === 'hour' ? dv >= sBest : dv <= sBest) { sIdx = i; sBest = dv; }
         });
         var open = row.fold ? !!state.folds[row.fold] : false;
         var foldAttr = row.fold ? ' data-hp-fold="' + row.fold + '"' : '';
@@ -458,10 +459,11 @@
       var bestIdx = -1, best = null;
       vals.forEach(function (v, i) {
         if (v === null || v === BLANK) { return; }
-        var dv = dispNum(fmt(v, unit));
+        var dv = dispNum(fmt(v, unit), unit);
         if (dv === null || !(dv > 0)) { return; }
         if (best === null) { bestIdx = i; best = dv; return; }
-        if (unit === 'hour' ? dv > best : dv < best) { bestIdx = i; best = dv; }
+        /* v800: 같으면 오른쪽(높은 단계)으로 밀어 줍니다 */
+        if (unit === 'hour' ? dv >= best : dv <= best) { bestIdx = i; best = dv; }
       });
       var rowHide = row.fold && !state.folds[row.fold];
       html += '<tr' + (row.fold ? ' data-hp-foldbody="' + row.fold + '"' : '') + (rowHide ? ' hidden' : '') + '><td class="hp-cmp__ico">' + itemIconOf(row.itemId) + '</td>' +
@@ -478,8 +480,15 @@
     if (withSummary && rows.length) {
       var bestRow = rows[0];
       var vals2 = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, bestRow, unit) : null; });
-      var bi = 0, bv = null;
-      vals2.forEach(function (v, i) { if (v !== BLANK && v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
+      var bi = 0, bv = null, bDisp = null;
+      vals2.forEach(function (v, i) {
+        if (v === BLANK || v === null || !isFinite(v) || !(v > 0)) { return; }
+        var dv = dispNum(fmt(v, unit), unit);
+        if (dv === null) { return; }
+        if (bv === null) { bv = v; bi = i; bDisp = dv; return; }
+        /* v800: 초록과 같은 기준 — 표시 숫자가 같으면 오른쪽(높은 단계) */
+        if (unit === 'hour' ? dv >= bDisp : dv <= bDisp) { bv = v; bi = i; bDisp = dv; }
+      });
       if (bv !== null) {
         html += '<p class="hp-summary">' + josa(bestRow.label, '은', '는') + ' <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
       }
@@ -525,11 +534,22 @@
 
   var BLANK = { blank: true };
   /* v798 (준형님 12/21): 초록 강조는 「화면에 보이는 숫자」로 정합니다.
-     내부 값이 조금 달라도 표시가 같으면 왼쪽(낮은 단계) 하나만 초록이 붙어, 행마다 기준이 달라 보이지 않습니다. */
-  function dispNum(txt) {
+     v800 (준형님 12/21): 표시 숫자가 같으면 오른쪽(높은 단계) 하나만 초록입니다.
+     드랍 시간 칸은 단위가 섞여(초·분·시간) 앞자리만 비교하면 같아 보이므로 초로 환산해 비교합니다. */
+  function dispNum(txt, unit) {
     var t = String(txt || '').trim();
     if (!t || t === '미확인' || t === '—') { return null; }
-    var m = t.match(/~\s*([\d,\.]+)만/);
+    var m;
+    if (unit === 'time') {
+      m = t.match(/^([\d,\.]+)\s*시간/);
+      if (m) { return parseFloat(m[1].replace(/,/g, '')) * 3600; }
+      m = t.match(/^([\d,\.]+)\s*분/);
+      if (m) { return parseFloat(m[1].replace(/,/g, '')) * 60; }
+      m = t.match(/^([\d,\.]+)\s*초/);
+      if (m) { return parseFloat(m[1].replace(/,/g, '')); }
+      return null;
+    }
+    m = t.match(/~\s*([\d,\.]+)만/);
     if (m) { return parseFloat(m[1].replace(/,/g, '')) * 10000; }
     m = t.match(/^([\d,\.]+)만/);
     if (m) { return parseFloat(m[1].replace(/,/g, '')) * 10000; }
