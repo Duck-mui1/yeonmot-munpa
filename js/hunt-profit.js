@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [] };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -468,7 +468,7 @@
     var st = stageOf(stageNo);
     if (!st) { return ''; }
     var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
-    var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8'];
+    var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8', '#b03a4a', '#4b8b8b', '#8a6d1f', '#5b5bb0'];
     var html = '<div class="hp-zone">';
     html += '<div data-hp-bar="1"></div>';
     if (!M) {
@@ -495,14 +495,23 @@
       html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="#8a7b64" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
       html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#8a7b64" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
     });
+    var hidden = state.hiddenMobs[stageNo] || {};
     M.spots.forEach(function (p) {
+      if (hidden[p[2]]) { return; }
       var c = COLORS[p[2] % COLORS.length];
       html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="0.9"/>';
     });
     html += '</svg>';
+    html += '<div class="hp-mobpick">';
+    html += '<button type="button" class="hp-mobpick__all" data-hp-moball="1">전부 켜기</button>';
+    html += '<button type="button" class="hp-mobpick__all" data-hp-moball="0">전부 끄기</button>';
+    html += '</div>';
     html += '<div class="hp-legend">';
     M.mobs.forEach(function (m, i) {
-      html += '<span class="hp-legend__item"><i style="background:' + COLORS[i % COLORS.length] + '"></i>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) + '</span>';
+      var off = hidden[i] ? ' is-off' : '';
+      html += '<button type="button" class="hp-legend__item' + off + '" data-hp-mob="' + i + '">' +
+        '<i style="background:' + COLORS[i % COLORS.length] + '"></i>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
+        (off ? ' <b>· 끔</b>' : '') + '</button>';
     });
     html += '</div>';
     var named = M.mobs.filter(function (m) { return m[1]; }).length;
@@ -558,6 +567,28 @@
       if (del) {
         var dv = parseInt(del.getAttribute('data-hp-del'), 10);
         if (state.cols.length > 1) { state.cols = state.cols.filter(function (x) { return x !== dv; }); render(); }
+        e.preventDefault();
+        return;
+      }
+      var mb = t.closest('[data-hp-mob]');
+      if (mb) {
+        var mi = parseInt(mb.getAttribute('data-hp-mob'), 10);
+        var stg = state.stage;
+        var cur = state.hiddenMobs[stg] || {};
+        if (cur[mi]) { delete cur[mi]; } else { cur[mi] = 1; }
+        state.hiddenMobs[stg] = cur;
+        renderDrop();
+        e.preventDefault();
+        return;
+      }
+      var mba = t.closest('[data-hp-moball]');
+      if (mba) {
+        var on = mba.getAttribute('data-hp-moball') === '1';
+        var MM = (window.YM_HUNT_MAP || {})[state.stage] || null;
+        var hid = {};
+        if (!on && MM) { MM.mobs.forEach(function (x, i2) { hid[i2] = 1; }); }
+        state.hiddenMobs[state.stage] = hid;
+        renderDrop();
         e.preventDefault();
         return;
       }

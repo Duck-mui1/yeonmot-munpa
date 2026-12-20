@@ -10178,3 +10178,8 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-cmp__rowhead { text-align: left !important; color: #40584a; font-weight: 600; }
 .hp-cmp td.is-best { background: #e6f6ea; color: #1e6b45; font-weight: 700; border-radius: 6px; }
 .hp-summary { margin: 8px 0 6px; font-size: 11.5px; color: #33503f; }
+.hp-mobpick { display: flex; gap: 8px; margin: 8px 0 2px; }
+.hp-mobpick__all { font-size: 11.5px; padding: 3px 9px; border: 1px solid #cfd8cd; background: #fff; border-radius: 999px; color: #40584a; cursor: pointer; }
+.hp-legend__item { display: inline-flex; align-items: center; gap: 6px; margin: 4px 8px 0 0; font-size: 11.5px; color: #40584a; border: 1px solid #e0e6dc; background: #fff; border-radius: 999px; padding: 3px 9px; cursor: pointer; }
+.hp-legend__item i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.hp-legend__item.is-off { opacity: .45; text-decoration: line-through; }
