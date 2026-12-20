@@ -6181,9 +6181,10 @@ body.is-locked { overflow: hidden; }
 .ds-mode__btn.is-on b { color: #7a602a; }
 .ds-mode__btn.is-on em { color: #7a602a; }
 .ds-mode__btn[data-calc-mode="hunt"].is-on {
-  border-color: rgba(47, 122, 107, 0.5);
-  background: linear-gradient(180deg, rgba(52, 88, 150, 0.264), rgba(52, 88, 150, 0.176));
-  box-shadow: 0 0 0 1px rgba(30, 36, 54, 0.048) inset;
+  /* v758: 회청색 반투명이라 다른 활성 탭(금·분홍)보다 흐려 보이던 것 → 연못 초록으로 또렷하게 */
+  border-color: rgba(47, 122, 107, 0.62);
+  background: linear-gradient(180deg, rgba(47, 122, 107, 0.30), rgba(47, 122, 107, 0.18));
+  box-shadow: 0 0 0 1px rgba(47, 122, 107, 0.14) inset;
 }
 .ds-mode__btn[data-calc-mode="hunt"].is-on b { color: #1e2436; }
 .ds-mode__btn[data-calc-mode="hunt"].is-on em { color: #1e2436; }
@@ -6689,16 +6690,23 @@ body.is-locked-hof { overflow: hidden; }
 .wave-row { display: flex; gap: 8px; align-items: center; }
 .wave-row .wave-btn { flex: 1; min-width: 0; }
 .pt-chip { padding: 6px 10px; border-radius: 999px; background: rgba(47, 122, 107, 0.161); border: 1px solid rgba(47, 122, 107, 0.36); font-size: 13px; white-space: nowrap; }
-.points-card__bal { margin: 4px 0 8px; font-size: 20px; }
+/* v758 (준형 님 12/20): 내정보·마이홈 포인트 내역 글씨 넘침 수정
+   · 카드에 좌우 여백이 없어 적립·사용 금액이 카드 선에 붙던 문제 → 카드 안쪽에 14px 여백
+   · 긴 사유(운영진 지급 메모 등)에서 금액이 「+2,000」 / 「P」로 쪼개지고 사유와 붙던 문제
+     → 사유 칸은 줄바꿈 허용(min-width:0), 금액 칸은 한 줄 고정 + 두 칸 사이 10px 간격 */
+.points-card { padding-bottom: 10px; }
+.points-card__bal { margin: 4px 0 8px; padding: 0 14px; font-size: 20px; }
 /* v488 (준형님 12/14 08:30): 포인트 내역 목록 위 제목 한 줄 */
-.points-card__title { margin: 10px 0 4px; font-size: 12px; font-weight: 650; color: #1e2436; }
+.points-card__title { margin: 10px 14px 4px; font-size: 12px; font-weight: 650; color: #1e2436; }
 .mh-pts__title { margin: 10px 0 4px; font-size: 12px; font-weight: 650; color: #1e2436; }
-.points-card__list { list-style: none; margin: 0; padding: 0; font-size: 12px; max-height: 232px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.points-card__list { list-style: none; margin: 0; padding: 0 14px; font-size: 12px; max-height: 232px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 /* v490 (준형 님 12/14 16:44): 목록이 길어져도 화면·하단 탭바를 가리지 않게 목록 안에서만 스크롤 */
 .points-card__more { justify-content: center; border-bottom: 0; padding-top: 6px; }
 .points-card__more .btn { width: 100%; }
-.points-card__end { justify-content: center; border-bottom: 0; color: rgba(30, 36, 54, 0.812); font-size: 11px; padding-top: 6px; }
-.points-card__list li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid rgba(30, 36, 54, 0.08); }
+.points-card__end { justify-content: center; gap: 0; border-bottom: 0; color: rgba(30, 36, 54, 0.812); font-size: 11px; padding-top: 6px; }
+.points-card__list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(30, 36, 54, 0.08); }
+.points-card__list li:not(.points-card__end):not(.points-card__more) > span:first-child { flex: 1 1 auto; min-width: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.points-card__list li:not(.points-card__end):not(.points-card__more) > span:last-child { flex: 0 0 auto; white-space: nowrap; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .mh-bal { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: rgba(47, 122, 107, 0.138); border: 1px solid rgba(47, 122, 107, 0.315); font-size: 13px; }
 .mh-bal b { font-size: 16px; }
 .pt-kind { font-style: normal; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(47, 122, 107, 0.36); margin-right: 2px; }
@@ -6769,6 +6777,8 @@ body.is-locked-hof { overflow: hidden; }
 .mh-tutorial { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(30, 36, 54, 0.036); text-align: center; }
 .mh-tutorial__msg { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
 .mh-tutorial__msg:last-child { margin-bottom: 0; }
+/* v758: 「남은 쓰레기 5개」의 「5개」가 두 줄로 갈라지지 않게 */
+.mh-nw { white-space: nowrap; }
 .mh-shopcard { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: rgba(30, 36, 54, 0.036); text-align: center; }
 .mh-shopcard__msg { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
 .mh-shopcard__row { display: flex; gap: 6px; margin-bottom: 6px; }
@@ -6780,7 +6790,9 @@ body.is-locked-hof { overflow: hidden; }
   border: 0; border-radius: 50%; background: rgba(30, 36, 54, 0.063); font-size: 28px; line-height: 44px; text-align: center; cursor: pointer; }
 .mh-trash:active { transform: translate(-50%, -50%) scale(.9); }
 .mh-pts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.mh-pts li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(30, 36, 54, 0.018); border: 1px solid rgba(30, 36, 54, 0.08); }
+.mh-pts li { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(30, 36, 54, 0.018); border: 1px solid rgba(30, 36, 54, 0.08); }
+.mh-pts li > span:first-child { flex: 1 1 auto; min-width: 0; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.mh-pts li > span:last-child { flex: 0 0 auto; white-space: nowrap; font-weight: 700; line-height: 1.45; font-variant-numeric: tabular-nums; }
 
 /* 프로필 그림: 상단 프로필 카드에 합침 */
 .profile__top .avatar-card__edit { margin-left: auto; flex: none; align-self: flex-start; }
@@ -9546,6 +9558,13 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* v758: 360px 폭에서 홈 3버튼(공지·숙제·만귀비경)의 값 글자가 아래 3px 잘리던 문제
+   — 여백·줄높이를 조금 줄여 세 버튼 모두 글자가 온전히 들어오게 */
+@media (max-width: 375px) {
+  #home-body .myhome__act { padding: 2px 10px; gap: 0; }
+  #home-body .myhome__act-k { font-size: 10px; line-height: 1.15; }
+  #home-body .myhome__act-v { line-height: 1.2; }
+}
 /* 방을 누르면 확대 — 3버튼 숨김 · 방 가로 100% · 4:3 원래 크기 */
 #home-body .myhome.is-expanded .myhome__row { display: block; }
 #home-body .myhome.is-expanded .myhome__side { display: none; }
@@ -10087,3 +10106,20 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
   object-fit: cover;
   filter: none;
 }
+
+/* =========================================================
+   v758 — 도감 한글 라벨 아이콘화 (12/20, 준형 님 지시)
+   · 가호도감 종류 칩(봉황·도깨비·나비·연꽃·토끼): 카드에 쓰는 무늬 아이콘
+   · 장비도감 대분류 칩(무기·방어구·장신구): 부위 칩과 같은 게임 장비 아이콘
+   · 도술도감 계열 칩 12종: 계열 궁극기 아이콘
+   · 사냥터도감 반복 「몬스터」 칩: 몬스터 대표 아이콘
+   ========================================================= */
+.codex-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.codex-chip__ico { width: 16px; height: 16px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px rgba(80, 58, 28, .22)); }
+.codex-chips--scroll .codex-chip { gap: 3px; }
+.codex-chips--scroll .codex-chip__ico { width: 14px; height: 14px; }
+.codex-kind { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.codex-kind__ico { width: 19px; height: 19px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px rgba(80, 58, 28, .22)); }
+.codex-mon__cnt { display: inline-flex; align-items: center; gap: 3px; }
+.codex-mon__cnt-ico { width: 13px; height: 13px; object-fit: contain; flex: none; }
+.codex-chip.is-on .codex-chip__ico, .codex-kind.is-active .codex-kind__ico { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }

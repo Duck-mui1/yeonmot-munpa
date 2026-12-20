@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v757';
+var APP_BUILD_VER = 'v758';
 
 (function () {
   'use strict';
@@ -1806,9 +1806,9 @@ var APP_BUILD_VER = 'v757';
       '<button type="button" class="myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 한 번 누르면 크게 보고, 다시 누르면 마이홈으로 이동해요">' +
       '<span class="myhome__room" data-room-slot>' +
       (trial
-        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.png" width="800" height="600" ' +
+        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.webp" width="800" height="600" ' +
           'alt="연못 크리스마스 마이홈" loading="lazy" decoding="async">' +
-          '<img class="myhome__xmas-avatar" src="./assets/myhome/avatars/av_32_snow_bunny.png" width="739" height="900" ' +
+          '<img class="myhome__xmas-avatar" src="./assets/myhome/avatars/av_32_snow_bunny.webp" width="739" height="900" ' +
           'alt="버니 산타 아바타" loading="lazy" decoding="async">'
         : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" ' +
           'alt="연못 마이홈" loading="lazy" decoding="async">') +
@@ -3549,7 +3549,7 @@ var APP_BUILD_VER = 'v757';
   var CODEX_SECTIONS = [
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 아이콘·등급·쿨', mark: '술', ready: true },
-    { key: 'blessing', title: '가호', sub: '가호 장식 100종 · 강화 · 개방 · 돌파', mark: '호', ready: true },
+    { key: 'blessing', title: '가호', sub: '가호 100종 · 강화·개방·돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true },
     { key: 'treasure', title: '보물상자', sub: '지역 19곳 · 상자 91개', mark: '상', ready: true },
@@ -4361,8 +4361,12 @@ var APP_BUILD_VER = 'v757';
     if (key === 'monster') {
       return '<img src="./assets/mon/mon_cmn_000073_thumb.webp" alt="" width="34" height="34">';
     }
-    var emo = { gear: '⚔️', blessing: '🛡️', field: '🗺️' }[key] || '•';
-    return '<span class="codex-item__emoji">' + emo + '</span>';
+    /* v758 (준형 님 12/20): OS 이모지로 남아 있던 장비·가호·사냥터 카드 아이콘을 실제 게임 이미지로 바꿉니다.
+       장비=전설 검, 가호=전설 봉황 가호, 사냥터=게임 지역 지도(타바로 성 상자 지도에서 범례를 뺀 부분). */
+    if (key === 'gear') { return '<img src="./assets/gear/Sword_Legendary.webp" alt="" width="42" height="42">'; }
+    if (key === 'blessing') { return '<img src="./assets/blessing/1AL.webp" alt="" width="42" height="42">'; }
+    if (key === 'field') { return '<img src="./assets/img/codex/codex-field-map.webp" alt="" width="42" height="42">'; }
+    return '<span class="codex-item__emoji">•</span>';
   }
 
   function codexBack(label) {
@@ -4612,7 +4616,7 @@ var APP_BUILD_VER = 'v757';
       var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0"' : '';
       return '<div class="codex-mon"' + attr + '>' +
         '<span class="codex-mon__name">' + esc(nm) + '</span>' +
-        (ids.length ? '<span class="codex-mon__cnt">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">자료 없음</span>') +
+        (ids.length ? '<span class="codex-mon__cnt"><img class="codex-mon__cnt-ico" src="./assets/mon/mon_cmn_000073_thumb.webp" alt="" width="13" height="13" loading="lazy">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">자료 없음</span>') +
         '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
         '</div>';
     }
@@ -4989,7 +4993,7 @@ var APP_BUILD_VER = 'v757';
     if (rec.open) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tag(pick(rec.open, L)) }]); }
     var ks = Object.keys(rec.atk).map(Number).sort(function (a, b) { return a - b; });
     return '<div class="dsd__sec">강화 효과 <span class="dsd__sub">' + L + '강 기준</span></div>' +
-      '<p class="codex-modal__note">1~50강은 자사 계산기 규칙으로 계산한 값입니다. 51강 이상은 확인한 단계만 확정이고 그 사이는 아래 확인점 값을 쓰며 「추정」으로 표시합니다. 확인한 강화 단계: ' +
+      '<p class="codex-modal__note">1~50강은 자사계산기 규칙으로 계산한 값입니다. 51강 이상은 확인한 단계만 확정이고 그 사이는 아래 확인점 값을 쓰며 「추정」으로 표시합니다. 확인한 강화 단계: ' +
       ks.join('·') + '강. ' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
       gearTable(['효과', '값'], rows);
   }
@@ -5076,12 +5080,15 @@ var APP_BUILD_VER = 'v757';
     var byStyle = {};
     data.skills.forEach(function (sk) { (byStyle[sk.st] = byStyle[sk.st] || []).push(sk); });
     var styleName = {};
-    (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
+    var styleUlt = {};
+    (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; styleUlt[st.key] = st.ult; });
     html += '<div class="codex-chips codex-chips--scroll">';
     html += '<button type="button" class="codex-chip' + (CODEX.dosulStyle === '전체' ? ' is-on' : '') + '" data-dosul-style="전체">전체 <span class="codex-count">' + data.skills.length + '</span></button>';
     Object.keys(byStyle).forEach(function (key) {
+      /* v758: 계열 칩에 그 계열 궁극기 아이콘(assets/dosul/<ult>.webp)을 붙입니다 */
+      var ico = styleUlt[key] ? '<img class="codex-chip__ico" src="./assets/dosul/' + esc(String(styleUlt[key])) + '.webp" alt="" width="15" height="15" loading="lazy">' : '';
       html += '<button type="button" class="codex-chip' + (CODEX.dosulStyle === key ? ' is-on' : '') + '" data-dosul-style="' + esc(key) + '">' +
-        esc(styleName[key] || key) + ' <span class="codex-count">' + byStyle[key].length + '</span></button>';
+        ico + esc(styleName[key] || key) + ' <span class="codex-count">' + byStyle[key].length + '</span></button>';
     });
     html += '</div>';
     Object.keys(byStyle).forEach(function (key) {
@@ -5359,10 +5366,13 @@ var APP_BUILD_VER = 'v757';
     var GR = ['전체', '전설', '영웅', '희귀', '일반'];
     var SL = ['전체', '1', '2', '3', '4', '5'];
     var MO = ['전체', '봉황', '도깨비', '나비', '연꽃', '토끼'];
+    /* v758: 가호 종류 칩에도 카드에 쓰는 무늬 아이콘(전설 1번 칸)을 붙입니다 */
+    var BLESS_MOON_ICO = { '봉황': './assets/blessing/1AL.webp', '도깨비': './assets/blessing/1CL.webp', '나비': './assets/blessing/1BL.webp', '연꽃': './assets/blessing/1DL.webp', '토끼': './assets/blessing/1EL.webp' };
     function chipRow(label, list, cur, kind) {
       var out = '<div class="bless-filter"><span class="bless-filter__k">' + label + '</span><div class="codex-chips">';
       list.forEach(function (v) {
-        out += '<button type="button" class="codex-chip' + (cur === v ? ' is-on' : '') + '" data-bless-filter="' + kind + '" data-bless-value="' + esc(v) + '">' + esc(v) + '</button>';
+        var ico = (kind === 'moon' && BLESS_MOON_ICO[v]) ? '<img class="codex-chip__ico" src="' + BLESS_MOON_ICO[v] + '" alt="" width="16" height="16" loading="lazy">' : '';
+        out += '<button type="button" class="codex-chip' + (cur === v ? ' is-on' : '') + '" data-bless-filter="' + kind + '" data-bless-value="' + esc(v) + '">' + ico + esc(v) + '</button>';
       });
       return out + '</div></div>';
     }
@@ -5670,9 +5680,13 @@ var APP_BUILD_VER = 'v757';
     html += '</div>';
 
     var groups = [['무기', 'Weapon'], ['방어구', 'Armor'], ['장신구', 'Accessory']];
+    /* v758: 대분류 칩에도 부위 칩과 같은 게임 장비 아이콘을 붙입니다 */
+    var KIND_ICO = { Weapon: './assets/gear/Sword_Legendary.webp', Armor: './assets/gear/Body_Legendary.webp', Accessory: './assets/gear/Necklace_Legendary.webp' };
     html += '<div class="codex-kinds" role="group" aria-label="장비 대분류">';
     groups.forEach(function (grp) {
-      html += '<button type="button" class="codex-kind' + (CODEX.kind === grp[1] ? ' is-active' : '') + '" data-gear-kind="' + grp[1] + '">' + grp[0] + '</button>';
+      html += '<button type="button" class="codex-kind' + (CODEX.kind === grp[1] ? ' is-active' : '') + '" data-gear-kind="' + grp[1] + '">' +
+        (KIND_ICO[grp[1]] ? '<img class="codex-kind__ico" src="' + KIND_ICO[grp[1]] + '" alt="" width="19" height="19" loading="lazy">' : '') +
+        grp[0] + '</button>';
     });
     html += '</div>';
 

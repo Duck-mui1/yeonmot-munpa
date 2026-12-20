@@ -83,7 +83,25 @@
   function sitSrcOf(itemId) {
     var it = itemId ? M.catalog[itemId] : null;
     if (!SITTING_AVATARS[sittingKey(itemId)] || !it || !it.asset_path) { return null; }
-    return './' + it.asset_path.replace(/\.png$/i, '_sit.png');
+    /* v758: asset_path 가 .webp(시즌 상점 경량화)여도 앉은 그림은 기존 _sit.png 를 그대로 씁니다 */
+    return './' + String(it.asset_path).replace(/^\.\//, '').replace(/\.(png|webp)$/i, '') + '_sit.png';
+  }
+
+  /* v758 (준형 님 12/20): 시즌 상점 큰 PNG 6장을 WebP 로 줄였습니다.
+     서버(shop_items.asset_path)가 아직 .png 경로를 보내와도 화면에서는 .webp 로 받도록 바꿔 줍니다. */
+  var ASSET_WEBP = {
+    'assets/myhome/rooms/set_xmas_2026.png': 'assets/myhome/rooms/set_xmas_2026.webp',
+    'assets/myhome/rooms/bg_xmas_2026.png': 'assets/myhome/rooms/bg_xmas_2026.webp',
+    'assets/myhome/avatars/av_32_snow_bunny.png': 'assets/myhome/avatars/av_32_snow_bunny.webp',
+    'assets/myhome/avatars/costume_xmas_f.png': 'assets/myhome/avatars/costume_xmas_f.webp',
+    'assets/myhome/avatars/costume_xmas_m.png': 'assets/myhome/avatars/costume_xmas_m.webp',
+    'assets/myhome/furniture/furn_xmas_giftbox.png': 'assets/myhome/furniture/furn_xmas_giftbox.webp'
+  };
+  function assetPathOf(it) {
+    var p = it && it.asset_path;
+    if (!p) { return null; }
+    p = String(p).replace(/^\.\//, '');
+    return ASSET_WEBP[p] || p;
   }
   /* 포즈는 이 기기에만 저장합니다(서버 스키마 변경 없음). 새로고침해도 유지돼요. */
   var POSE_KEY = 'ym.mhpose';
@@ -262,7 +280,8 @@
 
   function assetOf(itemId) {
     var it = M.catalog[itemId];
-    return it && it.asset_path ? './' + it.asset_path : null;
+    var p = assetPathOf(it);
+    return p ? './' + p : null;
   }
 
   /* ---------- 착용 아바타 자리 (12/8 스펙, 서버: migration-myhome-avatar-pos.sql) ----------
@@ -438,7 +457,8 @@
       html += '<div class="mh-tutorial" id="mh-tutorial" role="status">' +
         (M.tutorial.saving ? '<p class="mh-tutorial__msg">깨끗해졌어요! 저장하는 중이에요…</p>' :
          M.tutorial.error ? '<p class="mh-tutorial__msg">' + esc(M.tutorial.error) + '</p><button type="button" class="mh-btn" id="mh-tut-retry">다시 시도</button>' :
-         '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 ' + left + '개</b></p>') +
+         /* v758: 「5개」가 두 줄로 갈라지지 않게 숫자와 「개」를 한 묶음으로 둡니다 */
+         '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 <span class="mh-nw">' + left + '개</span></b></p>') +
         '</div>';
     }
     if (M.shopCard && !tut && !visiting()) {
@@ -664,7 +684,7 @@
   }
   function drawerCardHtml(i, bgId) {
     var it = M.catalog[i.item_id] || {};
-    var src = it.asset_path ? './' + it.asset_path : null;
+    var src = assetPathOf(it) ? './' + assetPathOf(it) : null;
     var badge = '';
     if (i.item_id === bgId) { badge = '<span class="mh-dcard__badge">배경 사용 중</span>'; }
     else if (i.placed) { badge = '<span class="mh-dcard__badge">배치됨</span>'; }
@@ -1167,7 +1187,7 @@
     }
     function cardHtml(it, catLabel) {
       var mine = owned[it.id];
-      var src = it.asset_path ? './' + it.asset_path : null;
+      var src = assetPathOf(it) ? './' + assetPathOf(it) : null;
       var h = '<article class="mh-card" data-item="' + esc(it.id) + '">' +
         (catLabel ? '<span class="mh-card__cat">' + esc(catLabel) + '</span>' : '') +
         (src ? '<img class="mh-card__img" src="' + esc(src) + '" alt="">' : '<div class="mh-card__img mh-card__img--empty">🎁</div>') +
@@ -1831,8 +1851,8 @@
   /* 상점 카드 미리보기 그림 — 회원용 카드와 체험용 카드가 같이 씁니다 (정적, DB 조회 없음) */
   function shopCardRows() {
     var sc = function (src, nm) { return '<figure class="mh-shopcard__it"><img src="./assets/myhome/' + src + '" alt=""><figcaption>' + nm + '</figcaption></figure>'; };
-    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.png', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
-      '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.png', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
+    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.webp', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
+      '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.webp', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
   }
 
   /* 체험(미로그인) 마이홈의 읽기 전용 상점 카드 — 정적 정보만, 버튼은 가입 안내 토스트 (혜민 승인 A안) */
