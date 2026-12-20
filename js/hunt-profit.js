@@ -255,6 +255,19 @@
       if (ga !== gb) { return ga - gb; }
       return b.exp - a.exp;
     });
+    /* v784 (준형님 12/21): 희귀 장비 묶음에만 등급 줄과 합계 줄을 넣습니다.
+       다른 등급은 지시를 받은 뒤에 붙입니다. */
+    var rare = out.filter(function (r) { return r.grade === 2 && r.cls === '장비'; });
+    if (rare.length) {
+      var first = out.indexOf(rare[0]);
+      var last = out.indexOf(rare[rare.length - 1]);
+      var withRows = out.slice(0, first);
+      withRows.push({ type: 'group', label: '희귀 장비' });
+      withRows = withRows.concat(out.slice(first, last + 1));
+      withRows.push({ type: 'sum', label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
+      withRows = withRows.concat(out.slice(last + 1));
+      return withRows;
+    }
     return out;
   }
 
@@ -281,6 +294,38 @@
       html += '<tr><td class="hp-cmp__rowhead">표시할 품목이 없습니다</td><td colspan="' + cols.length + '"></td></tr>';
     }
     rows.forEach(function (row) {
+      if (row.type === 'group') {
+        html += '<tr class="hp-cmp__grp"><td colspan="' + (cols.length + 1) + '">' + row.label + '</td></tr>';
+        return;
+      }
+      if (row.type === 'sum') {
+        var sums = cols.map(function (sn) {
+          var st = stageOf(sn);
+          if (!st) { return null; }
+          var rate = 0;
+          row.members.forEach(function (id) {
+            var p2 = itemProb(st, id);
+            if (p2 === null || !(p2 > 0)) { return; }
+            rate += killsPerHour(st.s) * p2;
+          });
+          if (!(rate > 0)) { return 0; }
+          return unit === 'hour' ? rate : 3600 / rate;
+        });
+        var sBest = null, sIdx = -1;
+        sums.forEach(function (v, i) {
+          if (v === null || !isFinite(v) || v <= 0) { return; }
+          var better = unit === 'hour' ? (sBest === null || v > sBest) : (sBest === null || v < sBest);
+          if (better) { sBest = v; sIdx = i; }
+        });
+        html += '<tr class="hp-cmp__sum"><td class="hp-cmp__rowhead">' + row.label + '</td>';
+        for (var i3 = 0; i3 < cols.length; i3++) {
+          var stx = fmt(sums[i3], unit);
+          var wide2 = String(stx).length > 9 ? ' hp-cmp__cell--wide' : '';
+          html += '<td class="' + (i3 === sIdx ? 'is-best' : '') + wide2 + '">' + stx + '</td>';
+        }
+        html += '</tr>';
+        return;
+      }
       var vals = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, row, unit) : null; });
       var best = null, bestIdx = -1;
       vals.forEach(function (v, i) {
