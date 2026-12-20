@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], mobSel: {}, hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -85,7 +85,7 @@
 
   function itemTable(rows, kills, expandable) {
     var limit = expandable && !state.expand ? 10 : rows.length;
-    var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>최소~최대</th><th>기대 개수</th><th>확률(추정)</th></tr></thead><tbody>';
+    var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>최소~최대</th><th>기대 개수</th><th>확률</th></tr></thead><tbody>';
     for (var i = 0; i < rows.length && i < limit; i++) {
       var r = rows[i];
       var cnt = kills === null ? '—' : (r.count >= 1 ? num(r.count) : r.count.toFixed(2));
@@ -214,7 +214,7 @@
     var tab = state.tab || 'dan';
     var cols = state.cols;
     var html = '';
-    html += '<div class="hp-badge">스팟 하나 혼자 · 상한 180마리/분 · 4종 균등 · 드랍 확률은 클라 가중치 추정치</div>';
+    html += '<div class="hp-badge">스팟 하나 혼자 · 상한 180마리/분 · 4종 균등 · 확률은 게임 자료의 드랍 가중치 기준</div>';
 
     /* 분당 마릿수 입력 */
     html += '<div class="hp-pm"><span>분당 마릿수</span>';
@@ -306,7 +306,7 @@
     html += '<details class="hp-zone__fold"><summary>가정과 출처</summary>' +
       '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
       '확률은 <b>한 마리당 확률</b>이며 클라 가중치 ÷ 1억으로 계산했습니다(묶음에 아이템이 여러 개면 아이템 수로 나눔). 깨비지지 화면 값 5개 조건과 0.1% 안에서 맞아 확정했습니다.</p>' +
-      '<p class="ds-hunt__qnote">출처 — fbdataactormonster · fbdataattributemonster(HuntingField_N) · fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster · fbdatazonedistrict. ' +
+      '<p class="ds-hunt__qnote">게임 클라이언트 자료 기준. ' +
       '권장 전투력은 도감 지역 자료. ' +
       '<b>표시 기준</b> — 단·강화 주문서·도술강화서·장비만 표시하고, 컬렉션 조각·도감용·제작 재료 같은 전리품은 표에서 뺐습니다. ' +
       '그 단계 드랍 묶음에 없는 항목은 0이 아니라 빈칸입니다(0에 가까운 값과 구분).</p></details>';
@@ -318,7 +318,7 @@
     var varied = rows.some(function (r) { return r.lo !== 1 || r.hi !== 1; });
     var span = varied ? 1 : 0;
     var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>분류</th>' +
-      (span ? '<th>개수</th>' : '') + '<th>확률(추정)</th><th>1마리 기대</th></tr></thead><tbody>';
+      (span ? '<th>개수</th>' : '') + '<th>확률</th><th>1마리 기대</th></tr></thead><tbody>';
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var exp = r.p * ((r.lo + r.hi) / 2);
@@ -337,14 +337,11 @@
     return out.join(' · ');
   }
 
-  function renderDrop() {
-    var box = document.getElementById('hp-drop-body');
-    if (!box || !D) { return; }
-    var st = stageOf(state.stage);
-    if (!st) { return; }
-    var total = 0, i;
-    for (i = 0; i < st.g.length; i++) { total += st.g[i][1] || 0; }
-    var rows = [];
+  /* 한 단계의 표시 대상 드랍 줄 — 단·강화 주문서·도술강화서·장비만 */
+  function dropRows(stageNo) {
+    var st = stageOf(stageNo);
+    if (!st || !D) { return []; }
+    var rows = [], i;
     for (i = 0; i < st.g.length; i++) {
       var gname = st.g[i][0], w = st.g[i][1] || 0;
       var p = w / DROP_DEN;
@@ -359,42 +356,106 @@
     }
     rows = rows.filter(function (r) { var c = itemClass(r.id, r.name); if (c) { r.cls = c; } return !!c; });
     rows.sort(function (a, b) { return b.p - a.p; });
-    var html = '';
-    html += '<p class="ds-hunt__gsum">' + st.s + '단계 · HP ' + num(st.hp) + ' · Hit ' + num(st.hit) + ' · 치명타저항 ' + num(st.crit) + (st.named ? ' · <b>네임드 제외</b>' : '') + '</p>';
-    html += '<p class="ds-hunt__gsum">몹 — ' + (st.mobs || []).join(' · ') + '</p>';
-    html += '<p class="ds-hunt__calc">화폐 드랍 — ' + (st.cur ? ('엽전 ' + num(st.cur[0]) + ' ~ ' + num(st.cur[1]) + ' (마리당)') : '미확인') + ' · 아이템 ' + rows.length + '종</p>';
-    var M2 = (window.YM_HUNT_MAP || {})[st.s] || null;
-    var mobs = (M2 && M2.mobs) || [];
-    var spotCnt = {};
-    if (M2) { M2.spots.forEach(function (p) { spotCnt[p[2]] = (spotCnt[p[2]] || 0) + 1; }); }
-    var sel = state.mobSel[st.s];
-    if (sel === undefined || sel === null || sel >= mobs.length) { sel = null; }
-    html += '<div class="hp-mobsel"><button type="button" class="hp-mobsel__b' + (sel === null ? ' is-on' : '') + '" data-hp-mobsel="all">단계 전체</button>';
-    mobs.forEach(function (m, i3) {
-      var ico = m[2] ? '<img class="hp-mobsel__ico" src="./assets/mon/' + m[2] + '.webp" alt="" width="18" height="18" loading="lazy">' : '';
-      html += '<button type="button" class="hp-mobsel__b' + (sel === i3 ? ' is-on' : '') + '" data-hp-mobsel="' + i3 + '">' + ico +
-        '<span>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) + '</span></button>';
+    return rows;
+  }
+
+  /* 사냥터도감 단계 창의 지도만 다시 그립니다 */
+  function refreshZone() {
+    var card = document.querySelector('.codex-modal__card');
+    if (!card) { return; }
+    var stageNo = stageFromModal();
+    var old = card.querySelector('.hp-zone');
+    if (old) { old.parentNode.removeChild(old); }
+    if (!stageNo) { return; }
+    state.stage = stageNo;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = stageBlock(stageNo);
+    card.appendChild(wrap.firstChild);
+    var bar = card.querySelector('.hp-zone [data-hp-bar]');
+    if (bar) { bar.innerHTML = stageBar(); }
+    bindMapPan(card.querySelector('.hp-zone'), stageNo);
+  }
+
+  /* 몹 이름 → 나오는 단계 목록 (이면 112단계 배치 자료) */
+  var MOB_INDEX = null;
+  function mobIndex() {
+    if (MOB_INDEX) { return MOB_INDEX; }
+    var idx = {}, map = window.YM_HUNT_MAP || {};
+    Object.keys(map).forEach(function (k) {
+      var st = parseInt(k, 10), M = map[k];
+      (M.mobs || []).forEach(function (m) {
+        var nm = m[1];
+        if (!nm) { return; }
+        if (!idx[nm]) { idx[nm] = { stages: [], icon: null }; }
+        if (idx[nm].stages.indexOf(st) < 0) { idx[nm].stages.push(st); }
+        if (!idx[nm].icon && m[2]) { idx[nm].icon = m[2]; }
+      });
+    });
+    Object.keys(idx).forEach(function (k) { idx[k].stages.sort(function (a, b) { return a - b; }); });
+    MOB_INDEX = idx;
+    return idx;
+  }
+  function mobIcon(name) {
+    var idx = mobIndex()[name];
+    if (idx && idx.icon) { return idx.icon; }
+    var list = window.CODEX_MON || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].n === name && list[i].ic) { return list[i].ic; } }
+    return null;
+  }
+
+  /* 몬스터 도감 몹 상세 — 이름·속성·능력치 + 출현 단계별 드랍 */
+  function renderMobModal() {
+    var sel = state.mobModal;
+    if (!sel) { return ''; }
+    var name = sel.name;
+    var idx = mobIndex()[name];
+    var stages = idx ? idx.stages : [];
+    var stageNo = sel.stage && stages.indexOf(sel.stage) >= 0 ? sel.stage : (stages.length ? stages[0] : null);
+    var rows = stageNo ? dropRows(stageNo) : [];
+    var mon = null;
+    (window.CODEX_MON || []).forEach(function (m) { if (!mon && m.n === name) { mon = m; } });
+    var ico = mobIcon(name);
+    var html = '<div class="hp-mobm" data-hp-mobm-close="1"><div class="hp-mobm__card" role="dialog" aria-modal="true">';
+    html += '<div class="hp-mobm__head">' +
+      (ico ? '<img class="hp-mobm__ic" src="./assets/mon/' + ico + '.webp" alt="" width="34" height="34">' : '') +
+      '<b class="hp-mobm__name">' + name + '</b>' +
+      '<button type="button" class="hp-mobm__x" data-hp-mobm-close="1" aria-label="닫기">×</button></div>';
+    var meta = [];
+    if (mon && mon.l) { meta.push(mon.l); }
+    if (mon && mon.hp !== null && mon.hp !== undefined) { meta.push('체 ' + num(mon.hp)); }
+    if (mon && mon.atk !== null && mon.atk !== undefined) { meta.push('공 ' + num(mon.atk)); }
+    if (mon && mon.g) { meta.push(mon.g); }
+    if (meta.length) { html += '<p class="hp-mobm__meta">' + meta.join(' · ') + '</p>'; }
+    if (!stages.length) {
+      html += '<p class="ds-hunt__qnote">이면 사냥터 드랍 자료 <b>미확인</b> — 이면 112단계 배치에 없는 몹입니다.</p>';
+      html += '</div></div>';
+      return html;
+    }
+    html += '<div class="hp-mobm__stages">';
+    stages.forEach(function (s2) {
+      html += '<button type="button" class="hp-mobsel__b' + (s2 === stageNo ? ' is-on' : '') + '" data-hp-mobstage="' + s2 + '">' + s2 + '단계</button>';
     });
     html += '</div>';
-    if (sel === null) {
-      html += '<p class="hp-mobdrop__ttl">' + st.s + '단계 전체 드랍 <em>' + rows.length + '종</em></p>';
-      html += '<p class="ds-hunt__calc">' + classLine(rows) + '</p>';
-      html += mobDropTable(rows);
-    } else {
-      var mo = mobs[sel];
-      html += '<p class="hp-mobdrop__ttl">' + (mo[2] ? '<img class="hp-mobsel__ico" src="./assets/mon/' + mo[2] + '.webp" alt="" width="18" height="18">' : '') +
-        (mo[1] || ('이름 미확인 (' + mo[0] + ')')) + ' 드랍 <em>' + rows.length + '종</em></p>';
-      html += '<p class="ds-hunt__calc">출현 지점 ' + (spotCnt[sel] || 0) + '곳 · ' + classLine(rows) + '</p>';
-      html += mobDropTable(rows);
-      html += '<p class="ds-hunt__qnote">한 단계 몹들은 표시 대상 드랍이 같습니다 — 원본 드랍 키가 달라도 단·강화 주문서·도술강화서·장비 값은 같습니다. 지도에서도 고른 몹만 진하게 보입니다.</p>';
-    }
-    html += '<p class="ds-hunt__qnote"><b>확률</b>은 클라 가중치(묶음 값 ÷ 묶음 합계)로 낸 <b>추정치</b>입니다. 한 묶음에 아이템이 여러 개면 묶음 확률을 아이템 수로 나눴습니다.</p>';
-    html += '<p class="ds-hunt__qnote"><b>출처</b> — fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster.</p>';
-    html += stageBlock(st.s);
-    box.innerHTML = html;
-    var barBox = document.querySelector('.hp-drop [data-hp-bar]');
-    if (barBox) { barBox.innerHTML = stageBar(); }
-    bindMapPan(box, st.s);
+    html += '<p class="hp-mobm__ttl">' + stageNo + '단계 드랍 <em>' + rows.length + '종</em></p>';
+    html += '<p class="ds-hunt__calc">' + classLine(rows) + '</p>';
+    html += mobDropTable(rows);
+    html += '<p class="ds-hunt__qnote">확률은 게임 클라이언트 자료의 드랍 가중치로 계산했습니다. 같은 몹이라도 단계마다 드랍이 다릅니다.</p>';
+    html += '</div></div>';
+    return html;
+  }
+
+  function openMobModal(name, stage) {
+    state.mobModal = { name: name, stage: stage || null };
+    var old = document.querySelector('.hp-mobm');
+    if (old) { old.parentNode.removeChild(old); }
+    var wrap = document.createElement('div');
+    wrap.innerHTML = renderMobModal();
+    document.body.appendChild(wrap.firstChild);
+  }
+  function closeMobModal() {
+    state.mobModal = null;
+    var el = document.querySelector('.hp-mobm');
+    if (el) { el.parentNode.removeChild(el); }
   }
 
   /* 지도 끌어서 이동 · Ctrl+휠 확대 · 두 손가락 확대 */
@@ -414,7 +475,7 @@
       var zoom = state.mapZoom[stageNo] || 1;
       if (zoom <= 1) { return; }
       state.mapPan[stageNo] = { x: cur.x - dxPx * k, z: cur.z - dzPx * k };
-      renderDrop();
+      refreshZone();
     }
     svg.style.touchAction = 'none';
     var pts = {};
@@ -443,7 +504,7 @@
           if (Math.abs(nz - (state.mapZoom[stageNo] || 1)) > 0.02) {
             state.mapZoom[stageNo] = nz;
             if (nz === 1) { state.mapPan[stageNo] = { x: 0, z: 0 }; }
-            renderDrop();
+            refreshZone();
           }
         }
         return;
@@ -464,7 +525,7 @@
       cur = e.deltaY < 0 ? Math.min(cur * 1.2, 8) : Math.max(cur / 1.2, 1);
       state.mapZoom[stageNo] = cur;
       if (cur === 1) { state.mapPan[stageNo] = { x: 0, z: 0 }; }
-      renderDrop();
+      refreshZone();
     }, { passive: false });
   }
 
@@ -483,7 +544,7 @@
 
   function render() {
     renderProfit();
-    renderDrop();
+    refreshZone();
     var bars = document.querySelectorAll('[data-hp-bar]');
     for (var i = 0; i < bars.length; i++) { bars[i].innerHTML = stageBar(); }
   }
@@ -494,16 +555,6 @@
     html += '<div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>사냥터 수익 비교</h3><span class="ds-hint">이면 112단계</span></div>';
     html += '<div id="hp-body"></div>';
     html += '</section>';
-    return html;
-  }
-
-  function dropShell() {
-    var html = '';
-    html += '<div class="hp-drop">';
-    html += '<div class="ds-sec__head"><h3>사냥터 드랍</h3><button type="button" class="ds-link" data-hp-drop-back="1">도감으로</button></div>';
-    html += '<div data-hp-bar="1"></div>';
-    html += '<div id="hp-drop-body"></div>';
-    html += '</div>';
     return html;
   }
 
@@ -550,40 +601,7 @@
   }
 
   /* 도감 — 사냥터 드랍 카드 */
-  function addCodexCard() {
-    var list = document.querySelector('#screen-codex .codex-list');
-    if (!list || list.querySelector('[data-hp-drop]')) { return; }
-    var card = document.createElement('div');
-    card.className = 'codex-item is-ready';
-    card.setAttribute('data-hp-drop', '1');
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
-    card.innerHTML = '<span class="codex-item__ic">🎯</span>' +
-      '<span class="codex-item__body"><span class="codex-item__title">사냥터 드랍</span>' +
-      '<span class="codex-item__sub">이면 112단계 · 화폐·아이템 드랍 전체</span></span>' +
-      '<span class="codex-item__end">›</span>';
-    list.appendChild(card);
-  }
-
-  function openDrop() {
-    var body = document.getElementById('codex-body');
-    if (!body) { return; }
-    if (!state.codexSaved) { state.codexSaved = body.innerHTML; }
-    body.innerHTML = dropShell();
-    render();
-    var sec = document.querySelector('.hp-drop');
-    if (sec) { sec.scrollIntoView({ block: 'start' }); }
-  }
-
-  function closeDrop() {
-    var body = document.getElementById('codex-body');
-    if (!body) { return; }
-    if (state.codexSaved) { body.innerHTML = state.codexSaved; state.codexSaved = null; }
-    addCodexCard();
-  }
-
-
-  /* ── 도감 이면 단계별 몹 화면에 배치·드랍 붙이기 (v765) ───────────── */
+  /* 지금 열린 도감 창이 「이면 N단계」면 그 단계 번호 */
   function stageFromModal() {
     var card = document.querySelector('.codex-modal__card');
     if (!card || !D) { return 0; }
@@ -594,105 +612,6 @@
       if (n >= 1 && n <= 112) { return n; }
     }
     return 0;
-  }
-
-  function stageBlock(stageNo) {
-    var st = stageOf(stageNo);
-    if (!st) { return ''; }
-    var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
-    var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8', '#b03a4a', '#4b8b8b', '#8a6d1f', '#5b5bb0'];
-    var html = '<div class="hp-zone">';
-    html += '<div data-hp-bar="1"></div>';
-    if (!M) {
-      html += '<p class="hp-zone__line">지도 자료 <b>미확인</b> — 이 단계 배치 파일이 없습니다.</p>';
-      html += '</div>';
-      return html;
-    }
-    /* 좌표 범위 → SVG viewBox */
-    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    M.areas.forEach(function (a) {
-      minX = Math.min(minX, a.x - a.r); maxX = Math.max(maxX, a.x + a.r);
-      minZ = Math.min(minZ, a.z - a.r); maxZ = Math.max(maxZ, a.z + a.r);
-    });
-    M.spots.forEach(function (p) {
-      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
-      minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]);
-    });
-    var pad = 4;
-    minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
-    var areaSel = state.mapArea[stageNo];
-    if (areaSel !== undefined && areaSel !== null && M.areas[areaSel]) {
-      var aa = M.areas[areaSel];
-      var padA = Math.max(aa.r * 0.3, 3);
-      minX = aa.x - aa.r - padA; maxX = aa.x + aa.r + padA;
-      minZ = aa.z - aa.r - padA; maxZ = aa.z + aa.r + padA;
-    }
-    var w = maxX - minX, h = maxZ - minZ;
-    var zoom = state.mapZoom[stageNo] || 1;
-    var pan = state.mapPan[stageNo] || { x: 0, z: 0 };
-    if (zoom !== 1 || pan.x || pan.z) {
-      var cx = (minX + maxX) / 2 + pan.x, cz = (minZ + maxZ) / 2 + pan.z;
-      w = w / zoom; h = h / zoom;
-      minX = cx - w / 2; minZ = cz - h / 2;
-    }
-    html += '<div class="hp-mstage">';
-    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo - 1) + '"' + (stageNo <= 1 ? ' disabled' : '') + '>‹</button>';
-    html += '<span class="hp-mstage__cur">' + stageNo + '단계</span>';
-    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo + 1) + '"' + (stageNo >= 112 ? ' disabled' : '') + '>›</button>';
-    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
-    html += '</div>';
-    html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
-    html += '<div class="hp-marea">';
-    html += '<button type="button" class="hp-marea__b' + ((areaSel === undefined || areaSel === null) ? ' is-on' : '') + '" data-hp-marea="all">전체</button>';
-    M.areas.forEach(function (a2, ai) {
-      html += '<button type="button" class="hp-marea__b' + (areaSel === ai ? ' is-on' : '') + '" data-hp-marea="' + ai + '">구역 ' + (ai + 1) + '</button>';
-    });
-    html += '</div>';
-    var aspect = h / (w || 1);
-    var boxH = Math.round(Math.min(420, Math.max(260, 240 * aspect)));
-    html += '<div class="hp-mapbox" style="height:' + boxH + 'px"><svg class="hp-map-svg" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
-    M.areas.forEach(function (a) {
-      html += '<circle cx="' + a.x + '" cy="' + a.z + '" r="' + a.r + '" fill="none" stroke="#8a7b64" stroke-width="' + (w / 220).toFixed(2) + '" stroke-dasharray="' + (w / 90).toFixed(2) + '"/>';
-      html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#6b5c46" stroke="#f7f3ea" stroke-width="' + (w / 200).toFixed(2) + '" paint-order="stroke" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
-    });
-    var hidden = state.hiddenMobs[stageNo] || {};
-    var focus = state.mapFocus[stageNo];
-    M.spots.forEach(function (p) {
-      if (hidden[p[2]]) { return; }
-      var c = COLORS[p[2] % COLORS.length];
-      var op = (focus === undefined || focus === null || focus === p[2]) ? 0.9 : 0.12;
-      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="' + op + '"/>';
-    });
-    html += '</svg></div>';
-    html += '<div class="hp-mapctl">';
-    html += '<button type="button" data-hp-zoom="in">＋</button>';
-    html += '<button type="button" data-hp-zoom="out">－</button>';
-    html += '<button type="button" data-hp-zoom="reset">↺</button>';
-    html += '</div>';
-    html += '<div class="hp-mobpick">';
-    html += '<button type="button" class="hp-mobpick__all" data-hp-moball="1">전부 켜기</button>';
-    html += '<button type="button" class="hp-mobpick__all" data-hp-moball="0">전부 끄기</button>';
-    html += '</div>';
-    html += '<div class="hp-legend">';
-    var counts = {};
-    M.spots.forEach(function (p) { counts[p[2]] = (counts[p[2]] || 0) + 1; });
-    M.mobs.forEach(function (m, i) {
-      var off = hidden[i] ? ' is-off' : '';
-      var ico = m[2] ? '<img class="hp-legend__ico" src="./assets/mon/' + m[2] + '.webp" alt="" width="20" height="20" loading="lazy">' : '';
-      var on = (focus === i) ? ' is-focus' : '';
-      html += '<button type="button" class="hp-legend__item' + off + on + '" data-hp-focus="' + i + '">' +
-        '<i class="hp-legend__dot" data-hp-mob="' + i + '" title="숨기기/보이기" style="background:' + COLORS[i % COLORS.length] + '"></i>' + ico + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
-        ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
-    });
-    html += '</div>';
-    var named = M.mobs.filter(function (m) { return m[1]; }).length;
-    html += '<p class="hp-zone__line hp-zone__line--unk">좌표 출처 — 클라 배치 원본(UnityFS 번들 district 자산)에서 직접 뽑았습니다. 구역 원 반경·스폰 지점 좌표 그대로입니다.';
-    if (named < M.mobs.length) {
-      html += ' 몹 ' + M.mobs.length + '종 중 ' + named + '종만 이름표에 있고 나머지는 <b>이름 미확인</b>입니다.';
-    }
-    html += '</p>';
-    html += '</div>';
-    return html;
   }
 
   function injectIntoModal() {
@@ -710,12 +629,12 @@
     card.appendChild(node);
     var bar = node.querySelector('[data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
+    bindMapPan(node, stageNo);
   }
 
   function ensure() {
     addProfitButton();
     mountProfit();
-    if (SHOW_ZONE_BLOCK) { addCodexCard(); }
   }
 
   function boot() {
@@ -726,11 +645,12 @@
     if (page && window.MutationObserver) {
       new MutationObserver(function () { ensure(); }).observe(page, { childList: true });
     }
+    /* 사냥터도감 단계 창이 열리면 지도를 붙입니다 */
     var codex = document.getElementById('screen-codex');
     if (codex && window.MutationObserver) {
-      new MutationObserver(function () { if (!document.querySelector('.hp-drop')) { addCodexCard(); } })
-        .observe(codex, { childList: true, subtree: true });
+      new MutationObserver(function () { injectIntoModal(); }).observe(codex, { childList: true, subtree: true });
     }
+    injectIntoModal();
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
@@ -751,7 +671,7 @@
           cur = mode === 'in' ? Math.min(cur * 1.5, 8) : Math.max(cur / 1.5, 1);
           state.mapZoom[stg2] = cur;
         }
-        renderDrop();
+        refreshZone();
         e.preventDefault();
         return;
       }
@@ -760,14 +680,14 @@
         var mv = ma.getAttribute('data-hp-marea');
         state.mapArea[state.stage] = (mv === 'all') ? null : parseInt(mv, 10);
         state.mapZoom[state.stage] = 1; state.mapPan[state.stage] = { x: 0, z: 0 };
-        renderDrop();
+        refreshZone();
         e.preventDefault();
         return;
       }
       var mst = t.closest('[data-hp-mstage]');
       if (mst && !mst.disabled) {
         var nn = parseInt(mst.getAttribute('data-hp-mstage'), 10);
-        if (nn >= 1 && nn <= 112) { state.stage = nn; renderDrop(); }
+        if (nn >= 1 && nn <= 112) { state.stage = nn; refreshZone(); }
         e.preventDefault();
         return;
       }
@@ -775,17 +695,25 @@
       if (fc) {
         var fi = parseInt(fc.getAttribute('data-hp-focus'), 10);
         state.mapFocus[state.stage] = (state.mapFocus[state.stage] === fi) ? null : fi;
-        renderDrop();
+        refreshZone();
         e.preventDefault();
         return;
       }
-      var msel = t.closest('[data-hp-mobsel]');
-      if (msel) {
-        var sv2 = msel.getAttribute('data-hp-mobsel');
-        var stg0 = state.stage;
-        if (sv2 === 'all') { delete state.mobSel[stg0]; state.mapFocus[stg0] = null; }
-        else { var si = parseInt(sv2, 10); state.mobSel[stg0] = si; state.mapFocus[stg0] = si; }
-        renderDrop();
+      if (t.closest('.hp-mobm__x') || (t.closest('[data-hp-mobm-close]') && !t.closest('.hp-mobm__card'))) {
+        closeMobModal();
+        e.preventDefault();
+        return;
+      }
+      var mstageBtn = t.closest('[data-hp-mobstage]');
+      if (mstageBtn) {
+        var ms2 = parseInt(mstageBtn.getAttribute('data-hp-mobstage'), 10);
+        if (state.mobModal && ms2) { openMobModal(state.mobModal.name, ms2); }
+        e.preventDefault();
+        return;
+      }
+      var monRow = t.closest('.codex-mon');
+      if (monRow && monRow.querySelector('.codex-mon__name')) {
+        openMobModal(monRow.querySelector('.codex-mon__name').textContent.trim());
         e.preventDefault();
         return;
       }
@@ -796,7 +724,7 @@
         var cur = state.hiddenMobs[stg] || {};
         if (cur[mi]) { delete cur[mi]; } else { cur[mi] = 1; }
         state.hiddenMobs[stg] = cur;
-        renderDrop();
+        refreshZone();
         e.preventDefault();
         return;
       }
@@ -807,7 +735,7 @@
         var hid = {};
         if (!on && MM) { MM.mobs.forEach(function (x, i2) { hid[i2] = 1; }); }
         state.hiddenMobs[state.stage] = hid;
-        renderDrop();
+        refreshZone();
         e.preventDefault();
         return;
       }
@@ -843,8 +771,6 @@
         return;
       }
       if (t.closest('[data-hp-more]')) { state.expand = !state.expand; render(); return; }
-      if (t.closest('[data-hp-drop]')) { openDrop(); return; }
-      if (t.closest('[data-hp-drop-back]')) { closeDrop(); return; }
       var profit = t.closest('[data-calc-mode="profit"]');
       var other = t.closest('[data-calc-mode]');
       if (profit) { e.preventDefault(); e.stopPropagation(); showProfit(true); return; }
@@ -870,7 +796,7 @@
       }
       if (t.getAttribute('data-hp-mstage-in') !== null && t.getAttribute('data-hp-mstage-in') !== undefined && t.getAttribute('data-hp-mstage-in') !== '') {
         var sv3 = parseInt(t.value, 10);
-        if (sv3 >= 1 && sv3 <= 112) { state.stage = sv3; renderDrop(); }
+        if (sv3 >= 1 && sv3 <= 112) { state.stage = sv3; refreshZone(); }
         return;
       }
       var k = t.getAttribute('data-hp');
