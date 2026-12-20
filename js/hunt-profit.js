@@ -264,7 +264,7 @@
       /* v785 (준형님 12/21): 등급 줄 하나에 단계별 합계 값을 같이 적고, 그 아래에 11종이 이어집니다.
          별도의 「희귀 장비 합계」 줄은 두지 않습니다. */
       var withRows = out.slice(0, first);
-      withRows.push({ type: 'sum', group: true, label: '희귀 장비', members: rare.map(function (r) { return r.itemId; }) });
+      withRows.push({ type: 'sum', group: true, label: '희귀 장비 합계', members: rare.map(function (r) { return r.itemId; }) });
       withRows = withRows.concat(out.slice(first, last + 1));
       withRows = withRows.concat(out.slice(last + 1));
       return withRows;
