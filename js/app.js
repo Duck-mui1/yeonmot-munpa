@@ -1739,8 +1739,8 @@ var APP_BUILD_VER = 'v753';
         var pct2 = list2.length ? Math.round(c2 / list2.length * 100) : 0;
         parts.push(r[1] + ' ' + pct2 + '%');
       });
-      /* 카드 폭이 좁아 두 줄로 나눕니다: 「일일 67% · 주간 25%」 / 「매칭 0%」 */
-      return parts.slice(0, 2).join(' · ') + '\n' + parts[2];
+      /* v753 (준형님 12/20 16:56): 한 줄로 나오게 합니다. 폭이 모자라면 아래 fitHwSummary 가 글자 크기를 줄입니다. */
+      return parts.join(' · ');
     }
     if (kind === 'mg') {
       if (!isLive()) { return '품앗이 보기'; }
@@ -1762,7 +1762,19 @@ var APP_BUILD_VER = 'v753';
     if (!card) { return; }
     $$('[data-mh-sum]', card).forEach(function (el) {
       el.textContent = mhCardSummary(el.getAttribute('data-mh-sum'));
+      if (el.getAttribute('data-mh-sum') === 'hw') { fitHwSummary(el); }
     });
+  }
+  /* v753 (준형님 12/20 16:56): 홈 숙제 칸 퍼센트가 한 줄에 들어가도록 필요할 때만 글자를 줄입니다.
+     11px에서 시작해 9px까지만 줄이고, 그래도 넘치면 말줄임 없이 그대로 둡니다. */
+  function fitHwSummary(el) {
+    if (!el) { return; }
+    var sizes = [11, 10.5, 10, 9.5, 9];
+    el.style.whiteSpace = 'nowrap';
+    for (var i = 0; i < sizes.length; i++) {
+      el.style.fontSize = sizes[i] + 'px';
+      if (el.scrollWidth <= el.clientWidth) { return; }
+    }
   }
 
   /**
