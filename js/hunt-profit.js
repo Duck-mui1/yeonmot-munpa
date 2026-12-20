@@ -28,6 +28,7 @@
 
   function pct(v) {
     if (!isFinite(v)) { return '미확인'; }
+    if (v > 0 && v < 0.000005) { return '<0.001%'; }
     if (v >= 0.01) { return (v * 100).toFixed(1) + '%'; }
     if (v >= 0.00001) { return (v * 100).toFixed(3) + '%'; }
     return (v * 100).toFixed(4) + '%';
@@ -434,11 +435,13 @@
           if (!(rate > 0)) { return 0; }
           return unit === 'hour' ? rate : 3600 / rate;
         });
-        var sBest = null, sIdx = -1;
+        var sIdx = -1, sBest = null;
         sums.forEach(function (v, i) {
           if (v === null || !isFinite(v) || v <= 0) { return; }
-          var better = unit === 'hour' ? (sBest === null || v > sBest) : (sBest === null || v < sBest);
-          if (better) { sBest = v; sIdx = i; }
+          var dv = dispNum(fmt(v, unit));
+          if (dv === null) { return; }
+          if (sBest === null) { sIdx = i; sBest = dv; return; }
+          if (unit === 'hour' ? dv > sBest : dv < sBest) { sIdx = i; sBest = dv; }
         });
         var open = row.fold ? !!state.folds[row.fold] : false;
         var foldAttr = row.fold ? ' data-hp-fold="' + row.fold + '"' : '';
@@ -453,12 +456,13 @@
         return;
       }
       var vals = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, row, unit) : null; });
-      var best = null, bestIdx = -1;
+      var bestIdx = -1, best = null;
       vals.forEach(function (v, i) {
-        if (v && typeof v === 'object') { v = v.hi; }
-        if (v === null || v === BLANK || !isFinite(v) || v <= 0) { return; }
-        var better = unit === 'hour' ? (best === null || v > best) : (best === null || v < best);
-        if (better) { best = v; bestIdx = i; }
+        if (v === null || v === BLANK) { return; }
+        var dv = dispNum(fmt(v, unit));
+        if (dv === null || !(dv > 0)) { return; }
+        if (best === null) { bestIdx = i; best = dv; return; }
+        if (unit === 'hour' ? dv > best : dv < best) { bestIdx = i; best = dv; }
       });
       var rowHide = row.fold && !state.folds[row.fold];
       html += '<tr' + (row.fold ? ' data-hp-foldbody="' + row.fold + '"' : '') + (rowHide ? ' hidden' : '') + '><td class="hp-cmp__ico">' + itemIconOf(row.itemId) + '</td>' +
@@ -521,6 +525,18 @@
   }
 
   var BLANK = { blank: true };
+  /* v798 (준형님 12/21): 초록 강조는 「화면에 보이는 숫자」로 정합니다.
+     내부 값이 조금 달라도 표시가 같으면 왼쪽(낮은 단계) 하나만 초록이 붙어, 행마다 기준이 달라 보이지 않습니다. */
+  function dispNum(txt) {
+    var t = String(txt || '').trim();
+    if (!t || t === '미확인' || t === '—') { return null; }
+    var m = t.match(/~\s*([\d,\.]+)만/);
+    if (m) { return parseFloat(m[1].replace(/,/g, '')) * 10000; }
+    m = t.match(/^([\d,\.]+)만/);
+    if (m) { return parseFloat(m[1].replace(/,/g, '')) * 10000; }
+    m = t.match(/^([\d,\.]+)/);
+    return m ? parseFloat(m[1].replace(/,/g, '')) : null;
+  }
   /* v788 (준형님 12/21): 엽전 구간은 만 단위로 줄여 적습니다 — 309,600 → 30.96만 */
   function man(n) {
     if (n === null || n === undefined || !isFinite(n)) { return '미확인'; }
@@ -542,7 +558,11 @@
     if (v === BLANK) { return ''; }
     if (v && typeof v === 'object') { return manNo(v.lo) + '~' + man(v.hi); }   /* 30.96~46.44만 — 만은 구간 끝에 한 번 */
     if (v === null || v === undefined || !isFinite(v)) { return '미확인'; }
-    if (unit === 'hour') { return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3)); }
+    if (unit === 'hour') {
+      /* v798: 0으로 보이면 오해가 생기므로 아주 작은 값은 <0.001로 적습니다 */
+      if (v > 0 && v < 0.001) { return '<0.001'; }
+      return v >= 10 ? num(v) : (v >= 1 ? v.toFixed(2) : v.toFixed(3));
+    }
     if (v <= 0) { return '—'; }
     if (v < 60) { return Math.round(v) + '초'; }
     if (v < 3600) { return Math.round(v / 60) + '분'; }
