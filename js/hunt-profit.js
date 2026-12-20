@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], mobSel: {}, hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {}, mapArea: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -21,7 +21,16 @@
   function pct(v) {
     if (!isFinite(v)) { return '미확인'; }
     if (v >= 0.01) { return (v * 100).toFixed(1) + '%'; }
-    return (v * 100).toFixed(3) + '%';
+    if (v >= 0.00001) { return (v * 100).toFixed(3) + '%'; }
+    return (v * 100).toFixed(4) + '%';
+  }
+  function expNum(v) {
+    if (!isFinite(v)) { return '미확인'; }
+    if (v >= 0.1) { return v.toFixed(2); }
+    if (v >= 0.01) { return v.toFixed(3); }
+    if (v >= 0.001) { return v.toFixed(4); }
+    if (v >= 0.0001) { return v.toFixed(5); }
+    return v.toFixed(6);
   }
   function stageOf(n) {
     if (!D) { return null; }
@@ -304,6 +313,30 @@
     box.innerHTML = html;
   }
 
+  /* 몹별 드랍 표 — 아이템 · 분류 · 확률 · 1마리 기대 개수 */
+  function mobDropTable(rows) {
+    var varied = rows.some(function (r) { return r.lo !== 1 || r.hi !== 1; });
+    var span = varied ? 1 : 0;
+    var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>분류</th>' +
+      (span ? '<th>개수</th>' : '') + '<th>확률(추정)</th><th>1마리 기대</th></tr></thead><tbody>';
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var exp = r.p * ((r.lo + r.hi) / 2);
+      out += '<tr><td>' + r.name + '</td><td>' + (r.cls || '—') + '</td>' +
+        (span ? '<td>' + r.lo + '~' + r.hi + '</td>' : '') +
+        '<td>' + pct(r.p) + '</td><td>' + expNum(exp) + '</td></tr>';
+    }
+    if (!rows.length) { out += '<tr><td colspan="' + (span ? 5 : 4) + '">표시 대상 드랍이 잡히지 않습니다</td></tr>'; }
+    out += '</tbody></table>';
+    return out;
+  }
+  function classLine(rows) {
+    var order = ['단', '강화 주문서', '도술강화서', '장비'], cnt = {}, out = [];
+    rows.forEach(function (r) { if (r.cls) { cnt[r.cls] = (cnt[r.cls] || 0) + 1; } });
+    order.forEach(function (k) { if (cnt[k]) { out.push(k + ' ' + cnt[k] + '종'); } });
+    return out.join(' · ');
+  }
+
   function renderDrop() {
     var box = document.getElementById('hp-drop-body');
     if (!box || !D) { return; }
@@ -324,16 +357,43 @@
         rows.push({ id: it[0], name: it[1], lo: lo, hi: hi, p: each, count: 0 });
       }
     }
+    rows = rows.filter(function (r) { var c = itemClass(r.id, r.name); if (c) { r.cls = c; } return !!c; });
     rows.sort(function (a, b) { return b.p - a.p; });
     var html = '';
     html += '<p class="ds-hunt__gsum">' + st.s + '단계 · HP ' + num(st.hp) + ' · Hit ' + num(st.hit) + ' · 치명타저항 ' + num(st.crit) + (st.named ? ' · <b>네임드 제외</b>' : '') + '</p>';
     html += '<p class="ds-hunt__gsum">몹 — ' + (st.mobs || []).join(' · ') + '</p>';
     html += '<p class="ds-hunt__calc">화폐 드랍 — ' + (st.cur ? ('엽전 ' + num(st.cur[0]) + ' ~ ' + num(st.cur[1]) + ' (마리당)') : '미확인') + ' · 아이템 ' + rows.length + '종</p>';
-    html += itemTable(rows, null, false);
+    var M2 = (window.YM_HUNT_MAP || {})[st.s] || null;
+    var mobs = (M2 && M2.mobs) || [];
+    var spotCnt = {};
+    if (M2) { M2.spots.forEach(function (p) { spotCnt[p[2]] = (spotCnt[p[2]] || 0) + 1; }); }
+    var sel = state.mobSel[st.s];
+    if (sel === undefined || sel === null || sel >= mobs.length) { sel = null; }
+    html += '<div class="hp-mobsel"><button type="button" class="hp-mobsel__b' + (sel === null ? ' is-on' : '') + '" data-hp-mobsel="all">단계 전체</button>';
+    mobs.forEach(function (m, i3) {
+      var ico = m[2] ? '<img class="hp-mobsel__ico" src="./assets/mon/' + m[2] + '.webp" alt="" width="18" height="18" loading="lazy">' : '';
+      html += '<button type="button" class="hp-mobsel__b' + (sel === i3 ? ' is-on' : '') + '" data-hp-mobsel="' + i3 + '">' + ico +
+        '<span>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) + '</span></button>';
+    });
+    html += '</div>';
+    if (sel === null) {
+      html += '<p class="hp-mobdrop__ttl">' + st.s + '단계 전체 드랍 <em>' + rows.length + '종</em></p>';
+      html += '<p class="ds-hunt__calc">' + classLine(rows) + '</p>';
+      html += mobDropTable(rows);
+    } else {
+      var mo = mobs[sel];
+      html += '<p class="hp-mobdrop__ttl">' + (mo[2] ? '<img class="hp-mobsel__ico" src="./assets/mon/' + mo[2] + '.webp" alt="" width="18" height="18">' : '') +
+        (mo[1] || ('이름 미확인 (' + mo[0] + ')')) + ' 드랍 <em>' + rows.length + '종</em></p>';
+      html += '<p class="ds-hunt__calc">출현 지점 ' + (spotCnt[sel] || 0) + '곳 · ' + classLine(rows) + '</p>';
+      html += mobDropTable(rows);
+      html += '<p class="ds-hunt__qnote">한 단계 몹들은 표시 대상 드랍이 같습니다 — 원본 드랍 키가 달라도 단·강화 주문서·도술강화서·장비 값은 같습니다. 지도에서도 고른 몹만 진하게 보입니다.</p>';
+    }
     html += '<p class="ds-hunt__qnote"><b>확률</b>은 클라 가중치(묶음 값 ÷ 묶음 합계)로 낸 <b>추정치</b>입니다. 한 묶음에 아이템이 여러 개면 묶음 확률을 아이템 수로 나눴습니다.</p>';
     html += '<p class="ds-hunt__qnote"><b>출처</b> — fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster.</p>';
     html += stageBlock(st.s);
     box.innerHTML = html;
+    var barBox = document.querySelector('.hp-drop [data-hp-bar]');
+    if (barBox) { barBox.innerHTML = stageBar(); }
     bindMapPan(box, st.s);
   }
 
@@ -351,15 +411,7 @@
       var k = scale();
       if (!k) { return; }
       var cur = state.mapPan[stageNo] || { x: 0, z: 0 };
-      var areaSel = state.mapArea[stageNo];
-    if (areaSel !== undefined && areaSel !== null && M.areas[areaSel]) {
-      var aa = M.areas[areaSel];
-      var padA = Math.max(aa.r * 0.35, 3);
-      minX = aa.x - aa.r - padA; maxX = aa.x + aa.r + padA;
-      minZ = aa.z - aa.r - padA; maxZ = aa.z + aa.r + padA;
-      w = maxX - minX; h = maxZ - minZ;
-    }
-    var zoom = state.mapZoom[stageNo] || 1;
+      var zoom = state.mapZoom[stageNo] || 1;
       if (zoom <= 1) { return; }
       state.mapPan[stageNo] = { x: cur.x - dxPx * k, z: cur.z - dzPx * k };
       renderDrop();
@@ -568,6 +620,13 @@
     });
     var pad = 4;
     minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+    var areaSel = state.mapArea[stageNo];
+    if (areaSel !== undefined && areaSel !== null && M.areas[areaSel]) {
+      var aa = M.areas[areaSel];
+      var padA = Math.max(aa.r * 0.3, 3);
+      minX = aa.x - aa.r - padA; maxX = aa.x + aa.r + padA;
+      minZ = aa.z - aa.r - padA; maxZ = aa.z + aa.r + padA;
+    }
     var w = maxX - minX, h = maxZ - minZ;
     var zoom = state.mapZoom[stageNo] || 1;
     var pan = state.mapPan[stageNo] || { x: 0, z: 0 };
@@ -720,6 +779,16 @@
         e.preventDefault();
         return;
       }
+      var msel = t.closest('[data-hp-mobsel]');
+      if (msel) {
+        var sv2 = msel.getAttribute('data-hp-mobsel');
+        var stg0 = state.stage;
+        if (sv2 === 'all') { delete state.mobSel[stg0]; state.mapFocus[stg0] = null; }
+        else { var si = parseInt(sv2, 10); state.mobSel[stg0] = si; state.mapFocus[stg0] = si; }
+        renderDrop();
+        e.preventDefault();
+        return;
+      }
       var mb = t.closest('[data-hp-mob]');
       if (mb) {
         var mi = parseInt(mb.getAttribute('data-hp-mob'), 10);
@@ -797,6 +866,11 @@
         if (id && state.itemPicks.indexOf(id) < 0) { state.itemPicks = state.itemPicks.concat([id]); }
         state.tab = 'item';
         render();
+        return;
+      }
+      if (t.getAttribute('data-hp-mstage-in') !== null && t.getAttribute('data-hp-mstage-in') !== undefined && t.getAttribute('data-hp-mstage-in') !== '') {
+        var sv3 = parseInt(t.value, 10);
+        if (sv3 >= 1 && sv3 <= 112) { state.stage = sv3; renderDrop(); }
         return;
       }
       var k = t.getAttribute('data-hp');
