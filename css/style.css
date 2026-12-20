@@ -10190,3 +10190,10 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-mapbox { width: 100%; height: 280px; background: #f7f3ea; border-radius: 8px; overflow: hidden; }
 .hp-mapbox .hp-map-svg { width: 100%; height: 100%; display: block; }
 @media (max-width: 380px) { .hp-mapbox { height: 240px; } }
+.hp-mstage { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
+.hp-mstage__nav { width: 28px; height: 28px; border: 1px solid #cfd8cd; background: #fff; border-radius: 8px; color: #40584a; font-size: 15px; cursor: pointer; }
+.hp-mstage__nav[disabled] { opacity: .35; cursor: default; }
+.hp-mstage__cur { font-size: 12.5px; font-weight: 700; color: #2f4a3a; min-width: 48px; text-align: center; }
+.hp-mstage__in { width: 62px; height: 28px; border: 1px solid #cfd8cd; border-radius: 8px; font-size: 12px; padding: 0 6px; color: #40584a; }
+.hp-legend__dot { cursor: pointer; }
+.hp-legend__item.is-focus { border-color: #2f7d54; box-shadow: 0 0 0 2px rgba(47,125,84,.18); }

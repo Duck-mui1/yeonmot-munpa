@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {} };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {}, mapFocus: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -568,6 +568,12 @@
       w = w / zoom; h = h / zoom;
       minX = cx - w / 2; minZ = cz - h / 2;
     }
+    html += '<div class="hp-mstage">';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo - 1) + '"' + (stageNo <= 1 ? ' disabled' : '') + '>‹</button>';
+    html += '<span class="hp-mstage__cur">' + stageNo + '단계</span>';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo + 1) + '"' + (stageNo >= 112 ? ' disabled' : '') + '>›</button>';
+    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
+    html += '</div>';
     html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
     var aspect = h / (w || 1);
     var boxH = Math.round(Math.min(420, Math.max(260, 240 * aspect)));
@@ -577,10 +583,12 @@
       html += '<text x="' + a.x + '" y="' + (a.z - a.r - w / 90).toFixed(2) + '" font-size="' + (w / 48).toFixed(2) + '" fill="#6b5c46" stroke="#f7f3ea" stroke-width="' + (w / 200).toFixed(2) + '" paint-order="stroke" text-anchor="middle">' + a.n.replace('MonsterArea', '구역 ') + '</text>';
     });
     var hidden = state.hiddenMobs[stageNo] || {};
+    var focus = state.mapFocus[stageNo];
     M.spots.forEach(function (p) {
       if (hidden[p[2]]) { return; }
       var c = COLORS[p[2] % COLORS.length];
-      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="0.9"/>';
+      var op = (focus === undefined || focus === null || focus === p[2]) ? 0.9 : 0.12;
+      html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="' + op + '"/>';
     });
     html += '</svg></div>';
     html += '<div class="hp-mapctl">';
@@ -598,8 +606,9 @@
     M.mobs.forEach(function (m, i) {
       var off = hidden[i] ? ' is-off' : '';
       var ico = m[2] ? '<img class="hp-legend__ico" src="./assets/mon/' + m[2] + '.webp" alt="" width="20" height="20" loading="lazy">' : '';
-      html += '<button type="button" class="hp-legend__item' + off + '" data-hp-mob="' + i + '">' +
-        '<i style="background:' + COLORS[i % COLORS.length] + '"></i>' + ico + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
+      var on = (focus === i) ? ' is-focus' : '';
+      html += '<button type="button" class="hp-legend__item' + off + on + '" data-hp-focus="' + i + '">' +
+        '<i class="hp-legend__dot" data-hp-mob="' + i + '" title="숨기기/보이기" style="background:' + COLORS[i % COLORS.length] + '"></i>' + ico + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
         ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
     });
     html += '</div>';
@@ -669,6 +678,21 @@
           cur = mode === 'in' ? Math.min(cur * 1.5, 8) : Math.max(cur / 1.5, 1);
           state.mapZoom[stg2] = cur;
         }
+        renderDrop();
+        e.preventDefault();
+        return;
+      }
+      var mst = t.closest('[data-hp-mstage]');
+      if (mst && !mst.disabled) {
+        var nn = parseInt(mst.getAttribute('data-hp-mstage'), 10);
+        if (nn >= 1 && nn <= 112) { state.stage = nn; renderDrop(); }
+        e.preventDefault();
+        return;
+      }
+      var fc = t.closest('[data-hp-focus]');
+      if (fc) {
+        var fi = parseInt(fc.getAttribute('data-hp-focus'), 10);
+        state.mapFocus[state.stage] = (state.mapFocus[state.stage] === fi) ? null : fi;
         renderDrop();
         e.preventDefault();
         return;
