@@ -408,9 +408,10 @@ var CORE_ASSETS = [
   './js/app.js',
   './manifest.json',
   './icons/favicon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
+  './icons/icon-192.png?v=hanji1',
+  './icons/icon-512.png?v=hanji1',
+  './icons/icon-maskable-512.png?v=hanji1',
+  './icons/apple-touch-icon.png?v=hanji1',
   './assets/gyeongdan/tier-1.png',
   './assets/gyeongdan/tier-2.png',
   './assets/gyeongdan/tier-3.png',
@@ -683,6 +684,8 @@ function cleanupStaleCaches() {
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
+      /* 한지 연꽃 앱 아이콘(v800) — 같은 캐시 이름에 남은 옛 아이콘 항목을 지우고 새 ?v=hanji1 경로로 받습니다 */
+      return Promise.all(['./icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'].map(function (u) { return cache.delete(u); })).then(function () {
       /* 코드·화면 파일은 브라우저 HTTP 캐시(GitHub Pages max-age 600초)를 건너뛰고 새로 받습니다.
          그렇지 않으면 배포 직전 10분 안에 접속한 기기가 새 캐시 이름에 옛 파일을 담아 버립니다(v90에서 확인).
          이미지는 이름이 바뀌지 않는 한 그대로라 기본 캐시를 씁니다. */
@@ -693,6 +696,7 @@ self.addEventListener('install', function (event) {
           return cache.put(u, res);
         });
       }));
+      });
     }).then(function () {
       return self.skipWaiting();
     })
