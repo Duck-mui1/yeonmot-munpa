@@ -11,7 +11,7 @@
   var SPOT_CAP_PER_HOUR = 10800;
   var D = null;
   var state = { stage: 1, killSec: 3, minutes: 60, expand: false, codexSaved: null,
-    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {} };
+    cols: [20, 40, 60, 80, 112], perMin: {}, tab: 'dan', unit: 'hour', itemPicks: [], hiddenMobs: {}, mapZoom: {}, mapPan: {} };
   var CAP_PER_MIN = SPOT_CAP_PER_HOUR / 60;   /* 스팟 하나 분당 상한 = 180 */
 
   function num(n) {
@@ -489,6 +489,13 @@
     var pad = 4;
     minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
     var w = maxX - minX, h = maxZ - minZ;
+    var zoom = state.mapZoom[stageNo] || 1;
+    var pan = state.mapPan[stageNo] || { x: 0, z: 0 };
+    if (zoom !== 1 || pan.x || pan.z) {
+      var cx = (minX + maxX) / 2 + pan.x, cz = (minZ + maxZ) / 2 + pan.z;
+      w = w / zoom; h = h / zoom;
+      minX = cx - w / 2; minZ = cz - h / 2;
+    }
     html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
     html += '<svg class="hp-map-svg" style="width:100%;height:auto;background:#f7f3ea;border-radius:8px" viewBox="' + minX.toFixed(1) + ' ' + minZ.toFixed(1) + ' ' + w.toFixed(1) + ' ' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
     M.areas.forEach(function (a) {
@@ -502,16 +509,23 @@
       html += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (w / 150).toFixed(2) + '" fill="' + c + '" opacity="0.9"/>';
     });
     html += '</svg>';
+    html += '<div class="hp-mapctl">';
+    html += '<button type="button" data-hp-zoom="in">＋</button>';
+    html += '<button type="button" data-hp-zoom="out">－</button>';
+    html += '<button type="button" data-hp-zoom="reset">↺</button>';
+    html += '</div>';
     html += '<div class="hp-mobpick">';
     html += '<button type="button" class="hp-mobpick__all" data-hp-moball="1">전부 켜기</button>';
     html += '<button type="button" class="hp-mobpick__all" data-hp-moball="0">전부 끄기</button>';
     html += '</div>';
     html += '<div class="hp-legend">';
+    var counts = {};
+    M.spots.forEach(function (p) { counts[p[2]] = (counts[p[2]] || 0) + 1; });
     M.mobs.forEach(function (m, i) {
       var off = hidden[i] ? ' is-off' : '';
       html += '<button type="button" class="hp-legend__item' + off + '" data-hp-mob="' + i + '">' +
         '<i style="background:' + COLORS[i % COLORS.length] + '"></i>' + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
-        (off ? ' <b>· 끔</b>' : '') + '</button>';
+        ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
     });
     html += '</div>';
     var named = M.mobs.filter(function (m) { return m[1]; }).length;
@@ -567,6 +581,20 @@
       if (del) {
         var dv = parseInt(del.getAttribute('data-hp-del'), 10);
         if (state.cols.length > 1) { state.cols = state.cols.filter(function (x) { return x !== dv; }); render(); }
+        e.preventDefault();
+        return;
+      }
+      var zm = t.closest('[data-hp-zoom]');
+      if (zm) {
+        var mode = zm.getAttribute('data-hp-zoom');
+        var stg2 = state.stage;
+        if (mode === 'reset') { state.mapZoom[stg2] = 1; state.mapPan[stg2] = { x: 0, z: 0 }; }
+        else {
+          var cur = state.mapZoom[stg2] || 1;
+          cur = mode === 'in' ? Math.min(cur * 1.5, 8) : Math.max(cur / 1.5, 1);
+          state.mapZoom[stg2] = cur;
+        }
+        renderDrop();
         e.preventDefault();
         return;
       }
