@@ -247,9 +247,12 @@
           grade: itemGradeRank(it[0]), exp: itemExpBest(it[0]) });
       });
     });
-    /* 등급 낮은 순 → 같은 등급은 기대 개수 많은 순 */
+    /* v783 (준형님 12/21): 높은 등급이 위 — 전설 → 영웅 → 희귀 → 일반, 등급 미확인은 맨 아래.
+       같은 등급 안에서는 1시간 기대 개수 많은 순. */
     out.sort(function (a, b) {
-      if (a.grade !== b.grade) { return a.grade - b.grade; }
+      var ga = a.grade === 5 ? 99 : -a.grade;
+      var gb = b.grade === 5 ? 99 : -b.grade;
+      if (ga !== gb) { return ga - gb; }
       return b.exp - a.exp;
     });
     return out;
