@@ -10186,7 +10186,12 @@ button.gm-card__main:hover, button.gm-card__main:focus-visible { background: rgb
 .hp-cmp thead th span { display: block; font-size: 9.5px; color: #a2b0a7; }
 .hp-cmp__x { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 10px; color: #c0cbc3; cursor: pointer; }
 .hp-cmp__rowhead { text-align: left !important; color: #40584a; font-weight: 600; }
+.hp-block { margin: 12px 0 4px; }
+.hp-block__title { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #1e2436; }
+.hp-cmp__rowhead .hp-itico { margin-right: 6px; vertical-align: -4px; }
 .hp-cmp td.is-best { background: #e6f6ea; color: #1e6b45; font-weight: 700; border-radius: 6px; }
+.hp-cmp td.hp-cmp__cell--wide { white-space: normal; font-size: 10px; line-height: 1.25; word-break: break-word; }
+.hp-cmp td.hp-cmp__rowhead { white-space: normal; line-height: 1.3; min-width: 92px; }
 .hp-summary { margin: 8px 0 6px; font-size: 11.5px; color: #33503f; }
 .hp-mobpick { display: flex; gap: 8px; margin: 8px 0 2px; }
 .hp-mobpick__all { font-size: 11.5px; padding: 3px 9px; border: 1px solid #cfd8cd; background: #fff; border-radius: 999px; color: #40584a; cursor: pointer; }

@@ -101,20 +101,17 @@
     return { st: st, rate: rate, capped: capped, perHour: perHour, kills: kills, rows: rows };
   }
 
+  /* v782 (준형님 12/21): 표를 10줄에서 끊지 않고 처음부터 전부 내려 보여 줍니다.
+     「전체 보기 / 접기」 버튼은 없앴습니다(expandable 인자는 예전 호출부를 위해 남겨 둠). */
   function itemTable(rows, kills, expandable) {
-    var limit = expandable && !state.expand ? 10 : rows.length;
     var out = '<table class="ds-hunt__tbl hp-tbl"><thead><tr><th>아이템</th><th>최소~최대</th><th>기대 개수</th><th>확률</th></tr></thead><tbody>';
-    for (var i = 0; i < rows.length && i < limit; i++) {
+    for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       var cnt = kills === null ? '—' : (r.count >= 1 ? num(r.count) : r.count.toFixed(2));
       out += '<tr><td>' + r.name + '</td><td>' + r.lo + '~' + r.hi + '</td><td>' + cnt + '</td><td>' + pct(r.p) + '</td></tr>';
     }
     if (!rows.length) { out += '<tr><td colspan="4">표에 붙은 드랍이 없습니다</td></tr>'; }
     out += '</tbody></table>';
-    if (expandable && rows.length > 10) {
-      out += '<button type="button" class="ds-link hp-more" data-hp-more="1">' +
-        (state.expand ? '접기' : '전체 보기 (' + rows.length + '종)') + '</button>';
-    }
     return out;
   }
 
@@ -191,6 +188,128 @@
 
   function curOf(st) { return st.cur || null; }
 
+  /* v782 (준형님 12/21): 「단 / 엽전 / 아이템」 탭을 없애고 세 묶음을 한 화면에 이어 붙입니다.
+     아이템 묶음은 그 5단계 드랍에 있는 품목 전부입니다(단은 위 묶음에서 따로 보여 중복 제외). */
+  /* 등급 — 드랍 묶음 이름에 붙은 Normal·Rare·Heroic·Legendary 로 판정합니다.
+     (예: Equip_Normal_Bind · Field_GrowthMaterial_Equip_Rare · Field_CraftMaterial_Recipe_Legendary)
+     등급 표시가 없는 묶음은 등급 미확인(맨 뒤)으로 둡니다. */
+  var ITEM_GRADE_RANK = { normal: 1, rare: 2, heroic: 3, legendary: 4 };
+  var ITEM_GRADE_KO = { 1: '일반', 2: '희귀', 3: '영웅', 4: '전설', 5: '등급 미확인' };
+  function itemGradeRank(id) {
+    var gi = (D && D.groupItems) || {};
+    var best = 5;
+    Object.keys(gi).forEach(function (g) {
+      var list = gi[g] || [];
+      var hit = false;
+      for (var i = 0; i < list.length; i++) { if (list[i][0] === id) { hit = true; break; } }
+      if (!hit) { return; }
+      var m = String(g).match(/(Normal|Rare|Heroic|Legendary)/i);
+      if (!m) { return; }
+      var r = ITEM_GRADE_RANK[m[1].toLowerCase()];
+      if (r && r < best) { best = r; }
+    });
+    return best;
+  }
+
+  /* 같은 등급 안 정렬 기준 — 5단계 중 가장 많은 1시간 기대 개수 */
+  function itemExpBest(id) {
+    var best = 0;
+    (state.cols || []).forEach(function (sn) {
+      var st = stageOf(sn);
+      if (!st) { return; }
+      var p = itemProb(st, id);
+      if (p === null || !(p > 0)) { return; }
+      var v = killsPerHour(st.s) * p;
+      if (v > best) { best = v; }
+    });
+    return best;
+  }
+
+  function allItemRows() {
+    var cols = state.cols || [];
+    var seen = {}, out = [];
+    var buckets = { '강화 주문서': [], '도술강화서': [], '장비': [] };
+    cols.forEach(function (sn) {
+      var st = stageOf(sn);
+      if (!st) { return; }
+      st.g.forEach(function (g) {
+        ((D.groupItems && D.groupItems[g[0]]) || []).forEach(function (it) {
+          if (seen[it[0]]) { return; }
+          seen[it[0]] = 1;
+          var cls = itemClass(it[0], it[1]);
+          if (cls && buckets[cls]) { buckets[cls].push(it); }
+        });
+      });
+    });
+    Object.keys(buckets).forEach(function (cls) {
+      buckets[cls].forEach(function (it) {
+        out.push({ key: 'it' + it[0], label: it[1], itemId: it[0], cls: cls,
+          grade: itemGradeRank(it[0]), exp: itemExpBest(it[0]) });
+      });
+    });
+    /* 등급 낮은 순 → 같은 등급은 기대 개수 많은 순 */
+    out.sort(function (a, b) {
+      if (a.grade !== b.grade) { return a.grade - b.grade; }
+      return b.exp - a.exp;
+    });
+    return out;
+  }
+
+  /* 품목 아이콘 — js/item-icons.js 에 있는 것만 붙이고, 없으면 빈칸 */
+  function itemIconOf(id) {
+    var M = (typeof window !== 'undefined' && window.YM_ITEM_ICON) || {};
+    var src = M[String(id)];
+    if (!src) { return ''; }
+    return '<img class="hp-itico" src="' + src + '" alt="" width="18" height="18" loading="lazy">';
+  }
+
+  /* 한 묶음 = 작은 제목 + 단계별 비교 표 */
+  function cmpBlock(title, rows, cols, unit, withSummary) {
+    var html = '<div class="hp-block"><p class="hp-block__title">' + title + '</p>';
+    html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__rowhead">지표</th>';
+    for (var k = 0; k < cols.length; k++) {
+      html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
+        '<em>' + (zoneName(cols[k]) ? twoLine(zoneName(cols[k])) : '미확인') + '</em>' +
+        '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
+        '</th>';
+    }
+    html += '</tr></thead><tbody>';
+    if (!rows.length) {
+      html += '<tr><td class="hp-cmp__rowhead">표시할 품목이 없습니다</td><td colspan="' + cols.length + '"></td></tr>';
+    }
+    rows.forEach(function (row) {
+      var vals = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, row, unit) : null; });
+      var best = null, bestIdx = -1;
+      vals.forEach(function (v, i) {
+        if (v && typeof v === 'object') { v = v.hi; }
+        if (v === null || v === BLANK || !isFinite(v) || v <= 0) { return; }
+        var better = unit === 'hour' ? (best === null || v > best) : (best === null || v < best);
+        if (better) { best = v; bestIdx = i; }
+      });
+      var ico = itemIconOf(row.itemId);
+      html += '<tr><td class="hp-cmp__rowhead">' + ico + row.label + '</td>';
+      for (var i2 = 0; i2 < cols.length; i2++) {
+        var txt = fmt(vals[i2], unit);
+        /* 엽전처럼 값이 길면 칸 안에서 두 줄로 접어 옆 칸을 침범하지 않게 합니다 (v782) */
+        var wide = String(txt).length > 9 ? ' hp-cmp__cell--wide' : '';
+        html += '<td class="' + (i2 === bestIdx ? 'is-best' : '') + wide + '">' + txt + '</td>';
+      }
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    if (withSummary && rows.length) {
+      var bestRow = rows[0];
+      var vals2 = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, bestRow, unit) : null; });
+      var bi = 0, bv = null;
+      vals2.forEach(function (v, i) { if (v !== BLANK && v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
+      if (bv !== null) {
+        html += '<p class="hp-summary">' + josa(bestRow.label, '은', '는') + ' <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+
   function rowsFor(tab) {
     if (tab === 'dan') {
       return DAN_ROWS.map(function (r) { return { key: 'dan' + r.id, label: r.label + (r.note ? ' (' + r.note + ')' : ''), itemId: r.id }; });
@@ -266,80 +385,15 @@
     html += '</div>';
     html += '<p class="hp-zone__line">' + cols[0] + '~' + cols[cols.length - 1] + '단계 5개를 한 줄로 비교합니다.</p>';
 
-    /* 탭 + 단위 */
+    /* 단위만 남기고 탭은 없앴습니다 — 세 묶음을 위에서 아래로 이어 붙입니다 (v782) */
     html += '<div class="hp-tabs">';
-    [['dan', '단'], ['coin', '엽전'], ['item', '아이템']].forEach(function (t) {
-      html += '<button type="button" class="hp-tab' + (tab === t[0] ? ' is-on' : '') + '" data-hp-tab="' + t[0] + '">' + t[1] + '</button>';
-    });
-    html += '<span class="hp-tabs__gap"></span>';
     html += '<button type="button" class="hp-unit' + (unit === 'hour' ? ' is-on' : '') + '" data-hp-unit="hour">1시간 개수</button>';
     html += '<button type="button" class="hp-unit' + (unit === 'time' ? ' is-on' : '') + '" data-hp-unit="time">드랍 시간</button>';
     html += '</div>';
 
-    if (true) {
-      html += '<div class="hp-picks"><span>아이템 고르기</span><select data-hp-itempick="1"><option value="">— 고르기 —</option>';
-      var seen = {}, buckets = { '단': [], '강화 주문서': [], '도술강화서': [], '장비': [] };
-      cols.forEach(function (sn) {
-        var st = stageOf(sn);
-        if (!st) { return; }
-        st.g.forEach(function (g) {
-          ((D.groupItems && D.groupItems[g[0]]) || []).forEach(function (it) {
-            if (seen[it[0]]) { return; }
-            seen[it[0]] = 1;
-            var cls = itemClass(it[0], it[1]);
-            if (cls && buckets[cls]) { buckets[cls].push(it); }
-          });
-        });
-      });
-      ['단', '강화 주문서', '도술강화서', '장비'].forEach(function (cls) {
-        if (!buckets[cls].length) { return; }
-        html += '<optgroup label="' + cls + '">';
-        buckets[cls].forEach(function (it) { html += '<option value="' + it[0] + '">' + it[1] + '</option>'; });
-        html += '</optgroup>';
-      });
-      html += '</select></div>';
-    }
-
-    var rows = rowsFor(tab);
-    html += '<div class="hp-wrap-scroll"><table class="hp-cmp"><thead><tr><th class="hp-cmp__rowhead">지표</th>';
-    for (var k = 0; k < cols.length; k++) {
-      var stk = stageOf(cols[k]);
-      html += '<th data-hp-col="' + cols[k] + '"><b>' + cols[k] + '단계</b>' +
-        '<em>' + (zoneName(cols[k]) ? twoLine(zoneName(cols[k])) : '미확인') + '</em>' +
-        '<span>' + (stagePower(cols[k]) ? '권장 ' + num(stagePower(cols[k])) : '권장 미확인') + '</span>' +
-        '</th>';
-    }
-    html += '</tr></thead><tbody>';
-    if (!rows.length) {
-      html += '<tr><td class="hp-cmp__rowhead">아이템을 고르면 줄이 생깁니다</td><td colspan="' + cols.length + '"></td></tr>';
-    }
-    rows.forEach(function (row) {
-      var vals = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, row, unit) : null; });
-      var best = null, bestIdx = -1;
-      vals.forEach(function (v, i) {
-        if (v && typeof v === 'object') { v = v.hi; }
-        if (v === null || !isFinite(v) || v <= 0) { return; }
-        var better = unit === 'hour' ? (best === null || v > best) : (best === null || v < best);
-        if (better) { best = v; bestIdx = i; }
-      });
-      html += '<tr><td class="hp-cmp__rowhead">' + row.label + '</td>';
-      for (var i2 = 0; i2 < cols.length; i2++) {
-        html += '<td' + (i2 === bestIdx ? ' class="is-best"' : '') + '>' + fmt(vals[i2], unit) + '</td>';
-      }
-      html += '</tr>';
-    });
-    html += '</tbody></table></div>';
-
-    /* 요약 한 줄 */
-    if (rows.length) {
-      var bestRow = rows[0];
-      var vals2 = cols.map(function (sn) { var st = stageOf(sn); return st ? cellValue(st, bestRow, unit) : null; });
-      var bi = 0, bv = null;
-      vals2.forEach(function (v, i) { if (v !== BLANK && v !== null && isFinite(v) && v > 0 && (bv === null || (unit === 'hour' ? v > bv : v < bv))) { bv = v; bi = i; } });
-      if (bv !== null) {
-        html += '<p class="hp-summary">' + josa(bestRow.label, '은', '는') + ' <b>' + cols[bi] + '단계</b>가 가장 ' + (unit === 'hour' ? '많습니다' : '빠릅니다') + ' (' + fmt(bv, unit) + ')</p>';
-      }
-    }
+    html += cmpBlock('엽전', rowsFor('coin'), cols, unit, false);
+    html += cmpBlock('단', rowsFor('dan'), cols, unit, true);
+    html += cmpBlock('아이템', allItemRows(), cols, unit, false);
 
     html += '<details class="hp-zone__fold"><summary>가정과 출처</summary>' +
       '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
@@ -989,7 +1043,6 @@
         e.preventDefault();
         return;
       }
-      if (t.closest('[data-hp-more]')) { state.expand = !state.expand; render(); return; }
       var profit = t.closest('[data-calc-mode="profit"]');
       var other = t.closest('[data-calc-mode]');
       if (profit) { e.preventDefault(); e.stopPropagation(); showProfit(true); return; }

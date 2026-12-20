@@ -32,6 +32,10 @@
   var SLOT_NAMES = ['1번', '2번', '3번', '4번', '5번', '6번', '7번', '8번'];
   /* 전투 시간 — 300초(5분)는 기만처럼 편차가 큰 신식을 평균으로 보고
      60초 쿨 궁극기가 여러 번 돌아가는지 확인할 때 씁니다 */
+  /* v782 (준형님 12/21): 계산기 화면에서 「강화·돌파」·「내 스펙 조정」 카드를 뺐습니다.
+     입력값(S.enh·S.trans·S.cdReducePct 등)과 계산·저장·공유 기능은 그대로 남아 있습니다. */
+  var SHOW_INPUT_CARDS = false;
+
   var DURATIONS = [30, 60, 120, 300];
   var DUR_LABEL = { 30: '30초', 60: '60초', 120: '120초', 300: '300초 (5분)' };
   /* 결과 상단 빠른 전환 — 설정을 열지 않고 1분 · 2분 · 5분 평균을 봅니다 */
@@ -481,6 +485,7 @@
       '  <div class="ds-order" id="ds-order"></div>',
       '</section>',
 
+      (SHOW_INPUT_CARDS ? [
       '<details class="ds-sec ds-sec--gold ds-tune ds-enh-fold" id="ds-enhance-sec">',
       '  <summary><span class="ds-sec__num">5</span><span class="ds-tune__title">강화 · 돌파 (도술 9종)</span><em id="ds-enh-sum"></em></summary>',
       '  <p class="ds-sec__sub">강화는 <b>계열 단위</b>(확인된 값은 Lv50 · 피해 +75%, 상한은 100까지 열렸고 51강 이상은 <b>값 확인 중</b>), 돌파는 <b>도술 하나씩</b>(10단계 · 단계마다 피해 +3% · 쿨 -1.5%). <b>특별</b> 도술 17개만 6돌파에서 <b>[돌파 효과]</b>가 열립니다.</p>',
@@ -491,9 +496,10 @@
       '  <summary><span class="ds-sec__num">6</span><span class="ds-tune__title">내 스펙 조정</span><em id="ds-tune-sum">쿨감 0% · 60초</em></summary>',
       '  <div class="ds-tune__body" id="ds-tune-body"></div>',
       '</details>',
+      ].join('\n') : ''),
 
       '<section class="ds-sec ds-sec--result" id="ds-result-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">7</span><h3>계산 결과</h3>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num">5</span><h3>계산 결과</h3>',
       '    <div class="ds-segs ds-dur-quick" id="ds-dur-quick" role="group" aria-label="전투 시간 빠른 전환"></div>',
       '  </div>',
       '  <p class="ds-sec__sub ds-dur-quick__note">전투 시간 <b>1분(60초) · 2분(120초) · 5분(300초)</b> — 5분으로 보면 기만처럼 편차가 큰 신식의 평균과 60초 쿨 궁극기의 여러 번 발동을 한눈에 볼 수 있습니다.</p>',
@@ -501,7 +507,7 @@
       '</section>',
 
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-num">8</span><h3>자사 결과</h3><span class="ds-hint" id="ds-hunt-hint"></span></div>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-num">6</span><h3>자사 결과</h3><span class="ds-hint" id="ds-hunt-hint"></span></div>',
       '  <p class="ds-sec__sub">자동사냥 사냥터에서 <b>분당 몇 마리</b> 잡는지 계산합니다. 몹이 <b>평타 몇 방</b>에 죽는지만 넣으면, 지금 8칸 세팅으로 마리별 체력을 따라가며 시뮬레이션합니다.</p>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
@@ -909,7 +915,7 @@
     var control = t.has
       ? '<input type="range" min="0" max="10" step="1" value="' + t.step + '"' +
         ' data-trans="' + sk.id + '" aria-label="' + esc(sk.n) + ' 돌파 단계">'
-      : '<p class="ds-trans__none">공개된 돌파 수치가 없습니다 — 「내 스펙 조정」에서 직접 넣어 주세요.</p>';
+      : '<p class="ds-trans__none">공개된 돌파 수치가 없습니다.</p>';
     return '<div class="ds-trans' + (t.has ? '' : ' is-none') + (C.isSpecial(sk.id) ? ' is-sp' : '') +
       '" data-trans-row="' + sk.id + '" style="--ds-style:' + (st ? st.color : '#7fd1bd') + '">' +
       '<div class="ds-trans__top">' +
@@ -1553,7 +1559,7 @@
     });
     var anyOn = rows.some(function (p) { return p.on; });
     return lines.join('<br>') +
-      (anyOn ? ' <em>· 강화는 「내 스펙 조정」의 헌신 강화 Lv를 따릅니다</em>'
+      (anyOn ? ' <em>· 강화는 저장된 헌신 강화 Lv를 따릅니다</em>'
         : ' <em>· 내 공격력을 적으면 HP까지 계산합니다</em>');
   }
 
@@ -2337,8 +2343,9 @@
      내 스펙 조정
      --------------------------------------------------------- */
   function renderTune() {
-    el.tuneSum.textContent = tuneSumText();
+    if (el.tuneSum) { el.tuneSum.textContent = tuneSumText(); }
     renderDurQuick();
+    if (!el.tuneBody) { return; }
 
     var durBtns = DURATIONS.map(function (d) {
       return '<button type="button" class="ds-seg' + (S.duration === d ? ' is-on' : '') + '" data-duration="' + d + '">' +
@@ -2522,7 +2529,7 @@
       (r.dmgBuff ? '<b>파멸 요기범람</b>은 궁극기를 뺀 도술 <b>' + r.dmgBuff.every + '회마다</b>(영력 200) 발동해 <b>' + r.dmgBuff.sec + '초 동안</b> 피해 +' + num(r.dmgBuff.buff * 100, 0) + '%가 붙습니다. ' +
         '<b>지속 중에도 영력은 200까지 차지만 다시 터지지 않고</b>(영력 200에서 대기), <b>30초가 끝나는 순간</b> 영력 200이면 그때 다시 발동(피해 +% 갱신 · 궁극기를 뺀 도술 쿨 초기화)합니다. ' : '') +
       (r.valour ? '<b>용맹의 기운</b>은 시전이 끝난 순간부터 <b>' + r.valour.sec + '초 동안</b> 내가 주는 피해(도술·평타)를 ×' + num(r.valour.mul, 3) + '로 올리고, 10초가 지나면 빠집니다 — 공격력 버프는 <b>헌신 0강 +15% → 50강 +20%</b>(강화 레벨에 비례, <b>6돌파는 강화별 값: 0~1강 +15% → 50강 +20%, 49강 +19.8%</b> · 준형 님 화면 11점 기준, 점 사이는 추정)이고, 사용 순서에서 앞쪽에 두면 뒤에 쓰는 도술이 버프를 실게 됩니다. ' : '') +
-      '평타 1회 시간·계수는 내 스펙 조정에서 바꿀 수 있습니다.</p>' +
+      '평타 1회 시간·계수는 저장된 설정값으로 계산합니다.</p>' +
       (r.dmgBuff ? '<p class="ds-foot">요기범람 — 이번 전투에서 <b>' + r.dmgBuff.triggers + '회</b> 발동, 버프가 돌아간 시간 <b>' +
         num(r.dmgBuff.activeSec, 1) + '초</b> · +' + num(r.dmgBuff.buff * 100, 0) + '% 적용 시전 <b>' + r.dmgBuff.buffedCasts + '회</b>.</p>' : '') +
       (r.halfCd ? '<p class="ds-foot">기만 신식 발동 — 이번 전투에서 <b>' + r.halfCd.triggers + '회</b> 발동, 3회째 도술들의 이번 쿨타임을 합쳐 <b>' +
@@ -2565,7 +2572,7 @@
       }).join(' · '));
     } else if (used.length) {
       lines.push('지금은 걸린 디버프가 없어 조건부 피해가 붙지 않았습니다 — 이 덱이 조건부로 받는 디버프: <b>' +
-        used.map(function (d) { return esc(d.name); }).join(' · ') + '</b>. ⑥ 내 스펙 조정의 디버프 조건에서 켜 보세요.');
+        used.map(function (d) { return esc(d.name); }).join(' · ') + '</b>. 디버프 조건은 저장된 설정값을 따릅니다.');
     }
     if (r.statusCond) {
       lines.push('정조준 — 걸린 <b>출혈·화상·감전·약화</b> 1종류당 +' + num(r.statusCond.pct, 0) + '%로 <b>' +
@@ -3574,7 +3581,8 @@
       btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
     var num = document.getElementById('ds-hunt-num');
-    if (num) { num.textContent = hunt ? '7' : '8'; }
+    /* v782: 「강화·돌파」·「내 스펙 조정」 카드를 빼서 번호가 5·6으로 당겨졌습니다 */
+    if (num) { num.textContent = hunt ? '5' : '6'; }
     /* v55 — 모드에 맞는 고정 요약 바 */
     renderSticky();
   }
