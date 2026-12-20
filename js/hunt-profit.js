@@ -60,7 +60,7 @@
     var rows = [];
     for (i = 0; i < st.g.length; i++) {
       var gname = st.g[i][0], w = st.g[i][1] || 0;
-      var p = total > 0 ? w / total : 0;
+      var p = w / DROP_DEN;
       var list = (D.groupItems && D.groupItems[gname]) || [];
       var each = list.length ? p / list.length : 0;
       for (var j = 0; j < list.length; j++) {
@@ -116,14 +116,13 @@
   }
 
   /* 그 단계에서 아이템 하나가 한 마리당 나올 확률 */
+  var DROP_DEN = 100000000;   /* 가중치 ÷ 1억 = 한 마리당 확률 (2026-12-20 깨비지지 5개 조건 대조로 확정) */
   function itemProb(st, itemId) {
-    var total = 0, i;
-    for (i = 0; i < st.g.length; i++) { total += st.g[i][1] || 0; }
-    for (i = 0; i < st.g.length; i++) {
+    for (var i = 0; i < st.g.length; i++) {
       var list = (D.groupItems && D.groupItems[st.g[i][0]]) || [];
       var idx = -1;
       for (var j = 0; j < list.length; j++) { if (list[j][0] === itemId) { idx = j; } }
-      if (idx >= 0) { return (total > 0 ? (st.g[i][1] || 0) / total : 0) / list.length; }
+      if (idx >= 0) { return ((st.g[i][1] || 0) / DROP_DEN) / list.length; }
     }
     return 0;
   }
@@ -265,7 +264,7 @@
 
     html += '<details class="hp-zone__fold"><summary>가정과 출처</summary>' +
       '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
-      '확률은 <b>한 마리당 확률</b>이며 클라 가중치(묶음 값 ÷ 묶음 합계, 묶음에 아이템이 여러 개면 아이템 수로 나눔)로 낸 <b>추정치</b>입니다.</p>' +
+      '확률은 <b>한 마리당 확률</b>이며 클라 가중치 ÷ 1억으로 계산했습니다(묶음에 아이템이 여러 개면 아이템 수로 나눔). 깨비지지 화면 값 5개 조건과 0.1% 안에서 맞아 확정했습니다.</p>' +
       '<p class="ds-hunt__qnote">출처 — fbdataactormonster · fbdataattributemonster(HuntingField_N) · fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster · fbdatazonedistrict. ' +
       '권장 전투력은 도감 지역 자료. 이름표에 없는 아이템은 「이름 미확인」.</p></details>';
     box.innerHTML = html;
@@ -281,7 +280,7 @@
     var rows = [];
     for (i = 0; i < st.g.length; i++) {
       var gname = st.g[i][0], w = st.g[i][1] || 0;
-      var p = total > 0 ? w / total : 0;
+      var p = w / DROP_DEN;
       var list = (D.groupItems && D.groupItems[gname]) || [];
       var each = list.length ? p / list.length : 0;
       for (var j = 0; j < list.length; j++) {
