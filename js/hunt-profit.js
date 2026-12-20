@@ -407,7 +407,7 @@
       var stray = document.querySelectorAll('.hp-mobm');
       for (var si = 0; si < stray.length; si++) { stray[si].parentNode.removeChild(stray[si]); }
     }
-    var stageNo = stageOverride || stageFromModal();
+    var stageNo = stageOverride || state.stage || stageFromModal();
     var old = card.querySelector('.hp-zone');
     if (old) { old.parentNode.removeChild(old); }
     if (!stageNo) { return; }
@@ -633,7 +633,6 @@
     var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
     var COLORS = ['#2f7d54', '#c9772e', '#3a6ea8', '#8e5aa8', '#b03a4a', '#4b8b8b', '#8a6d1f', '#5b5bb0'];
     var html = '<div class="hp-zone">';
-    html += '<div data-hp-bar="1"></div>';
     if (!M) {
       html += '<p class="hp-zone__line">지도 자료 <b>미확인</b> — 이 단계 배치 파일이 없습니다.</p>';
       html += '</div>';
@@ -669,19 +668,6 @@
       w = w / zoom; h = h / zoom;
       minX = cx - w / 2; minZ = cz - h / 2;
     }
-    html += '<div class="hp-mstage">';
-    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo - 1) + '"' + (stageNo <= 1 ? ' disabled' : '') + '>‹</button>';
-    html += '<span class="hp-mstage__cur">' + stageNo + '단계</span>';
-    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo + 1) + '"' + (stageNo >= 112 ? ' disabled' : '') + '>›</button>';
-    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
-    html += '</div>';
-    html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
-    html += '<div class="hp-marea">';
-    html += '<button type="button" class="hp-marea__b' + ((areaSel === undefined || areaSel === null) ? ' is-on' : '') + '" data-hp-marea="all">전체</button>';
-    M.areas.forEach(function (a2, ai) {
-      html += '<button type="button" class="hp-marea__b' + (areaSel === ai ? ' is-on' : '') + '" data-hp-marea="' + ai + '">구역 ' + (ai + 1) + '</button>';
-    });
-    html += '</div>';
     var aspect = h / (w || 1);
     var boxH = Math.round(Math.min(420, Math.max(bg ? 320 : 260, (bg ? 320 : 240) * aspect)));
     var boxStyle = bg ? ('aspect-ratio:' + (bg.x1 - bg.x0).toFixed(3) + '/' + (bg.z1 - bg.z0).toFixed(3) + ';height:auto') : ('height:' + boxH + 'px');
@@ -724,6 +710,20 @@
       html += '<button type="button" class="hp-legend__item' + off + on + '" data-hp-focus="' + i + '">' +
         '<i class="hp-legend__dot" data-hp-mob="' + i + '" title="숨기기/보이기" style="background:' + COLORS[i % COLORS.length] + '"></i>' + ico + (m[1] || ('이름 미확인 (' + m[0] + ')')) +
         ' <em>(' + (counts[i] || 0) + ')</em>' + (off ? ' <b>· 끔</b>' : '') + '</button>';
+    });
+    html += '</div>';
+    html += '<div data-hp-bar="1"></div>';
+    html += '<div class="hp-mstage">';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo - 1) + '"' + (stageNo <= 1 ? ' disabled' : '') + '>‹</button>';
+    html += '<span class="hp-mstage__cur">' + stageNo + '단계</span>';
+    html += '<button type="button" class="hp-mstage__nav" data-hp-mstage="' + (stageNo + 1) + '"' + (stageNo >= 112 ? ' disabled' : '') + '>›</button>';
+    html += '<input class="hp-mstage__in" type="number" min="1" max="112" value="' + stageNo + '" data-hp-mstage-in="1" aria-label="단계 직접 입력">';
+    html += '</div>';
+    html += '<p class="hp-zone__line"><b>몹 배치</b> — 구역 ' + M.areas.length + '곳 · 스폰 지점 ' + M.spots.length + '개 · 몹 ' + M.mobs.length + '종</p>';
+    html += '<div class="hp-marea">';
+    html += '<button type="button" class="hp-marea__b' + ((areaSel === undefined || areaSel === null) ? ' is-on' : '') + '" data-hp-marea="all">전체</button>';
+    M.areas.forEach(function (a2, ai) {
+      html += '<button type="button" class="hp-marea__b' + (areaSel === ai ? ' is-on' : '') + '" data-hp-marea="' + ai + '">구역 ' + (ai + 1) + '</button>';
     });
     html += '</div>';
     if (bg) {
@@ -895,8 +895,13 @@
       }
       var fc = t.closest('[data-hp-focus]');
       if (fc) {
+        /* 몹 한 종류씩 따로 켜고 끕니다(4종이면 4개 각각) */
         var fi = parseInt(fc.getAttribute('data-hp-focus'), 10);
-        state.mapFocus[state.stage] = (state.mapFocus[state.stage] === fi) ? null : fi;
+        var stgL = state.stage;
+        var curL = state.hiddenMobs[stgL] || {};
+        if (curL[fi]) { delete curL[fi]; } else { curL[fi] = 1; }
+        state.hiddenMobs[stgL] = curL;
+        state.mapFocus[stgL] = null;
         refreshZone();
         e.preventDefault();
         return;
