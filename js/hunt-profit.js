@@ -399,6 +399,13 @@
     return rows;
   }
 
+  /* 지도 블록을 모달 제목(head) 바로 아래로 붙입니다 */
+  function mountZoneNode(card, node) {
+    var head = card.querySelector('.codex-modal__head');
+    if (head && head.parentNode === card) { card.insertBefore(node, head.nextSibling); }
+    else { card.appendChild(node); }
+  }
+
   /* 사냥터도감 단계 창의 지도만 다시 그립니다 */
   function refreshZone(stageOverride) {
     var card = document.querySelector('.codex-modal__card');
@@ -414,7 +421,7 @@
     state.stage = stageNo;
     var wrap = document.createElement('div');
     wrap.innerHTML = stageBlock(stageNo);
-    card.appendChild(wrap.firstChild);
+    mountZoneNode(card, wrap.firstChild);
     var bar = card.querySelector('.hp-zone [data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
     bindMapPan(card.querySelector('.hp-zone'), stageNo);
@@ -817,7 +824,7 @@
     var wrap = document.createElement('div');
     wrap.innerHTML = stageBlock(stageNo);
     var node = wrap.firstChild;
-    card.appendChild(node);
+    mountZoneNode(card, node);
     var bar = node.querySelector('[data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
     bindMapPan(node, stageNo);
