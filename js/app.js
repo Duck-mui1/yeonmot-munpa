@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v780';
+var APP_BUILD_VER = 'v781';
 
 (function () {
   'use strict';
@@ -4684,31 +4684,44 @@ var APP_BUILD_VER = 'v780';
       });
       html += '</div>';
     }
-    list.forEach(function (g, gi) {
-      if (rowsMode) { return; }
-      var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
-      var head = gradeKo + (g.lv ? ' Lv' + g.lv : '');
-      /* v683 (오즈 기준 12/18): 값이 없는 능력치는 빈칸(—) 대신 표시를 뺍니다. */
-      var statSpans = (g.hp === null || g.hp === undefined ? '' : '<span>체 ' + gearNum(g.hp) + '</span>') +
-        (g.atk === null || g.atk === undefined ? '' : '<span>공 ' + gearNum(g.atk) + '</span>') +
-        (g.def === null || g.def === undefined ? '' : '<span>방 ' + gearNum(g.def) + '</span>');
-      html += '<div class="zone-set">' +
-        '<p class="zone-set__line"><b>' + esc(head) + '</b>' + statSpans + '</p>';
-      g.lines.forEach(function (ln, li) {
-        html += '<div class="zone-lin"><span class="zone-lin__name">' + esc(ln.lin) + '</span><div class="zone-icons">';
-        ln.mons.forEach(function (m, mi) {
-          var on = sel && sel.z === CODEX.fieldZone && sel.g === gi && sel.l === li && sel.i === mi;
-          html += '<button type="button" class="zone-icon' + (on ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + li + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
-            (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
-            '</button>';
-          if (on) { selText = m.n; }
+    /* v781 (준형님 12/21): 지역 상세 순서 — 제목 → 지도 → 지도 조작 → 종족별 몹 아이콘 → 안내문 → 능력치.
+       지도는 hunt-profit.js가 제목(head) 바로 뒤에 붙이고, 안내문은 아래 빈 칸(data-zone-notes)에 들어갑니다. */
+    if (!rowsMode) {
+      var gradeName = function (g) {
+        var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
+        return gradeKo + (g.lv ? ' Lv' + g.lv : '');
+      };
+      var multi = list.length > 1;
+      html += '<div class="zone-fam">';
+      list.forEach(function (g, gi) {
+        g.lines.forEach(function (ln, li) {
+          html += '<div class="zone-lin"><span class="zone-lin__name">' + esc(ln.lin) +
+            (multi ? '<em class="zone-lin__grade">' + esc(gradeName(g)) + '</em>' : '') +
+            '</span><div class="zone-icons">';
+          ln.mons.forEach(function (m, mi) {
+            var on = sel && sel.z === CODEX.fieldZone && sel.g === gi && sel.l === li && sel.i === mi;
+            html += '<button type="button" class="zone-icon' + (on ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + li + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
+              (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
+              '</button>';
+            if (on) { selText = m.n; }
+          });
+          html += '</div></div>';
         });
-        html += '</div></div>';
       });
       html += '</div>';
-    });
-    if (!rowsMode) {
       html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
+    }
+    html += '<div class="zone-notes" data-zone-notes></div>';
+    if (!rowsMode) {
+      /* 능력치 — 등급·레벨과 일반 체·공·방은 맨 아래에 모아 적습니다 */
+      html += '<div class="zone-stats">';
+      list.forEach(function (g) {
+        var statSpans = (g.hp === null || g.hp === undefined ? '' : '<span>체 ' + gearNum(g.hp) + '</span>') +
+          (g.atk === null || g.atk === undefined ? '' : '<span>공 ' + gearNum(g.atk) + '</span>') +
+          (g.def === null || g.def === undefined ? '' : '<span>방 ' + gearNum(g.def) + '</span>');
+        html += '<p class="zone-set__line"><b>' + esc(gradeName(g)) + '</b>' + statSpans + '</p>';
+      });
+      html += '</div>';
     }
     html += '</div></div>';
     return html;
@@ -5257,12 +5270,21 @@ var APP_BUILD_VER = 'v780';
     html += '</div>';
 
     html += '<div class="codex-search"><input type="search" class="codex-search__input" data-mon-search placeholder="몬스터 이름으로 찾기" value="' + esc(CODEX.monQ || '') + '" aria-label="몬스터 이름 검색"></div>';
+    /* v781 (준형님 12/21): 검색 결과만 다시 그립니다. 화면 전체를 다시 그리면 입력칸이 새로 만들어져
+       한글 조합 중인 글자가 「ㅇㅣㅁㅏㄴ」처럼 자모로 끊겼습니다. */
+    html += '<div class="menu-card" id="codex-monlist">' + monListHtml() + '</div>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    return html;
+  }
+
+  /* 몬스터도감 검색 결과 — 칩(속성)과 검색어로 걸러 낸 목록만 만듭니다 */
+  function monListHtml() {
+    var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
     var q = String(CODEX.monQ || '').trim();
     var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
     if (q) { rows = rows.filter(function (m) { return String(m.n || '').indexOf(q) >= 0; }); }
     /* v735: 칩에 이미 개수가 있어 전체 목록 제목은 개수를 빼고, 검색 중일 때만 결과 수를 보여 줍니다 */
-    html += '<div class="menu-card">' +
-      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + (q ? ' <span class="codex-count">' + rows.length + '종</span>' : '') + '</h3>' +
+    var html = '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + (q ? ' <span class="codex-count">' + rows.length + '종</span>' : '') + '</h3>' +
       '<div class="codex-mons">';
     rows.forEach(function (m) {
       var icon = m.ic
@@ -5273,8 +5295,7 @@ var APP_BUILD_VER = 'v780';
         '<span class="codex-mon__meta">' + esc(monStatText(m)) + '</span>' +
         '</div>';
     });
-    html += '</div></div>';
-    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    html += '</div>';
     return html;
   }
 
@@ -5285,11 +5306,17 @@ var APP_BUILD_VER = 'v780';
     if (back) { back.addEventListener('click', function () { CODEX.monOpen = false; renderCodex(); }); }
     var search = $('[data-mon-search]', body);
     if (search) {
-      search.addEventListener('input', function () {
+      var composing = false;
+      var applyMonSearch = function () {
         CODEX.monQ = search.value;
-        renderCodex();
-        var again = $('[data-mon-search]', $('#codex-body'));
-        if (again) { again.focus(); try { again.setSelectionRange(again.value.length, again.value.length); } catch (e) {} }
+        var box = document.getElementById('codex-monlist');
+        if (box) { box.innerHTML = monListHtml(); }
+      };
+      search.addEventListener('compositionstart', function () { composing = true; });
+      search.addEventListener('compositionend', function () { composing = false; applyMonSearch(); });
+      search.addEventListener('input', function (e) {
+        if (composing || (e && e.isComposing)) { return; }
+        applyMonSearch();
       });
     }
     $$('[data-mon-style]', body).forEach(function (btn) {

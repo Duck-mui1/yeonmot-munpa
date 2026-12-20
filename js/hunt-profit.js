@@ -420,10 +420,12 @@
     if (!stageNo) { return; }
     state.stage = stageNo;
     var wrap = document.createElement('div');
-    wrap.innerHTML = stageBlock(stageNo);
+    wrap.innerHTML = stageBlock(stageNo, { noNotes: true });
     mountZoneNode(card, wrap.firstChild);
     var bar = card.querySelector('.hp-zone [data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
+    var noteSlot = card.querySelector('[data-zone-notes]');
+    if (noteSlot) { noteSlot.innerHTML = zoneNotesBlock(stageNo); }
     bindMapPan(card.querySelector('.hp-zone'), stageNo);
   }
 
@@ -600,11 +602,13 @@
     var box = card.querySelector('.hp-zone');
     if (!box) { return; }
     var tmp = document.createElement('div');
-    tmp.innerHTML = stageBlock(state.stage);
+    tmp.innerHTML = stageBlock(state.stage, { noNotes: true });
     var node = tmp.firstChild;
     var bar = node.querySelector('[data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
     card.replaceChild(node, box);
+    var noteSlot = card.querySelector('[data-zone-notes]');
+    if (noteSlot) { noteSlot.innerHTML = zoneNotesBlock(state.stage); }
   }
 
   function render() {
@@ -634,7 +638,8 @@
     return null;
   }
 
-  function stageBlock(stageNo) {
+  function stageBlock(stageNo, opts) {
+    var noNotes = !!(opts && opts.noNotes);
     var st = stageOf(stageNo);
     if (!st) { return ''; }
     var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
@@ -727,6 +732,17 @@
       html += '<button type="button" class="hp-marea__b' + (areaSel === ai ? ' is-on' : '') + '" data-hp-marea="' + ai + '">구역 ' + (ai + 1) + '</button>';
     });
     html += '</div>';
+    if (!noNotes) { html += zoneNotesBlock(stageNo); }
+    html += '</div>';
+    return html;
+  }
+
+  /* 안내문 — 단계 화면에서는 지도 블록 안에, 지역 상세에서는 종족 아이콘 아래에 붙습니다 (v781) */
+  function zoneNotesBlock(stageNo) {
+    var M = (window.YM_HUNT_MAP || {})[stageNo] || null;
+    if (!M) { return ''; }
+    var bg = mapBg(stageNo);
+    var html = '';
     if (bg) {
       html += '<p class="hp-zone__line">지도 배경 — 클라 지도 그림(1024×1024)에 클라 배치 좌표를 그대로 얹었습니다. 구역 원·스폰 점 위치는 원본 좌표 그대로입니다.' +
         (bg.est ? ' 이 지도 그림의 좌표 변환은 <b>추정</b>입니다(오즈 확인 대기).' : '') + '</p>';
@@ -739,10 +755,8 @@
       html += ' 몹 ' + M.mobs.length + '종 중 ' + named + '종만 이름표에 있고 나머지는 <b>이름 미확인</b>입니다.';
     }
     html += '</p>';
-    html += '</div>';
     return html;
   }
-
   function profitShell() {
     var html = '';
     html += '<section class="ds-sec ds-sec--hunt" id="hp-sec">';
@@ -822,11 +836,13 @@
     if (box) { return; }
     state.stage = stageNo;
     var wrap = document.createElement('div');
-    wrap.innerHTML = stageBlock(stageNo);
+    wrap.innerHTML = stageBlock(stageNo, { noNotes: true });
     var node = wrap.firstChild;
     mountZoneNode(card, node);
     var bar = node.querySelector('[data-hp-bar]');
     if (bar) { bar.innerHTML = stageBar(); }
+    var noteSlot = card.querySelector('[data-zone-notes]');
+    if (noteSlot) { noteSlot.innerHTML = zoneNotesBlock(stageNo); }
     bindMapPan(node, stageNo);
     /* 지도 위에 남아 클릭을 가로채는 몹 상세 오버레이 정리 */
     if (!state.mobModal) {

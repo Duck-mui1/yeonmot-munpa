@@ -7909,6 +7909,16 @@ body.pb-fs-open { overflow: hidden; }
 .zone-lin { margin: 6px 0 8px; }
 .zone-lin__name { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; color: rgba(122, 96, 42, 0.9); }
 
+/* v781 (준형님 12/21) 지역 상세 순서 — 종족별 아이콘 · 안내문 · 능력치 */
+.zone-fam { padding: 10px 0 2px; border-top: 1px solid rgba(30, 36, 54, 0.08); }
+.zone-lin__grade { margin-left: 6px; font-size: 10px; font-weight: 700; font-style: normal; color: rgba(30, 36, 54, 0.55); }
+.zone-notes { margin: 8px 0 0; }
+.zone-notes:empty { display: none; }
+.zone-notes .hp-zone__line { margin: 4px 0 0; font-size: 11px; line-height: 1.5; }
+.zone-stats { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(30, 36, 54, 0.08); }
+.zone-stats .zone-set__line { margin: 0 0 5px; }
+.zone-stats .zone-set__line:last-child { margin-bottom: 0; }
+
 /* v574 도감 도술 상세 — 강화 표 안내문 */
 .codex-modal__note { margin: 6px 0 0; font-size: 11px; line-height: 1.5; color: #1e2436; }
 
