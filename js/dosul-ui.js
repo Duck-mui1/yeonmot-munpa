@@ -1490,7 +1490,7 @@
       ? '요귀 정확도 ' + group(d.acc)
       : '비경 정확도 ' + group(d.acc) + ' 기준');
     if (d.atCap) { tail.push('상한 ' + num(d.cap, 0) + '% (더 올려도 그대로)'); }
-    else if (d.atFloor) { tail.push('빗나감 0% (더 내려도 그대로)'); }
+    else if (d.atFloor) { tail.push('하한 ' + num(d.min, 0) + '% (더 내려도 그대로)'); }
     tail.push('맞는 피해 ' + critPct(d.pct) + '% 감소로 버티기에 적용');
     return out + ' <em>· ' + tail.join(' · ') + '</em>';
   }
