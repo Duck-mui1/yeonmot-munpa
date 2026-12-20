@@ -177,7 +177,7 @@
            · critRes  「직접 입력(비경)」에서 쓸 요귀 치명타 저항 (모르면 0)
            · critPct  계산된 확률 — 화면·결과 표기가 같은 값을 쓰도록 메모리에도 적어 둡니다 */
         critHit: 2699, critRes: 0, critPct: 50, critDmgPct: 20, duration: 1200,
-        /* v67 — 「기본 공격 회피」를 받아 (회피 − 요귀 공격 정확도) ÷ 18 로 빗나감 확률을
+        /* v761 — 「기본 공격 회피」를 받아 1 − 1.8×명중÷(명중+회피) 로 빗나감 확률을
            자동 계산하고, 그만큼 맞는 피해를 줄여 버티기에 적용합니다.
            · dodge     기본 공격 회피 — 모르면 빈칸(null). 2,408은 입력 칸 자리표시일 뿐 저장 기본값이 아닙니다 (v68)
            · dodgeAcc  「직접 입력(비경)」에서 쓸 요귀 공격 정확도 — 모르면 빈칸(null) · 명시한 0은 실제 값 (v68)
@@ -265,7 +265,7 @@
       /* v57 — 「치명타 확률」 칸 대신 「치명타 적중」. 옛 저장분에 적중(critHit)이 없으면
          기본값 2,699가 들어가고, 저장돼 있던 critPct(50)는 쓰지 않습니다 —
          확률은 매번 (적중 − 요귀 저항) × 0.1 로 다시 계산합니다. */
-      /* v67·v68 — 「기본 공격 회피」 칸. 빗나감 확률은 매번 (회피 − 요귀 공격 정확도) ÷ 18 로 다시 계산합니다.
+      /* v761 — 「기본 공격 회피」 칸. 빗나감 확률은 매번 1 − 1.8×명중÷(명중+회피) 로 다시 계산합니다.
          옛 저장분에 회피(dodge)가 없으면 null(미입력)로 둡니다 — 임의의 기본값을 넣지 않습니다 (v68). */
       /* v56 — 평타 박자를 인게임 실측 평균 0.6초로 통일. 옛 저장분에 없으면 0.6이 들어갑니다 */
       if (!(Number(base.hunt.autoInterval) > 0)) { base.hunt.autoInterval = HUNT_AUTO_INTERVAL; }
@@ -1444,7 +1444,7 @@
 
   /* ---------------------------------------------------------
      🛡 기본 공격 회피 → 요귀 공격 빗나감 확률 (v67)
-     · 식은 덱깨비 「회피율·치명타율」과 같습니다 — (회피 − 요귀 공격 정확도) ÷ 18, 0~90%.
+     · 식은 클라이언트 설정값·깨비지지 표기와 같습니다 (v761) — 1 − 1.8×명중÷(명중+회피), 하한 10%·상한 100%.
      · 사냥터 선택: 그 사냥터의 dodgeAcc(요귀 공격 정확도)로 계산해 엔진(dodgePct)에 넘기고,
        엔진은 맞는 피해에 (1 − 확률)을 곱해 버티기를 계산합니다.
      · 직접 입력(비경): 정확도를 「요귀 공격 정확도」 칸으로 계산합니다.
@@ -1466,10 +1466,10 @@
     if (!(acc >= 0)) { acc = null; }
     var known = dodge !== null && acc !== null;
     var pct = known && C.huntDodgePct ? C.huntDodgePct(dodge, acc) : 0;
-    var rule = C.huntDodgeRule ? C.huntDodgeRule() : { per: 100 / 1800, cap: 90 };
+    var rule = C.huntDodgeRule ? C.huntDodgeRule() : { corr: 1.8, min: 10, max: 100, cap: 100 };
     return {
-      dodge: dodge, acc: acc, pct: pct, known: known, cap: rule.cap, per: rule.per,
-      atCap: known && pct >= rule.cap - 1e-9, atFloor: known && !(pct > 0),
+      dodge: dodge, acc: acc, pct: pct, known: known, cap: rule.max, min: rule.min, corr: rule.corr,
+      atCap: known && pct >= rule.max - 1e-9, atFloor: known && pct <= rule.min + 1e-9,
       groundMode: groundMode, ground: g
     };
   }
@@ -1490,7 +1490,7 @@
       ? '요귀 정확도 ' + group(d.acc)
       : '비경 정확도 ' + group(d.acc) + ' 기준');
     if (d.atCap) { tail.push('상한 ' + num(d.cap, 0) + '% (더 올려도 그대로)'); }
-    else if (d.atFloor) { tail.push('회피가 정확도보다 낮아 0%'); }
+    else if (d.atFloor) { tail.push('빗나감 0% (더 내려도 그대로)'); }
     tail.push('맞는 피해 ' + critPct(d.pct) + '% 감소로 버티기에 적용');
     return out + ' <em>· ' + tail.join(' · ') + '</em>';
   }
@@ -1766,7 +1766,7 @@
         '기본은 <b>비선공</b> — 처음엔 안 맞고 <b>내가 평타·도술로 한 번이라도 때린 몹만</b> 죽을 때까지 반격합니다(다시 살아나면 또 얌전). ' +
         '체력이 <b>발동 %</b> 이하로 떨어지면 장착한 <b>헌신 회복 도술</b>(생명의 흐름·생명의 축복)을 <b>맨 먼저</b> 씁니다 — 회복량은 위 <b>내 공격력</b>과 그 도술의 <b>강화 단계</b>로 계산합니다. ' +
         '<b>체력 자연 회복</b>을 적으면 인게임처럼 <b>5초마다</b> 그만큼 즉시 회복합니다. ' +
-        '<b>기본 공격 회피</b>를 적으면 <b>(회피 − 그 사냥터 요귀의 공격 정확도) ÷ 18</b>로 빗나감 확률이 나와(최대 90%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다.</p>',
+        '<b>기본 공격 회피</b>를 적으면 <b>1 − 1.8×요귀 공격 정확도÷(요귀 공격 정확도+내 회피)</b>로 빗나감 확률이 나와(하한 10%·상한 100%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다.</p>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">몹 반격</span><div class="ds-segs">' + aggroBtns + '</div></div>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">반격 박자</span><div class="ds-segs">' + counterBtns + '</div></div>',
       '<p class="ds-hunt__qnote"><b>개별 반격</b>은 <b>우리가 정한 가정</b>이에요(게임에서 확인된 규칙 아님) — 몹마다 <b>처음 맞은 순간 바로 1방</b>, 그 뒤 <b>몹 공격 주기마다 1방</b>씩 죽을 때까지 때립니다. 다시 맞아도 박자는 그대로(첫 반격 중복 없음), 몹이 죽으면 멈추고 다시 살아나면 새로 시작합니다. 선공이면 살아나는 즉시 시작. 같은 시각에 몹 공격과 회복이 겹치면 <b>몹 공격을 먼저</b> 반영합니다. 「평균 차감」은 때리는 몹 수 × 몹 1방 ÷ 주기를 시간에 걸쳐 연속으로 뺍니다.</p>',

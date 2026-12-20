@@ -187,31 +187,39 @@
   function huntCritRule() { return { per: Number(CRIT_RULE.per) || 0.1, cap: Number(CRIT_RULE.cap) || 80 }; }
 
   /* ---------------------------------------------------------
-     🛡 기본 공격 회피 → 요귀 공격 빗나감 확률(%) (v67)
-     덱깨비(dekkaebi.com/calc) 「회피율·치명타율」 표와 **같은 식**입니다.
-       확률(%) = (기본 공격 회피 − 그 사냥터 요귀의 공격 정확도) ÷ 18
-       → 0% ~ 90% 로 자르고 소수점 한 자리로 반올림(0.1% 단위)
-     · 회피 18 = 1%p · 상한 90%
-     · 검증(2026-11-28 덱깨비 화면 · 회피 2,408)
-         385K 역병의 부화장(정확도 1,895) → 28.5% · 445K 비탄의 울림(2,490) → 0%
-     · 사냥터 정확도는 dosul-data.js 의 huntGrounds[].dodgeAcc 에 있습니다. */
-  var DODGE_RULE = (HUNT && HUNT.dodgeRule) || { per: 100 / 1800, cap: 90 };
+     🛡 기본 공격 회피 → 요귀 공격 빗나감 확률(%) (v761 · 준형 님 12/20 지시로 식 교체)
+     클라이언트 설정값(fbdatacombatconfig)과 깨비지지 표기를 따릅니다.
+       확률(%) = 1 − (1.8 × 요귀 명중 ÷ (요귀 명중 + 내 기본 공격 회피)) × 100
+       → 하한 10% ~ 상한 100% 로 자르고 소수점 한 자리로 반올림
+     · 클라 값: HitDivCorr_Val = 1.8(명중 계수) · HitRateDiv_Val = 1000(1000분율 기준)
+       HitRateMin_Val = 0.1 · HitRateMax_Val = 1001 → 같은 표의 SkillHitRateMax_Val = 1000 이 100%이므로
+       명중률은 1000분율입니다. 하한 0.01% · 상한 100.1% → 화면에서는 0% / 100%로 자릅니다.
+     · 이전 식(2026-11-28 덱깨비 근사식)은 (회피 − 정확도) ÷ 18, 0~90% 였습니다.
+     · 사냥터 명중은 dosul-data.js 의 huntGrounds[].dodgeAcc(요귀 공격 정확도=명중)에 있습니다. */
+  var DODGE_RULE = (HUNT && HUNT.dodgeRule) || { corr: 1.8, min: 10, max: 100 };
 
   function huntDodgePct(dodge, acc) {
-    /* v68 — 회피나 정확도를 모르면(null · 빈칸 · NaN) 0%: 빗나감을 계산하지 않고 맞는 피해를 그대로 둡니다.
-       명시한 0은 실제 값입니다(회피 0 · 정확도 0도 식에 넣습니다). */
+    /* v68 — 회피나 명중을 모르면(null · 빈칸 · NaN) 0%: 빗나감을 계산하지 않고 맞는 피해를 그대로 둡니다.
+       명시한 0은 실제 값입니다(회피 0 · 명중 0도 식에 넣습니다). */
     if (dodge === null || dodge === undefined || dodge === '' || acc === null || acc === undefined || acc === '') { return 0; }
     var d = Number(dodge);
     var a = Number(acc);
     if (!isFinite(d) || !isFinite(a)) { return 0; }
-    var p = (d - a) * (Number(DODGE_RULE.per) || (100 / 1800));
-    if (!(p > 0)) { return 0; }
-    var cap = Number(DODGE_RULE.cap) || 90;
-    if (p > cap) { p = cap; }
+    var corr = Number(DODGE_RULE.corr) || 1.8;
+    var lo = Number(DODGE_RULE.min); if (!isFinite(lo)) { lo = 10; }
+    var hi = Number(DODGE_RULE.max); if (!isFinite(hi)) { hi = 100; }
+    var p = (a + d) > 0 ? (1 - corr * a / (a + d)) * 100 : 100;
+    if (p < lo) { p = lo; }
+    if (p > hi) { p = hi; }
     return Math.round(p * 10) / 10;
   }
 
-  function huntDodgeRule() { return { per: Number(DODGE_RULE.per) || (100 / 1800), cap: Number(DODGE_RULE.cap) || 90 }; }
+  function huntDodgeRule() {
+    var corr = Number(DODGE_RULE.corr) || 1.8;
+    var lo = Number(DODGE_RULE.min); if (!isFinite(lo)) { lo = 10; }
+    var hi = Number(DODGE_RULE.max); if (!isFinite(hi)) { hi = 100; }
+    return { corr: corr, min: lo, max: hi, cap: hi, per: null };
+  }
 
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
@@ -1859,9 +1867,9 @@
            (1 + p × cd) ÷ (1 + 0.5 × 0.2) */
       critPct: clampNum(c.critPct, 0, 100, 50),
       critDmgPct: clampNum(c.critDmgPct, 0, 500, 20),
-      /* 기본 공격 회피 — 화면에서 (회피 − 요귀 공격 정확도) ÷ 18 로 계산해 넘어오는 빗나감 확률 (v67).
+      /* 기본 공격 회피 — 화면에서 1 − 1.8×명중÷(명중+회피) 로 계산해 넘어오는 빗나감 확률 (v761).
          맞는 피해에 (1 − 확률)을 곱해 버티기를 계산합니다. */
-      dodgePct: clampNum(c.dodgePct, 0, 90, 0),
+      dodgePct: clampNum(c.dodgePct, 0, 100, 0),
       /* 생존 계산 — 내 최대 체력 · 몹 1방 피격 · 몹 공격 주기 (0이면 생존 계산 생략) */
       maxHp: clampNum(c.maxHp, 0, 1e9, 0),
       mobDmg: clampNum(c.mobDmg, 0, 1e9, 0),
