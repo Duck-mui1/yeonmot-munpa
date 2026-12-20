@@ -91,6 +91,16 @@
     return out;
   }
 
+  /* 드랍 표시 대상 — 단·강화 주문서·도술강화서·장비만 (나머지 전리품은 숨김) */
+  var EQUIP_IDS = {10000001:1,10100001:1,10200001:1,10300001:1,10400001:1,11000001:1,11100001:1,11200001:1,11300001:1,11400001:1,11500001:1,10010011:1,10110011:1,10210011:1,10310011:1,10410011:1,11010011:1,11110011:1,11210011:1,11310011:1,11410011:1,11510011:1};
+  function itemClass(id, nm) {
+    if (id >= 1040 && id <= 1043) { return '단'; }
+    if (nm && nm.indexOf('도술') >= 0 && (nm.indexOf('요령서') >= 0 || nm.indexOf('강화') >= 0)) { return '도술강화서'; }
+    if (nm && (nm.indexOf('비법서') >= 0 || nm.indexOf('주문서') >= 0)) { return '강화 주문서'; }
+    if (EQUIP_IDS[id]) { return '장비'; }
+    return null;
+  }
+
   var DAN_ROWS = [
     { id: 1040, label: '정기단' },
     { id: 1041, label: '영기단' },
@@ -209,7 +219,7 @@
 
     if (true) {
       html += '<div class="hp-picks"><span>아이템 고르기</span><select data-hp-itempick="1"><option value="">— 고르기 —</option>';
-      var seen = {};
+      var seen = {}, buckets = { '단': [], '강화 주문서': [], '도술강화서': [], '장비': [] };
       cols.forEach(function (sn) {
         var st = stageOf(sn);
         if (!st) { return; }
@@ -217,9 +227,16 @@
           ((D.groupItems && D.groupItems[g[0]]) || []).forEach(function (it) {
             if (seen[it[0]]) { return; }
             seen[it[0]] = 1;
-            html += '<option value="' + it[0] + '">' + it[1] + '</option>';
+            var cls = itemClass(it[0], it[1]);
+            if (cls && buckets[cls]) { buckets[cls].push(it); }
           });
         });
+      });
+      ['단', '강화 주문서', '도술강화서', '장비'].forEach(function (cls) {
+        if (!buckets[cls].length) { return; }
+        html += '<optgroup label="' + cls + '">';
+        buckets[cls].forEach(function (it) { html += '<option value="' + it[0] + '">' + it[1] + '</option>'; });
+        html += '</optgroup>';
       });
       html += '</select></div>';
     }
@@ -269,7 +286,9 @@
       '<p class="ds-hunt__qnote">스팟 하나를 혼자 맡습니다(채널 인원 = 스팟 수). 스팟 하나는 재출현 5초라 1분 180마리·1시간 10,800마리 상한이고, 넘으면 상한으로 자릅니다. 한 단계 4종은 균등하게 나온다고 봤습니다. ' +
       '확률은 <b>한 마리당 확률</b>이며 클라 가중치 ÷ 1억으로 계산했습니다(묶음에 아이템이 여러 개면 아이템 수로 나눔). 깨비지지 화면 값 5개 조건과 0.1% 안에서 맞아 확정했습니다.</p>' +
       '<p class="ds-hunt__qnote">출처 — fbdataactormonster · fbdataattributemonster(HuntingField_N) · fbdatadropcurrencys · fbdatadropitemgroup · fbdatadropitems · fbdatastringitem · fbdatastringmonster · fbdatazonedistrict. ' +
-      '권장 전투력은 도감 지역 자료. 이름표에 없는 아이템은 「이름 미확인」.</p></details>';
+      '권장 전투력은 도감 지역 자료. ' +
+      '<b>표시 기준</b> — 단·강화 주문서·도술강화서·장비만 표시하고, 컬렉션 조각·도감용·제작 재료 같은 전리품은 표에서 뺐습니다. ' +
+      '그 단계 드랍 묶음에 없는 항목은 0이 아니라 빈칸입니다(0에 가까운 값과 구분).</p></details>';
     box.innerHTML = html;
   }
 
