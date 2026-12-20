@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v754';
+var APP_BUILD_VER = 'v755';
 
 (function () {
   'use strict';
@@ -2577,7 +2577,7 @@ var APP_BUILD_VER = 'v754';
       var on = !!done[hwItemKey(it)];
       html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(hwItemKey(it)) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         '<span class="hw__box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
-        (it.ic ? '<img class="hw__ic" src="' + esc(it.ic) + '" alt="" width="22" height="22">' : '') +
+        (it.ic ? '<img class="hw__ic' + (it.glyph ? ' hw__ic--glyph' : '') + '" src="' + esc(it.ic) + '" alt="" width="22" height="22">' : '') +
         '<span class="hw__main"><span class="hw__name">' + esc(it.n) + '</span>' +
         '<span class="hw__goal">' + esc(it.g) + '</span></span></button>';
       /* v717 (준형님 12/18): 일일 임무·주간 임무를 누르면 예전 16개 목록이 펼쳐집니다. */
