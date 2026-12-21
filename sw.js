@@ -211,13 +211,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 크리스마스 케이크 5종을 비매품 아이템으로 등록(상점 미노출·되팔기 불가) + 에셋 추가
      · 상점 정적 목록 재생성(157 → 162개)
 */
-var CACHE_NAME = 'yeonmot-munpa-v803';
+var CACHE_NAME = 'yeonmot-munpa-v804';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
   './index.html',
   './battle-bobble-guide.html',
   './css/style.css',
+  './css/style.css?v=804',
   './assets/ticket/normal.webp',
   './assets/ticket/rare.webp',
   './assets/ticket/legend.webp',
@@ -288,6 +289,7 @@ var CORE_ASSETS = [
   './js/admin.js',
   './js/push.js',
   './css/admin.css',
+  './css/admin.css?v=804',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
   './js/yeondan-data.js',
