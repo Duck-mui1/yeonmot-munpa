@@ -10310,6 +10310,8 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 .h2d { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
 .h2d * { min-width: 0; }
 .h2d-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 7px; }
+.h2d-top .h2d-btns { flex: 1 1 100%; gap: 6px; }
+.h2d-top .h2d-btns .h2d-btn { flex: 1 1 0; min-height: 40px; }
 .h2d-stage { flex: 1 1 170px; display: flex; flex-direction: column; gap: 3px; }
 .h2d-stage > span { font-size: 9.5px; color: var(--muted); }
 .h2d-stage select {
@@ -10344,14 +10346,22 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
   background: rgba(255,255,255,.7); font-family: inherit; font-size: 11px; font-weight: 800; color: #7a2f4a; cursor: pointer;
 }
 .h2d-skip button:active { transform: scale(.97); }
-.h2d-hud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.h2d-hud { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .h2d-chip {
-  display: flex; align-items: baseline; gap: 5px; padding: 7px 9px; border-radius: 11px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0;
+  padding: 6px 7px; border-radius: 10px;
   border: 1px solid rgba(47,122,107,.2); background: rgba(255,255,255,.72);
 }
-.h2d-chip > span { font-size: 9.5px; color: var(--muted); white-space: nowrap; }
-.h2d-chip > b { font-size: 17px; font-weight: 800; color: #1e2436; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.h2d-chip > em { font-style: normal; font-size: 9px; color: var(--muted); white-space: nowrap; }
+.h2d-chip > span { font-size: 8.5px; line-height: 1.2; color: var(--muted); white-space: nowrap; letter-spacing: -.02em; }
+.h2d-chip > b { font-size: 15px; font-weight: 800; line-height: 1.12; color: #1e2436; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.h2d-chip > em { font-style: normal; font-size: 8px; line-height: 1.1; color: var(--muted); white-space: nowrap; }
+@media (max-width: 359px) {
+  .h2d-hud { gap: 4px; }
+  .h2d-chip { padding: 5px 5px; }
+  .h2d-chip > span { font-size: 8px; }
+  .h2d-chip > b { font-size: 13px; }
+  .h2d-chip > em { font-size: 7.5px; }
+}
 .h2d-chip--k { border-color: rgba(200, 169, 106, .6); background: rgba(255, 250, 236, .88); }
 .h2d-v--safe { border-color: rgba(78, 157, 91, .55); }
 .h2d-v--safe > b { color: #1f6b3a; }
@@ -10418,25 +10428,26 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 .h2d-sixi b { color: #7a2f4a; font-size: 9px; }
 
 /* =========================================================
-   v807 (2026-12-21) — 자사계산기 순서 재배치 · 🏹 2D 시뮬레이션 접기/펼치기 · 수익·드랍 카드
-   · 자사계산기(hunt) 펼침: 1 시뮬레이션 → 2 스펙 → 3 도술 설정(3-1~3-4) → 4 결과
-   · 자사계산기(hunt) 접힘: 1 스펙 → 2 도술 설정(2-1~2-4) → 3 결과
+   v808 (2026-12-21) — 자사계산기 4단계 고정 순서(1 사냥터 → 2 스펙 → 3 도술 → 4 결과)
+   · 🏹 2D 자사 시뮬레이션은 본문을 밀지 않고 상단 고정 바 바로 아래에서 펼쳐지는 오버레이 드로어
    · 단일 보스 DPS(raid)·사냥터 수익(profit)·기만(kiman) 화면의 순서·표시는 그대로 둡니다.
    ========================================================= */
-/* 2D 패널은 자사계산기에서 펼침(ds-2d-open)일 때만 보입니다 (기본 접힘) */
-#dosul-body.ds-page--hunt:not(.ds-2d-open):not(.ds-page--profit) #ds-hunt2d-sec { display: none; }
-/* 자사 스펙(입력) 섹션 — 자사계산기에서만 */
+/* 자사 스펙(입력)·사냥터 섹션 — 자사계산기에서만 */
 #dosul-body.ds-page--raid #ds-hunt-spec-sec,
-#dosul-body.ds-page--kiman #ds-hunt-spec-sec { display: none; }
+#dosul-body.ds-page--kiman #ds-hunt-spec-sec,
+#dosul-body.ds-page--raid #ds-hunt-ground-sec,
+#dosul-body.ds-page--kiman #ds-hunt-ground-sec { display: none; }
 body.is-trial #ds-hunt-spec-sec, body.is-trial-link #ds-hunt-spec-sec,
+body.is-trial #ds-hunt-ground-sec, body.is-trial-link #ds-hunt-ground-sec,
 body.is-trial #ds-dosul-group, body.is-trial-link #ds-dosul-group { display: none !important; }
 
-/* 자사계산기 순서 — flex order (#dosul-body 는 .ds-page = flex column) */
+/* 자사계산기 순서 — flex order (#dosul-body 는 .ds-page = flex column)
+   1 사냥터 → 2 스펙 → 3 도술(3-1~3-4) → 4 결과 — 2D 드로어를 열어도 이 순서·위치가 그대로입니다 */
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-sticky { order: 0; }
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-head { order: 1; }
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-lead { order: 2; }
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-mode { order: 3; }
-#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-hunt2d-sec { order: 4; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-hunt-ground-sec { order: 4; }
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-hunt-spec-sec { order: 5; }
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-dosul-group { order: 6; }
 #dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-presets-sec { order: 7; }
@@ -10565,3 +10576,151 @@ body.is-trial #ds-dosul-group, body.is-trial-link #ds-dosul-group { display: non
 .h2d-rev__more summary { cursor: pointer; font-size: 10px; font-weight: 800; color: #1a4b67; padding: 4px 2px; }
 .h2d-rev__foot { margin: 0; font-size: 9px; line-height: 1.55; color: var(--muted); word-break: keep-all; }
 .h2d-empty { margin: 4px 0; font-size: 10px; color: var(--muted); }
+
+/* =========================================================
+   v808 (2026-12-21) — 🏹 2D 자사 시뮬레이션 오버레이 드로어 (상단 고정 바 바로 아래에서 아래로 펼쳐짐)
+   · fixed 패널 + 배경 딤(#ds-h2d-dim) + 자체 스크롤(.ds-h2d-drawer__scroll)
+   · 열고 닫기는 #dosul-body.ds-2d-open 클래스로만 제어해 본문(#dosul-body flex order)은 그대로입니다
+   ========================================================= */
+#dosul-body > #ds-h2d-dim {
+  position: fixed;
+  top: var(--ds-h2d-top, 90px);
+  left: 0; right: 0; bottom: 0;
+  z-index: 36;
+  background: rgba(30, 36, 54, .4);
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity .2s ease, visibility 0s linear .24s;
+}
+#dosul-body.ds-page--hunt.ds-2d-open:not(.ds-page--profit) > #ds-h2d-dim {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .22s ease;
+}
+#dosul-body.ds-page--raid > #ds-h2d-dim,
+#dosul-body.ds-page--kiman > #ds-h2d-dim,
+#dosul-body.ds-page--profit > #ds-h2d-dim { display: none !important; }
+
+#ds-hunt2d-sec.ds-h2d-drawer {
+  position: fixed;
+  top: var(--ds-h2d-top, 90px);
+  left: var(--ds-h2d-left, 0px);
+  width: var(--ds-h2d-w, 100vw);
+  max-height: 0;
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(47, 122, 107, .28);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  background: #fffdf8;
+  box-shadow: 0 16px 36px rgba(30, 36, 54, .28);
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-12px);
+  transition: max-height .3s cubic-bezier(.22, .72, .24, 1), opacity .18s ease, transform .26s cubic-bezier(.22, .72, .24, 1), visibility 0s linear .3s;
+}
+#dosul-body.ds-page--hunt.ds-2d-open:not(.ds-page--profit) > #ds-hunt2d-sec.ds-h2d-drawer {
+  max-height: var(--ds-h2d-maxh, 70vh);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition: max-height .32s cubic-bezier(.22, .72, .24, 1), opacity .2s ease, transform .28s cubic-bezier(.22, .72, .24, 1);
+}
+#dosul-body.ds-page--raid > #ds-hunt2d-sec,
+#dosul-body.ds-page--kiman > #ds-hunt2d-sec { display: none; }
+body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none !important; }
+
+.ds-h2d-drawer__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid rgba(47, 122, 107, .18);
+  background: linear-gradient(180deg, #ffffff, #fbf7ee);
+  box-shadow: 0 4px 12px rgba(30, 36, 54, .06);
+}
+.ds-h2d-drawer__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+  color: #1e2436;
+  white-space: nowrap;
+}
+.ds-h2d-drawer__hint {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 9px;
+  font-weight: 700;
+  color: #7a602a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-h2d-drawer__head .ds-hunt2d-fold { flex: none; margin-left: auto; white-space: nowrap; font-size: 11px; font-weight: 800; }
+.ds-h2d-drawer__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 2D 드로어 아래쪽 접힌 details — 설정 요약 · 도술별 타수/피해 표 · 반영한 효과 */
+.h2d-more {
+  margin-top: 2px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px dashed rgba(47, 122, 107, .3);
+  background: rgba(255, 255, 255, .6);
+}
+.h2d-more > summary { cursor: pointer; padding: 9px 2px; font-size: 10.5px; font-weight: 800; color: #1a4b67; line-height: 1.4; }
+.h2d-more__body { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 10px; }
+
+/* 전리품(드랍템) — 가로 3열 타일 (상위 9종 = 3×3, 나머지는 「나머지 N종 보기」 접힘) */
+.h2d-rev__itemshead {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px;
+  padding: 2px 2px 0; font-size: 10px; font-weight: 800; color: #1e2436;
+}
+.h2d-rev__itemshead em { font-style: normal; font-weight: 600; font-size: 8.5px; color: var(--muted); }
+.h2d-rev__items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.h2d-rev__more .h2d-rev__items { margin-top: 6px; }
+.h2d-rev__tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0;
+  padding: 5px 6px 6px; border-radius: 10px;
+  border: 1px solid rgba(47, 122, 107, .16); background: rgba(255, 255, 255, .82);
+}
+.h2d-rev__ico {
+  display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; margin-bottom: 1px; flex: none;
+  border-radius: 6px; background: rgba(47, 122, 107, .08); overflow: hidden;
+}
+.h2d-rev__ico img { width: 22px; height: 22px; object-fit: contain; border-radius: 4px; }
+.h2d-rev__tname {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  width: 100%; font-size: 9.5px; font-weight: 700; line-height: 1.25; color: #1e2436;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.h2d-rev__tname small {
+  display: block; font-size: 8px; font-weight: 600; color: var(--muted); line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.h2d-rev__tqty {
+  font-size: 11.5px; font-weight: 800; color: #1e2436; font-variant-numeric: tabular-nums;
+  white-space: nowrap; line-height: 1.2;
+}
+.h2d-rev__tqty em { font-style: normal; font-size: 7.5px; font-weight: 700; color: var(--muted); margin-left: 2px; }
+.h2d-rev__tpct { font-size: 8.5px; font-weight: 700; color: #7a602a; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2; }

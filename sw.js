@@ -228,15 +228,22 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 🏹 2D 결과(도술별 표) 아래 「사냥터 수익 · 드랍템」 카드 — 고른 이면 단계와 시뮬레이션 분당 처치 수로 시간당 엽전·단·드랍템 기대 개수 계산 (사냥터 수익 탭 계산 공유)
      · 사냥터 수익 화면일 때 자사계산기 전용 순서 CSS가 끼어들지 않게 처리
      · 보완(같은 v807): 판정이 끝난 뒤 결과를 매 프레임 다시 그리지 않게 — 수익·드랍템 카드의 「나머지 N종 보기」 펼치기가 유지됩니다
+   v808 (2026-12-21) — 자사계산기 4단계 재구성(1 사냥터 → 2 스펙 → 3 도술 → 4 결과) · 2D 오버레이 드로어 · 이면 단계 연동 (준형 님 요청)
+     · 1 사냥터: 사냥터 선택에 이면 1~112단계 추가(일반 사냥터 27곳과 함께) · 직접 입력 모드 · 비경 10·5초 / 사냥터 13·5초 프리셋 · 최대 마릿수·부활 시간·몹 공격 주기·몹 1방 피해·몹 반격 조건·계산 시간
+     · 2 스펙: 내 기본 평타·평타 속도·공격력·치명타 적중·치명타 피해·회피·일반 요괴 추가 대미지·최대 체력·자연 회복·헌신 회복·물약 비교
+     · 3 도술(3-1 추천 도술 · 3-2 문파 공유 · 3-3 장착 8칸·신식·궁극기 · 3-4 사용 순서) → 4 결과
+     · 상단 고정 바의 「🏹 2D 펼치기/접기」 → 본문을 밀지 않고 고정 바 바로 아래에 오버레이 드로어로 펼침(배경 딤 · 자체 스크롤 · 바깥 딤/헤더 「접기」로 닫기 · 도술 고르기·공유·몹 상세와 서로 자동으로 닫힘)
+     · 2D 드로어 안: 조작부+HUD(한 줄 4열) → 2D 무대 → 바로 아래 「💰 사냥터 수익 · 드랍템」 카드(드랍템 3열 타일 3×3 + 나머지 접기) → 버티기 판정 → 접힌 details(설정 요약·도술별 표·반영 효과)
+     · 2D 안의 이면 단계 드롭다운과 특별도술 6돌 체크박스는 제거 — 1 사냥터에서 고른 이면 단계(기본 35)를 자사계산기·2D·수익 카드가 함께 사용
 */
-var CACHE_NAME = 'yeonmot-munpa-v807';
+var CACHE_NAME = 'yeonmot-munpa-v808';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
   './index.html',
   './battle-bobble-guide.html',
   './css/style.css',
-  './css/style.css?v=807',
+  './css/style.css?v=808',
   './assets/ticket/normal.webp',
   './assets/ticket/rare.webp',
   './assets/ticket/legend.webp',
@@ -304,9 +311,9 @@ var CORE_ASSETS = [
   './js/kiman-order.js',
   './js/dosul-ui.js',
   './js/hunt2d-data.js',
-  './js/hunt2d-data.js?v=807',
+  './js/hunt2d-data.js?v=808',
   './js/hunt2d.js',
-  './js/hunt2d.js?v=807',
+  './js/hunt2d.js?v=808',
   './img/hunt2d/bg_ground.webp',
   './img/hunt2d/char_hunter.webp',
   './img/hunt2d/mon_deer.webp',
@@ -317,7 +324,7 @@ var CORE_ASSETS = [
   './js/admin.js',
   './js/push.js',
   './css/admin.css',
-  './css/admin.css?v=807',
+  './css/admin.css?v=808',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
   './js/yeondan-data.js',

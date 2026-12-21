@@ -151,11 +151,54 @@
   var GROUND_BY_ID = {};
   GROUNDS.forEach(function (g) { if (g && g.id) { GROUND_BY_ID[String(g.id)] = g; } });
 
+  /* 🏹 v808 — 이면 1~112단계 사냥터 (js/hunt2d-data.js 의 stages)
+     행 = [단계, 몹 체력, 몹 공격력, 몹 방어력, 공격 정확도, 치명타 저항, 이동속도×100, 스폰 수, 구역 수, 반경, [몹 이름...]]
+     · 「사냥터 선택」에서 일반 사냥터 27곳과 함께 고를 수 있고, 고르면 자사계산기·2D 시뮬레이션·수익 카드가 모두 같은 단계를 씁니다.
+     · 이면 단계를 고르지 않았을 때(직접 입력·일반 사냥터)는 2D 가 마지막에 고른 단계(기본 35)를 그대로 씁니다. */
+  var ABYSS_GROUNDS = null;
+  var ABYSS_BY_ID = null;
+  function abyssGrounds() {
+    if (ABYSS_GROUNDS) { return ABYSS_GROUNDS; }
+    var out = [];
+    var HD = global.YM_HUNT2D_DATA;
+    if (HD && Array.isArray(HD.stages)) {
+      HD.stages.forEach(function (r) {
+        if (!r || !(Number(r[0]) >= 1 && Number(r[0]) <= 112)) { return; }
+        var names = Array.isArray(r[10]) ? r[10] : [];
+        var hp = Number(r[1]) || 0;
+        out.push({
+          id: 'abyss:' + r[0], abyss: Number(r[0]), name: '이면 ' + r[0] + '단계', region: '이면',
+          cp: null, lv: '', mobs: names.length,
+          hp: hp, hpMin: hp, hpMax: hp,
+          critRes: Number(r[5]) || 0, dodgeAcc: Number(r[4]) || 0,
+          atk: Number(r[2]) || 0, names: names
+        });
+      });
+    }
+    out.sort(function (a, b) { return a.abyss - b.abyss; });
+    ABYSS_GROUNDS = out;
+    return out;
+  }
+  function abyssGroundById(id) {
+    if (!ABYSS_BY_ID) {
+      ABYSS_BY_ID = {};
+      abyssGrounds().forEach(function (g) { ABYSS_BY_ID[g.id] = g; });
+    }
+    return ABYSS_BY_ID[String(id)] || null;
+  }
+
   function huntGrounds() { return GROUNDS; }
+  function huntAbyssGrounds() { return abyssGrounds(); }
   function huntGround() {
     for (var i = 0; i < arguments.length; i += 1) {
-      var g = GROUND_BY_ID[String(arguments[i])];
+      var key = arguments[i];
+      if (key === null || key === undefined || key === '') { continue; }
+      var g = GROUND_BY_ID[String(key)];
       if (g) { return g; }
+      if (String(key).indexOf('abyss:') === 0) {
+        var ag = abyssGroundById(key);
+        if (ag) { return ag; }
+      }
     }
     return null;
   }
@@ -2928,6 +2971,7 @@
     huntCompare: huntCompare,
     huntData: huntData,
     huntGrounds: huntGrounds,
+    huntAbyssGrounds: huntAbyssGrounds,
     huntGround: huntGround,
     huntCritPct: huntCritPct,
     huntCritRule: huntCritRule,

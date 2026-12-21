@@ -80,10 +80,32 @@
   }
   function saveUi() { try { global.localStorage.setItem(SAVE_KEY, JSON.stringify({ stage: ui.stage, speed: ui.speed, duration: ui.duration })); } catch (e) {} }
 
+  /* v808 — 이면 단계는 「1 사냥터」의 사냥터 선택(일반 27곳 + 이면 1~112단계)이 정합니다.
+     · 고른 이면 단계(S.hunt.groundId = 'abyss:N')가 있으면 그 단계를 그대로,
+     · 직접 입력·일반 사냥터일 때는 마지막에 고른 이면 단계(기본 35단계)를 씁니다.
+     · 2D 무대·결과·수익·드랍템 카드가 모두 이 번호 하나를 봅니다. */
+  function selectedStage(S) {
+    S = S || getState();
+    var h = (S && S.hunt) || null;
+    if (h && h.hpMode === 'ground' && typeof h.groundId === 'string' && h.groundId.indexOf('abyss:') === 0) {
+      var n = Number(h.groundId.slice(6));
+      if (n >= 1 && n <= 112) { return n; }
+    }
+    return ui.stage;
+  }
+  function rememberStage(S) {
+    S = S || getState();
+    var h = (S && S.hunt) || null;
+    if (h && h.hpMode === 'ground' && typeof h.groundId === 'string' && h.groundId.indexOf('abyss:') === 0) {
+      var n = Number(h.groundId.slice(6));
+      if (n >= 1 && n <= 112 && n !== ui.stage) { ui.stage = n; saveUi(); }
+    }
+  }
+
   /* ---------- 설정 읽기 ---------- */
   function readSettings(S) {
     var h = (S && S.hunt) || {};
-    var st = stageByNum(ui.stage);
+    var st = stageByNum(selectedStage(S));
     var num_ = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
     var myAtk = num_(h.myAtk, 0) || num_((S && S.dmgIn && S.dmgIn.atk), 0);
     var myAutoDmg = num_(h.myAutoDmg, 0);
@@ -230,13 +252,15 @@
   function makeSim() {
     var S = getState();
     if (!S) { return null; }
+    rememberStage(S);
     var set = readSettings(S);
     var built = buildEntries(S, set);
-    var rng = (Math.imul(ui.stage, 2654435761) ^ 0x9e3779b9) >>> 0;
+    var stageNo = selectedStage(S);
+    var rng = (Math.imul(stageNo, 2654435761) ^ 0x9e3779b9) >>> 0;
     var mobs = [];
     var n = Math.min(15, LAYOUT.length);
     for (var i = 0; i < n; i++) {
-      var p = LAYOUT[(i + ui.stage) % LAYOUT.length] || LAYOUT[i];
+      var p = LAYOUT[(i + stageNo) % LAYOUT.length] || LAYOUT[i];
       mobs.push({
         id: i, x: LAYOUT[i][0], y: LAYOUT[i][1], hp: set.mobHp, maxHp: set.mobHp, alive: true,
         aggro: set.aggroMode === 'aggro', firstHit: false, respawnAt: 0, ccUntil: 0, ccLabel: '',
@@ -284,7 +308,7 @@
   }
 
   function settingsSig(set, built) {
-    var parts = [ui.stage, ui.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval,
+    var parts = [selectedStage(), ui.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval,
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0)); });
@@ -3064,19 +3088,21 @@
 
   function renderStatic() {
     if (!host) { return; }
-    var sel = $('h2d-stage');
-    if (sel) {
-      var opts = '';
-      for (var i = 0; i < D.stages.length; i++) {
-        var s = D.stages[i];
-        opts += '<option value="' + s[0] + '"' + (s[0] === ui.stage ? ' selected' : '') + '>' + s[0] + '단계 · 체력 ' + fmt(s[1]) + ' · ' + esc(s[10][0]) + ' 외 ' + (s[10].length - 1) + '종</option>';
-      }
-      sel.innerHTML = opts;
-    }
-    var st = stageByNum(ui.stage);
+    /* v808 — 단계 드롭다운 없이, 지금 적용 중인 이면 단계를 한 줄로만 보여 줍니다 (1 사냥터의 사냥터 선택과 연동) */
+    var stageNo = selectedStage();
+    var st = stageByNum(stageNo);
     var info = $('h2d-stageinfo');
     if (info) {
-      info.innerHTML = '이면 <b>' + st[0] + '단계</b> · 몹 <b>' + fmt(st[1]) + ' HP</b> · 공격력 <b>' + fmt(st[2]) + '</b> · 공격 정확도 <b>' + fmt(st[4]) + '</b> · 치명타 저항 <b>' + fmt(st[5]) + '</b> · 이동속도 <b>' + num(st[6] / 100, 1) + 'm/s</b> · 반경 10m에 15마리 (' + st[10].map(esc).join(', ') + ')';
+      var S0 = getState();
+      var linked = false;
+      var h0 = (S0 && S0.hunt) || null;
+      if (h0 && h0.hpMode === 'ground' && typeof h0.groundId === 'string' && h0.groundId.indexOf('abyss:') === 0) {
+        var n0 = Number(h0.groundId.slice(6));
+        linked = n0 >= 1 && n0 <= 112;
+      }
+      info.innerHTML = '이면 <b>' + st[0] + '단계</b> · 몹 <b>' + fmt(st[1]) + ' HP</b> · 공격력 <b>' + fmt(st[2]) + '</b>' +
+        ' · 공격 정확도 <b>' + fmt(st[4]) + '</b> · 치명타 저항 <b>' + fmt(st[5]) + '</b> · ' + st[10].map(esc).join(', ') +
+        ' <em>· ' + (linked ? '1 사냥터에서 고른 이면 단계' : '1 사냥터에서 이면 단계를 고르면 함께 바뀝니다 (기본 35단계 · 마지막 선택)') + '</em>';
     }
     var durBox = $('h2d-dur');
     if (durBox) {
@@ -3103,14 +3129,7 @@
     lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit * set.normalMult) + '</b> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgInput > 0 ? ' (자사계산기 입력값)' : ' (단계 몹 공격력 × 0.1 근사)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b> · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
     lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
     lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 1) + '%(10초)' : '') + '</p>');
-    /* 특별도술 6돌 체크 — 자사계산기 S.trans[id] 를 6/0 으로 바꿉니다 (같은 S 를 둘 다 씀) */
-    var specials = es.filter(function (e) { return e.sp; });
-    if (specials.length) {
-      var sixHtml = specials.map(function (e) {
-        return '<label class="h2d-sixi"><input type="checkbox" data-h2d-six="' + e.id + '"' + (e.six ? ' checked' : '') + '><span>' + esc(e.name) + ' <b>6돌</b></span></label>';
-      }).join('');
-      lines.push('<div class="h2d-six"><span>특별도술 6돌</span>' + sixHtml + '</div>');
-    }
+    /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */
     box.innerHTML = lines.join('');
   }
 
@@ -3146,7 +3165,7 @@
   }
   function revenueHtml(sm) {
     var api = global.YM_HUNT_PROFIT_API;
-    var stageNo = sim && sim.set ? sim.set.stage : ui.stage;
+    var stageNo = sim && sim.set ? sim.set.stage : selectedStage();
     if (!api || !api.revenue) {
       return '<div class="h2d-rev" id="h2d-rev"><p class="h2d-rev__note">사냥터 수익 자료를 불러오지 못했습니다.</p></div>';
     }
@@ -3171,21 +3190,26 @@
     rv.dan.forEach(function (d) {
       cells.push('<div class="h2d-rev__cell"><span>' + esc(d.name) + ' (시간당)</span><b>' + revQty(d.perHour) + '</b><em>개 · 1마리 확률 ' + revPct(d.p) + '</em></div>');
     });
-    var top = rv.items.slice(0, 8), rest = rv.items.slice(8);
-    function row(it) {
-      var ico = ICONS[String(it.id)] ? '<img src="' + ICONS[String(it.id)] + '" alt="" width="18" height="18" loading="lazy">' : '';
-      return '<div class="h2d-rev__row"><span class="h2d-rev__name">' + ico + esc(it.name) + '<small>' + esc(it.cls) + '</small></span>' +
-        '<span class="h2d-rev__qty">' + revQty(it.perHour) + '개</span><span class="h2d-rev__pct">' + revPct(it.p) + '</span></div>';
+    /* v808 — 드랍템은 가로 3열 타일(상위 9종 = 3×3), 나머지는 「나머지 N종 보기」로 접습니다 */
+    var top = rv.items.slice(0, 9), rest = rv.items.slice(9);
+    function tile(it) {
+      var ico = ICONS[String(it.id)] ? '<img src="' + ICONS[String(it.id)] + '" alt="" width="22" height="22" loading="lazy">' : '';
+      return '<div class="h2d-rev__tile">' +
+        '<span class="h2d-rev__ico">' + ico + '</span>' +
+        '<span class="h2d-rev__tname">' + esc(it.name) + '<small>' + esc(it.cls) + '</small></span>' +
+        '<span class="h2d-rev__tqty">' + revQty(it.perHour) + '<em>개/시간</em></span>' +
+        '<span class="h2d-rev__tpct">' + revPct(it.p) + '</span>' +
+        '</div>';
     }
-    var rowHead = '<div class="h2d-rev__row h2d-rev__row--head"><span class="h2d-rev__name">드랍템 · 시간당 기대 개수</span><span class="h2d-rev__qty">1시간</span><span class="h2d-rev__pct">1마리 확률</span></div>';
-    var more = rest.length ? '<details class="h2d-rev__more"><summary>나머지 ' + rest.length + '종 보기</summary>' + rest.map(row).join('') + '</details>' : '';
+    var headRow = '<div class="h2d-rev__itemshead"><span>드랍템 · 시간당 기대 개수</span><em>시간당 / 1마리 확률</em></div>';
+    var more = rest.length ? '<details class="h2d-rev__more"><summary>나머지 ' + rest.length + '종 보기</summary><div class="h2d-rev__items">' + rest.map(tile).join('') + '</div></details>' : '';
     return [
       '<div class="h2d-rev" id="h2d-rev">',
       head,
       '  <p class="h2d-rev__note">지금 2D 시뮬레이션 결과 <b>분당 ' + num(sm.kpm, 1) + '마리</b> 기준 → 1시간 <b>' + fmt(Math.round(rv.perHour)) + '마리</b>' +
         (rv.capped ? ' (스팟 상한 10,800마리로 자름)' : '') + ' · 누적 ' + fmt(sm.kills) + '마리.</p>',
       '  <div class="h2d-rev__grid">' + cells.join('') + '</div>',
-      '  <div class="h2d-rev__rows">' + rowHead + top.map(row).join('') + '</div>',
+      '  <div class="h2d-rev__rows">' + headRow + '<div class="h2d-rev__items">' + top.map(tile).join('') + '</div></div>',
       more,
       '  <p class="h2d-rev__foot">가정 — 스팟 하나 혼자 · 1시간 상한 10,800마리 · 확률은 클라 가중치 ÷ 1억(묶음에 아이템이 여러 개면 나눔) · 4종 균등. ' +
         '경험치 수치는 클라 표에 없어 넣지 않았습니다. 전체 비교 표는 계산기 탭 「사냥터 수익」에서 볼 수 있어요.</p>',
@@ -3232,7 +3256,10 @@
     if (sim.t < set.duration && st.diedAt == null) { pendingInfo.push('진행 중 — 지금까지의 기록'); }
     if (set.duration > sm.life + 0.5 && st.diedAt == null) { pendingInfo.push('스킵하면 남은 ' + num(set.duration - sm.life, 0) + '초를 같은 tick으로 계산합니다'); }
 
+    /* v808 — 무대 바로 아래: ① 사냥터 수익·드랍템 카드 → ② 버티기 판정 카드 → ③ 자사계산기 비교
+       (도술별 타수/피해 표 · 설정 요약 · 반영한 효과는 아래 details(#h2d-more)로 내렸습니다) */
     box.innerHTML = [
+      revenueHtml(sm),
       '<div class="h2d-v h2d-v--' + v.key + '">',
       '  <div class="h2d-v__head"><span>버티기 판정</span><b>' + v.mark + ' ' + v.label + '</b><em>' + esc(v.detail) + '</em></div>',
       '  <div class="h2d-v__grid">',
@@ -3244,10 +3271,12 @@
       '  <p class="h2d-v__line">' + surv.join(' · ') + '</p>',
       '  <p class="h2d-v__line h2d-v__line--dim">' + (pendingInfo.join(' ') || '같은 tick 로직이라 30초·1분·3분 스킵과 끝까지 스킵도 결과가 같습니다.') + '</p>',
       '</div>',
-      calcCompareLine(),
-      '<div class="h2d-tbl"><div class="h2d-row h2d-row--head"><span class="h2d-row__n">도술 · 기본 공격</span><span class="h2d-row__h">타수</span><span class="h2d-row__d">피해</span><span class="h2d-row__k">처치</span><span></span></div>' + (rowsHtml || '<p class="h2d-empty">아직 타격 기록이 없습니다.</p>') + '</div>',
-      revenueHtml(sm)
+      calcCompareLine()
     ].join('');
+    var tbl = $('h2d-tbl');
+    if (tbl) {
+      tbl.innerHTML = '<div class="h2d-row h2d-row--head"><span class="h2d-row__n">도술 · 기본 공격</span><span class="h2d-row__h">타수</span><span class="h2d-row__d">피해</span><span class="h2d-row__k">처치</span><span></span></div>' + (rowsHtml || '<p class="h2d-empty">아직 타격 기록이 없습니다.</p>');
+    }
     var note = $('h2d-applied');
     if (note) {
       var ccSet = {}, debSet = {}, dotSet = {}, sixList = [];
@@ -3319,35 +3348,18 @@
       }
       if (t.id === 'h2d-reset') { resetSim(); renderAll2d(); return; }
     });
-    host.addEventListener('change', function (e) {
-      var t = e.target;
-      var sixId = t && t.getAttribute && t.getAttribute('data-h2d-six');
-      if (sixId) {
-        var S = getState(); if (!S) { return; }
-        if (!S.trans || typeof S.trans !== 'object') { S.trans = {}; }
-        var on = !!t.checked;
-        var cur = Number(S.trans[sixId]) || 0;
-        S.trans[sixId] = on ? Math.max(6, cur) : 0;
-        /* 자사계산기 저장분에도 남기도록 localStorage 사본도 같이 맞춥니다 (dosul-ui 의 다음 save 때 S 가 통째로 저장됨) */
-        try {
-          var raw = JSON.parse(global.localStorage.getItem('ym.dosul.v1') || '{}');
-          if (!raw.trans || typeof raw.trans !== 'object') { raw.trans = {}; }
-          raw.trans[sixId] = S.trans[sixId];
-          global.localStorage.setItem('ym.dosul.v1', JSON.stringify(raw));
-        } catch (err) {}
-        resetSim();
-        return;
-      }
-      if (t && t.id === 'h2d-stage') {
-        var v = Number(t.value); if (v >= 1 && v <= 112) { ui.stage = v; saveUi(); resetSim(); renderStatic(); renderAll2d(); }
-      }
-    });
+    /* v808 — 이면 단계 선택 드롭다운(#h2d-stage)과 특별도술 6돌 체크박스는 뺐습니다.
+       단계는 본문 「1 사냥터」의 사냥터 선택이 정하고(selectedStage), 6돌은 「3 도술」의 돌파 S.trans 를 그대로 읽습니다. */
   }
 
   function buildDom() {
+    /* v808 — 드로어 안 순서:
+       ① 조작부(시작·초기화·배속·판정 시간·스킵) + HUD(경과·분당 처치·누적 처치·버티기)
+       ② 2D 무대 캔버스
+       ③ 무대 바로 아래 「💰 사냥터 수익 · 드랍템」 카드 → 버티기 판정 → 자사계산기 비교 (#h2d-res)
+       ④ 설정 요약 · 도술별 타수/피해 표 · 반영한 효과는 접힌 details(#h2d-more)로 아래에 */
     host.innerHTML = [
       '<div class="h2d-top">',
-      '  <label class="h2d-stage"><span>이면 단계</span><select id="h2d-stage" aria-label="이면 단계 고르기"></select></label>',
       '  <div class="h2d-btns"><button type="button" id="h2d-play" class="h2d-btn h2d-btn--main">▶ 시작</button>',
       '  <button type="button" id="h2d-reset" class="h2d-btn">↺ 초기화</button></div>',
       '</div>',
@@ -3372,9 +3384,15 @@
       '<div class="h2d-hprow"><div class="h2d-hpbar"><i id="h2d-hpfill"></i></div><span id="h2d-hptxt">–</span></div>',
       '<canvas id="h2d-cv" class="h2d-cv" aria-label="2D 자사 시뮬레이터 무대"></canvas>',
       '<p class="h2d-live" id="h2d-live"></p>',
-      '<div class="h2d-src" id="h2d-src"></div>',
       '<div class="h2d-res" id="h2d-res"></div>',
-      '<p class="h2d-applied" id="h2d-applied"></p>'
+      '<details class="h2d-more" id="h2d-more">',
+      '  <summary>📋 자사계산기 설정 요약 · 도술별 타수/피해 표 · 반영한 효과</summary>',
+      '  <div class="h2d-more__body">',
+      '    <div class="h2d-src" id="h2d-src"></div>',
+      '    <div class="h2d-tbl" id="h2d-tbl"></div>',
+      '    <p class="h2d-applied" id="h2d-applied"></p>',
+      '  </div>',
+      '</details>'
     ].join('\n');
     cv = host.querySelector('#h2d-cv'); ctx = cv ? cv.getContext('2d') : null;
     bindEvents();
@@ -3418,11 +3436,12 @@
     if (!host) { return; }
     if (!sim || !built) { mount(); return; }
     var S = getState(); if (!S) { return; }
+    rememberStage(S);
     var set = readSettings(S);
     var tmp = buildEntries(S, set);
     var sig = settingsSig(set, tmp);
     if (sig !== ui.sig) { resetSim(); }
-    else { resizeCanvas(); }
+    else { resizeCanvas(); renderStatic(); }
   }
 
   global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim };
