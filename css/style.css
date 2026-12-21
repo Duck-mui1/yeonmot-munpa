@@ -10960,3 +10960,6 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
   .dc-card b { font-size: 15px; }
   .dc-card em { font-size: 9px; }
 }
+/* v820: 회피·치명타 입력 칸은 네 자리 숫자가 다 보이게 넓힙니다 */
+.hp-pm__f input[data-dc-in] { width: 78px; }
+@media (max-width: 430px) { .hp-pm__f input[data-dc-in] { width: 70px; } }
