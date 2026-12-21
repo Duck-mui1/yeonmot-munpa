@@ -21,11 +21,9 @@
   }
   function expNum(v) {
     if (!isFinite(v)) { return '미확인'; }
-    if (v >= 100) { return num(v); }
-    if (v >= 0.1) { return v.toFixed(2); }
-    if (v >= 0.01) { return v.toFixed(3); }
-    if (v >= 0.001) { return v.toFixed(4); }
-    if (v >= 0.0001) { return v.toFixed(5); }
+    if (v >= 1000) { return v.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+    if (v >= 0.01) { return v.toFixed(2); }
+    if (v >= 0.0001) { return v.toFixed(4); }
     return v.toFixed(6);
   }
   function iconOf(id) {
