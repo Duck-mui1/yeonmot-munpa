@@ -235,15 +235,20 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 상단 고정 바의 「🏹 2D 펼치기/접기」 → 본문을 밀지 않고 고정 바 바로 아래에 오버레이 드로어로 펼침(배경 딤 · 자체 스크롤 · 바깥 딤/헤더 「접기」로 닫기 · 도술 고르기·공유·몹 상세와 서로 자동으로 닫힘)
      · 2D 드로어 안: 조작부+HUD(한 줄 4열) → 2D 무대 → 바로 아래 「💰 사냥터 수익 · 드랍템」 카드(드랍템 3열 타일 3×3 + 나머지 접기) → 버티기 판정 → 접힌 details(설정 요약·도술별 표·반영 효과)
      · 2D 안의 이면 단계 드롭다운과 특별도술 6돌 체크박스는 제거 — 1 사냥터에서 고른 이면 단계(기본 35)를 자사계산기·2D·수익 카드가 함께 사용
+   v809 (2026-12-21) — 도술도감 상세창 2D 허수아비 미리보기 · 자사계산기 2D 무대 이펙트 시안 일치 (준형 님 요청)
+     · 도술도감 → 도술 상세 「정보」 탭: 도술 이름·태그 아래, 「돌파 − N단계 +」 바로 위에 2D 허수아비 미리보기 삽입
+       (미니앱 miniapps/dosul-2d-preview 엔진을 js/dosul2d.js·js/dosul2d-data.js 로 옮김 · 단일 1마리 / 범위 3마리 · 다시보기 · 타수·누적 HUD · 연계 도술 이어쓰기 · 흡입·넉백·CC)
+     · 상세창의 돌파를 6단계 이상으로 올리면(특별도술) 미리보기도 6돌 이펙트·범위·타수로 자동 연동 · 창을 닫거나 다른 도술을 열면 RAF 정지·정리
+     · 자사계산기 2D 무대(js/hunt2d.js): 시안처럼 도술 이펙트를 크게·굵게·선명하게(전역 FX 확대·선 두께·알파·타격 파티클·지속시간·레이어 순서 조정, 빠진 이펙트 보강). 몹은 이면 단계 도감 아이콘 그대로
 */
-var CACHE_NAME = 'yeonmot-munpa-v808';
+var CACHE_NAME = 'yeonmot-munpa-v809';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
   './index.html',
   './battle-bobble-guide.html',
   './css/style.css',
-  './css/style.css?v=808',
+  './css/style.css?v=809',
   './assets/ticket/normal.webp',
   './assets/ticket/rare.webp',
   './assets/ticket/legend.webp',
@@ -304,6 +309,10 @@ var CORE_ASSETS = [
   './js/dosul-data.js',
   './js/dosul-dmg-data.js',
   './js/dosul-desc-data.js',
+  './js/dosul2d-data.js',
+  './js/dosul2d-data.js?v=809',
+  './js/dosul2d.js',
+  './js/dosul2d.js?v=809',
   './js/dosul-enh-effect-data.js',
   './js/blessing-data.js',
   './js/dosul-calc.js',
@@ -311,9 +320,9 @@ var CORE_ASSETS = [
   './js/kiman-order.js',
   './js/dosul-ui.js',
   './js/hunt2d-data.js',
-  './js/hunt2d-data.js?v=808',
+  './js/hunt2d-data.js?v=809',
   './js/hunt2d.js',
-  './js/hunt2d.js?v=808',
+  './js/hunt2d.js?v=809',
   './img/hunt2d/bg_ground.webp',
   './img/hunt2d/char_hunter.webp',
   './img/hunt2d/mon_deer.webp',
@@ -324,7 +333,7 @@ var CORE_ASSETS = [
   './js/admin.js',
   './js/push.js',
   './css/admin.css',
-  './css/admin.css?v=808',
+  './css/admin.css?v=809',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
   './js/yeondan-data.js',

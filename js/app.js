@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v808';
+var APP_BUILD_VER = 'v809';
 
 (function () {
   'use strict';
@@ -1608,6 +1608,7 @@ var APP_BUILD_VER = 'v808';
 
   function switchTab(tab, silent) {
     if (tab === 'chat') { tab = 'contents'; } /* v81: 문파채팅 탭은 컨텐츠 탭으로 대체 (채팅 기록은 그대로 보존) */
+    if (tab !== 'codex') { dsd2dStop(); }
     S.tab = tab;
     document.body.setAttribute('data-tab-now', tab); /* v302: 반딧불은 홈에서만 (발열 — 준형 님 12/8) */
     $$('.tab').forEach(function (btn) {
@@ -4409,9 +4410,17 @@ var APP_BUILD_VER = 'v808';
     return false;
   }
 
+  /* v809 — 도술도감 상세창 2D 허수아비 미리보기 정리 (창을 닫거나 다른 도술·탭으로 옮길 때 RAF·타이머 누수 방지) */
+  function dsd2dStop() {
+    try {
+      if (typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.destroy) { window.YM_DOSUL2D.destroy(); }
+    } catch (e) {}
+  }
+
   function renderCodex() {
     var body = $('#codex-body');
     if (!body) { return; }
+    dsd2dStop();
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
     if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
     if (CODEX.blessingOpen) { body.innerHTML = renderBlessingScreen(); bindBlessingScreen(); return; }
@@ -4911,6 +4920,28 @@ var APP_BUILD_VER = 'v808';
     var trRow = (rec && rec.tr && TR >= 1) ? rec.tr[TR - 1] : null;
     var tgtBonus = trRow ? (trRow[2] || 0) : 0;
     if (tab === 'info') {
+      /* v809 — 도술 이름·태그(일반 · PVE) 아래, 「돌파 - N단계 +」 바로 위에 2D 허수아비 미리보기.
+         6돌파 이상(특별도술 has6)이면 미리보기도 6돌 이펙트·범위·타수로 자동 연동됩니다. */
+      var pvInfo = (typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.info) ? window.YM_DOSUL2D.info(sk.id, TR >= 6) : null;
+      var pvSix = !!(TR >= 6 && pvInfo && pvInfo.has6);
+      if (pvInfo && pvInfo.scares) {
+        html += '<div class="dsd2d' + (pvSix ? ' is-six' : '') + '" data-dsd2d data-dsd2d-skill="' + esc(id) + '" data-dsd2d-six="' + (pvSix ? '1' : '0') + '">' +
+          '<div class="dsd2d__head">' +
+          '<span class="dsd2d__title">2D 허수아비 미리보기</span>' +
+          (pvSix ? '<span class="dsd2d__badge dsd2d__badge--six">6돌 적용</span>' : '') +
+          '<button type="button" class="dsd2d__replay" data-dsd2d-replay aria-label="다시보기">↻ 다시보기</button>' +
+          '</div>' +
+          '<div class="dsd2d-stage">' +
+          '<canvas class="dsd2d__cv" aria-label="' + esc(sk.n) + ' 2D 허수아비 미리보기"></canvas>' +
+          '<div class="dsd2d__hud">' +
+          '<span class="dsd2d__pill">타수 <b data-dsd2d-hit>0</b>/<span data-dsd2d-hitmax>0</span></span>' +
+          '<span class="dsd2d__pill">누적 <b data-dsd2d-dmg>0%</b></span>' +
+          '</div>' +
+          '</div>' +
+          '<div class="dsd2d__chain" data-dsd2d-chain hidden></div>' +
+          '<p class="dsd2d__note">점선 = 실제 타격 범위 · 1m 격자 · 허수아비 ' + pvInfo.scares + '마리' + (pvInfo.range ? ' (' + esc(pvInfo.range) + ')' : '') + '</p>' +
+          '</div>';
+      }
       html += '<div class="dsd-translv">' +
         '<span class="dsd-translv__k">돌파</span>' +
         '<button type="button" class="dsd-lv__b" data-dsd-tr="-1" aria-label="1 내리기">−</button>' +
@@ -5463,6 +5494,14 @@ var APP_BUILD_VER = 'v808';
         renderCodex();
       });
     });
+    /* v809 — 도술 상세창이 열려 있으면 2D 허수아비 미리보기를 붙이고 바로 재생합니다 */
+    var pvRoot = $('[data-dsd2d]', body);
+    if (pvRoot && typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.mount) {
+      window.YM_DOSUL2D.mount(pvRoot, {
+        id: Number(pvRoot.getAttribute('data-dsd2d-skill') || 0),
+        six: pvRoot.getAttribute('data-dsd2d-six') === '1'
+      });
+    }
   }
 
   function gearGradeKo(key) {

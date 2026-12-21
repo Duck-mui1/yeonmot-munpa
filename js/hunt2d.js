@@ -20,6 +20,10 @@
   var TICK = 0.025;             /* 고정 tick (40Hz) */
   var EPS = 1e-7;
   var VIEW_M = 22;              /* 화면 가로 = 22m (사냥 구역 반지름 10m가 들어오게) */
+  /* v809 — 시안(미니앱 도술 2D 미리보기)처럼 도술 이펙트가 또렷하고 크게 보이도록: 몹·캐릭터·격자 크기는 그대로 두고
+     도술 이펙트의 반지름·선 두께·파티클만 키웁니다. */
+  var FX_ZOOM = 1.5;            /* 이펙트 크기 배율 (M 배율에 곱함) */
+  var FX_LW = 1.35;             /* 이펙트 선 두께 배율 */
   var ZONE_R = 10.0;
   var BASE_COEFF = 54.5;        /* 평타 1타 계수 % (자사계산기 고정값) */
   var DEFAULT_PLAYER_SPEED = 3.4; /* m/s — 자사계산기에 값이 없어 2D 기본값 (옛 시안 3.4 유지) */
@@ -68,7 +72,7 @@
   var host = null, cv = null, ctx = null, built = false;
   var ui = { stage: 35, speed: 1, duration: 180, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, resultDone: false, sig: '' };
   var sim = null;
-  var cssW = 350, cssH = 350, DPR = 1, M = 16;
+  var cssW = 350, cssH = 350, DPR = 1, M = 16, MFX = 24;
 
   function loadUi() {
     try {
@@ -822,6 +826,7 @@
     DPR = Math.min(global.devicePixelRatio || 1, 3);
     cv.width = Math.round(cssW * DPR); cv.height = Math.round(cssH * DPR);
     M = cssW / VIEW_M;
+    MFX = M * FX_ZOOM;
   }
   function PX(x) { return cssW / 2 + x * M; }
   function PY(y) { return cssH / 2 + y * M; }
@@ -922,7 +927,9 @@
   var VFX_ON = true, vfx = [], floats = [], visMob = {};
   var visP = { face: 1, cast: null, hurtT: -9, lastX: 0, lastY: 0, shootT: -9, lastNow: 0 };
   var shake = { t: -9, amp: 0 };
-  var GROUND_KINDS = { groundRing: 1, circleGlow: 1, scorch: 1, meteorWarn: 1, wardPulse: 1, landShock: 1, teleportPuff: 1, harmony: 1, aura: 1, roar: 1, barrier: 1, blades: 1, spiral: 1, lantern: 1 };
+  var GROUND_KINDS = { groundRing: 1, circleGlow: 1, scorch: 1, meteorWarn: 1, wardPulse: 1, landShock: 1, teleportPuff: 1, harmony: 1, aura: 1, roar: 1, barrier: 1, blades: 1, spiral: 1, lantern: 1, suction: 1, dustPuff: 1 };
+  /* v809 — 타격 파티클(불티·파편·먹물·모트)과 예약 버스트 — 시안의 fireHit 버스트를 옮김 */
+  var FX_PARTS = [], FX_BURSTS = [];
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeOut(t) { return 1 - Math.pow(1 - t, 2); }
@@ -1076,7 +1083,7 @@
 
   /* ---------- 시각 이벤트 ---------- */
   function vfxClear() {
-    vfx.length = 0; floats.length = 0; visMob = {};
+    vfx.length = 0; floats.length = 0; visMob = {}; FX_PARTS.length = 0; FX_BURSTS.length = 0;
     visP.cast = null; visP.hurtT = -9; visP.shootT = -9; visP.lastNow = 0;
     shake.t = -9; shake.amp = 0;
   }
@@ -1161,6 +1168,11 @@
     var fx = skillFxOf(z.e.id);
     vfxPush({ k: 'wardPulse', x: z.x, y: z.y, r: z.shape === 'c' ? z.r : 0, w: z.w, l: z.l, t0: now, dur: 0.5, col: pal[0], col2: pal[1] });
     if (z.shape === 'c') { vfxPush({ k: 'circleGlow', x: z.x, y: z.y, r: z.r, t0: now, dur: 0.95, col: pal[0], col2: pal[1] }); }
+    /* v809 — 시안처럼 신식(흡입) 도술은 장판 중심으로 빨려 들어오는 소용돌이를 그립니다 */
+    var pvz = previewItem(z.e.id);
+    if (pvz && pvz.beh && pvz.beh.pull) {
+      vfxPush({ k: 'suction', x: z.x, y: z.y, r: z.r || 2, t0: now + 0.1, dur: 0.85, col: pal[0], col2: pal[1] });
+    }
     if (fx[0] === 'burst') {
       vfxPush({ k: 'explosion', x: z.x, y: z.y, lift: 0.3, r: z.r || 2, sub: fx[1] === 'bigexplosion' ? 'big' : 'dark', t0: now, dur: 0.62, col: pal[0], col2: pal[1] });
       addShake(0, 6);
@@ -1175,6 +1187,71 @@
     var now = visNow();
     var pal = skillPal(z.e.id);
     vfxPush({ k: 'wardPulse', x: z.x, y: z.y, r: z.shape === 'c' ? z.r : 0, w: z.w, l: z.l, thin: true, t0: now, dur: 0.38, col: pal[0], col2: pal[1] });
+  }
+
+  /* v809 — 타격 파티클: 시안(fireHit)처럼 맞는 자리에서 도술 색 불티·파편이 튀고 잠깐 떠오릅니다 */
+  function fxBurst(at, x, y, kind, col, n) {
+    FX_BURSTS.push({ at: at, x: x, y: y, kind: kind, col: col, n: n || 6 });
+    if (FX_BURSTS.length > 180) { FX_BURSTS.splice(0, FX_BURSTS.length - 180); }
+  }
+  function fxBurstKind(it, elem, form, sub) {
+    if (form === 'ink') { return 'ink'; }
+    if (elem === 'ice' || sub === 'triple') { return 'shard'; }
+    if (elem === 'fire' || elem === 'ghostfire' || form === 'meteor') { return 'ember'; }
+    if (form === 'ward' || form === 'aura' || form === 'lantern') { return 'mote'; }
+    if (elem === 'earth') { return 'dust'; }
+    return 'spark';
+  }
+  function fxSpawnBurst(b) {
+    for (var i = 0; i < b.n; i++) {
+      var a = Math.random() * TAU, sp = b.kind === 'spark' ? rnd(1.8, 4.6) : rnd(0.5, 2.4);
+      FX_PARTS.push({
+        x: b.x + rnd(-0.16, 0.16), y: b.y + rnd(-0.12, 0.12),
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.75 - (b.kind === 'ember' ? rnd(0.4, 1.4) : 0.3),
+        g: b.kind === 'ember' ? -0.4 : (b.kind === 'mote' ? 0 : 3.0),
+        life: rnd(0.28, 0.6), age: 0,
+        size: b.kind === 'shard' ? rnd(4.5, 7.5) : ((b.kind === 'mote' || b.kind === 'ember') ? rnd(3.2, 5.4) : rnd(3.6, 5.8)),
+        col: b.col, kind: b.kind, rot: rnd(0, TAU), vr: rnd(-8, 8)
+      });
+    }
+    if (FX_PARTS.length > 300) { FX_PARTS.splice(0, FX_PARTS.length - 300); }
+  }
+  function updateFxParts(now, dt) {
+    for (var i = FX_BURSTS.length - 1; i >= 0; i--) {
+      if (FX_BURSTS[i].at <= now) { fxSpawnBurst(FX_BURSTS[i]); FX_BURSTS.splice(i, 1); }
+    }
+    for (var j = FX_PARTS.length - 1; j >= 0; j--) {
+      var p = FX_PARTS[j];
+      p.age += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      if (p.age >= p.life) { FX_PARTS.splice(j, 1); }
+    }
+  }
+  function drawFxParts() {
+    for (var i = 0; i < FX_PARTS.length; i++) {
+      var p = FX_PARTS[i], k = 1 - p.age / p.life; if (k <= 0) { continue; }
+      var X = PX(p.x), Y = PY(p.y);
+      ctx.save();
+      ctx.globalAlpha = clamp(k > 0.5 ? 1 : k * 2, 0, 1);
+      if (p.kind === 'spark') {
+        var len = p.size * 1.8, v = Math.hypot(p.vx, p.vy) || 1;
+        ctx.strokeStyle = p.col; ctx.lineWidth = Math.max(1.6, p.size * 0.5); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - p.vx / v * len, Y - p.vy / v * len); ctx.stroke();
+      } else if (p.kind === 'shard') {
+        ctx.translate(X, Y); ctx.rotate(p.rot); ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.moveTo(p.size, 0); ctx.lineTo(0, -p.size * 0.55); ctx.lineTo(-p.size * 0.7, 0); ctx.lineTo(0, p.size * 0.55); ctx.closePath(); ctx.fill();
+      } else if (p.kind === 'ink') {
+        ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(X, Y, p.size * 0.62, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(X + p.size * 0.5, Y - p.size * 0.3, p.size * 0.3, 0, TAU); ctx.fill();
+      } else if (p.kind === 'dust') {
+        ctx.fillStyle = p.col; ctx.globalAlpha *= 0.45;
+        ctx.beginPath(); ctx.arc(X, Y, p.size * 1.1, 0, TAU); ctx.fill();
+      } else {
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(X, Y, p.size * 0.55, 0, TAU); ctx.fill();
+        ctx.globalAlpha *= 0.35; ctx.beginPath(); ctx.arc(X, Y, p.size * 1.25, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   /* 도술 타격 순간의 이펙트 — 도술 126종 form/sub/고유색으로 연출 결정 */
@@ -1236,9 +1313,10 @@
             add(t, 0.5, { k: 'groundRing', x: tg.x, y: tg.y, r: isHeavy ? 1.12 : 0.82 });
             if (isHeavy) { add(t + 0.03, 0.34, { k: 'shockLines', x: tg.x, y: tg.y, lift: body, r: 1.4, n: 8 }); }
           }
-          if (pat === 'lunge') { add(t - 0.2, 0.3, { k: 'teleportPuff', x: caster.x, y: caster.y }); add(t + 0.06, 0.4, { k: 'landShock', x: tg.x, y: tg.y, r: 0.95 }); }
+          if (pat === 'lunge') { add(t - 0.2, 0.3, { k: 'teleportPuff', x: caster.x, y: caster.y }); add(t + 0.06, 0.4, { k: 'landShock', x: tg.x, y: tg.y, r: 0.95 }); add(t + 0.05, 0.42, { k: 'dustPuff', x: tg.x, y: tg.y, lift: 0 }); }
         } else if (pat === 'double') {
           var side = i % 2 === 0 ? -1 : 1;
+          add(t - 0.05, 0.3, { k: 'ghostStep', x: caster.x + side * 0.28, y: caster.y, lift: 0 });
           add(t - 0.02, 0.3, { k: 'slash', x: tg.x, y: tg.y, lift: body, ang: dirA + side * 0.46, R: 0.94, wid: 7.5, n: 1 });
           add(t - 0.02, 0.24, { k: 'thrust', x1: caster.x, y1: caster.y, x2: tg.x + side * 0.2, y2: tg.y, lift: body, thin: true });
           add(t, 0.26, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.68 });
@@ -1427,6 +1505,7 @@
         add(ilast, 0.5, { k: 'shockLines', x: tx, y: ty, lift: 0.3, r: Math.max(1.6, ir * 1.35), col: '#ffb347', col2: '#fff1c4', n: 16 });
         add(ilast + 0.04, 1.1, { k: 'scorch', x: tx, y: ty, r: Math.max(1.2, ir * 0.95), col: '#ff8a3c' });
         addShake(ilast, 10);
+        for (i = 0; i < targets.length && i < 6; i++) { fxBurst(now + ilast, targets[i].x, targets[i].y - 0.5, 'spark', '#ffd27a', 9); }
       }
       hitT = isFin ? ilast : gapI * Math.max(0, hc - 1);
     } else if (form === 'dash') {
@@ -1434,13 +1513,26 @@
       add(0, 0.5, { k: 'dashTrail', x1: caster.x, y1: caster.y, x2: destX, y2: destY, sub: sub });
       add(0.12, 0.46, { k: 'landShock', x: destX, y: destY, r: 1.0 });
       add(0.1, 0.28, { k: 'teleportPuff', x: destX, y: destY });
+      add(0.1, 0.42, { k: 'dustPuff', x: destX, y: destY + 0.4, lift: 0 });
+      add(0.02, 0.36, { k: 'ghostDash', x1: caster.x, y1: caster.y, x2: destX, y2: destY, sub: sub });
       gap = fastGap(hc); spread = gap * Math.max(0, hc - 1);
       for (i = 0; i < hc; i++) {
         t = 0.12 + i * gap;
         var tgD = targets[i % targets.length];
         if (sub === 'thrust') { add(t, 0.3, { k: 'stab', x1: destX, y1: destY, x2: tgD.x, y2: tgD.y, lift: body, big: true }); add(t, 0.3, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.8 }); }
         else if (sub === 'multi' || /쌍검|가르기/.test(name)) { add(t - 0.01, 0.44, { k: 'cross', x: tgD.x, y: tgD.y, lift: body, r: sub === 'multi' ? 0.9 : 1.05, ang: rnd(0, 0.4), wid: sub === 'multi' ? 6.5 : 8 }); add(t, 0.26, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.8 }); }
-        else if (sub === 'eclipse') { add(t, 0.5, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.0, R * 0.8), sub: 'slash' }); add(t, 0.4, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.75 }); }
+        else if (sub === 'eclipse') {
+          add(t - 0.06, 0.62, { k: 'eclipse', x: tgD.x, y: tgD.y, lift: 0.2, r: Math.max(1.5, R || 1.6) });
+          add(t, 0.5, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.0, R * 0.8), sub: 'slash' });
+          add(t, 0.4, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.75 });
+          add(t, 0.44, { k: 'wardPulse', x: tgD.x, y: tgD.y, r: Math.max(1.2, R || 1.6), thin: true });
+        }
+        else if (sub === 'iai') {
+          add(t - 0.04, 0.52, { k: 'iai', x: tgD.x, yNear: caster.y, yFar: tgD.y, w: (area && area.shape === 'r') ? Math.max(1.6, area.w) : 1.8 });
+          add(t, 0.46, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.1, R * 0.85), sub: 'slash' });
+          add(t, 0.36, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.95 });
+          add(t, 0.5, { k: 'groundRing', x: tgD.x, y: tgD.y, lift: 0, r: Math.max(1.0, R * 0.8), col: col });
+        }
         else { add(t, 0.34, { k: 'singleSlash', x: tgD.x, y: tgD.y, lift: body, ang: dirA + rnd(-0.4, 0.4), R: 1.0, wid: 8 }); add(t, 0.26, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.78 }); }
         add(t, 0.16, { k: 'tick', x: tgD.x, y: tgD.y, lift: body, seed: i });
       }
@@ -1496,6 +1588,13 @@
       add(0, 1.6, { k: 'lantern', x: tx, y: ty, r: R || 2 });
     } else {
       for (i = 0; i < targets.length && i < 6; i++) { add(0, 0.26, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.62 }); }
+    }
+    /* v809 — 타격 순간 파티클 (시안 fireHit): 맞는 자리에서 도술 색 불티·파편이 튀어 오릅니다 */
+    var bkind = fxBurstKind(id, elem, form, sub);
+    for (i = 0; i < targets.length && i < 8; i++) {
+      var bt = now + (hitT || 0) + i * 0.015;
+      fxBurst(bt, targets[i].x, targets[i].y - 0.5, bkind, col, form === 'ink' ? 8 : 6);
+      fxBurst(bt + 0.02, targets[i].x + rnd(-0.12, 0.12), targets[i].y - 0.5, 'spark', col2, 5);
     }
     if (vfx.length > 340) { vfx.splice(0, vfx.length - 340); }
   }
@@ -1586,22 +1685,22 @@
       var a = Math.min(1, (sim.t - z.start) / 0.16) * Math.min(1, left / 0.4 + 0.12);
       ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
       if (z.shape === 'c') {
-        var X = PX(z.x), Y = PY(z.y), R = z.r * M;
+        var X = PX(z.x), Y = PY(z.y), R = z.r * MFX;
         var gr = ctx.createRadialGradient(X, Y, R * 0.15, X, Y, R);
-        gr.addColorStop(0, rgba(col, 0.20)); gr.addColorStop(0.75, rgba(col, 0.12)); gr.addColorStop(1, rgba(col, 0.02));
+        gr.addColorStop(0, rgba(col, 0.27)); gr.addColorStop(0.75, rgba(col, 0.15)); gr.addColorStop(1, rgba(col, 0.03));
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-        ctx.strokeStyle = rgba(col, 0.85); ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, R - 4), 0, TAU); ctx.stroke();
-        ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 2.2; ctx.setLineDash([Math.max(5, R * 0.12), Math.max(5, R * 0.09)]); ctx.lineDashOffset = now * 22;
+        ctx.strokeStyle = rgba(col, 0.92); ctx.lineWidth = 3.0; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(X, Y, Math.max(2, R - 5), 0, TAU); ctx.stroke();
+        ctx.strokeStyle = rgba(col, 0.85); ctx.lineWidth = 3.0; ctx.setLineDash([Math.max(6, R * 0.12), Math.max(6, R * 0.09)]); ctx.lineDashOffset = now * 24;
         ctx.beginPath(); ctx.arc(X, Y, R * 0.72, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
         drawWardGlyph(fx[1], X, Y, R, now, col);
-        ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.lineWidth = 2.6;
+        ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 3.2;
         ctx.beginPath(); ctx.arc(X, Y, Math.max(3, R - 1), -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); ctx.stroke();
       } else {
-        var W1 = z.w * M, L1 = z.l * M, rx = PX(z.x) - W1 / 2, ry = PY(z.y) - L1 / 2;
-        roundRectPath(rx, ry, W1, L1, 10); ctx.fillStyle = rgba(col, 0.14); ctx.fill();
-        ctx.strokeStyle = rgba(col, 0.85); ctx.lineWidth = 2; roundRectPath(rx, ry, W1, L1, 10); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; roundRectPath(rx + 4, ry + 4, Math.max(2, W1 - 8), Math.max(2, L1 - 8), 6); ctx.stroke();
+        var W1 = z.w * MFX, L1 = z.l * MFX, rx = PX(z.x) - W1 / 2, ry = PY(z.y) - L1 / 2;
+        roundRectPath(rx, ry, W1, L1, 10); ctx.fillStyle = rgba(col, 0.19); ctx.fill();
+        ctx.strokeStyle = rgba(col, 0.92); ctx.lineWidth = 2.8; roundRectPath(rx, ry, W1, L1, 10); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 1.3; roundRectPath(rx + 4, ry + 4, Math.max(2, W1 - 8), Math.max(2, L1 - 8), 6); ctx.stroke();
         var sx = rx + ((now * 40) % (W1 + 30)) - 15;
         var g = ctx.createLinearGradient(sx - 26, 0, sx + 26, 0);
         g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.5, rgba(col, 0.3)); g.addColorStop(1, rgba(col, 0));
@@ -1636,7 +1735,7 @@
       if (aoe[0] === 'c') {
         var cx = ax, cy = ay;
         if (aoe[4]) { cx = P.x + dx * aoe[4]; cy = P.y + dy * aoe[4]; }
-        var R = (aoe[1] || 1.5) * M, X = PX(cx), Y = PY(cy);
+        var R = (aoe[1] || 1.5) * MFX, X = PX(cx), Y = PY(cy);
         ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
         ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -now * 16;
         ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -1646,7 +1745,7 @@
         var wM = aoe[2] || 1, lM = aoe[3] || 1;
         var ang = Math.atan2(dy, dx), Xo = PX(ox), Yo = PY(oy);
         ctx.save(); ctx.translate(Xo, Yo); ctx.rotate(ang);
-        var Wp = lM * M, Hp = wM * M;
+        var Wp = lM * MFX, Hp = wM * MFX;
         ctx.fillStyle = rgba(col, 0.07); ctx.fillRect(-Wp / 2, -Hp / 2, Wp, Hp);
         ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -now * 16;
         ctx.strokeRect(-Wp / 2, -Hp / 2, Wp, Hp); ctx.setLineDash([]);
@@ -1654,7 +1753,7 @@
         drawRangePill('직사각 ' + num(wM, 1) + '×' + num(lM, 1) + 'm' + (aoe[5] ? ' · 최대 ' + aoe[5] + '명' : ''), Xo, Yo - Math.max(Wp, Hp) * 0.5 - 8, col);
       }
     } else if (w && w[0] === 'c') {
-      var Xw = PX(ax), Yw = PY(ay), Rw = (w[1] || 1.5) * M;
+      var Xw = PX(ax), Yw = PY(ay), Rw = (w[1] || 1.5) * MFX;
       ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.fill();
       ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -1662,7 +1761,7 @@
     } else if (!w) {
       var Xs = PX(ax), Ys = PY(ay);
       ctx.strokeStyle = rgba(col, 0.7); ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.arc(Xs, Ys - 0.55 * M, 0.72 * M, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(Xs, Ys - 0.55 * MFX, 0.72 * MFX, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.restore();
   }
@@ -1785,16 +1884,16 @@
 
   function drawCastAura(c, X, Y, H, Wd, T, a) {
     var c1 = c.col, c2 = c.col2 || '#fff';
-    var R = Wd * 1.25;
-    ctx.save(); ctx.globalAlpha = a * 0.9;
+    var R = Math.max(Wd * 1.3, 1.32 * MFX);
+    ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.08);
     var gr = ctx.createRadialGradient(X, Y, 0, X, Y, R * 0.9);
     gr.addColorStop(0, rgba(c1, 0.30)); gr.addColorStop(0.65, rgba(c1, 0.11)); gr.addColorStop(1, rgba(c1, 0));
     ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(X, Y + 1, R * 0.9, R * 0.34, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(c1, 0.9); ctx.lineWidth = 2.2;
+    ctx.strokeStyle = rgba(c1, 0.95); ctx.lineWidth = 3.0;
     ctx.beginPath(); ctx.ellipse(X, Y + 1, R * 0.78, R * 0.28, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(c2, 0.85); ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -T * 30;
+    ctx.strokeStyle = rgba(c2, 0.92); ctx.lineWidth = 2.0; ctx.setLineDash([7, 5]); ctx.lineDashOffset = -T * 30;
     ctx.beginPath(); ctx.ellipse(X, Y + 1, R * 0.55, R * 0.2, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = rgba(c2, 0.55); ctx.lineWidth = 1.1;
+    ctx.strokeStyle = rgba(c2, 0.72); ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (var k = 0; k < 5; k++) {
       var aa = -Math.PI / 2 + k * 4 * Math.PI / 5 + T * 0.9;
@@ -1841,14 +1940,17 @@
     var dirx = cast.tx - sim.player.x, diry = cast.ty - sim.player.y, dl = Math.hypot(dirx, diry) || 1;
     var baseAng = Math.atan2(diry / dl, dirx / dl);
     var a0 = baseAng + side - 0.6, a1 = baseAng + side + 0.6;
-    var R = len * M * 0.8;
+    var R = len * MFX * 0.8;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(cast.col, 0.26 * active); ctx.lineWidth = 12;
+    ctx.strokeStyle = rgba(cast.col, 0.3 * active); ctx.lineWidth = 16;
     ctx.beginPath(); ctx.arc(X, Y, R, a0, a1); ctx.stroke();
-    ctx.strokeStyle = rgba(cast.col, 0.95 * active); ctx.lineWidth = 4.6;
+    ctx.strokeStyle = rgba(cast.col, 0.98 * active); ctx.lineWidth = 6.4;
     ctx.beginPath(); ctx.arc(X, Y, R, a0, a1); ctx.stroke();
-    ctx.strokeStyle = rgba(cast.col2, 0.95 * active); ctx.lineWidth = 1.9;
+    ctx.strokeStyle = rgba(cast.col2, 0.98 * active); ctx.lineWidth = 2.6;
     ctx.beginPath(); ctx.arc(X, Y, R, a0 + 0.2, a1); ctx.stroke();
+    var tx2 = X + Math.cos(baseAng + side) * R, ty2 = Y + Math.sin(baseAng + side) * R;
+    ctx.strokeStyle = rgba(cast.col2, 0.92 * active); ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(X + Math.cos(baseAng + side) * R * 0.35, Y + Math.sin(baseAng + side) * R * 0.35); ctx.lineTo(tx2, ty2); ctx.stroke();
     ctx.restore();
   }
 
@@ -1933,7 +2035,11 @@
       var pr = clamp((sim.t - sim.castStart) / span, 0, 1);
       var palc = skillPal(e2.id);
       ctx.strokeStyle = palc[0]; ctx.lineWidth = 3; ctx.globalAlpha = 0.92;
-      ctx.beginPath(); ctx.ellipse(CX, CY + 2, Wd * 0.52 + 6, (Wd * 0.52 + 6) * 0.36, 0, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke();
+      var crR = Math.max(Wd * 0.52 + 6, 0.78 * MFX);
+      ctx.strokeStyle = palc[1] || '#fff'; ctx.lineWidth = 5; ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.ellipse(CX, CY + 2, crR, crR * 0.36, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = palc[0]; ctx.lineWidth = 3.4; ctx.globalAlpha = 0.95;
+      ctx.beginPath(); ctx.ellipse(CX, CY + 2, crR, crR * 0.36, 0, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke();
       ctx.globalAlpha = 1;
     }
     ctx.restore();
@@ -2023,6 +2129,13 @@
       case 'circleGlow': fxCircleGlow(f, p, T); break;
       case 'dashTrail': fxDashTrail(f, p); break;
       case 'waveRect': fxWaveRect(f, p); break;
+      case 'spinSlash': fxSpinSlash(f, p); break;
+      case 'iai': fxIai(f, p); break;
+      case 'eclipse': fxEclipse(f, p, T); break;
+      case 'ghostDash': fxGhostDash(f, p); break;
+      case 'ghostStep': fxGhostStep(f, p); break;
+      case 'dustPuff': fxDustPuff(f, p); break;
+      case 'suction': fxSuction(f, p, T); break;
       case 'harmony': fxHarmony(f, p); break;
       case 'spiral': fxSpiral(f, p, T); break;
       case 'chainLine': fxChainLine(f, p); break;
@@ -2042,20 +2155,20 @@
 
   function fxSlash(f, p) {
     var q = easeOutCubic(p), alpha = 1 - p * 0.8;
-    var X = fxP(f.x), Y = fxY(f), R = f.R * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.R * MFX;
     var span = f.n > 1 ? 1.7 : 1.45, i;
     ctx.save(); ctx.lineCap = 'round';
     if (f.ghosty) { ctx.globalAlpha = 0.78; }
     for (i = 0; i < f.n; i++) {
       var ai = f.ang + (i - (f.n - 1) / 2) * 0.55;
       var s0 = ai - span / 2, s1 = s0 + span * q, rr0 = R * (1 - i * 0.1);
-      ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = f.wid * 3.0;
+      ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = (f.wid * 3.0) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, rr0, s0, s1); ctx.stroke();
-      ctx.strokeStyle = rgba(f.col, 0.95 * alpha); ctx.lineWidth = f.wid;
+      ctx.strokeStyle = rgba(f.col, 0.95 * alpha); ctx.lineWidth = (f.wid) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, rr0, s0, s1); ctx.stroke();
-      ctx.strokeStyle = rgba(f.col2, 0.85 * alpha); ctx.lineWidth = Math.max(1.6, f.wid * 0.42);
+      ctx.strokeStyle = rgba(f.col2, 0.85 * alpha); ctx.lineWidth = (Math.max(1.6, f.wid * 0.42)) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, rr0, s0 + span * q * 0.28, s1); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * alpha) + ')'; ctx.lineWidth = Math.max(1.1, f.wid * 0.22);
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * alpha) + ')'; ctx.lineWidth = (Math.max(1.1, f.wid * 0.22)) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, rr0, s0 + span * q * 0.5, s1); ctx.stroke();
     }
     if (p < 0.4) {
@@ -2067,16 +2180,16 @@
   }
   function fxSingleSlash(f, p) {
     var q = easeOutCubic(p), alpha = 1 - p * 0.8;
-    var X = fxP(f.x), Y = fxY(f), R = f.R * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.R * MFX;
     var span = 2.0, s0 = f.ang - span / 2, s1 = s0 + span * q;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(f.col, 0.2 * alpha); ctx.lineWidth = f.wid * 3.2;
+    ctx.strokeStyle = rgba(f.col, 0.2 * alpha); ctx.lineWidth = (f.wid * 3.2) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R, s0, s1); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col, 0.96 * alpha); ctx.lineWidth = f.wid;
+    ctx.strokeStyle = rgba(f.col, 0.96 * alpha); ctx.lineWidth = (f.wid) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R, s0, s1); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2, 0.95 * alpha); ctx.lineWidth = Math.max(1.8, f.wid * 0.52);
+    ctx.strokeStyle = rgba(f.col2, 0.95 * alpha); ctx.lineWidth = (Math.max(1.8, f.wid * 0.52)) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R, s0 + span * q * 0.35, s1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = Math.max(1.2, f.wid * 0.22);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = (Math.max(1.2, f.wid * 0.22)) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R, s0 + span * q * 0.55, s1); ctx.stroke();
     if (p < 0.5) {
       var tx = X + Math.cos(s1) * R, ty = Y + Math.sin(s1) * R;
@@ -2092,27 +2205,27 @@
     var ex = lerp(X1, X2, q), ey = lerp(Y1, Y2, q);
     var ang = Math.atan2(Y2 - Y1, X2 - X1), nx = -Math.sin(ang), ny = Math.cos(ang), s;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = 20;
+    ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = (20) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(ex, ey); ctx.stroke();
     for (s = -1; s <= 1; s++) {
-      var off = s * 0.14 * M;
-      ctx.strokeStyle = rgba(f.col, (s === 0 ? 0.95 : 0.6) * alpha); ctx.lineWidth = s === 0 ? 6 : 3;
+      var off = s * 0.14 * MFX;
+      ctx.strokeStyle = rgba(f.col, (s === 0 ? 0.95 : 0.6) * alpha); ctx.lineWidth = (s === 0 ? 6 : 3) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X1 + nx * off * 0.4, Y1 + ny * off * 0.4); ctx.lineTo(ex + nx * off, ey + ny * off); ctx.stroke();
     }
-    ctx.strokeStyle = rgba(f.col2, 0.95 * alpha); ctx.lineWidth = 2.8;
+    ctx.strokeStyle = rgba(f.col2, 0.95 * alpha); ctx.lineWidth = (2.8) * FX_LW;
     ctx.beginPath(); ctx.moveTo(lerp(X1, ex, 0.12), lerp(Y1, ey, 0.12)); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * alpha) + ')'; ctx.lineWidth = 1.3;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * alpha) + ')'; ctx.lineWidth = (1.3) * FX_LW;
     ctx.beginPath(); ctx.moveTo(lerp(X1, ex, 0.2), lerp(Y1, ey, 0.2)); ctx.lineTo(ex, ey); ctx.stroke();
     if (q > 0.7) {
-      var st = Math.min(1, (q - 0.7) / 0.3) * alpha, L = (f.big ? 0.62 : 0.42) * M, k;
+      var st = Math.min(1, (q - 0.7) / 0.3) * alpha, L = (f.big ? 0.62 : 0.42) * MFX, k;
       for (k = 0; k < 8; k++) {
         var a = ang + k * Math.PI / 4 + 0.2, Lk = L * (k % 2 ? 0.55 : 1);
-        ctx.strokeStyle = rgba(k % 2 ? f.col2 : '#ffffff', 0.9 * st); ctx.lineWidth = k % 2 ? 1.5 : 2;
+        ctx.strokeStyle = rgba(k % 2 ? f.col2 : '#ffffff', 0.9 * st); ctx.lineWidth = (k % 2 ? 1.5 : 2) * FX_LW;
         ctx.beginPath(); ctx.moveTo(X2 + Math.cos(a) * 2, Y2 + Math.sin(a) * 2); ctx.lineTo(X2 + Math.cos(a) * Lk, Y2 + Math.sin(a) * Lk); ctx.stroke();
       }
-      var gr = ctx.createRadialGradient(X2, Y2, 0, X2, Y2, 0.5 * M);
+      var gr = ctx.createRadialGradient(X2, Y2, 0, X2, Y2, 0.5 * MFX);
       gr.addColorStop(0, rgba(f.col2, 0.8 * st)); gr.addColorStop(1, rgba(f.col, 0));
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X2, Y2, 0.5 * M, 0, TAU); ctx.fill();
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X2, Y2, 0.5 * MFX, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -2123,26 +2236,26 @@
     var ex = lerp(X1, X2, easeOut(q)), ey = lerp(Y1, Y2, easeOut(q));
     var wMain = f.thin ? 2.8 : 4.6, wGlow = f.thin ? 8 : 12;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(f.col, 0.25 * alpha); ctx.lineWidth = wGlow;
+    ctx.strokeStyle = rgba(f.col, 0.25 * alpha); ctx.lineWidth = (wGlow) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col, 0.95 * alpha); ctx.lineWidth = wMain;
+    ctx.strokeStyle = rgba(f.col, 0.95 * alpha); ctx.lineWidth = (wMain) * FX_LW;
     ctx.beginPath(); ctx.moveTo(lerp(X1, X2, 0.12), lerp(Y1, Y2, 0.12)); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2, 0.9 * alpha); ctx.lineWidth = Math.max(1.4, wMain * 0.42);
+    ctx.strokeStyle = rgba(f.col2, 0.9 * alpha); ctx.lineWidth = (Math.max(1.4, wMain * 0.42)) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = 1.3;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = (1.3) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(ex, ey); ctx.stroke();
     if (p < 0.6) {
-      var ang = Math.atan2(Y2 - Y1, X2 - X1), L = 0.42 * M * (1 - p * 0.4), k;
+      var ang = Math.atan2(Y2 - Y1, X2 - X1), L = 0.42 * MFX * (1 - p * 0.4), k;
       for (k = 0; k < 4; k++) {
         var a = ang + (k - 1.5) * 0.55;
-        ctx.strokeStyle = rgba(k % 2 ? f.col2 : '#fff', Math.max(0, (0.85 - p) * 1.2)); ctx.lineWidth = 1.8;
+        ctx.strokeStyle = rgba(k % 2 ? f.col2 : '#fff', Math.max(0, (0.85 - p) * 1.2)); ctx.lineWidth = (1.8) * FX_LW;
         ctx.beginPath(); ctx.moveTo(X2, Y2); ctx.lineTo(X2 + Math.cos(a) * L, Y2 + Math.sin(a) * L); ctx.stroke();
       }
     }
     ctx.restore();
   }
   function fxImpact(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M * easeOut(p), alpha = 1 - p, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * easeOut(p), alpha = 1 - p, i;
     ctx.save();
     if (p < 0.3) {
       var gr = ctx.createRadialGradient(X, Y, 0, X, Y, Math.max(4, R * 1.1));
@@ -2152,17 +2265,17 @@
       gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, Math.max(4, R * 1.1), 0, TAU); ctx.fill();
     }
-    ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = f.soft ? 1.6 : 2.4;
+    ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = (f.soft ? 1.6 : 2.4) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2, 0.68 * alpha); ctx.lineWidth = 1.3;
+    ctx.strokeStyle = rgba(f.col2, 0.68 * alpha); ctx.lineWidth = (1.3) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R * 0.72, 0, TAU); ctx.stroke();
     if (!f.soft) {
-      ctx.lineWidth = 1.7; ctx.strokeStyle = rgba(f.col2, 0.85 * alpha);
+      ctx.lineWidth = (1.7) * FX_LW; ctx.strokeStyle = rgba(f.col2, 0.85 * alpha);
       for (i = 0; i < 6; i++) {
         var a = i * Math.PI / 3 + f.x * 3.1, r0 = R * 0.35, r1 = R * (1.15 + 0.2 * Math.sin(i * 2.3));
         ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0); ctx.lineTo(X + Math.cos(a) * r1, Y + Math.sin(a) * r1); ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.7 * alpha) + ')'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.7 * alpha) + ')'; ctx.lineWidth = (1) * FX_LW;
       for (i = 0; i < 6; i++) {
         var aj = i * Math.PI / 3 + f.x * 3.1;
         ctx.beginPath(); ctx.moveTo(X + Math.cos(aj) * R * 0.35, Y + Math.sin(aj) * R * 0.35); ctx.lineTo(X + Math.cos(aj) * R, Y + Math.sin(aj) * R); ctx.stroke();
@@ -2171,12 +2284,12 @@
     ctx.restore();
   }
   function fxTick(f, p) {
-    var X = fxP(f.x), Y = fxY(f), a = 1 - p, R = 0.34 * M * (0.6 + 0.6 * easeOut(p)), i;
+    var X = fxP(f.x), Y = fxY(f), a = 1 - p, R = 0.34 * MFX * (0.6 + 0.6 * easeOut(p)), i;
     ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
-    ctx.strokeStyle = rgba(f.col, 0.85); ctx.lineWidth = 1.6;
+    ctx.strokeStyle = rgba(f.col, 0.85); ctx.lineWidth = (1.6) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
     var seed = (f.seed || 0) * 1.7;
-    ctx.strokeStyle = rgba(f.col2, 0.9); ctx.lineWidth = 1.3;
+    ctx.strokeStyle = rgba(f.col2, 0.9); ctx.lineWidth = (1.3) * FX_LW;
     for (i = 0; i < 4; i++) {
       var ang = seed + i * Math.PI / 2 + 0.4;
       ctx.beginPath(); ctx.moveTo(X + Math.cos(ang) * R * 0.5, Y + Math.sin(ang) * R * 0.5); ctx.lineTo(X + Math.cos(ang) * R * 1.5, Y + Math.sin(ang) * R * 1.5); ctx.stroke();
@@ -2184,27 +2297,27 @@
     ctx.restore();
   }
   function fxGroundRing(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, alpha = (1 - p) * 0.9;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, alpha = (1 - p) * 0.9;
     ctx.save();
-    ctx.strokeStyle = rgba(f.col, alpha * 0.85); ctx.lineWidth = 3.2 * (1 - p) + 1;
+    ctx.strokeStyle = rgba(f.col, alpha * 0.85); ctx.lineWidth = (3.2 * (1 - p) + 1) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.8 * easeOut(p)), 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2, alpha * 0.65); ctx.lineWidth = 1.4;
+    ctx.strokeStyle = rgba(f.col2, alpha * 0.65); ctx.lineWidth = (1.4) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.8 * easeOut(p)), 0, TAU); ctx.stroke();
     ctx.restore();
   }
   function fxCross(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var q = easeOutCubic(clamp(p / 0.35, 0, 1)), alpha = 1 - clamp((p - 0.45) / 0.55, 0, 1);
     var a0 = f.ang || 0, lens = 45 * Math.PI / 180, wid = f.wid || 7, k;
     ctx.save(); ctx.lineCap = 'round';
     for (k = 0; k < 2; k++) {
       var a = a0 + (k ? 1 : -1) * lens, dx = Math.cos(a) * R * q, dy = Math.sin(a) * R * q;
       var col = k ? f.col2 : f.col;
-      ctx.strokeStyle = rgba(f.col, 0.24 * alpha); ctx.lineWidth = wid * 3.0;
+      ctx.strokeStyle = rgba(f.col, 0.24 * alpha); ctx.lineWidth = (wid * 3.0) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X - dx, Y - dy); ctx.lineTo(X + dx, Y + dy); ctx.stroke();
-      ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = wid;
+      ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = (wid) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X - dx, Y - dy); ctx.lineTo(X + dx, Y + dy); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * alpha) + ')'; ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * alpha) + ')'; ctx.lineWidth = (1.8) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X - dx * 0.75, Y - dy * 0.75); ctx.lineTo(X + dx * 0.75, Y + dy * 0.75); ctx.stroke();
     }
     if (p < 0.5) {
@@ -2214,14 +2327,14 @@
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, R * 0.55, 0, TAU); ctx.fill();
       for (k = 0; k < 4; k++) {
         var aj = a0 + k * Math.PI / 4 + Math.PI / 8;
-        ctx.strokeStyle = rgba(f.col2, 0.85 * st); ctx.lineWidth = 1.8;
+        ctx.strokeStyle = rgba(f.col2, 0.85 * st); ctx.lineWidth = (1.8) * FX_LW;
         ctx.beginPath(); ctx.moveTo(X + Math.cos(aj) * R * 0.15, Y + Math.sin(aj) * R * 0.15); ctx.lineTo(X + Math.cos(aj) * R * 0.78, Y + Math.sin(aj) * R * 0.78); ctx.stroke();
       }
     }
     ctx.restore();
   }
   function fxFlurry(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, n = f.n || 6, seed = f.seed || 1, k;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, n = f.n || 6, seed = f.seed || 1, k;
     ctx.save(); ctx.lineCap = 'round';
     for (k = 0; k < n; k++) {
       var st = (k / n) * 0.62, lp = (p - st) / 0.34;
@@ -2231,40 +2344,40 @@
       var col = (k % 3 === 1) ? f.col2 : f.col, cx = X + offx, cy = Y + offy;
       if (f.punch) {
         var rr = R * (0.32 + 0.14 * (k % 3)) * (0.5 + 0.5 * q), r;
-        ctx.strokeStyle = rgba(col, 0.9 * alpha); ctx.lineWidth = 4 * (1 - lp) + 1;
+        ctx.strokeStyle = rgba(col, 0.9 * alpha); ctx.lineWidth = (4 * (1 - lp) + 1) * FX_LW;
         ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = (1.8) * FX_LW;
         for (r = 0; r < 5; r++) { var ra = ang + r * TAU / 5; ctx.beginPath(); ctx.moveTo(cx + Math.cos(ra) * rr * 0.3, cy + Math.sin(ra) * rr * 0.3); ctx.lineTo(cx + Math.cos(ra) * rr * 1.35, cy + Math.sin(ra) * rr * 1.35); ctx.stroke(); }
         continue;
       }
       var span = 1.25 + (k % 3) * 0.25, dirn = k % 2 ? 1 : -1;
       var a0 = ang - span / 2 * dirn, a1 = a0 + span * q * dirn, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
       var rr2 = R * (0.78 + (k % 4) * 0.06);
-      ctx.strokeStyle = rgba(f.col, 0.2 * alpha); ctx.lineWidth = 12;
+      ctx.strokeStyle = rgba(f.col, 0.2 * alpha); ctx.lineWidth = (12) * FX_LW;
       ctx.beginPath(); ctx.arc(cx, cy, rr2, lo, hi); ctx.stroke();
-      ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = 4;
+      ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = (4) * FX_LW;
       ctx.beginPath(); ctx.arc(cx, cy, rr2, lo, hi); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = (1.4) * FX_LW;
       ctx.beginPath(); ctx.arc(cx, cy, rr2, lo, hi); ctx.stroke();
-      ctx.strokeStyle = rgba(f.col2, 0.35 * alpha); ctx.lineWidth = 1.1;
+      ctx.strokeStyle = rgba(f.col2, 0.35 * alpha); ctx.lineWidth = (1.1) * FX_LW;
       ctx.beginPath(); ctx.moveTo(cx + Math.cos(a0) * R * 0.4, cy + Math.sin(a0) * R * 0.4); ctx.lineTo(cx + Math.cos(a0) * R * 0.95, cy + Math.sin(a0) * R * 0.95); ctx.stroke();
     }
     ctx.restore();
   }
   function fxSpinRing(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var q = easeOutCubic(clamp(p / 0.4, 0, 1)), alpha = 1 - clamp((p - 0.5) / 0.5, 0, 1), dir = f.dir || 1, k;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(f.col, 0.28 * alpha); ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(f.col, 0.28 * alpha); ctx.lineWidth = (2) * FX_LW;
     ctx.setLineDash([9, 6]); ctx.lineDashOffset = -dir * q * 60;
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     for (k = 0; k < 3; k++) {
       var a0 = dir * q * 5.2 + k * TAU / 3, a1 = a0 + dir * (1.5 + 0.9 * q), col = k === 1 ? f.col2 : f.col;
-      ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = 14;
+      ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = (14) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R * (0.84 + k * 0.06), a0, a1, dir < 0); ctx.stroke();
-      ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = 4.4;
+      ctx.strokeStyle = rgba(col, 0.95 * alpha); ctx.lineWidth = (4.4) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R * (0.84 + k * 0.06), a0, a1, dir < 0); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = (1.4) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R * (0.84 + k * 0.06), a0, a1, dir < 0); ctx.stroke();
     }
     ctx.restore();
@@ -2281,16 +2394,16 @@
       tips.push([ex, ey]);
       var qq = easeOutCubic(clamp((p - (k + 1) * 0.04) / 0.3, 0, 1));
       var tx = lerp(X1, ex, qq), ty = lerp(Y1, ey, qq);
-      ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = 12;
+      ctx.strokeStyle = rgba(f.col, 0.22 * alpha); ctx.lineWidth = (12) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = rgba(k === 0 ? f.col : f.col2, 0.92 * alpha); ctx.lineWidth = k === 0 ? 4.2 : 3;
+      ctx.strokeStyle = rgba(k === 0 ? f.col : f.col2, 0.92 * alpha); ctx.lineWidth = (k === 0 ? 4.2 : 3) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * alpha) + ')'; ctx.lineWidth = (1.3) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(tx, ty); ctx.stroke();
     }
     if (q > 0.75) {
       var ta = (q - 0.75) / 0.25 * alpha;
-      ctx.strokeStyle = rgba(f.col2, 0.8 * ta); ctx.lineWidth = 1.8;
+      ctx.strokeStyle = rgba(f.col2, 0.8 * ta); ctx.lineWidth = (1.8) * FX_LW;
       ctx.beginPath(); ctx.moveTo(tips[0][0], tips[0][1]); ctx.lineTo(tips[2][0], tips[2][1]); ctx.stroke();
     }
     ctx.restore();
@@ -2302,7 +2415,7 @@
     var mx = (X1 + X2) / 2 + (Y2 - Y1) * 0.16 * (f.ang || 1), my = (Y1 + Y2) / 2 - (X2 - X1) * 0.16 * (f.ang || 1);
     ctx.save(); ctx.lineCap = 'round';
     var w = (f.big ? 12 : 8) * (0.6 + 0.4 * q), steps = 18, i;
-    ctx.strokeStyle = rgba(f.col || '#c9982e', 0.3 * alpha); ctx.lineWidth = w * 1.5;
+    ctx.strokeStyle = rgba(f.col || '#c9982e', 0.3 * alpha); ctx.lineWidth = (w * 1.5) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1);
     var ex = X1, ey = Y1;
     for (i = 1; i <= steps * q; i++) {
@@ -2311,18 +2424,18 @@
       ctx.lineTo(ex, ey);
     }
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(40,34,38,' + (0.9 * alpha) + ')'; ctx.lineWidth = w; ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2 || '#e8cf7a', 0.85 * alpha); ctx.lineWidth = Math.max(1.5, w * 0.28); ctx.stroke();
+    ctx.strokeStyle = 'rgba(40,34,38,' + (0.9 * alpha) + ')'; ctx.lineWidth = (w) * FX_LW; ctx.stroke();
+    ctx.strokeStyle = rgba(f.col2 || '#e8cf7a', 0.85 * alpha); ctx.lineWidth = (Math.max(1.5, w * 0.28)) * FX_LW; ctx.stroke();
     ctx.fillStyle = rgba(f.col || '#e8cf7a', 0.95 * alpha);
     ctx.beginPath(); ctx.arc(ex, ey, w * 0.75, 0, TAU); ctx.fill();
     ctx.restore();
   }
   function fxInkSplash(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M * (0.5 + 0.5 * easeOut(p)), alpha = 1 - p, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * (0.5 + 0.5 * easeOut(p)), alpha = 1 - p, i;
     ctx.save();
     ctx.fillStyle = rgba(f.col || '#c9982e', 0.18 * alpha); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(f.col || '#c9982e', 0.7 * alpha); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2 || '#e8cf7a', 0.6 * alpha); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, R * 0.7, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba(f.col || '#c9982e', 0.7 * alpha); ctx.lineWidth = (3) * FX_LW; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba(f.col2 || '#e8cf7a', 0.6 * alpha); ctx.lineWidth = (1.5) * FX_LW; ctx.beginPath(); ctx.arc(X, Y, R * 0.7, 0, TAU); ctx.stroke();
     ctx.fillStyle = rgba(f.col || '#c9982e', 0.8 * alpha);
     for (i = 0; i < 9; i++) {
       var a = i * 0.7 + 0.3, rr = R * (0.55 + 0.45 * ((i * 37) % 10) / 10);
@@ -2344,11 +2457,11 @@
     var k = M, sub = f.sub;
     if (sub === 'arrow' || sub === 'pierce' || sub === 'aimed' || sub === 'boomarrow') {
       var L = (sub === 'aimed' ? 0.9 : 0.7) * k;
-      ctx.strokeStyle = rgba(f.col, 0.95); ctx.lineWidth = sub === 'aimed' ? 3 : 2.4;
+      ctx.strokeStyle = rgba(f.col, 0.95); ctx.lineWidth = (sub === 'aimed' ? 3 : 2.4) * FX_LW;
       ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L * 0.5, 0); ctx.stroke();
       ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.moveTo(L * 0.62, 0); ctx.lineTo(L * 0.2, -0.14 * k); ctx.lineTo(L * 0.2, 0.14 * k); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = rgba(f.col, 0.8); ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(f.col, 0.8); ctx.lineWidth = (1) * FX_LW;
       ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(-L * 0.72, -0.16 * k); ctx.moveTo(-L, 0); ctx.lineTo(-L * 0.72, 0.16 * k); ctx.stroke();
     } else if (sub === 'fireball') {
       var gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.42 * k);
@@ -2356,7 +2469,7 @@
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 0.42 * k, 0, TAU); ctx.fill();
       ctx.fillStyle = 'rgba(255,217,122,0.9)'; ctx.beginPath(); ctx.arc(0, 0, 0.12 * k, 0, TAU); ctx.fill();
     } else if (sub === 'icearrow') {
-      ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+      ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = '#fff'; ctx.lineWidth = (1.2) * FX_LW;
       ctx.beginPath(); ctx.moveTo(0.42 * k, 0); ctx.lineTo(0, -0.12 * k); ctx.lineTo(-0.42 * k, 0); ctx.lineTo(0, 0.12 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (sub === 'orb') {
       var gr2 = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.4 * k);
@@ -2365,7 +2478,7 @@
       ctx.fillStyle = 'rgba(30,10,45,.9)'; ctx.beginPath(); ctx.arc(0, 0, 0.13 * k, 0, TAU); ctx.fill();
     } else if (sub === 'card') {
       ctx.rotate(T * 9);
-      ctx.fillStyle = '#f8efd9'; ctx.strokeStyle = rgba(f.col, 0.95); ctx.lineWidth = 2;
+      ctx.fillStyle = '#f8efd9'; ctx.strokeStyle = rgba(f.col, 0.95); ctx.lineWidth = (2) * FX_LW;
       roundRectPath(-0.19 * k, -0.27 * k, 0.38 * k, 0.54 * k, 3); ctx.fill(); ctx.stroke();
       ctx.fillStyle = rgba(f.col, 0.9); ctx.fillRect(-0.045 * k, -0.17 * k, 0.09 * k, 0.34 * k); ctx.fillRect(-0.12 * k, -0.04 * k, 0.24 * k, 0.08 * k);
     } else if (sub === 'ghost') {
@@ -2381,7 +2494,7 @@
     ctx.restore();
   }
   function fxExplosion(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M * ((f.sub === 'meteor' || f.sub === 'big') ? 1 : 0.92);
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * ((f.sub === 'meteor' || f.sub === 'big') ? 1 : 0.92);
     var q = easeOut(p), alpha = 1 - p, col = f.col, i;
     ctx.save();
     if (p < 0.35) {
@@ -2393,9 +2506,9 @@
       gr.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, Math.max(8, R * (0.45 + 0.4 * q)), 0, TAU); ctx.fill();
     }
-    ctx.strokeStyle = rgba(col, 0.85 * alpha); ctx.lineWidth = 4.5 * alpha + 1.2;
+    ctx.strokeStyle = rgba(col, 0.85 * alpha); ctx.lineWidth = (4.5 * alpha + 1.2) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R * (0.2 + 0.86 * q), 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * alpha) + ')'; ctx.lineWidth = 1.3;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * alpha) + ')'; ctx.lineWidth = (1.3) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R * (0.2 + 0.86 * q), 0, TAU); ctx.stroke();
     for (i = 0; i < 7; i++) {
       var a2 = i * 0.9 + 0.4, rr = R * (0.18 + 0.62 * q) * (0.55 + 0.35 * ((i * 53) % 7) / 7);
@@ -2404,7 +2517,7 @@
     }
     if (p < 0.6) {
       var rays = f.sub === 'big' ? 16 : 10;
-      ctx.strokeStyle = rgba(col, 0.8 * alpha); ctx.lineWidth = 1.8;
+      ctx.strokeStyle = rgba(col, 0.8 * alpha); ctx.lineWidth = (1.8) * FX_LW;
       for (i = 0; i < rays; i++) {
         var aj = i * (TAU / rays) + f.x * 1.7, r1 = R * (0.55 + 0.5 * q), r0 = R * (0.22 + 0.32 * q);
         ctx.beginPath(); ctx.moveTo(X + Math.cos(aj) * r0, Y + Math.sin(aj) * r0); ctx.lineTo(X + Math.cos(aj) * r1, Y + Math.sin(aj) * r1); ctx.stroke();
@@ -2413,54 +2526,54 @@
     ctx.restore();
   }
   function fxMeteorWarn(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, i;
     ctx.save();
     if (f.n > 1) {
       for (i = 0; i < f.n; i++) {
         var woff = (i % 2 ? 0.34 : -0.34) * (i === 0 ? 0.4 : 1), woY = (i % 3 - 1) * 0.16;
-        ctx.strokeStyle = rgba(f.col, 0.5); ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]);
-        ctx.beginPath(); ctx.arc(X + woff * M, Y + woY * M, 0.55 * M, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = rgba(f.col, 0.5); ctx.lineWidth = (1.2) * FX_LW; ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.arc(X + woff * MFX, Y + woY * MFX, 0.55 * MFX, 0, TAU); ctx.stroke();
       }
       ctx.setLineDash([]);
     }
     ctx.fillStyle = rgba(f.col, 0.07 + 0.05 * Math.sin(T * 9));
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(f.col, 0.78); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -T * 20;
+    ctx.strokeStyle = rgba(f.col, 0.78); ctx.lineWidth = (1.6) * FX_LW; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -T * 20;
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col, 0.4); ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]);
+    ctx.strokeStyle = rgba(f.col, 0.4); ctx.lineWidth = (1.2) * FX_LW; ctx.setLineDash([3, 5]);
     ctx.beginPath(); ctx.arc(X, Y, R * (0.66 + 0.08 * Math.sin(T * 7)), 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = (1.2) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X - 7, Y); ctx.lineTo(X + 7, Y); ctx.moveTo(X, Y - 7); ctx.lineTo(X, Y + 7); ctx.stroke();
     ctx.restore();
   }
   function fxMeteorFall(f, p) {
     var X = fxP(f.x), Y = fxY(f), q = easeIn(p), i;
-    var sx = X + (1 - q) * f.r * M * 0.45, sy = lerp(-60, Y, q);
+    var sx = X + (1 - q) * f.r * MFX * 0.45, sy = lerp(-60, Y, q);
     ctx.save();
     for (i = 1; i <= 7; i++) {
-      var tq = Math.max(0, q - i * 0.055), px = X + (1 - tq) * f.r * M * 0.45, py = lerp(-60, Y, tq);
+      var tq = Math.max(0, q - i * 0.055), px = X + (1 - tq) * f.r * MFX * 0.45, py = lerp(-60, Y, tq);
       ctx.fillStyle = rgba(f.col, 0.42 - i * 0.05);
-      ctx.beginPath(); ctx.arc(px, py, Math.max(1, (0.5 - i * 0.05) * M), 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1, (0.5 - i * 0.05) * MFX), 0, TAU); ctx.fill();
       ctx.fillStyle = rgba(f.col2, 0.3 - i * 0.035);
-      ctx.beginPath(); ctx.arc(px, py, Math.max(1, (0.3 - i * 0.035) * M), 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1, (0.3 - i * 0.035) * MFX), 0, TAU); ctx.fill();
     }
-    var mR = (f.big ? 0.82 : 0.6) * M;
+    var mR = (f.big ? 0.82 : 0.6) * MFX;
     var gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, mR);
     gr.addColorStop(0, 'rgba(255,250,225,.98)'); gr.addColorStop(0.35, rgba(f.col2, 0.95)); gr.addColorStop(0.7, rgba(f.col, 0.9)); gr.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, mR, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(90,58,74,0.95)';
-    ctx.beginPath(); ctx.arc(sx + 0.06 * M, sy + 0.08 * M, 0.26 * M * (f.big ? 1.3 : 1), 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + 0.06 * MFX, sy + 0.08 * MFX, 0.26 * MFX * (f.big ? 1.3 : 1), 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(58,38,56,0.9)';
-    ctx.beginPath(); ctx.arc(sx + 0.12 * M, sy + 0.15 * M, 0.12 * M * (f.big ? 1.3 : 1), 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + 0.12 * MFX, sy + 0.15 * MFX, 0.12 * MFX * (f.big ? 1.3 : 1), 0, TAU); ctx.fill();
     ctx.restore();
   }
   function fxScorch(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, a = 1 - p, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, a = 1 - p, i;
     ctx.save();
     ctx.fillStyle = 'rgba(58,42,42,' + (0.16 * a) + ')';
     ctx.beginPath(); ctx.arc(X, Y, R * 0.96, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(58,42,42,' + (0.35 * a) + ')'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(58,42,42,' + (0.35 * a) + ')'; ctx.lineWidth = (1.6) * FX_LW;
     for (i = 0; i < 9; i++) {
       var ang = i * 0.7 + 0.2, r0 = R * 0.15, r1 = R * (0.55 + 0.3 * ((i * 29) % 5) / 5);
       ctx.beginPath(); ctx.moveTo(X + Math.cos(ang) * r0, Y + Math.sin(ang) * r0); ctx.lineTo(X + Math.cos(ang + 0.12) * r1, Y + Math.sin(ang + 0.12) * r1); ctx.stroke();
@@ -2487,7 +2600,7 @@
     [[f._pts, 7.5, 0.24], [f._pts, 3.8, 0.95], [f._pts2, 1.8, 0.55]].forEach(function (pp) {
       var pts = pp[0];
       ctx.strokeStyle = pp[2] > 0.9 ? '#fffbe0' : rgba(f.col, pp[2] * alpha);
-      ctx.lineWidth = pp[1];
+      ctx.lineWidth = (pp[1]) * FX_LW;
       ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
       for (var k = 1; k < pts.length; k++) { ctx.lineTo(pts[k][0], pts[k][1]); }
       ctx.stroke();
@@ -2505,21 +2618,21 @@
     if (!f._pts) { f._pts = boltPoints(X1, Y1, X2, Y2, M * 0.28); }
     var alpha = 1 - p, k;
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(f.col, 0.3 * alpha); ctx.lineWidth = 6;
+    ctx.strokeStyle = rgba(f.col, 0.3 * alpha); ctx.lineWidth = (6) * FX_LW;
     ctx.beginPath(); ctx.moveTo(f._pts[0][0], f._pts[0][1]);
     for (k = 1; k < f._pts.length; k++) { ctx.lineTo(f._pts[k][0], f._pts[k][1]); }
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,250,220,' + (0.95 * alpha) + ')'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,250,220,' + (0.95 * alpha) + ')'; ctx.lineWidth = (2.2) * FX_LW; ctx.stroke();
     ctx.restore();
   }
   function fxPillar(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, q = easeOut(p), alpha = 1 - p * 0.85;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOut(p), alpha = 1 - p * 0.85;
     var w = R * (0.22 + 0.12 * q);
     ctx.save();
     var gr = ctx.createLinearGradient(X - w, 0, X + w, 0);
     gr.addColorStop(0, rgba(f.col, 0)); gr.addColorStop(0.3, rgba(f.col, 0.5 * alpha)); gr.addColorStop(0.5, 'rgba(255,252,235,' + (0.95 * alpha) + ')'); gr.addColorStop(0.7, rgba(f.col, 0.5 * alpha)); gr.addColorStop(1, rgba(f.col, 0));
     ctx.fillStyle = gr; ctx.fillRect(X - w, 0, w * 2, Y);
-    ctx.strokeStyle = 'rgba(255,255,240,' + (0.9 * alpha) + ')'; ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(255,255,240,' + (0.9 * alpha) + ')'; ctx.lineWidth = (2.6) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X, 0); ctx.lineTo(X, Y); ctx.stroke();
     var g2 = ctx.createRadialGradient(X, Y, 0, X, Y, R * (0.5 + 0.4 * q));
     g2.addColorStop(0, 'rgba(255,255,230,' + (0.8 * alpha) + ')'); g2.addColorStop(1, 'rgba(255,255,230,0)');
@@ -2527,27 +2640,27 @@
     ctx.restore();
   }
   function fxShieldFall(f, p) {
-    var X = fxP(f.x), Y = fxY(f), q = easeIn(p), sy = lerp(-50, Y, q), W = 0.95 * M, H = 1.15 * M;
+    var X = fxP(f.x), Y = fxY(f), q = easeIn(p), sy = lerp(-50, Y, q), W = 0.95 * MFX, H = 1.15 * MFX;
     ctx.save(); ctx.translate(X, sy);
-    ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = '#fdf6dc'; ctx.lineWidth = 2.6;
+    ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = '#fdf6dc'; ctx.lineWidth = (2.6) * FX_LW;
     ctx.beginPath();
     ctx.moveTo(-W / 2, -H * 0.5); ctx.lineTo(W / 2, -H * 0.5); ctx.lineTo(W / 2, 0);
     ctx.quadraticCurveTo(W * 0.45, H * 0.38, 0, H * 0.5);
     ctx.quadraticCurveTo(-W * 0.45, H * 0.38, -W / 2, 0); ctx.closePath();
     ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,250,230,.9)'; ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(255,250,230,.9)'; ctx.lineWidth = (2.2) * FX_LW;
     ctx.beginPath(); ctx.moveTo(0, -H * 0.36); ctx.lineTo(0, H * 0.32); ctx.moveTo(-W * 0.24, -H * 0.06); ctx.lineTo(W * 0.24, -H * 0.06); ctx.stroke();
     ctx.restore();
   }
   function fxFire(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var q = clamp(p / 0.45, 0, 1), alpha = 1 - clamp((p - 0.5) / 0.5, 0, 1);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     var n = f.single ? 1 : 6, i;
     for (i = 0; i < n; i++) {
       var a = f.single ? 0 : (i * 1.05 + (f.seed || 0) * 0.6), rr = f.single ? 0 : R * (0.25 + 0.5 * ((i * 37) % 5) / 5);
       var bx = X + Math.cos(a) * rr, by = Y + Math.sin(a) * rr * 0.8;
-      var hgt = (f.single ? 1.5 : 0.9 + 0.3 * (i % 3)) * M * (0.5 + 0.5 * q);
+      var hgt = (f.single ? 1.5 : 0.9 + 0.3 * (i % 3)) * MFX * (0.5 + 0.5 * q);
       var gr = ctx.createLinearGradient(bx, by, bx, by - hgt);
       gr.addColorStop(0, rgba(f.col2 || '#ffe27a', 0.9 * alpha)); gr.addColorStop(0.45, rgba(f.col, 0.72 * alpha)); gr.addColorStop(1, rgba(f.col, 0));
       ctx.fillStyle = gr;
@@ -2560,15 +2673,15 @@
     ctx.restore();
   }
   function fxSpears(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var q = easeOutCubic(clamp(p / 0.35, 0, 1)), alpha = 1 - clamp((p - 0.6) / 0.4, 0, 1), i;
     ctx.save();
     for (i = 0; i < 7; i++) {
       var a = i * 0.9 + (f.seed || 0) * 0.7, rr = (i === 0) ? 0 : R * (0.3 + 0.55 * ((i * 31) % 7) / 7);
       var bx = X + Math.cos(a) * rr, by = Y + Math.sin(a) * rr * 0.85;
-      var h = (0.7 + 0.4 * ((i * 17) % 5) / 5) * M * q, w = Math.max(3.6, 0.16 * M), tilt = (i % 2 ? 1 : -1) * 0.22;
+      var h = (0.7 + 0.4 * ((i * 17) % 5) / 5) * MFX * q, w = Math.max(3.6, 0.16 * MFX), tilt = (i % 2 ? 1 : -1) * 0.22;
       ctx.save(); ctx.translate(bx, by); ctx.rotate(tilt);
-      ctx.fillStyle = rgba(f.col, 0.82 * alpha); ctx.strokeStyle = 'rgba(255,255,255,' + (0.75 * alpha) + ')'; ctx.lineWidth = 1.2;
+      ctx.fillStyle = rgba(f.col, 0.82 * alpha); ctx.strokeStyle = 'rgba(255,255,255,' + (0.75 * alpha) + ')'; ctx.lineWidth = (1.2) * FX_LW;
       ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(0, -h); ctx.lineTo(w, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,' + (0.4 * alpha) + ')';
       ctx.beginPath(); ctx.moveTo(-w * 0.2, 0); ctx.lineTo(0, -h); ctx.lineTo(w * 0.15, 0); ctx.closePath(); ctx.fill();
@@ -2577,10 +2690,10 @@
     ctx.restore();
   }
   function fxCollapse(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var q = easeOut(p), alpha = 1 - clamp((p - 0.55) / 0.45, 0, 1), i;
     ctx.save();
-    ctx.strokeStyle = rgba(f.col, 0.85 * alpha); ctx.lineWidth = Math.max(1.8, M * 0.07); ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(f.col, 0.85 * alpha); ctx.lineWidth = (Math.max(1.8, M * 0.07)) * FX_LW; ctx.lineCap = 'round';
     for (i = 0; i < 7; i++) {
       var a = i * 0.9 + 0.3 + (f.seed || 0) * 0.4, rr = R * (0.45 + 0.5 * ((i * 41) % 7) / 7) * q, px = X, py = Y, j;
       ctx.beginPath(); ctx.moveTo(px, py);
@@ -2594,8 +2707,8 @@
     for (i = 0; i < 5; i++) {
       var am = i * 1.26 + 0.7 + (f.seed || 0) * 0.5, rm = R * (0.28 + 0.4 * ((i * 23) % 5) / 5);
       var bx = X + Math.cos(am) * rm, by = Y + Math.sin(am) * rm * 0.8;
-      var hh = (0.45 + 0.25 * (i % 3)) * M * q, ww = 0.24 * M;
-      ctx.fillStyle = rgba(f.col, 0.72 * alpha); ctx.strokeStyle = 'rgba(60,40,20,' + (0.5 * alpha) + ')'; ctx.lineWidth = 1;
+      var hh = (0.45 + 0.25 * (i % 3)) * MFX * q, ww = 0.24 * MFX;
+      ctx.fillStyle = rgba(f.col, 0.72 * alpha); ctx.strokeStyle = 'rgba(60,40,20,' + (0.5 * alpha) + ')'; ctx.lineWidth = (1) * FX_LW;
       ctx.beginPath(); ctx.moveTo(bx - ww, by); ctx.lineTo(bx - ww * 0.4, by - hh); ctx.lineTo(bx + ww * 0.55, by - hh * 0.82); ctx.lineTo(bx + ww, by); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
@@ -2604,25 +2717,25 @@
     var X = fxP(f.x), Y = fxY(f), alpha = 1 - p;
     ctx.save();
     if (f.w && f.l && !f.r) {
-      var W1 = f.w * M, L1 = f.l * M;
-      ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = 2.8 * alpha + 0.6;
+      var W1 = f.w * MFX, L1 = f.l * MFX;
+      ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = (2.8 * alpha + 0.6) * FX_LW;
       roundRectPath(X - W1 / 2 * (0.9 + 0.1 * p), Y - L1 / 2 * (0.9 + 0.1 * p), W1 * (0.9 + 0.1 * p), L1 * (0.9 + 0.1 * p), 10); ctx.stroke();
     } else {
-      var R = (f.r || 1) * M * (0.55 + 0.45 * easeOut(p));
-      ctx.strokeStyle = rgba(f.col, 0.85 * alpha); ctx.lineWidth = (f.thin ? 1.6 : 3) * alpha + 0.6;
+      var R = (f.r || 1) * MFX * (0.55 + 0.45 * easeOut(p));
+      ctx.strokeStyle = rgba(f.col, 0.85 * alpha); ctx.lineWidth = ((f.thin ? 1.6 : 3) * alpha + 0.6) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-      if (!f.thin) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 * alpha) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); }
+      if (!f.thin) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 * alpha) + ')'; ctx.lineWidth = (1) * FX_LW; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); }
     }
     ctx.restore();
   }
   function fxAura(f, p, T) {
     var X = fxP(f.x), Y = fxY(f), alpha = p < 0.15 ? p / 0.15 : (p > 0.8 ? (1 - p) / 0.2 : 1);
-    var R = Math.max(0.9 * M, 1.2 * M), sub = f.sub, i;
+    var R = Math.max(0.9 * MFX, 1.2 * MFX), sub = f.sub, i;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
     var gr = ctx.createRadialGradient(X, Y, 0, X, Y, R * 1.25);
     gr.addColorStop(0, rgba(f.col, sub === 'stealth' ? 0.18 : 0.34)); gr.addColorStop(0.6, rgba(f.col, 0.14)); gr.addColorStop(1, rgba(f.col, 0));
     ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(X, Y, R * 1.2, R * 1.45, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = (2) * FX_LW; ctx.lineCap = 'round';
     for (i = 0; i < 7; i++) {
       var ox = (i - 3) * R * 0.28, ph = (p * 2.2 + i * 0.23) % 1;
       var y1 = Y + R * 0.5 - ph * R * 1.6, y2 = y1 - R * 0.4;
@@ -2630,76 +2743,76 @@
       ctx.beginPath(); ctx.moveTo(X + ox, y1); ctx.lineTo(X + ox, y2); ctx.stroke();
     }
     ctx.globalAlpha = clamp(alpha, 0, 1);
-    ctx.strokeStyle = rgba(f.col, 0.85); ctx.lineWidth = 2.2;
+    ctx.strokeStyle = rgba(f.col, 0.85); ctx.lineWidth = (2.2) * FX_LW;
     ctx.beginPath(); ctx.ellipse(X, Y + 1, R * 0.72, R * 0.24, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = (1.1) * FX_LW;
     ctx.beginPath(); ctx.ellipse(X, Y + 1, R * 0.72 * (0.7 + 0.3 * Math.sin(p * 5)), R * 0.24 * (0.7 + 0.3 * Math.sin(p * 5)), 0, 0, TAU); ctx.stroke();
     if (sub === 'will') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = (2.2) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y - R * 0.22, R * 0.78, Math.PI, TAU); ctx.stroke();
     } else if (sub === 'eye') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = (1.8) * FX_LW;
       ctx.beginPath(); ctx.ellipse(X, Y - R * 0.05, R * 0.56, R * 0.3, 0, 0, TAU); ctx.stroke();
       ctx.fillStyle = rgba(f.col, 0.9); ctx.beginPath(); ctx.arc(X + Math.sin(T * 2.4) * R * 0.2, Y - R * 0.05, R * 0.12, 0, TAU); ctx.fill();
     } else if (sub === 'laststand') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = (1.8) * FX_LW;
       ctx.strokeRect(X - R * 0.3, Y - R * 0.95, R * 0.6, R * 0.9);
     }
     ctx.restore();
   }
   function fxRoar(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, i;
     ctx.save();
     for (i = 0; i < 3; i++) {
       var pp = clamp((p - i * 0.16) / (1 - 0.32), 0, 1);
       if (pp <= 0) { continue; }
       var alpha = (1 - pp) * 0.9;
-      ctx.strokeStyle = rgba(f.col, alpha * 0.9); ctx.lineWidth = 3.5 * (1 - pp) + 1;
+      ctx.strokeStyle = rgba(f.col, alpha * 0.9); ctx.lineWidth = (3.5 * (1 - pp) + 1) * FX_LW;
       ctx.beginPath(); ctx.ellipse(X, Y - 6, R * (0.25 + 0.78 * easeOut(pp)), R * (0.12 + 0.4 * easeOut(pp)), 0, 0, TAU); ctx.stroke();
     }
     ctx.restore();
   }
   function fxBarrier(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var alpha = p < 0.12 ? p / 0.12 : (p > 0.84 ? (1 - p) / 0.16 : 1), i;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
     var gr = ctx.createRadialGradient(X, Y, R * 0.2, X, Y, R);
     gr.addColorStop(0, rgba(f.col, 0.05)); gr.addColorStop(0.82, rgba(f.col, 0.16)); gr.addColorStop(1, rgba(f.col, 0.42));
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(f.col, 0.9); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(X, Y, R * 0.94, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(f.col, 0.9); ctx.lineWidth = (2.4) * FX_LW; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = (1.1) * FX_LW; ctx.beginPath(); ctx.arc(X, Y, R * 0.94, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = (1.2) * FX_LW;
     for (i = 0; i < 6; i++) {
       var a = i * Math.PI / 3 + T * 0.35;
       ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * R * 0.42, Y + Math.sin(a) * R * 0.42); ctx.lineTo(X + Math.cos(a) * R * 0.94, Y + Math.sin(a) * R * 0.94); ctx.stroke();
     }
-    ctx.strokeStyle = rgba(f.col, 0.8); ctx.lineWidth = 1.6; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -T * 18;
+    ctx.strokeStyle = rgba(f.col, 0.8); ctx.lineWidth = (1.6) * FX_LW; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -T * 18;
     ctx.beginPath(); ctx.arc(X, Y, R * 0.42, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
   }
   function fxBlades(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var alpha = p < 0.1 ? p / 0.1 : (p > 0.88 ? (1 - p) / 0.12 : 1), i;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
-    ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 30;
+    ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = (1.5) * FX_LW; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 30;
     ctx.beginPath(); ctx.arc(X, Y, R * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     for (i = 0; i < 5; i++) {
       var a = T * 5.2 + i * TAU / 5, bx = X + Math.cos(a) * R * 0.8, by = Y + Math.sin(a) * R * 0.8, tang = a + Math.PI / 2;
       ctx.save(); ctx.translate(bx, by); ctx.rotate(tang);
-      ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(0.4 * M, 0); ctx.lineTo(-0.15 * M, -0.1 * M); ctx.lineTo(-0.27 * M, 0); ctx.lineTo(-0.15 * M, 0.1 * M); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = (1.2) * FX_LW;
+      ctx.beginPath(); ctx.moveTo(0.4 * MFX, 0); ctx.lineTo(-0.15 * MFX, -0.1 * MFX); ctx.lineTo(-0.27 * MFX, 0); ctx.lineTo(-0.15 * MFX, 0.1 * MFX); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
-      ctx.strokeStyle = rgba(f.col, 0.45); ctx.lineWidth = 2.6;
+      ctx.strokeStyle = rgba(f.col, 0.45); ctx.lineWidth = (2.6) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R * 0.8, a - 0.75, a); ctx.stroke();
     }
     ctx.restore();
   }
   function fxCircleGlow(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var alpha = p < 0.15 ? p / 0.15 : (p > 0.7 ? (1 - p) / 0.3 : 1);
     ctx.save(); ctx.globalAlpha = clamp(alpha * 0.9, 0, 1);
     ctx.fillStyle = rgba(f.col, 0.07); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]); ctx.lineDashOffset = T * 16;
+    ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = (1.5) * FX_LW; ctx.setLineDash([6, 6]); ctx.lineDashOffset = T * 16;
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
   }
@@ -2709,14 +2822,14 @@
     ctx.save(); ctx.lineCap = 'round';
     var grad = ctx.createLinearGradient(X1, Y1, X2, Y2);
     grad.addColorStop(0, rgba(f.col, 0)); grad.addColorStop(0.5, rgba(f.col, 0.5 * alpha)); grad.addColorStop(1, rgba(f.col, 0.12 * alpha));
-    ctx.strokeStyle = grad; ctx.lineWidth = 15 * (1 - p * 0.5);
+    ctx.strokeStyle = grad; ctx.lineWidth = (15 * (1 - p * 0.5)) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2, 0.85 * alpha); ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(f.col2, 0.85 * alpha); ctx.lineWidth = (2.4) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(lerp(X1, X2, q), lerp(Y1, Y2, q)); ctx.stroke();
     var nx = -(Y2 - Y1), ny = (X2 - X1), nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
     for (i = 0; i < 4; i++) {
       var off = (i - 1.5) * 8;
-      ctx.strokeStyle = rgba(i % 2 ? f.col : f.col2, 0.5 * alpha); ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(i % 2 ? f.col : f.col2, 0.5 * alpha); ctx.lineWidth = (1.4) * FX_LW;
       ctx.beginPath(); ctx.moveTo(lerp(X1, X2, 0.15 + i * 0.05) + nx * off, lerp(Y1, Y2, 0.15 + i * 0.05) + ny * off);
       ctx.lineTo(lerp(X1, X2, q) + nx * off, lerp(Y1, Y2, q) + ny * off); ctx.stroke();
     }
@@ -2724,7 +2837,7 @@
   }
   function fxWaveRect(f, p) {
     var ax = PX(f.ax), ay = PY(f.ay) - 0.55 * M, bx = PX(f.bx), by = PY(f.by) - 0.55 * M;
-    var W = (f.w || 2.4) * M;
+    var W = (f.w || 2.4) * MFX;
     var dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
     var nx = -uy, ny = ux;
     var q = easeOut(p), alpha = 1 - p * 0.85, i;
@@ -2735,26 +2848,26 @@
       if (qq <= 0) { continue; }
       var cx = ax + dx * qq, cy = ay + dy * qq, aa = alpha * (1 - qq * 0.45);
       var lx = cx - nx * W / 2, ly = cy - ny * W / 2, rx = cx + nx * W / 2, ry = cy + ny * W / 2;
-      var bowX = cx + ux * 1.0 * M, bowY = cy + uy * 1.0 * M;
-      ctx.strokeStyle = rgba(f.col, 0.28 * aa); ctx.lineWidth = f.big ? 14 : 10;
+      var bowX = cx + ux * 1.0 * MFX, bowY = cy + uy * 1.0 * MFX;
+      ctx.strokeStyle = rgba(f.col, 0.28 * aa); ctx.lineWidth = (f.big ? 14 : 10) * FX_LW;
       ctx.beginPath(); ctx.moveTo(lx, ly); ctx.quadraticCurveTo(bowX, bowY, rx, ry); ctx.stroke();
-      ctx.strokeStyle = rgba(f.col, 0.95 * aa); ctx.lineWidth = f.big ? 5 : 3.8;
+      ctx.strokeStyle = rgba(f.col, 0.95 * aa); ctx.lineWidth = (f.big ? 5 : 3.8) * FX_LW;
       ctx.beginPath(); ctx.moveTo(lx, ly); ctx.quadraticCurveTo(bowX, bowY, rx, ry); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * aa) + ')'; ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * aa) + ')'; ctx.lineWidth = (1.6) * FX_LW;
       ctx.beginPath(); ctx.moveTo(lx * 0.8 + cx * 0.2, ly * 0.8 + cy * 0.2); ctx.quadraticCurveTo(bowX, bowY, rx * 0.8 + cx * 0.2, ry * 0.8 + cy * 0.2); ctx.stroke();
     }
     ctx.restore();
   }
   function fxHarmony(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, q = easeOut(p), alpha = 1 - p * 0.8, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOut(p), alpha = 1 - p * 0.8, i;
     ctx.save();
     for (i = 0; i < 3; i++) {
       var qq = clamp(q - i * 0.14, 0, 1);
       if (qq <= 0) { continue; }
       var aa = alpha * (1 - qq * 0.6), Rq = R * (0.25 + 0.75 * qq);
-      ctx.strokeStyle = rgba(f.col, 0.85 * aa); ctx.lineWidth = 3;
+      ctx.strokeStyle = rgba(f.col, 0.85 * aa); ctx.lineWidth = (3) * FX_LW;
       ctx.beginPath(); ctx.ellipse(X, Y, Rq, Rq * 0.72, 0, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * aa) + ')'; ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * aa) + ')'; ctx.lineWidth = (1.1) * FX_LW;
       ctx.beginPath(); ctx.ellipse(X, Y, Rq, Rq * 0.72, 0, 0, TAU); ctx.stroke();
     }
     var gr = ctx.createRadialGradient(X, Y, 0, X, Y, Math.max(1, R * q));
@@ -2763,12 +2876,12 @@
     ctx.restore();
   }
   function fxSpiral(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var alpha = p < 0.12 ? p / 0.12 : (p > 0.85 ? (1 - p) / 0.15 : 1), i, j;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.lineCap = 'round';
     for (i = 0; i < 5; i++) {
       var a0 = T * 6 + i * 1.26, rr = R * (0.25 + 0.68 * ((i % 3) / 2));
-      ctx.strokeStyle = rgba(f.col, 0.7); ctx.lineWidth = 2.6;
+      ctx.strokeStyle = rgba(f.col, 0.7); ctx.lineWidth = (2.6) * FX_LW;
       ctx.beginPath();
       for (j = 0; j <= 14; j++) {
         var t = j / 14, a = a0 + t * 2.3, r = rr * (0.55 + 0.45 * t);
@@ -2776,7 +2889,7 @@
         if (j === 0) { ctx.moveTo(px, py); } else { ctx.lineTo(px, py); }
       }
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = (1.1) * FX_LW; ctx.stroke();
     }
     ctx.restore();
   }
@@ -2787,7 +2900,7 @@
     var ex = lerp(X1, X2, q), ey = lerp(Y1, Y2, q);
     var dist = Math.hypot(ex - X1, ey - Y1), N = Math.max(3, Math.floor(dist / 14)), i;
     ctx.save();
-    ctx.strokeStyle = rgba(f.col, 0.95 * alpha); ctx.lineWidth = 2.6;
+    ctx.strokeStyle = rgba(f.col, 0.95 * alpha); ctx.lineWidth = (2.6) * FX_LW;
     for (i = 0; i < N; i++) {
       var t = (i + 0.5) / N, mx = lerp(X1, ex, t), my = lerp(Y1, ey, t), rot = Math.atan2(ey - Y1, ex - X1);
       ctx.save(); ctx.translate(mx, my); ctx.rotate(rot);
@@ -2796,7 +2909,7 @@
     }
     if (p > 0.25) {
       var gx = PX(f.x2), gy = PY(f.y2) - 0.4 * M;
-      ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = 2.4;
+      ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = (2.4) * FX_LW;
       ctx.beginPath(); ctx.ellipse(gx, gy, M * 0.42 * (1.05 - 0.2 * q), M * 0.62 * (1.05 - 0.15 * q), 0, 0, TAU); ctx.stroke();
       ctx.beginPath(); ctx.ellipse(gx, gy + M * 0.35, M * 0.5 * (1.03 - 0.15 * q), M * 0.2, 0, 0, TAU); ctx.stroke();
     }
@@ -2808,35 +2921,35 @@
     for (i = 0; i < 7; i++) {
       var a = i * TAU / 7, bx = X + Math.cos(a) * 0.56 * k, hh = (0.95 + (i % 3) * 0.12) * k * q;
       ctx.save(); ctx.translate(bx, Y + Math.sin(a) * 0.1 * k); ctx.rotate((i % 2 ? 1 : -1) * 0.08);
-      ctx.fillStyle = rgba(f.col, 0.8); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.2;
+      ctx.fillStyle = rgba(f.col, 0.8); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = (1.2) * FX_LW;
       ctx.beginPath(); ctx.moveTo(-0.11 * k, 0); ctx.lineTo(-0.06 * k, -hh * 0.85); ctx.lineTo(0, -hh); ctx.lineTo(0.07 * k, -hh * 0.82); ctx.lineTo(0.11 * k, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.45)';
       ctx.beginPath(); ctx.moveTo(-0.02 * k, 0); ctx.lineTo(0, -hh); ctx.lineTo(0.05 * k, 0); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    ctx.strokeStyle = rgba(f.col, 0.85); ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(f.col, 0.85); ctx.lineWidth = (2) * FX_LW;
     ctx.beginPath(); ctx.ellipse(X, Y, 0.62 * k, 0.22 * k, 0, 0, TAU); ctx.stroke();
     ctx.fillStyle = rgba(f.col, 0.16); ctx.fill();
     ctx.restore();
   }
   function fxLantern(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
     var alpha = p < 0.15 ? p / 0.15 : (p > 0.82 ? (1 - p) / 0.18 : 1), i;
     ctx.save();
     ctx.fillStyle = rgba(f.col, 0.07 * alpha); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba(f.col, 0.7 * alpha); ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 12;
+    ctx.strokeStyle = rgba(f.col, 0.7 * alpha); ctx.lineWidth = (1.5) * FX_LW; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 12;
     ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     for (i = 0; i < 5; i++) {
       var a = i * 1.257 + 0.4, rr = R * (0.28 + 0.42 * ((i * 29) % 5) / 5);
       var bx = X + Math.cos(a) * rr, rise = ((T * 0.28 + i * 0.21) % 1);
-      var by = Y + Math.sin(a) * rr * 0.7 - rise * 0.9 * M, la = Math.sin(rise * Math.PI) * alpha;
+      var by = Y + Math.sin(a) * rr * 0.7 - rise * 0.9 * MFX, la = Math.sin(rise * Math.PI) * alpha;
       ctx.globalAlpha = clamp(la, 0, 1);
       ctx.fillStyle = rgba(f.col, 0.85);
-      roundRectPath(bx - 0.12 * M, by - 0.17 * M, 0.24 * M, 0.34 * M, 0.08 * M); ctx.fill();
-      ctx.fillStyle = 'rgba(255,240,180,.95)'; ctx.beginPath(); ctx.arc(bx, by, 0.07 * M, 0, TAU); ctx.fill();
-      var gr = ctx.createRadialGradient(bx, by, 0, bx, by, 0.5 * M);
+      roundRectPath(bx - 0.12 * MFX, by - 0.17 * MFX, 0.24 * MFX, 0.34 * MFX, 0.08 * MFX); ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,180,.95)'; ctx.beginPath(); ctx.arc(bx, by, 0.07 * MFX, 0, TAU); ctx.fill();
+      var gr = ctx.createRadialGradient(bx, by, 0, bx, by, 0.5 * MFX);
       gr.addColorStop(0, 'rgba(255,233,168,0.55)'); gr.addColorStop(1, 'rgba(255,233,168,0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, 0.5 * M, 0, TAU); ctx.fill();
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, 0.5 * MFX, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -2845,22 +2958,22 @@
     var X2 = PX(f.x2), Y2 = PY(f.y2) - (f.lift == null ? 0 : f.lift) * M;
     var alpha = 1 - p;
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(f.col, 0.35 * alpha); ctx.lineWidth = (f.w || 2.4) * 2.6;
+    ctx.strokeStyle = rgba(f.col, 0.35 * alpha); ctx.lineWidth = ((f.w || 2.4) * 2.6) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * alpha) + ')'; ctx.lineWidth = f.w || 2.4;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * alpha) + ')'; ctx.lineWidth = (f.w || 2.4) * FX_LW;
     ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
     ctx.restore();
   }
   function fxLandShock(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, q = easeOut(p), alpha = 1 - p, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOut(p), alpha = 1 - p, i;
     ctx.save();
-    ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = 3.5 * (1 - p) + 1;
+    ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = (3.5 * (1 - p) + 1) * FX_LW;
     ctx.beginPath(); ctx.ellipse(X, Y, R * (0.3 + 0.8 * q), R * (0.12 + 0.34 * q), 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(f.col2, 0.65 * alpha); ctx.lineWidth = 1.5;
+    ctx.strokeStyle = rgba(f.col2, 0.65 * alpha); ctx.lineWidth = (1.5) * FX_LW;
     ctx.beginPath(); ctx.ellipse(X, Y, R * (0.3 + 0.8 * q) * 0.72, R * (0.12 + 0.34 * q) * 0.72, 0, 0, TAU); ctx.stroke();
     for (i = 0; i < 6; i++) {
       var a = i * TAU / 6 + 0.4;
-      ctx.strokeStyle = rgba(f.col2, 0.7 * alpha); ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rgba(f.col2, 0.7 * alpha); ctx.lineWidth = (1.6) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * R * 0.3, Y + Math.sin(a) * R * 0.14); ctx.lineTo(X + Math.cos(a) * R * (0.6 + 0.6 * q), Y + Math.sin(a) * R * (0.24 + 0.26 * q)); ctx.stroke();
     }
     ctx.restore();
@@ -2869,26 +2982,26 @@
     var X = fxP(f.x), Y = fxY(f), alpha = 1 - p, i;
     ctx.save();
     for (i = 0; i < 7; i++) {
-      var a = i * 0.9 + 0.2, rr = (0.18 + 0.5 * easeOut(p)) * M * (i % 2 ? 1 : 0.7);
+      var a = i * 0.9 + 0.2, rr = (0.18 + 0.5 * easeOut(p)) * MFX * (i % 2 ? 1 : 0.7);
       ctx.fillStyle = rgba(i % 2 ? f.col2 : f.col, 0.35 * alpha);
-      ctx.beginPath(); ctx.arc(X + Math.cos(a) * rr, Y + Math.sin(a) * rr * 0.8, (0.16 + 0.08 * (i % 3)) * M, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(X + Math.cos(a) * rr, Y + Math.sin(a) * rr * 0.8, (0.16 + 0.08 * (i % 3)) * MFX, 0, TAU); ctx.fill();
     }
-    ctx.strokeStyle = rgba(f.col, 0.8 * alpha); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(X, Y, 0.55 * M * (0.4 + 0.6 * easeOut(p)), 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba(f.col, 0.8 * alpha); ctx.lineWidth = (2) * FX_LW;
+    ctx.beginPath(); ctx.arc(X, Y, 0.55 * MFX * (0.4 + 0.6 * easeOut(p)), 0, TAU); ctx.stroke();
     ctx.restore();
   }
   function fxShockLines(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M * (0.35 + 0.75 * easeOut(p)), alpha = 1 - p, i, n = f.n || 8;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * (0.35 + 0.75 * easeOut(p)), alpha = 1 - p, i, n = f.n || 8;
     ctx.save(); ctx.lineCap = 'round';
     for (i = 0; i < n; i++) {
       var a = i * TAU / n + 0.3;
-      ctx.strokeStyle = rgba(i % 2 ? f.col2 : f.col, 0.85 * alpha); ctx.lineWidth = 2.2 * alpha + 0.8;
+      ctx.strokeStyle = rgba(i % 2 ? f.col2 : f.col, 0.85 * alpha); ctx.lineWidth = (2.2 * alpha + 0.8) * FX_LW;
       ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * R * 0.45, Y + Math.sin(a) * R * 0.45); ctx.lineTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); ctx.stroke();
     }
     ctx.restore();
   }
   function fxBigBang(f, p, textOnly) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * M, q = easeOutCubic(p), i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOutCubic(p), i;
     if (!textOnly) {
       ctx.save();
       if (p < 0.5) {
@@ -2904,7 +3017,7 @@
         var qq = clamp((p - k * 0.1) / 0.9, 0, 1);
         if (qq <= 0) { continue; }
         var rr = R * (0.35 + (1.25 + k * 0.45) * easeOutCubic(qq));
-        ctx.strokeStyle = rgba(k ? (f.col2 || '#ffe9a8') : (f.col || '#ff8a3c'), (1 - qq) * 0.95); ctx.lineWidth = (k ? 3 : 6) * (1 - qq) + 1;
+        ctx.strokeStyle = rgba(k ? (f.col2 || '#ffe9a8') : (f.col || '#ff8a3c'), (1 - qq) * 0.95); ctx.lineWidth = ((k ? 3 : 6) * (1 - qq) + 1) * FX_LW;
         ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU); ctx.stroke();
       }
       if (p < 0.75) {
@@ -2912,7 +3025,7 @@
         ctx.lineCap = 'round';
         for (i = 0; i < rays; i++) {
           var a2 = i * TAU / rays + 0.17, r0 = R * (0.3 + 0.5 * q), r1 = R * (0.75 + 0.9 * q) * (i % 2 ? 1 : 0.82);
-          ctx.strokeStyle = rgba(i % 3 ? (f.col2 || '#ffe9a8') : '#ffffff', la * (i % 2 ? 0.75 : 0.95)); ctx.lineWidth = i % 2 ? 2.2 : 3.2;
+          ctx.strokeStyle = rgba(i % 3 ? (f.col2 || '#ffe9a8') : '#ffffff', la * (i % 2 ? 0.75 : 0.95)); ctx.lineWidth = (i % 2 ? 2.2 : 3.2) * FX_LW;
           ctx.beginPath(); ctx.moveTo(X + Math.cos(a2) * r0, Y + Math.sin(a2) * r0); ctx.lineTo(X + Math.cos(a2) * r1, Y + Math.sin(a2) * r1); ctx.stroke();
         }
       }
@@ -2934,19 +3047,156 @@
       ctx.rotate(-0.09); ctx.scale(ts, ts);
       ctx.font = '900 30px Jua,"Black Han Sans",Pretendard,sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(60,22,10,' + (0.9 * ta) + ')'; ctx.strokeText('펑!', 0, 0);
-      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,247,224,' + (0.98 * ta) + ')'; ctx.strokeText('펑!', 0, 0);
+      ctx.lineWidth = (8) * FX_LW; ctx.strokeStyle = 'rgba(60,22,10,' + (0.9 * ta) + ')'; ctx.strokeText('펑!', 0, 0);
+      ctx.lineWidth = (3.5) * FX_LW; ctx.strokeStyle = 'rgba(255,247,224,' + (0.98 * ta) + ')'; ctx.strokeText('펑!', 0, 0);
       ctx.fillStyle = 'rgba(255,138,60,' + ta + ')'; ctx.fillText('펑!', 0, 0);
       ctx.fillStyle = 'rgba(255,230,150,' + (ta * 0.9) + ')'; ctx.fillText('펑!', 0, -2);
       ctx.restore();
     }
   }
+
+  /* v809 — 시안(miniapps/dosul-2d-preview)에서 옮긴 이펙트: 회전 베기·일섬·월식·잔상 돌진·그림자 스텝·먼지·흡입 소용돌이 */
+  function fxSpinSlash(f, p) {
+    var X = fxP(f.x), Y = fxY(f), R = (f.r || 1.2) * MFX;
+    var q = easeOutCubic(p), alpha = 1 - p * 0.8, i;
+    ctx.save(); ctx.lineCap = 'round';
+    for (i = 0; i < 3; i++) {
+      var a0 = (f.dir || 1) * (q * 4.4) + i * 2.094, a1 = a0 + 1.5 * (0.3 + q * 0.7), rr = R * (0.86 + i * 0.04);
+      ctx.strokeStyle = rgba(f.col, 0.28 * alpha); ctx.lineWidth = 11 * FX_LW;
+      ctx.beginPath(); ctx.arc(X, Y, rr, a0, a1); ctx.stroke();
+      ctx.strokeStyle = rgba(f.col, 0.92 * alpha); ctx.lineWidth = 4.2 * FX_LW;
+      ctx.beginPath(); ctx.arc(X, Y, rr, a0, a1); ctx.stroke();
+      ctx.strokeStyle = rgba(f.col2 || '#fff', 0.75 * alpha); ctx.lineWidth = 1.6 * FX_LW;
+      ctx.beginPath(); ctx.arc(X, Y, rr, a0, a1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function fxIai(f, p) {
+    var X = fxP(f.x), Yn = PY(f.yNear || 0), Yf = PY(f.yFar || 0);
+    var q = easeOutCubic(clamp(p / 0.35, 0, 1)), alpha = 1 - clamp((p - 0.4) / 0.6, 0, 1), i;
+    var W = (f.w || 1.6) * MFX;
+    ctx.save(); ctx.lineCap = 'round';
+    var ye = lerp(Yf, Yn, 1 - q);
+    var g0 = ctx.createLinearGradient(0, Yf, 0, Yn);
+    g0.addColorStop(0, rgba(f.col, 0)); g0.addColorStop(0.5, rgba(f.col, 0.45 * alpha)); g0.addColorStop(1, rgba(f.col, 0.15 * alpha));
+    ctx.strokeStyle = g0; ctx.lineWidth = Math.max(20, W * 0.72);
+    ctx.beginPath(); ctx.moveTo(X, Yn); ctx.lineTo(X, ye); ctx.stroke();
+    var g = ctx.createLinearGradient(0, Yf, 0, Yn);
+    g.addColorStop(0, rgba(f.col, 0)); g.addColorStop(0.5, rgba(f.col, 0.92 * alpha)); g.addColorStop(1, rgba(f.col, 0.3 * alpha));
+    ctx.strokeStyle = g; ctx.lineWidth = Math.max(10, W * 0.42);
+    ctx.beginPath(); ctx.moveTo(X, Yn); ctx.lineTo(X, ye); ctx.stroke();
+    ctx.strokeStyle = rgba(f.col2 || '#fff', 0.95 * alpha); ctx.lineWidth = Math.max(3, W * 0.12);
+    ctx.beginPath(); ctx.moveTo(X, Yn); ctx.lineTo(X, ye); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * alpha) + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X, Yn); ctx.lineTo(X, ye); ctx.stroke();
+    for (i = 0; i < 5; i++) {
+      var xx = X + (i - 2) * W * 0.2;
+      ctx.strokeStyle = rgba(i % 2 ? (f.col2 || '#fff') : f.col, 0.55 * alpha); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(xx, Yn); ctx.lineTo(xx + (i - 2) * 6, lerp(Yn, Yf, q * (0.5 + i * 0.1))); ctx.stroke();
+    }
+    for (i = 0; i < 7; i++) {
+      var t = ((i * 0.137 + p * 0.5) % 1), ey = lerp(Yn, ye, t), ex = X + Math.sin(i * 2.1 + p * 12) * W * 0.28;
+      ctx.fillStyle = rgba(i % 2 ? (f.col2 || '#fff') : f.col, 0.85 * alpha);
+      ctx.beginPath(); ctx.arc(ex, ey, 1.8 + (i % 3), 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function fxEclipse(f, p) {
+    var X = fxP(f.x), Y = fxY(f), R = (f.r || 1.5) * MFX;
+    var alpha = 1 - clamp((p - 0.6) / 0.4, 0, 1);
+    ctx.save();
+    var rr = R * (0.5 + 0.5 * easeOut(p));
+    ctx.fillStyle = rgba('#151a2e', 0.55 * alpha);
+    ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU); ctx.fill();
+    var cr = R * 0.82;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(X, Y, cr, 0, TAU); ctx.arc(X + cr * 0.42, Y - cr * 0.18, cr * 0.92, 0, TAU, true); ctx.clip();
+    ctx.fillStyle = rgba(f.col, 0.95 * alpha); ctx.beginPath(); ctx.arc(X, Y, cr, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = rgba('#fff', 0.55 * alpha); ctx.lineWidth = 1.8 * FX_LW;
+    ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  function fxGhostDash(f, p) {
+    var X1 = PX(f.x1), Y1 = PY(f.y1), X2 = PX(f.x2), Y2 = PY(f.y2);
+    var alpha = 1 - p;
+    ctx.save();
+    for (var i = 0; i < 4; i++) {
+      var t = 0.2 + i * 0.2, px = lerp(X1, X2, t * clamp(p * 3, 0, 1)), py = lerp(Y1, Y2, t * clamp(p * 3, 0, 1));
+      ctx.fillStyle = rgba(f.col, (0.3 - i * 0.05) * alpha + 0.06);
+      ctx.beginPath(); ctx.ellipse(px, py - 0.5 * M, 0.3 * MFX, 0.78 * MFX, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function fxGhostStep(f, p) {
+    var alpha = (1 - p) * 0.62;
+    var k = M, H = Math.max(42, 1.95 * k), W = H * 0.62;
+    var gx = fxP(f.x), gy = PY(f.y || 0);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var gr = ctx.createRadialGradient(gx, gy - H * 0.5, 0, gx, gy - H * 0.5, H * 0.72);
+    gr.addColorStop(0, rgba(f.col2 || '#fff', 0.55)); gr.addColorStop(0.5, rgba(f.col, 0.5)); gr.addColorStop(1, rgba(f.col, 0));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(gx, gy - H * 0.5, W * 0.58, H * 0.6, 0, 0, TAU); ctx.fill();
+    var im = imgGet(IMG_SRC.char);
+    if (im) { ctx.globalAlpha = alpha * 0.55; ctx.drawImage(im, gx - W / 2, gy - H, W, H); }
+    ctx.restore();
+  }
+  function fxDustPuff(f, p) {
+    var X = fxP(f.x), Y = PY(f.y || 0);
+    var alpha = 1 - p;
+    ctx.save();
+    for (var i = 0; i < 6; i++) {
+      var a = i * 1.05 + 0.3, rr = (0.2 + 0.7 * easeOut(p)) * MFX;
+      ctx.fillStyle = rgba(i % 2 ? (f.col2 || '#fff') : f.col, 0.3 * alpha);
+      ctx.beginPath(); ctx.arc(X + Math.cos(a) * rr, Y + Math.sin(a) * rr * 0.4, (0.14 + 0.06 * (i % 3)) * MFX, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = rgba(f.col, 0.72 * alpha); ctx.lineWidth = 2.4 * FX_LW;
+    ctx.beginPath(); ctx.ellipse(X, Y, 0.55 * MFX * (0.4 + 0.6 * easeOut(p)), 0.2 * MFX * (0.4 + 0.6 * easeOut(p)), 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  var PV_BY = null;
+  function previewItem(id) {
+    if (!PV_BY) {
+      PV_BY = {};
+      try { var D2 = global.YM_DOSUL2D_DATA; if (D2 && D2.items) { D2.items.forEach(function (x) { PV_BY[x.id] = x; }); } } catch (e) {}
+    }
+    return PV_BY[Number(id)] || null;
+  }
+
+  /* v3 시안의 황천의 부름 신식(흡입) — 장판 중심으로 빨려 들어오는 소용돌이 */
+  function fxSuction(f, p, T) {
+    var X = fxP(f.x), Y = PY(f.y || 0), R = (f.r || 2) * MFX;
+    var a = clamp(p < 0.15 ? p / 0.15 : (1 - p) * 1.4, 0, 1), arm, i, k;
+    ctx.save(); ctx.globalAlpha = a;
+    for (arm = 0; arm < 3; arm++) {
+      ctx.beginPath();
+      for (i = 0; i <= 22; i++) {
+        var u = i / 22;
+        var rr = R * (1.0 - 0.85 * u) * (1 - 0.25 * p);
+        var ang = arm * TAU / 3 + u * 4.2 - T * 7 + p * 2.2;
+        var px = X + Math.cos(ang) * rr, py = Y + Math.sin(ang) * rr * 0.72;
+        if (i === 0) { ctx.moveTo(px, py); } else { ctx.lineTo(px, py); }
+      }
+      ctx.strokeStyle = rgba(f.col2 || '#fff', 0.6); ctx.lineWidth = 2.6 * FX_LW; ctx.stroke();
+      ctx.globalAlpha = a * 0.42; ctx.strokeStyle = rgba(f.col || '#6e3a8c', 0.9); ctx.lineWidth = 5.4 * FX_LW; ctx.stroke(); ctx.globalAlpha = a;
+    }
+    for (k = 0; k < 9; k++) {
+      var ph2 = ((T * 1.6 + k / 9) % 1), ang2 = k * 2.4 + T * 0.6, r2 = R * (1.02 - ph2 * 0.82);
+      ctx.fillStyle = rgba(f.col2 || '#fff', 0.88 * (1 - ph2 * 0.4));
+      ctx.beginPath(); ctx.arc(X + Math.cos(ang2) * r2, Y + Math.sin(ang2) * r2 * 0.72, 2.6 + (1 - ph2) * 2.4, 0, TAU); ctx.fill();
+    }
+    var g = ctx.createRadialGradient(X, Y, 0, X, Y, R * 0.55);
+    g.addColorStop(0, rgba(f.col || '#3c1f55', 0.55)); g.addColorStop(0.6, rgba(f.col || '#3c1f55', 0.22)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(X, Y, R * 0.55, R * 0.38, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
   function fxHealPlus(f, p) {
     var X = fxP(f.x), Y = PY(f.y) - 0.6 * M, a = 1 - p, i;
-    ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.strokeStyle = '#3f9a55'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.strokeStyle = '#3f9a55'; ctx.lineWidth = (2.2) * FX_LW; ctx.lineCap = 'round';
     for (i = 0; i < 4; i++) {
-      var ang = i * 1.6 + (f.seed || 0), rr = (0.35 + 0.35 * easeOut(p)) * M;
-      var px = X + Math.cos(ang) * rr, py = Y + Math.sin(ang) * rr * 0.5 - p * 1.1 * M, s = 3.2 * (1 - p * 0.4);
+      var ang = i * 1.6 + (f.seed || 0), rr = (0.35 + 0.35 * easeOut(p)) * MFX;
+      var px = X + Math.cos(ang) * rr, py = Y + Math.sin(ang) * rr * 0.5 - p * 1.1 * MFX, s = 3.2 * (1 - p * 0.4);
       ctx.beginPath(); ctx.moveTo(px - s, py); ctx.lineTo(px + s, py); ctx.moveTo(px, py - s); ctx.lineTo(px, py + s); ctx.stroke();
     }
     ctx.restore();
@@ -3028,6 +3278,7 @@
     var now = visNow();
     var dt = visP.lastNow ? Math.min(0.06, Math.max(0, now - visP.lastNow)) : 0.016;
     visP.lastNow = now;
+    updateFxParts(now, dt);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
     drawGround(now);
@@ -3043,6 +3294,7 @@
     drawCastRange(now);
     drawActors(now, dt);
     drawFxLayer(now, false);
+    drawFxParts();
     drawFloats(now);
     drawFxText(now);
     ctx.restore();
@@ -3444,7 +3696,8 @@
     else { resizeCanvas(); renderStatic(); }
   }
 
-  global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim };
+  global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim,
+    debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }) }; } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */
 })(window);
