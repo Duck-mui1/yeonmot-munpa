@@ -1,0 +1,11 @@
+{
+  "name": "yeonmot-munpa-tools",
+  "private": true,
+  "description": "연못 문파 앱 화면 캡처·검증용 개발 도구 (앱 자체는 정적 HTML/JS 라 npm 설치가 필요 없습니다)",
+  "scripts": {
+    "shot": "node abyssshot.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.2.0"
+  }
+}

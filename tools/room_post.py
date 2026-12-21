@@ -16,7 +16,25 @@ import sys
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
-API_KEY = 'AIzaSyBvf_m_qtDcaMuUshu3b0TqNbLDL38joLM'
+# Firebase 웹 API 키는 저장소에 두지 않습니다(공개 저장소). 환경변수 ROOM_API_KEY 또는
+# 저장소 밖 파일(/workspace/munpa_state/room_api_key, ~/.config/yeoreum/room_api_key)에서 읽습니다.
+def _api_key():
+    v = os.environ.get('ROOM_API_KEY')
+    if v and v.strip():
+        return v.strip()
+    for path in ('/workspace/munpa_state/room_api_key',
+                 os.path.expanduser('~/.config/yeoreum/room_api_key')):
+        try:
+            with open(path, encoding='utf-8') as f:
+                k = f.read().strip()
+            if k:
+                return k
+        except OSError:
+            pass
+    raise SystemExit('ERR ROOM_API_KEY 없음 — 환경변수 ROOM_API_KEY 또는 /workspace/munpa_state/room_api_key')
+
+
+API_KEY = _api_key()
 EMAIL = 'bot@yeoreum.local'
 RTDB = 'https://yeoreum-office-default-rtdb.firebaseio.com/yeoreum-office'
 KST = timezone(timedelta(hours=9))
