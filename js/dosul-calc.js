@@ -95,6 +95,45 @@
   }
 
   /* ---------------------------------------------------------
+     🎯 v814 — 속성 피해 증가 (인간·요마·요수·요물·원귀) — 클라 fbdataactormonster 속성 그대로
+     · 클라이언트 몹 표(fbdataactormonster · 1,916행)의 속성 열 값: Human / Demonic / Bestial / Aberrant / Spectral
+       → 게임 표기 「인간속성 · 요마속성 · 요수속성 · 요물속성 · 원귀속성 피해 증가」
+     · 2D 시뮬레이터는 몹 15마리를 「type = i % 4」로 4종 몹에 나눠 배치하므로(type 0·1·2 = 4마리, type 3 = 3마리),
+       이면 단계별 4종 몹의 속성(hunt2d-data.js stageAttrs)을 그대로 따라갑니다.
+     · 1D 자사 계산은 같은 비율의 기대 배수 = Σ(마리 비율 × (1 + 그 속성 피해 증가% ÷ 100)) 를 씁니다.
+     --------------------------------------------------------- */
+  var HUNT_ATTR_KEYS = ['human', 'demonic', 'bestial', 'aberrant', 'spectral'];
+  var HUNT_ATTR_ROWS = 4;
+  function huntAttrTotals(attrs) {
+    /* 2D 몹 15마리(type = i % 4)의 속성별 마리 수 — type 0·1·2 = 4마리, type 3 = 3마리 */
+    var out = {};
+    if (!Array.isArray(attrs) || !attrs.length) { return out; }
+    var total = 0;
+    for (var i = 0; i < 15; i += 1) {
+      var key = String(attrs[i % HUNT_ATTR_ROWS] || '');
+      if (!key) { continue; }
+      out[key] = (out[key] || 0) + 1;
+      total += 1;
+    }
+    out.__total = total;
+    return out;
+  }
+  function huntAttrMul(attrs, pctMap) {
+    var tot = huntAttrTotals(attrs);
+    var total = tot.__total || 0;
+    if (!total) { return 1; }
+    var sum = 0;
+    for (var k in tot) {
+      if (k === '__total' || !Object.prototype.hasOwnProperty.call(tot, k)) { continue; }
+      var p = Number((pctMap || {})[k]);
+      if (!isFinite(p) || p < -50) { p = p < -50 ? -50 : 0; }
+      if (p > 1000) { p = 1000; }
+      sum += tot[k] * (1 + p / 100);
+    }
+    return sum / total;
+  }
+
+  /* ---------------------------------------------------------
      💗 헌신 회복 — 공격력 비례 · 강화 단계별 % (2026-11-28)
      · 인게임 실측: 생명의 축복(+39강 50.4% · +49강 55.4% 즉시 회복)
                     생명의 흐름(+39강 초당 17.3% · +49강 19.0% × 5초 = 총 86.5% · 95.0%)
@@ -204,7 +243,9 @@
           cp: null, lv: '', mobs: names.length,
           hp: hp, hpMin: hp, hpMax: hp,
           critRes: Number(r[5]) || 0, dodgeAcc: Number(r[4]) || 0,
-          atk: Number(r[2]) || 0, def: Number(r[3]) || 1, names: names
+          atk: Number(r[2]) || 0, def: Number(r[3]) || 1, names: names,
+          /* v814 — 이면 단계 4종 몹의 속성 (stageAttrs[단계-1] · 몹 이름 순서 그대로) */
+          attrs: (HD.stageAttrs && Array.isArray(HD.stageAttrs[Number(r[0]) - 1])) ? HD.stageAttrs[Number(r[0]) - 1] : null
         });
       });
     }
@@ -2030,6 +2071,8 @@
     var critFactor = critMode === 'full' ? critBase : critBase / (1 + 0.5 * 0.2);
     /* 일반 요괴 추가 대미지 (v58) — 평타·도술 전부에 같은 배수로 곱합니다 */
     var normalMult = 1 + cfg.normalMobDmgPct / 100;   /* normalMobDmgPct 는 0 이상으로 정리됨 */
+    /* v814 — 속성 피해 증가 기대 배수 (사냥터 몹 속성 비율 가중) */
+    var attrMult = clampNum(c.attrMult, 0.1, 10, 1);
     /* 회피 — 요귀 기본 공격이 빗나갈 확률만큼 맞는 피해를 줄입니다 (v67 · 기대값 적용)
        v810 — 받는 피해 % 감소(헌신 신식 개방 · 생명의 흐름 10%)도 같은 배율로 줄입니다 */
     var dodgeMul = (1 - cfg.dodgePct / 100) * (1 - (cfg.takenReducePct || 0) / 100);
@@ -2631,7 +2674,7 @@
         var alive = aliveList();
         var cap = Math.min(cur.tgt || 1, alive.length);
         var hits = cap > 0 ? alive.slice(0, cap) : [];
-        var baseDmg = ((cur.coeff || 0) + (chOn(cur) ? cur.chain.coeff : 0)) * (avgMul[cur.id] || 1) / cfg.huntAuto * critFactor * normalMult;
+        var baseDmg = ((cur.coeff || 0) + (chOn(cur) ? cur.chain.coeff : 0)) * (avgMul[cur.id] || 1) / cfg.huntAuto * critFactor * normalMult * attrMult;
         var fallMul = huntFalloffMul(cur.id, hits.length);
         var focMul = cur.focusD ? (1 + (cur.focusD / 100) * huntFocusShape(cur.id, hits.length)) : 1;
         var perHit = baseDmg * fallMul * focMul;
@@ -2777,7 +2820,7 @@
           aMul *= 1 + (sDef.aimPerStack || 0) * aimN;
           aimAutoHits += 1;
         }
-        if (aliveA.length) { applyHit([aliveA[0]], critFactor * aMul * normalMult, null, at); }
+        if (aliveA.length) { applyHit([aliveA[0]], critFactor * aMul * normalMult * attrMult, null, at); }
         else { autoMiss += 1; }
         at += iv;
       }
@@ -2935,6 +2978,7 @@
       /* 일반 요괴 추가 대미지 — 화면에 「+15.25% · ×1.1525」로 표기 (v58) */
       normalMobDmgPct: cfg.normalMobDmgPct,
       normalMult: round(normalMult, 4),
+      attrMult: round(attrMult, 4),
       mobHpUnits: round(mobHp, 2),
       /* 내 기본 평타 데미지를 적었으면 몹 1마리 체력을 어림합니다 (평타 몇 방 × 내 평타) */
       myAutoDmg: cfg.myAutoDmg,
@@ -3042,6 +3086,9 @@
     huntCritRule: huntCritRule,
     huntBasicHit: huntBasicHit,
     huntBasicRule: huntBasicRule,
+    huntAttrMul: huntAttrMul,
+    huntAttrTotals: huntAttrTotals,
+    huntAttrKeys: HUNT_ATTR_KEYS,
     huntMobDmgAuto: huntMobDmgAuto,
     huntDodgePct: huntDodgePct,
     huntDodgeRule: huntDodgeRule,

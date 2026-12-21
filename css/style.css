@@ -5947,7 +5947,7 @@ body.is-locked { overflow: hidden; }
 
 /* v813 — 2 스펙: 상세 스펙 창 3탭 순서(공격·방어·유틸) 묶음 제목·자동 계산 1줄·접기 */
 .ds-hunt__ghead {
-  margin: 3px 0 -3px;
+  margin: 1px 0 -3px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .02em;
@@ -5969,8 +5969,8 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__fold > summary {
   list-style: none;
   cursor: pointer;
-  padding: 8px 0;
-  font-size: 10px;
+  padding: 5px 0;
+  font-size: 9.5px;
   font-weight: 700;
   color: var(--muted);
 }
@@ -5983,33 +5983,145 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__fold--potion { display: flex; flex-direction: column; gap: 0; }
 .ds-hunt__fold--potion .ds-hunt__potion { border: 0; background: transparent; padding: 0 0 9px; }
 
-.ds-hunt__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+/* v814 — 2 스펙 3열 컴팩트 그리드 (한 화면에 2 스펙이 들어오도록 라벨·입력칸을 타이트하게) */
+.ds-hunt { gap: 5px; }
+.ds-hunt__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; }
 .ds-hunt__f {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  gap: 1px;
+  min-width: 0;
+  padding: 3px 5px 4px;
+  border-radius: 9px;
   border: 1px solid rgba(47, 122, 107, 0.2);
   background: rgba(255, 255, 255, 0.62);
 }
 .ds-hunt__f--wide { grid-column: 1 / -1; }
-.ds-hunt__f > span { font-size: 9.5px; line-height: 1.35; color: var(--muted); }
-.ds-hunt__f > span b { color: #1e2436; }
+.ds-hunt__f > .ds-hunt__fl {
+  display: block;
+  min-height: 12px;
+  font-size: 10.5px;
+  line-height: 1.15;
+  color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ds-hunt__f > span b, .ds-hunt__fs > span b { color: #1e2436; }
 .ds-hunt__f > span em { font-style: normal; color: #1e2436; }
+.ds-hunt__in { position: relative; display: block; }
 .ds-hunt__f input {
   width: 100%;
-  padding: 6px 8px;
-  border-radius: 8px;
+  height: 32px;
+  padding: 3px 6px;
+  border-radius: 7px;
   border: 1px solid rgba(47, 122, 107, 0.216);
   background: rgba(255, 255, 255, 0.8);
   font-family: var(--sans);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #1e2436;
   font-variant-numeric: tabular-nums;
 }
+.ds-hunt__f input::placeholder { font-weight: 500; color: rgba(30, 36, 54, 0.42); }
 .ds-hunt__f input:focus { outline: none; border-color: rgba(47, 122, 107, 0.5); }
+/* 단위(%)는 입력칸 오른쪽 안에 작게 — 라벨을 짧게 유지 */
+.ds-hunt__f .ds-hunt__u, .ds-hunt__fs .ds-hunt__u {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--muted);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ds-hunt__in--u input { padding-right: 20px; }
+.ds-hunt__in--uw input { padding-right: 44px; }
+
+/* 도술 피해 증가 (전체 + 계열 12종) — 3열 한 줄 칸: [● 파멸 (2) | 10 | %] */
+.ds-hunt__grid--dsdmg { gap: 4px 5px; }
+.ds-hunt__fs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 5px 0 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(47, 122, 107, 0.2);
+  background: rgba(255, 255, 255, 0.62);
+}
+.ds-hunt__fsn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-hunt__fsn i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--ds-style, #cfe8e0); }
+.ds-hunt__fsc {
+  flex: none;
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: 5px;
+  background: rgba(200, 169, 106, 0.22);
+  color: #7a602a;
+}
+.ds-hunt__fs input {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 26px;
+  padding: 1px 3px;
+  border-radius: 6px;
+  border: 1px solid rgba(47, 122, 107, 0.216);
+  background: rgba(255, 255, 255, 0.85);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: right;
+  color: #1e2436;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.ds-hunt__fs input::-webkit-outer-spin-button, .ds-hunt__fs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ds-hunt__fs input:focus { outline: none; border-color: rgba(47, 122, 107, 0.5); }
+.ds-hunt__fs .ds-hunt__u { right: 2px; font-size: 8px; }
+.ds-hunt__fs input { padding-right: 10px; }
+.ds-hunt__fs.is-on { border-color: rgba(200, 169, 106, 0.55); background: rgba(200, 169, 106, 0.09); }
+.ds-hunt__fs.is-on .ds-hunt__fsn { color: #7a602a; font-weight: 800; }
+.ds-hunt__fs.is-set input { border-color: rgba(200, 169, 106, 0.45); color: #7a602a; }
+.ds-hunt__fs--all .ds-hunt__fsn { color: #1e2436; font-weight: 800; }
+.ds-hunt__grid--dsdmg .ds-hunt__fs--all { border-color: rgba(47, 122, 107, 0.38); background: rgba(47, 122, 107, 0.06); }
+/* 속성 피해 증가 — 5열 미니 칸 한 줄: [인간 | 5] (단위 %는 묶음 제목에) */
+.ds-hunt__grid--attr { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.ds-hunt__fs--attr { padding: 0 4px 0 5px; gap: 2px; }
+.ds-hunt__fs--attr .ds-hunt__fsn { font-weight: 600; color: var(--muted); }
+.ds-hunt__fs--attr input { flex: 1 1 28px; width: 28px; min-width: 0; height: 24px; padding: 1px 2px; text-align: right; }
+.ds-hunt__fold--sdmg { padding: 0 8px; }
+.ds-hunt__fold--sdmg > summary { padding: 5px 0; font-size: 9.5px; }
+.ds-hunt__fold--sdmg[open] > summary { padding-bottom: 3px; }
+.ds-hunt__grid--more { padding-bottom: 6px; }
+
+/* 2 스펙 속성 피해 증가 묶음 제목 — 이 사냥터 몬스터 속성·보정까지 한 줄에 */
+.ds-hunt__ghead--attr { margin: 2px 0 -2px; }
+.ds-hunt__ghead--attr em { font-style: normal; font-size: 9px; font-weight: 600; color: var(--muted); }
+.ds-hunt__ghead--attr b { color: #7a602a; }
+
+/* 2 스펙 묶음 제목 — 컴팩트 간격 */
+.ds-hunt__ghead em { font-style: normal; font-size: 9px; font-weight: 600; color: var(--muted); margin-left: 4px; }
 
 .ds-hunt__dur { display: flex; align-items: center; gap: 9px; }
 .ds-hunt__durlabel { flex: none; font-size: 9.5px; color: var(--muted); }

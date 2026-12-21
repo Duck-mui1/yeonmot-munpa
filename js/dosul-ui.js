@@ -188,6 +188,8 @@
         myDef: 0, dmgReducePct: 0,
         /* v813 — 게임 상세 스펙 창 값: 피해 증가 % · 관통률 % · 이동 속도 증가 % */
         dmgUpPct: 0, penPct: 0, moveSpeedPct: 0,
+        /* v814 — 게임 상세 스펙 창 「공격」 탭의 속성 피해 증가 % (클라 몹 속성: 인간·요마·요수·요물·원귀) */
+        attrHumanPct: 0, attrDemonicPct: 0, attrBestialPct: 0, attrAberrantPct: 0, attrSpectralPct: 0,
         /* 몹 반격 방식 — 'passive' 비선공(때린 몹만 · 기본) / 'aggro' 선공(전부) (v53) */
         aggroMode: 'passive',
         /* v72 — 몹 반격 박자: 'discrete' 처음 맞은 순간 즉시 1방 + 공격 주기마다 1방 (사용자 지정 가정) / 'avg' 예전 평균 차감 */
@@ -441,6 +443,8 @@
     /* v813 — 일반 요괴 피해 증가(%)는 평타 1타 자동 계산(huntBasicHit)에 이미 들어갑니다.
        엔진에 또 넘기면 두 번 곱해지므로 0으로 둡니다(도술도 평타 1타와의 비율로 계산돼 같은 배율을 이미 탑니다). */
     base.normalMobDmgPct = 0;
+    /* v814 — 속성 피해 증가 (사냥터 4종 몹 속성 비율 가중 기대 배수) */
+    base.attrMult = huntAttrInfo(h).mul;
     /* 평타 속도 — 클라 기본 공격 cd 0.6초 고정 (v813) */
     base.autoInterval = HUNT_AUTO_INTERVAL;
     /* 사냥터를 골랐을 때는 자동 계산 평타(없으면 예시 2,475)를 결과에 남깁니다 */
@@ -545,7 +549,7 @@
 
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt-spec-sec">',
       '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-spec-num">2</span><h3>스펙</h3><span class="ds-hint">내 캐릭터 스펙</span></div>',
-      '  <p class="ds-sec__sub">게임 <b>상세 스펙 창</b>의 공격·방어·유틸 수치만 적으면 <b>평타·치명타·몹 1방</b>까지 전부 자동 계산됩니다.</p>',
+      '  <p class="ds-sec__sub">게임 <b>상세 스펙 창</b> 수치만 적으면 <b>평타·치명타·몹 1방</b>까지 자동 계산됩니다.</p>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
@@ -1523,6 +1527,74 @@
     return HUNT_AUTO_INTERVAL;
   }
 
+  /* ---------------------------------------------------------
+     🎯 v814 — 속성 피해 증가 (게임 상세 스펙 창 「공격」 탭의 인간·요마·요수·요물·원귀속성 피해 증가)
+     · 클라이언트 몹 표 fbdataactormonster 의 속성 열(Bestial·Spectral·Demonic·Aberrant·Human)을
+       이면 1~112단계 4종 몹 이름으로 짝지어 hunt2d-data.js stageAttrs 에 넣었습니다.
+     · 95/112단계는 속성이 섞여 있어(예: 51단계 원귀 3종 + 요마 1종), 그 단계 몹 비율만큼 기대 배수로 반영합니다.
+       → 51단계에서 인간·요수속성만 있고 원귀·요마속성이 0이면 보정 1.000 (실측 평타 3,045 그대로)
+     --------------------------------------------------------- */
+  var HUNT_ATTR_KEYS = ['human', 'demonic', 'bestial', 'aberrant', 'spectral'];
+  var HUNT_ATTR_LABEL = { human: '인간', demonic: '요마', bestial: '요수', aberrant: '요물', spectral: '원귀' };
+  function huntAttrMap(h) {
+    h = h || {};
+    var out = {};
+    HUNT_ATTR_KEYS.forEach(function (k) {
+      var fk = 'attr' + k.charAt(0).toUpperCase() + k.slice(1) + 'Pct';
+      out[k] = Math.max(0, Math.min(1000, Number(h[fk]) || 0));
+    });
+    return out;
+  }
+  function huntStageAttrs(h) {
+    h = h || S.hunt || defaults().hunt;
+    var id = huntAbyssSafeId(h.groundId);
+    var g = C.huntGround ? C.huntGround(id) : null;
+    if (g && Array.isArray(g.attrs)) { return g.attrs; }
+    var HD = global.YM_HUNT2D_DATA;
+    var n = Number(String(id).slice(6));
+    return (HD && Array.isArray(HD.stageAttrs) && Array.isArray(HD.stageAttrs[n - 1])) ? HD.stageAttrs[n - 1] : null;
+  }
+  function huntAttrInfo(h) {
+    h = h || S.hunt || defaults().hunt;
+    var attrs = huntStageAttrs(h);
+    var pct = huntAttrMap(h);
+    var tot = (C.huntAttrTotals ? C.huntAttrTotals(attrs) : {}) || {};
+    var total = tot.__total || 0;
+    var shares = [];
+    HUNT_ATTR_KEYS.forEach(function (k) {
+      var c = tot[k] || 0;
+      if (c > 0) {
+        shares.push({ key: k, name: HUNT_ATTR_LABEL[k], count: c, sharePct: total ? (c / total) * 100 : 0, pct: pct[k] });
+      }
+    });
+    shares.sort(function (a, b) { return b.count - a.count || a.key.localeCompare(b.key); });
+    var mul = C.huntAttrMul ? C.huntAttrMul(attrs, pct) : 1;
+    return { attrs: attrs, shares: shares, pct: pct, mul: mul, total: total };
+  }
+  function huntAttrLineHtml(h) {
+    h = h || S.hunt || defaults().hunt;
+    var info = huntAttrInfo(h);
+    var head = '속성 피해 증가 <em>% · 몬스터 속성별</em> ';
+    if (!info.attrs || !info.shares.length) {
+      return head + '<em>이면 단계를 고르면 몬스터 속성에 맞게 반영됩니다.</em>';
+    }
+    var mix = info.shares.map(function (s) { return s.name + ' ' + num(s.sharePct, 0) + '%'; }).join(' · ');
+    var hit = info.shares.filter(function (s) { return s.pct > 0; });
+    var tail;
+    if (hit.length && info.mul > 1.0000001) {
+      tail = '<b>' + hit.map(function (s) { return s.name + ' +' + num(s.pct, 2) + '%'; }).join(' · ') + '</b> → ×' + num(info.mul, 4);
+      var b = huntBasicInfo(h);
+      if (b.source === 'spec') { tail += ' (평균 평타 ' + group(Math.floor(b.dmg * info.mul + 1e-9)) + ')'; }
+    } else {
+      tail = hit.length ? '해당 속성 몹 없음 → ×1' : '속성 보너스 없음 → ×1';
+    }
+    return head + '<em>' + mix + ' · ' + tail + '</em>';
+  }
+  function updateHuntAttrLine() {
+    var box = document.getElementById('ds-hunt-attr');
+    if (box) { box.innerHTML = huntAttrLineHtml(S.hunt); }
+  }
+
   /* 고른 사냥터로 「평타 몇 방」을 환산 — 사냥터가 없으면 null */
   function huntGroundHits(h) {
     var g = C.huntGround ? C.huntGround(h.groundId || HUNT_DEFAULT_GROUND) : null;
@@ -1557,7 +1629,8 @@
       var c = huntCritInfo(h);
       var m = huntMobDmgInfo(h);
       return '<b>내 평타 1타 자동 계산</b> — 공격력 <b>' + group(b.atk) + '</b> × ' + num(b.rule.coeff, 0) + '% × ' +
-        num(b.rule.pveCorr, 2) + ' × ' + num(b.rule.levelFactor, 3) + ' × (1 + 피해 <b>' + num(b.dmgUp, 2) + '%</b>) × (1 + 일반 요괴 <b>' + num(b.normal, 2) + '%</b>) × ' +
+        num(b.rule.pveCorr, 2) + ' × ' + num(b.rule.levelFactor, 3) + ' × (1 + 피해 <b>' + num(b.dmgUp, 2) + '%</b>) × (1 + 일반 요귀 <b>' + num(b.normal, 2) + '%</b>) × ' +
+        (function () { var am = huntAttrInfo(h).mul; return am > 1.0000001 ? '속성 보정 <b>×' + num(am, 4) + '</b> × ' : ''; })() +
         group(b.atk) + ' ÷ (' + group(b.atk) + ' + 방어 <b>' + num(b.defEff, 3) + '</b>) = <b>' + group(b.dmg) + '</b><br>' +
         '<em>방어 ' + num(b.defEff, 3) + ' = max((1 − 관통 ' + num(b.pen, 2) + '%) × 몹 방어력 ' + num(b.mobDef, 0) + ', 1) · 치명타 피해 배율 max(1.1, 1 + ' + num(b.critDmgPct, 2) + '%) = ' + num(b.critMult, 4) + '배 → 치명타 ' + group(b.critDmg) + '</em>' +
         (m.auto > 0 ? ' <em>· 몹 1방 ' + group(m.auto) + '</em>' : '') +
@@ -1817,14 +1890,14 @@
     return ' <em>· 치명타 ' + critPct(c.pct) + '%·+' + num(cd, 1) + '% 넣으면 <b>' + num(hits / critMul, 2) + '방</b></em>';
   }
 
-  /* 일반 요괴 피해 증가 — 게임 상세 스펙 창의 「일반 요괴 피해 증가 %」(옛 전설 장비 추가 옵션과 같은 칸) */
+  /* 일반 요귀 피해 증가 — 게임 상세 스펙 창의 「일반 요귀 피해 증가 %」(옛 전설 장비 추가 옵션과 같은 칸) */
   function huntNormalNoteHtml(h, groundMode) {
     h = h || S.hunt || {};
     var pct = Math.max(0, Number(h.normalMobDmgPct) || 0);
     if (pct > 0) {
-      return '일반 요괴 피해 증가 <b>+' + num(pct, 2) + '%</b> → 평타 1타 계산에 <b>×' + num(1 + pct / 100, 4) + '</b> 반영 (도술도 같은 기준)';
+      return '일반 요귀 피해 증가 <b>+' + num(pct, 2) + '%</b> → 평타 1타 계산에 <b>×' + num(1 + pct / 100, 4) + '</b> 반영 (도술도 같은 기준)';
     }
-    return '일반 요괴 피해 증가 <b>0%</b> — 상세 스펙 창의 「일반 요괴 피해 증가」 값을 적으면 평타 1타에 반영됩니다';
+    return '일반 요귀 피해 증가 <b>0%</b> — 상세 스펙 창의 「일반 요귀 피해 증가」 값을 적으면 평타 1타에 반영됩니다';
   }
 
   /* 2 스펙에서 바뀐 값을 모든 요약 줄에 한 번에 반영 */
@@ -1839,6 +1912,7 @@
     updateHuntNormalLine();
     updateHuntMobDmgLine();
     updateHuntCalcLine();
+    updateHuntAttrLine();
     var hb = document.getElementById('ds-hunt-heal');
     if (hb) { hb.innerHTML = huntHealLineHtml(); }
     var tb = document.getElementById('ds-hunt-taken');
@@ -1900,6 +1974,7 @@
 
 
   /* v813 — 2 스펙: 게임 「상세」 스펙 창 3탭(공격·방어·유틸)의 수치만 적습니다.
+     v814 — 3열 컴팩트 그리드(한 화면에 2 스펙) + 공격 탭의 속성 피해 증가 5종 + 도술 피해 증가(전체·계열 12종) 통합.
      평타·치명타·몹 1방은 전부 여기 값에서 자동 계산되고, 설명은 1줄 요약 + 접기(details)로 내렸습니다. */
   function specNumVal(v, d) {
     var n = Number(v);
@@ -1910,44 +1985,100 @@
     if (!el.hunt) { return; }
     var h = S.hunt || defaults().hunt;
     var groundMode = h.hpMode === 'ground';
-    var c = huntCritInfo(h);
+    /* 3열 컴팩트 1칸 — 라벨은 좌상단, 입력칸은 높이 32px + 오른쪽 단위(%)
+       단위는 입력칸 안에 작게 붙여 라벨이 한 줄/두 줄로 깔끔하게 끝나게 합니다. */
     function f(label, key, val, ph, opt) {
       var o = opt || {};
       var attrs = ' type="number" min="0" max="' + (o.max || 100000000) + '" step="' + (o.step || 1) + '" inputmode="' + (o.int ? 'numeric' : 'decimal') + '" data-hunt="' + key + '"';
-      return '<label class="ds-hunt__f"><span>' + label + (o.unit ? ' <em>' + o.unit + '</em>' : '') + '</span>' +
-        '<input' + attrs + ' placeholder="' + (ph || '') + '" value="' + val + '"></label>';
+      return '<label class="ds-hunt__f"><span class="ds-hunt__fl">' + label + '</span>' +
+        '<span class="ds-hunt__in' + (o.unit ? ' ds-hunt__in--u' : '') + (o.unit && o.unit.length > 1 ? ' ds-hunt__in--uw' : '') + '"><input' + attrs + ' placeholder="' + (ph || '') + '" value="' + val + '">' +
+        (o.unit ? '<em class="ds-hunt__u">' + o.unit + '</em>' : '') + '</span></label>';
+    }
+    /* 도술 피해 증가 — 전체 + 계열 12종 (S.allDosulDmgPct · S.styleDmgPct 그대로 사용 · 3 도술에 중복 칸 없음)
+       · 2 스펙에는 「전체」와 장착 중(또는 값이 있는) 계열을 먼저 보여 주고, 나머지 계열은 접기 한 칸에 둡니다. */
+    var counts = slotStyleCounts();
+    var allPct = clampPct(S.allDosulDmgPct);
+    function styleCell(st, extraCls) {
+      var v = clampPct(S.styleDmgPct && S.styleDmgPct[st.key]);
+      var cnt = counts[st.key] || 0;
+      return '<label class="ds-hunt__fs' + (cnt > 0 ? ' is-on' : '') + (v > 0 ? ' is-set' : '') + (extraCls ? ' ' + extraCls : '') + '"' +
+        ' data-sdmg-cell="' + esc(st.key) + '" style="--ds-style:' + esc(st.color) + '">' +
+        '<span class="ds-hunt__fsn"><i></i>' + esc(st.name) +
+        (cnt > 0 ? '<em class="ds-hunt__fsc" title="③ 도술 장착 8칸에 ' + cnt + '개">' + cnt + '</em>' : '') +
+        '</span>' +
+        '<input type="number" min="0" max="500" step="0.1" inputmode="decimal" placeholder="0"' +
+        ' value="' + (v > 0 ? num(v, 1) : '') + '" data-sdmg="' + esc(st.key) + '"' +
+        ' aria-label="' + esc(st.name) + ' 계열 도술 피해 (%)">' +
+        '<em class="ds-hunt__u">%</em></label>';
+    }
+    var allStyles = (C.styles ? C.styles() : []);
+    var mainStyles = [], moreStyles = [];
+    allStyles.forEach(function (st) {
+      var cnt = counts[st.key] || 0;
+      var v = clampPct(S.styleDmgPct && S.styleDmgPct[st.key]);
+      if (cnt > 0 || v > 0) { mainStyles.push(st); } else { moreStyles.push(st); }
+    });
+    var allCell = '<label class="ds-hunt__fs ds-hunt__fs--all' + (allPct > 0 ? ' is-set' : '') + '" data-sdmg-cell="all">' +
+      '<span class="ds-hunt__fsn">전체</span>' +
+      '<input type="number" min="0" max="500" step="0.1" inputmode="decimal" placeholder="0"' +
+      ' value="' + (allPct > 0 ? num(allPct, 1) : '') + '" data-sdmg-all aria-label="전체 도술 피해 (%)">' +
+      '<em class="ds-hunt__u">%</em></label>';
+    /* 속성 피해 증가 — 5종 미니 칸 (한 줄 5열) */
+    function attrCell(label, key, title) {
+      return '<label class="ds-hunt__fs ds-hunt__fs--attr" title="' + title + '">' +
+        '<span class="ds-hunt__fsn">' + label + '</span>' +
+        '<input type="number" min="0" max="1000" step="0.01" inputmode="decimal" placeholder="0"' +
+        ' value="' + specNumVal(h[key], 2) + '" data-hunt="' + key + '" aria-label="' + title + '"></label>';
     }
     el.hunt.innerHTML = [
       '<p class="ds-hunt__ghead">공격</p>',
       '<div class="ds-hunt__grid">',
-      f('공격력', 'myAtk', specNumVal(h.myAtk, 0), '예: 58,308', { int: true, step: 1, max: 1000000000 }),
-      f('치명타 적중', 'critHit', specNumVal(h.critHit, 0), '예: 3,504', { int: true, step: 1, max: 1000000 }),
-      f('치명타 피해 증가', 'critDmgPct', specNumVal(h.critDmgPct, 2), '예: 23.19', { unit: '%', step: 0.01, max: 500 }),
-      f('피해 증가', 'dmgUpPct', specNumVal(h.dmgUpPct, 2), '예: 39.89', { unit: '%', step: 0.01, max: 1000 }),
-      f('일반 요괴 피해 증가', 'normalMobDmgPct', specNumVal(h.normalMobDmgPct, 2), '예: 4.35', { unit: '%', step: 0.01, max: 1000 }),
-      f('관통률', 'penPct', specNumVal(h.penPct, 2), '예: 1.8', { unit: '%', step: 0.01, max: 100 }),
+      f('공격력', 'myAtk', specNumVal(h.myAtk, 0), '58,308', { int: true, step: 1, max: 1000000000 }),
+      f('치명타 적중', 'critHit', specNumVal(h.critHit, 0), '3,504', { int: true, step: 1, max: 1000000 }),
+      f('치명타 피해 증가', 'critDmgPct', specNumVal(h.critDmgPct, 2), '23.19', { unit: '%', step: 0.01, max: 500 }),
+      f('일반 요귀 피해 증가', 'normalMobDmgPct', specNumVal(h.normalMobDmgPct, 2), '4.35', { unit: '%', step: 0.01, max: 1000 }),
+      f('관통률', 'penPct', specNumVal(h.penPct, 2), '1.8', { unit: '%', step: 0.01, max: 100 }),
+      f('피해 증가', 'dmgUpPct', specNumVal(h.dmgUpPct, 2), '39.89', { unit: '%', step: 0.01, max: 1000 }),
       '</div>',
+      '<p class="ds-hunt__ghead ds-hunt__ghead--attr" id="ds-hunt-attr">' + huntAttrLineHtml(h) + '</p>',
+      '<div class="ds-hunt__grid ds-hunt__grid--attr">',
+      attrCell('인간', 'attrHumanPct', '인간속성 피해 증가 (%)'),
+      attrCell('요마', 'attrDemonicPct', '요마속성 피해 증가 (%)'),
+      attrCell('요수', 'attrBestialPct', '요수속성 피해 증가 (%)'),
+      attrCell('요물', 'attrAberrantPct', '요물속성 피해 증가 (%)'),
+      attrCell('원귀', 'attrSpectralPct', '원귀속성 피해 증가 (%)'),
+      '</div>',
+      '<p class="ds-hunt__ghead">도술 피해 증가 <em>전체 + 계열 · 평타 제외</em></p>',
+      '<div class="ds-hunt__grid ds-hunt__grid--dsdmg">',
+      allCell + mainStyles.map(function (st) { return styleCell(st); }).join(''),
+      '</div>',
+      (moreStyles.length
+        ? '<details class="ds-hunt__fold ds-hunt__fold--sdmg"><summary>다른 계열 도술 피해 ' + moreStyles.length + '종 <em>무기 추가 옵션 · 누르면 펼침</em></summary>' +
+          '<div class="ds-hunt__grid ds-hunt__grid--dsdmg ds-hunt__grid--more">' + moreStyles.map(function (st) { return styleCell(st); }).join('') + '</div></details>'
+        : ''),
       '<p class="ds-hunt__ghead">방어</p>',
       '<div class="ds-hunt__grid">',
-      f('방어력', 'myDef', specNumVal(h.myDef, 0), '예: 39,779', { int: true, step: 1 }),
-      f('피해 감소', 'dmgReducePct', specNumVal(h.dmgReducePct, 2), '예: 0.86', { unit: '%', step: 0.01, max: 100 }),
-      f('기본 공격 회피', 'dodge', (h.dodge === null || h.dodge === undefined || h.dodge === '' ? '' : specNumVal(h.dodge, 0)), '예: 3,225', { int: true, step: 1, max: 1000000 }),
+      f('방어력', 'myDef', specNumVal(h.myDef, 0), '39,779', { int: true, step: 1 }),
+      f('피해 감소', 'dmgReducePct', specNumVal(h.dmgReducePct, 2), '0.86', { unit: '%', step: 0.01, max: 100 }),
+      f('기본 공격 회피', 'dodge', (h.dodge === null || h.dodge === undefined || h.dodge === '' ? '' : specNumVal(h.dodge, 0)), '3,225', { int: true, step: 1, max: 1000000 }),
       '</div>',
       '<p class="ds-hunt__ghead">유틸 · 생존</p>',
       '<div class="ds-hunt__grid">',
-      f('체력', 'maxHp', specNumVal(h.maxHp, 0), '예: 205,432', { int: true, step: 1, max: 100000000 }),
-      f('체력 자연 회복', 'hpRegen', specNumVal(h.hpRegen, 0), '예: 6,350', { int: true, step: 1 }),
-      f('이동 속도 증가', 'moveSpeedPct', specNumVal(h.moveSpeedPct, 2), '예: 8.57', { unit: '%', step: 0.01, max: 500 }),
+      f('체력', 'maxHp', specNumVal(h.maxHp, 0), '205,432', { int: true, step: 1, max: 100000000 }),
+      f('체력 자연 회복', 'hpRegen', specNumVal(h.hpRegen, 0), '6,350', { int: true, step: 1 }),
+      f('이동 속도 증가', 'moveSpeedPct', specNumVal(h.moveSpeedPct, 2), '8.57', { unit: '%', step: 0.01, max: 500 }),
       f('헌신 회복 발동', 'healAtPct', num(h.healAtPct, 0), '70', { unit: '% 이하', int: true, step: 1, max: 99 }),
       '</div>',
       '<p class="ds-hunt__calc ds-hunt__auto" id="ds-hunt-auto">' + huntAutoLineHtml(h) + '</p>',
       '<details class="ds-hunt__fold">',
-      '  <summary>계산식 · 치명타 확률 · 빗나감 자세히</summary>',
+      '  <summary>계산식 · 치명타 확률 · 속성·계열 보너스 자세히</summary>',
       '  <div class="ds-hunt__foldbody">',
       '    <p class="ds-hunt__calc ds-hunt__autoform" id="ds-hunt-autoform">' + huntAutoFormulaHtml(h) + '</p>',
       '    <p class="ds-hunt__calc ds-hunt__crit" id="ds-hunt-crit">' + huntCritLineHtml(h) + '</p>',
       '    <p class="ds-hunt__calc ds-hunt__dodge" id="ds-hunt-dodge">' + huntDodgeLineHtml(h) + '</p>',
       '    <p class="ds-hunt__calc" id="ds-hunt-normal">' + huntNormalNoteHtml(h, groundMode) + '</p>',
+      '    <p class="ds-hunt__calc" id="ds-hunt-dosulnote"><b>도술 피해 증가</b> — 전체 +%와 계열 +%를 <b>더해서</b> 그 계열 도술(일반 · 연계기 · 궁극기) 계수에만 곱하고, <b>평타에는 붙지 않습니다</b>. ③ 도술 장착 8칸에 넣은 계열은 숫자 배지로 표시합니다. ' +
+      '<b>속성 피해 증가</b>는 그 속성 몹에게만 붙고, 이면 단계 몹 속성이 섞여 있으면 몹 비율만큼 기대값으로 반영합니다.</p>',
       '    <p class="ds-hunt__calc ds-hunt__healcalc" id="ds-hunt-heal">' + huntHealLineHtml() + '</p>',
       '    <p class="ds-hunt__calc" id="ds-hunt-taken">' + huntTakenReduceLineHtml() + '</p>',
       '    <p class="ds-hunt__qnote"><b>치명타 확률</b>은 클라 확정 비율식 <b>min(0.8 × (치명타 적중 − 요귀 저항) ÷ (치명타 적중 + 요귀 저항), 80%)</b> — 51단계 적중 3,504 · 저항 1,367 → ' + (C.huntCritPct ? critPct(C.huntCritPct(3504, 1367)) : '35.1') + '%. ' +
@@ -2311,6 +2442,7 @@
   function huntCompute() {
     var cfg = huntConfig();
     var key = [cfg.killHits, cfg.maxMobs, cfg.respawnSec, cfg.huntAutoCoeff, cfg.critPct, cfg.critDmgPct, cfg.normalMobDmgPct, cfg.duration,
+      cfg.attrMult || 1,
       cfg.slots.join(','), cfg.castOrder.join(','), JSON.stringify(cfg.toggles), JSON.stringify(cfg.enhance),
       JSON.stringify(cfg.trans), JSON.stringify(cfg.tr6), JSON.stringify(cfg.override), cfg.allDosulDmgPct,
       JSON.stringify(cfg.styleDmgPct), cfg.cdReducePct, cfg.castMode, cfg.chargeFull, cfg.autoInterval,
@@ -2497,8 +2629,9 @@
             '%</b> 기대 피해(×' + num(r.critFactor, 3) + ')를 그 위에 그대로 곱합니다. '
           : '입력한 방 수는 <b>치명타 ' + critPct(r.critPct) + '% · 치명타 피해 +' + num(r.critDmgPct, 1) +
             '%</b>에서 잰 값으로 보고 기준(50% · +20%) 대비 ×' + num(r.critFactor, 3) + ' 로 환산합니다. ') +
-        '평타 1타는 <b>2 스펙의 공격력·피해 증가·일반 요괴 피해 증가·관통률</b>로 자동 계산합니다(계수 <b>' + num(r.autoCoeff, 0) + '%</b> · PvE 0.1 · 레벨 보정 0.497 · 공격 속도 0.6초). ' +
-        '일반 요괴 피해 증가는 <b>평타 1타에 이미 반영</b>되고, 도술도 같은 기준(평타 1타와의 계수 비율)으로 계산합니다. ' +
+        '평타 1타는 <b>2 스펙의 공격력·피해 증가·일반 요귀 피해 증가·관통률</b>로 자동 계산합니다(계수 <b>' + num(r.autoCoeff, 0) + '%</b> · PvE 0.1 · 레벨 보정 0.497 · 공격 속도 0.6초). ' +
+        '일반 요귀 피해 증가는 <b>평타 1타에 이미 반영</b>되고, 도술도 같은 기준(평타 1타와의 계수 비율)으로 계산합니다. ' +
+        (huntAttrInfo(h).mul > 1.0000001 ? '이 사냥터 몬스터 속성에 맞는 <b>속성 피해 증가</b>도 몹별로 반영했습니다. ' : '') +
         '도술 피해는 <b>계수 × 레이드 계산기의 시전당 평균 배수 ÷ 평타 1타 계수(' + num(r.autoCoeff, 0) + '%)</b>이고, ' +
         '맞는 대상은 <b>남은 체력이 가장 적은 몹부터</b> 최대 대상 수만큼입니다. ' +
         '죽은 몹은 <b>죽은 순간 +' + num(r.respawnSec, 1) + '초</b>에 그 몹만 풀피로 돌아오고, 시작할 때는 ' + num(r.maxMobs, 0) + '마리가 모두 살아 있습니다' +
@@ -2551,28 +2684,8 @@
         esc(DUR_LABEL[d] || (d + '초')) + '</button>';
     }).join('');
 
-    /* 무기·장비 도술 피해 — 전체 1칸 + 계열 12칸(3열 · 좁은 화면 2열).
-       ③ 도술 장착 8칸에 들어 있는 계열은 테두리로 강조합니다. */
-    var allPct = clampPct(S.allDosulDmgPct);
-    var counts = slotStyleCounts();
-    var styleCells = C.styles().map(function (st) {
-      var v = clampPct(S.styleDmgPct && S.styleDmgPct[st.key]);
-      var cnt = counts[st.key] || 0;
-      return '<div class="ds-sdmg__cell' + (cnt > 0 ? ' is-on' : '') + (v > 0 ? ' is-set' : '') + '"' +
-        ' data-sdmg-cell="' + esc(st.key) + '" style="--ds-style:' + esc(st.color) + '">' +
-        '<span class="ds-sdmg__name"><i></i>' + esc(st.name) +
-        (cnt > 0 ? '<em class="ds-sdmg__cnt" title="③ 도술 장착 8칸에 ' + cnt + '개">' + cnt + '</em>' : '') +
-        '</span>' +
-        '<span class="ds-sdmg__box">' +
-        '<input type="number" min="0" max="500" step="0.1" inputmode="decimal" placeholder="0"' +
-        ' value="' + (v > 0 ? num(v, 1) : '') + '" data-sdmg="' + esc(st.key) + '"' +
-        ' aria-label="' + esc(st.name) + ' 계열 도술 피해 (%)">' +
-        '<em>%</em>' +
-        '<button type="button" class="ds-sdmg__reset" data-sdmg-reset="' + esc(st.key) + '"' +
-        ' aria-label="' + esc(st.name) + ' 계열 도술 피해 초기화">초기화</button>' +
-        '</span>' +
-        '</div>';
-    }).join('');
+    /* v814 — 무기·장비(전체·계열) 도술 피해 입력은 「2 스펙」 한 곳으로 옮겼습니다.
+       여기(③ 도술)에는 중복 칸을 두지 않고 S.allDosulDmgPct · S.styleDmgPct 를 그대로 공유합니다. */
 
     var rows = S.slots.map(function (id, i) {
       var sk = id ? C.skillById(id) : null;
@@ -2619,21 +2732,7 @@
       '    <span class="ds-field__label">전체 재사용 대기시간 감소 <b id="ds-cd-pct">' + num(S.cdReducePct, 0) + '%</b></span>',
       '    <input type="range" min="0" max="50" step="1" value="' + S.cdReducePct + '" id="ds-cd-range">',
       '  </label>',
-      /* 무기·장비 도술 피해 — 무기 자체의 「전체 도술 피해」 + 추가 옵션의 「계열 도술 피해」 */
-      '  <div class="ds-field ds-sdmg" id="ds-sdmg">',
-      '    <span class="ds-field__label">무기·장비 도술 피해 <em>평타에는 붙지 않습니다</em></span>',
-      '    <label class="ds-sdmg__all">',
-      '      <span>전체 도술 피해</span>',
-      '      <span class="ds-sdmg__box">',
-      '        <input type="number" min="0" max="500" step="0.1" inputmode="decimal" placeholder="0"' +
-        ' value="' + (allPct > 0 ? num(allPct, 1) : '') + '" data-sdmg-all aria-label="전체 도술 피해 (%)">',
-      '        <em>%</em>',
-      '      </span>',
-      '    </label>',
-      '    <div class="ds-sdmg__head">계열별 도술 피해 <em>무기 추가 옵션 · 최대 2~3개 계열</em></div>',
-      '    <div class="ds-sdmg__grid">' + styleCells + '</div>',
-      '    <p class="ds-sdmg__note">③ 도술 장착 8칸에 넣은 계열은 <b>테두리</b>로 표시합니다. 전체 +%와 계열 +%를 <b>더해서</b> 그 계열 도술(일반 · 연계기 · 궁극기) 계수에 한 번 곱하고, <b>평타에는 붙지 않습니다</b>.</p>',
-      '  </div>',
+      /* v814 — 무기·계열 도술 피해는 「2 스펙」으로 이동 (③ 도술 중복 칸 제거) */
       '  <div class="ds-field ds-debuff">',
       '    <span class="ds-field__label">디버프 조건 <em>파티원·다른 요소가 걸어 주는 것으로 보고 켜 둡니다</em></span>',
       '    <div class="ds-tgls ds-tgls--db">' + dbChips + '</div>',
@@ -3667,6 +3766,7 @@
           maxHp: [0, 100000000], mobDmg: [0, 100000000], mobAtkInterval: [0.2, 30],
           myDef: [0, 100000000], dmgReducePct: [0, 100],
           dmgUpPct: [0, 1000], penPct: [0, 100], moveSpeedPct: [0, 500],
+          attrHumanPct: [0, 1000], attrDemonicPct: [0, 1000], attrBestialPct: [0, 1000], attrAberrantPct: [0, 1000], attrSpectralPct: [0, 1000],
           healAtPct: [0, 99], myAtk: [0, 1000000000],
           myAutoDmg: [0, 100000000], hpRegen: [0, 100000000] };
         var rg = lim[hck] || [0, 1000000];

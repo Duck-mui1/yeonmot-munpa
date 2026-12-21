@@ -222,7 +222,14 @@
       slots: (S && S.slots) || [], toggles: (S && S.toggles) || {}, enhance: (S && S.enhance) || {},
       trans: (S && S.trans) || {}, tr6: (S && S.tr6) || {}, chain: (S && S.chain) || {},
       allDosulDmgPct: num_((S && S.allDosulDmgPct), 0), styleDmgPct: (S && S.styleDmgPct) || {},
-      cdReducePct: num_((S && S.cdReducePct), 0), castOrder: (S && S.castOrder) || []
+      cdReducePct: num_((S && S.cdReducePct), 0), castOrder: (S && S.castOrder) || [],
+      /* v814 — 속성 피해 증가 (인간·요마·요수·요물·원귀) + 이면 단계 4종 몹의 속성 */
+      attrPct: { human: num_(h.attrHumanPct, 0), demonic: num_(h.attrDemonicPct, 0), bestial: num_(h.attrBestialPct, 0), aberrant: num_(h.attrAberrantPct, 0), spectral: num_(h.attrSpectralPct, 0) },
+      stageAttrs: (function () {
+        var HD = global.YM_HUNT2D_DATA;
+        var aa = (HD && Array.isArray(HD.stageAttrs)) ? HD.stageAttrs[Number(st[0]) - 1] : null;
+        return Array.isArray(aa) ? aa : null;
+      })()
     };
   }
 
@@ -328,7 +335,9 @@
       mobs.push({
         id: i, x: LAYOUT[i][0], y: LAYOUT[i][1], hp: set.mobHp, maxHp: set.mobHp, alive: true,
         aggro: set.aggroMode === 'aggro', firstHit: false, respawnAt: 0, ccUntil: 0, ccLabel: '',
-        debNames: {}, dot: null, vulnUntil: 0, vulnPct: 0, attackAt: 0, type: i % 4
+        debNames: {}, dot: null, vulnUntil: 0, vulnPct: 0, attackAt: 0, type: i % 4,
+        /* v814 — 이 몹의 속성 (이면 단계 4종 몹 순서 · hunt2d-data stageAttrs) */
+        attr: (set.stageAttrs && set.stageAttrs[i % 4]) || null
       });
     }
     var sim = {
@@ -374,7 +383,8 @@
   function settingsSig(set, built) {
     var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval, set.playerSpeed,
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
-      JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct)];
+      JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct),
+      JSON.stringify(set.attrPct || {}), JSON.stringify(set.stageAttrs || null)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0)); });
     parts.push(JSON.stringify(built.fx));
     return parts.join('|');
@@ -492,6 +502,11 @@
   /* ---------- 피해 ---------- */
   function applyDamage(m, dmg, crit, rowKey, isDot) {
     if (!m || !m.alive) { return; }
+    /* v814 — 이 몹 속성에 맞는 「○○속성 피해 증가」를 곱합니다 (게임: 그 속성 적에게 주는 피해 증가) */
+    if (m.attr) {
+      var attrP = Number((sim.set.attrPct || {})[m.attr]) || 0;
+      if (attrP > 0) { dmg *= (1 + Math.min(1000, attrP) / 100); }
+    }
     dmg = Math.max(1, Math.floor(dmg));
     m.hp -= dmg;
     visDamage(m, dmg, crit, rowKey, isDot);
@@ -4035,7 +4050,7 @@
       });
       var ccTxt = Object.keys(ccSet).map(function (n) { return n + '(' + ccSet[n] + ')'; }).join('·') || '없음';
       var dotTxt = Object.keys(dotSet).map(function (n) { return n + ' ' + dotSet[n]; }).join('·') || '없음';
-      note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율 · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
+      note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율 · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
         ' · 6돌 도술 ' + (sixList.length ? esc(sixList.join(', ')) : '없음') + ' · CC ' + ccTxt + '(몹 이동·공격 정지) · 수치 확인된 도트/받는 피해 증가 ' + dotTxt +
         ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? num(sim.valourInfo.atkPct * 100, 1) : 0) + '% · 10초) · 헌신 회복·물약·자연 회복. ' +
         '<em>수치가 공개되지 않은 버프·디버프(이동속도 증가·받는 피해 감소·화상 피해량 등)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';
