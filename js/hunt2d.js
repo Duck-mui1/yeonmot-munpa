@@ -66,7 +66,7 @@
 
   /* ---------- 화면 상태 ---------- */
   var host = null, cv = null, ctx = null, built = false;
-  var ui = { stage: 35, speed: 1, duration: 180, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, sig: '' };
+  var ui = { stage: 35, speed: 1, duration: 180, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, resultDone: false, sig: '' };
   var sim = null;
   var cssW = 350, cssH = 350, DPR = 1, M = 16;
 
@@ -767,6 +767,7 @@
     vfxClear();
     ui.acc = 0;
     ui.resultAt = -99;
+    ui.resultDone = !!sim.finished;
     renderAll2d();
   }
 
@@ -3284,7 +3285,10 @@
     }
     draw(); renderHud();
     var now = ts / 1000;
-    if (now - ui.resultAt > 0.45 || sim.finished) { ui.resultAt = now; renderResult(); }
+    /* v807 — 끝난 뒤에는 결과를 한 번만 다시 그립니다 (매 프레임 innerHTML 재생성 → 「나머지 보기」 details 가 닫히던 문제) */
+    if (sim.finished) {
+      if (!ui.resultDone) { ui.resultDone = true; renderResult(); }
+    } else if (now - ui.resultAt > 0.45) { ui.resultAt = now; renderResult(); }
     if (ui.running && sim.finished) { ui.running = false; renderResult(); renderHud(); }
   }
 
@@ -3377,7 +3381,7 @@
   }
 
   function resetSim() {
-    ui.acc = 0; ui.running = false; ui.resultAt = -99;
+    ui.acc = 0; ui.running = false; ui.resultAt = -99; ui.resultDone = false;
     vfxClear();
     sim = makeSim();
     if (sim) { sim.running = false; }
