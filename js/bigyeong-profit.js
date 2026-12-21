@@ -56,7 +56,8 @@
   }
 
   function entryBar(g, e) {
-    var out = '<div class="hp-stages bg-entries">';
+    /* v836 (준형님): 1~10단계 버튼은 5×2 칩으로 줄여 정렬 (구역 이름만 있는 전래동화는 기존 줄바꿈 유지) */
+    var out = '<div class="hp-stages bg-entries' + (g.unit === '단계' ? ' bg-entries--steps' : '') + '">';
     for (var i = 0; i < g.entries.length; i++) {
       var x = g.entries[i];
       out += '<button type="button" class="hp-stage' + (x.k === e.k ? ' is-on' : '') + '" data-bg-entry="' + x.k + '">' +
@@ -124,9 +125,9 @@
     html += entryBar(g, e);
     html += '<p class="hp-zone__line">' + e.title + (e.power ? (' · 권장 전투력 <b>' + num(e.power) + '</b>') : '') +
       (g.unit === '단계' ? '' : ' · 단계가 없는 구역이라 구역 이름으로 표시합니다') + '</p>';
-    html += '<div class="hp-pm"><span>분당 처치 수</span>' +
-      '<label class="hp-pm__f"><em>마리/분</em>' +
-      '<input type="number" min="1" max="' + CAP_PER_MIN + '" step="1" data-bg-pm="1" value="' + (state.perMin || '') + '"></label></div>';
+    /* v836 (준형님): 「분당 처치 수」 · 입력칸 · 「마리/분」을 한 줄 가로로 정렬 */
+    html += '<div class="hp-pm bg-pm"><span>분당 처치 수</span>' +
+      '<label class="bg-pm__f"><input type="number" min="1" max="' + CAP_PER_MIN + '" step="1" data-bg-pm="1" value="' + (state.perMin || '') + '"><em>마리/분</em></label></div>';
     html += '<p class="hp-zone__line">비경은 구역·단계 하나로 드랍이 정해져 몹 배치 비율을 섞지 않습니다. ' +
       '분당 마릿수는 게임 자료에 없어 직접 입력한 <b>입력값</b>으로 계산하고, 한 스팟 상한은 ' + CAP_PER_MIN + '마리/분입니다.</p>';
     html += resultBlock(g, e);
