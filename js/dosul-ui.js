@@ -1534,8 +1534,8 @@
     var mobDef = Number((g && g.def) || 1) || 1;
     var defEff = Math.max((1 - pen / 100) * mobDef, 1);
     var defMul = atk > 0 ? atk / (atk + defEff) : 0;
-    var rule = C.huntBasicRule ? C.huntBasicRule() : { coeff: HUNT_AUTO_FIXED, pveCorr: 0.1, levelFactor: 1, interval: HUNT_AUTO_INTERVAL };
-    var calc = (atk > 0 && C.huntBasicHit) ? C.huntBasicHit(atk, dmgUp, normal, pen, mobDef) : 0;
+    var rule = C.huntBasicRule ? C.huntBasicRule(h.weapon) : { coeff: HUNT_AUTO_FIXED, pveCorr: 0.1, levelFactor: 1, interval: HUNT_AUTO_INTERVAL };
+    var calc = (atk > 0 && C.huntBasicHit) ? C.huntBasicHit(atk, dmgUp, normal, pen, mobDef, h.weapon) : 0;
     var legacy = Number(h.myAutoDmg) || 0;
     var used = calc > 0 ? calc : legacy;
     var source = calc > 0 ? 'spec' : (legacy > 0 ? 'legacy' : 'none');
@@ -2012,6 +2012,18 @@
     if (!(n > 0)) { return ''; }
     return num(n, d == null ? 2 : d);
   }
+  /* v828 — 무기별 기본 공격 계수 선택 (클라 fbdataskillconfig basic_attack_*) */
+  function huntWeaponOptions(cur) {
+    var list = (C.huntWeapons && C.huntWeapons()) || [];
+    var k = (C.huntWeaponInfo ? C.huntWeaponInfo(cur) : { key: 'staff' }).key;
+    var out = '';
+    for (var i = 0; i < list.length; i += 1) {
+      out += '<option value="' + list[i].key + '"' + (list[i].key === k ? ' selected' : '') + '>' +
+        esc(list[i].name) + ' · ' + list[i].coeff + '%</option>';
+    }
+    return out;
+  }
+
   function renderHuntSpecForm() {
     if (!el.hunt) { return; }
     var h = S.hunt || defaults().hunt;
@@ -2071,6 +2083,8 @@
       f('관통률', 'penPct', specNumVal(h.penPct, 2), '0', { unit: '%', step: 0.01, max: 100 }),
       f('피해 증가', 'dmgUpPct', specNumVal(h.dmgUpPct, 2), '0', { unit: '%', step: 0.01, max: 1000 }),
       '</div>',
+      '<label class="ds-hunt__f ds-hunt__f--wide ds-hunt__f--weapon"><span>무기 <em>기본 공격 계수 (클라 표)</em></span>',
+      '  <select class="ds-hunt__select" data-hunt-weapon="1" aria-label="무기 기본 공격 계수">' + huntWeaponOptions(h.weapon) + '</select></label>',
       '<p class="ds-hunt__ghead ds-hunt__ghead--attr" id="ds-hunt-attr">' + huntAttrLineHtml(h) + '</p>',
       '<div class="ds-hunt__grid ds-hunt__grid--attr">',
       attrCell('인간', 'attrHumanPct', '인간속성 피해 증가 (%)'),
@@ -3825,6 +3839,16 @@
         huntCache.key = '';
         renderHuntForm();
         recompute();
+        save();
+        return;
+      }
+      /* v828 — 무기(기본 공격 계수) 바꾸기 */
+      var hw = t.getAttribute && t.getAttribute('data-hunt-weapon');
+      if (hw) {
+        S.hunt.weapon = t.value || 'staff';
+        huntCache.key = '';
+        updateHuntSpecLines();
+        recomputeSoon();
         save();
         return;
       }

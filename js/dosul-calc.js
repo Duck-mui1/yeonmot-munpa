@@ -74,9 +74,30 @@
   var HUNT_BASIC_LEVEL_FACTOR = 1;
   var HUNT_BASIC_INTERVAL = 0.6;
 
+  /* v828 — 무기별 기본 공격 계수 (클라 fbdataskillconfig basic_attack_* → fbdataskilldamage FactorValue)
+     · 검 방패 1000000 0.72 · 도 2000000 0.72 · 봉 3000000 0.6 · 부채 4000000 0.63 · 활 5000000 0.6
+     · basic_attack_none(100000)은 0.6 + 연계 0.07·0.14·0.21·0.28·0.35·0.02 (첫 타 0.6만 계산)
+     · 운(기본값) = 'staff'(봉 · 0.6) */
+  var HUNT_BASIC_WEAPONS = [
+    { key: 'sword', name: '검 방패', coeff: 72, id: 1000000 },
+    { key: 'blade', name: '도', coeff: 72, id: 2000000 },
+    { key: 'staff', name: '봉', coeff: 60, id: 3000000 },
+    { key: 'fan', name: '부채', coeff: 63, id: 4000000 },
+    { key: 'bow', name: '활', coeff: 60, id: 5000000 }
+  ];
+  function huntWeaponInfo(key) {
+    var k = String(key || 'staff');
+    for (var i = 0; i < HUNT_BASIC_WEAPONS.length; i += 1) {
+      if (HUNT_BASIC_WEAPONS[i].key === k) { return HUNT_BASIC_WEAPONS[i]; }
+    }
+    return HUNT_BASIC_WEAPONS[2];
+  }
+  function huntBasicCoeff(key) { return huntWeaponInfo(key).coeff; }
+  function huntWeapons() { return HUNT_BASIC_WEAPONS.slice(); }
+
   /* 기본 공격 1타 자동 계산 — 스펙 창(공격력·피해 증가·일반 요괴 피해 증가·관통률)과 몹 방어력만으로 구합니다.
      반환: 정수 피해(치명타 아님 · 일반 요괴 피해 증가 포함). 공격력이 없으면 0. */
-  function huntBasicHit(atk, dmgUpPct, normalPct, penPct, mobDef) {
+  function huntBasicHit(atk, dmgUpPct, normalPct, penPct, mobDef, weapon) {
     var a = Number(atk) || 0;
     if (!(a > 0)) { return 0; }
     var d = Math.max(1, Number(mobDef) || 1);
@@ -84,12 +105,13 @@
     var defEff = Math.max((1 - pen / 100) * d, 1);
     var dmgUp = Math.max(-100, Number(dmgUpPct) || 0);
     var normal = Math.max(0, Number(normalPct) || 0);
-    var v = a * (HUNT_BASIC_COEFF / 100) * HUNT_BASIC_PVE_CORR * HUNT_BASIC_LEVEL_FACTOR
+    var co = huntBasicCoeff(weapon);
+    var v = a * (co / 100) * HUNT_BASIC_PVE_CORR * HUNT_BASIC_LEVEL_FACTOR
       * (1 + dmgUp / 100) * (1 + normal / 100) * (a / (a + defEff));
     return Math.max(0, Math.floor(v + 1e-9));
   }
-  function huntBasicRule() {
-    return { coeff: HUNT_BASIC_COEFF, pveCorr: HUNT_BASIC_PVE_CORR, levelFactor: HUNT_BASIC_LEVEL_FACTOR, interval: HUNT_BASIC_INTERVAL };
+  function huntBasicRule(weapon) {
+    return { coeff: huntBasicCoeff(weapon), pveCorr: HUNT_BASIC_PVE_CORR, levelFactor: HUNT_BASIC_LEVEL_FACTOR, interval: HUNT_BASIC_INTERVAL };
   }
 
   /* ---------------------------------------------------------
@@ -3084,6 +3106,9 @@
     huntCritRule: huntCritRule,
     huntBasicHit: huntBasicHit,
     huntBasicRule: huntBasicRule,
+    huntBasicCoeff: huntBasicCoeff,
+    huntWeaponInfo: huntWeaponInfo,
+    huntWeapons: huntWeapons,
     huntAttrMul: huntAttrMul,
     huntAttrTotals: huntAttrTotals,
     huntAttrKeys: HUNT_ATTR_KEYS,
