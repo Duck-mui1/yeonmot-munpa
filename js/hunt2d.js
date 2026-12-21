@@ -2202,6 +2202,18 @@
       t0: now, ct: ct, id: e.id, pat: pat, form: fx[0], sub: fx[1], col: pal[0], col2: pal[1], heal: !!isHeal,
       tx: tx, ty: ty, wind: clamp(ct * 0.7 + 0.12, 0.16, 0.62), animDur: clamp(ct * 0.7 + 0.12, 0.16, 0.62) + 0.42
     };
+    /* v830 — 쌍검 가르기(1090030)·재돌진(1090031): 돌진을 시전 시작과 함께 시작합니다.
+       준형님 지시 순서 = ①돌진 ②관통(피해) ③이동. 지금까지는 시전이 끝난 뒤 타격 시점에
+       돌진 연출이 시작돼 「관통 → 이동」으로 보였습니다. */
+    if ((e.id === 1090030 || e.id === 1090031) && !isHeal) {
+      var tgP0 = (sim.targetId != null) ? mobById(sim.targetId) : null;
+      if (!tgP0 || !tgP0.alive) { tgP0 = nearestAlive(P.x, P.y); }
+      if (tgP0) {
+        var pdx = tgP0.x - P.x, pdy = tgP0.y - P.y, pdl = Math.hypot(pdx, pdy) || 1;
+        var pde = clampArena(P.x + (pdx / pdl) * 6, P.y + (pdy / pdl) * 6);
+        visP.dashAnim = { t0: now, x0: P.x, y0: P.y, x1: pde.x, y1: pde.y, dur: ct, win: ct + 0.02, pre: true };
+      }
+    }
     if (isHeal) {
       vfxPush({ k: 'groundRing', x: P.x, y: P.y, r: 1.4, t0: now + 0.05, dur: 0.6, col: '#4fa85e', col2: '#ffffff' });
       vfxPush({ k: 'aura', x: P.x, y: P.y, t0: now + 0.05, dur: 1.1, col: '#4fa85e', col2: '#e8ffd8', sub: 'heal' });
@@ -2592,7 +2604,13 @@
     } else if (form === 'dash') {
       var destX = (id === 1090061) ? caster.x : (dashEnd ? dashEnd.x : (tg.x + (sub === 'thrust' ? 0.4 : 0))), destY = (id === 1090061) ? caster.y : (dashEnd ? dashEnd.y : (tg.y - 0.55));
       if (dashEnd) {
-        visP.dashAnim = { t0: now, x0: caster.x, y0: caster.y, x1: destX, y1: destY };
+        /* v830 — 1090030/1090031은 시전 시작(visCastStart)에서 돌진을 이미 시작했습니다.
+           여기서는 도착 위치만 확정하고(이동), 관통 타격 연출은 그대로 이 시점에 들어갑니다. */
+        if ((id === 1090030 || id === 1090031) && visP.dashAnim && visP.dashAnim.pre) {
+          visP.dashAnim = { t0: now, x0: visP.dashAnim.x1, y0: visP.dashAnim.y1, x1: destX, y1: destY, dur: 0.01, win: 0.02 };
+        } else {
+          visP.dashAnim = { t0: now, x0: caster.x, y0: caster.y, x1: destX, y1: destY };
+        }
         if (id === 1090060) { visP.shadow = { x: caster.x, y: caster.y, t0: now, until: now + 5.6 }; }
       } else if (id === 1090061 && visP.returnFrom) {
         visP.dashAnim = { t0: now, x0: visP.returnFrom.x, y0: visP.returnFrom.y, x1: caster.x, y1: caster.y };
@@ -3266,8 +3284,9 @@
     var dvx = P.x, dvy = P.y, dashAnimOn = false;
     if (visP.dashAnim) {
       var da = visP.dashAnim, dAge = now - da.t0;
-      if (dAge >= 0 && dAge < 0.22) {
-        var du2 = easeOutCubic(clamp(dAge / 0.16, 0, 1));
+      var dDur = da.dur || 0.16, dWin = da.win || 0.22;
+      if (dAge >= 0 && dAge < dWin) {
+        var du2 = easeOutCubic(clamp(dAge / dDur, 0, 1));
         dvx = da.x0 + (da.x1 - da.x0) * du2; dvy = da.y0 + (da.y1 - da.y0) * du2; dashAnimOn = true;
       }
     }
