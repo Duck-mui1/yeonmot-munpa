@@ -333,7 +333,7 @@
     for (var i = 0; i < n; i++) {
       var p = LAYOUT[(i + stageNo) % LAYOUT.length] || LAYOUT[i];
       mobs.push({
-        id: i, x: LAYOUT[i][0], y: LAYOUT[i][1], hp: set.mobHp, maxHp: set.mobHp, alive: true,
+        id: i, x: LAYOUT[i][0], y: LAYOUT[i][1], homeX: LAYOUT[i][0], homeY: LAYOUT[i][1], hp: set.mobHp, maxHp: set.mobHp, alive: true,
         aggro: set.aggroMode === 'aggro', firstHit: false, respawnAt: 0, ccUntil: 0, ccLabel: '',
         debNames: {}, dot: null, vulnUntil: 0, vulnPct: 0, attackAt: 0, type: i % 4,
         /* v814 — 이 몹의 속성 (이면 단계 4종 몹 순서 · hunt2d-data stageAttrs) */
@@ -893,6 +893,8 @@
     for (i = 0; i < sim.mobs.length; i++) {
       m = sim.mobs[i];
       if (!m.alive && T >= m.respawnAt - EPS && m.respawnAt > 0) {
+        /* v821 — 부활은 죽은 자리가 아닌 원래 스폰 자리(homeX·homeY)에서 */
+        m.x = (m.homeX != null) ? m.homeX : m.x; m.y = (m.homeY != null) ? m.homeY : m.y; m.respawnAt = 0;
         m.alive = true; m.hp = m.maxHp; m.aggro = st.aggroMode === 'aggro'; m.firstHit = false; m.ccUntil = 0; m.ccLabel = '';
         m.debNames = {}; m.dot = null; m.vulnUntil = 0; m.vulnPct = 0; m.attackAt = T;
       }
@@ -2236,7 +2238,9 @@
   function drawRespawnMark(m, now) {
     var left = m.respawnAt - sim.t;
     if (!(left > 0)) { return; }
-    var X = PX(m.x), Y = PY(m.y), R = Math.max(8, 0.5 * M);
+    /* v821 — 부활 대기 표시도 원래 스폰 자리(homeX·homeY)에 */
+    var hx = (m.homeX != null) ? m.homeX : m.x, hy = (m.homeY != null) ? m.homeY : m.y;
+    var X = PX(hx), Y = PY(hy), R = Math.max(8, 0.5 * M);
     var total = sim.set.respawn || 5;
     var q = clamp(1 - left / total, 0, 1);
     ctx.save();
@@ -2252,7 +2256,7 @@
   function drawMob(m, now, dt) {
     var vm = visMob[m.id];
     if (!vm) { vm = visMob[m.id] = { hitT: -9, kx: 0, ky: 0, kvx: 0, kvy: 0, spawnT: now, alive: true }; }
-    if (!vm.alive) { vm.alive = true; vm.spawnT = now; }
+    if (!vm.alive) { vm.alive = true; vm.spawnT = now; vm.kx = 0; vm.ky = 0; vm.kvx = 0; vm.kvy = 0; }
     if (dt > 0) {
       vm.kvx += (-vm.kx * 95 - vm.kvx * 9.5) * dt; vm.kvy += (-vm.ky * 95 - vm.kvy * 9.5) * dt;
       vm.kx += vm.kvx * dt; vm.ky += vm.kvy * dt;
