@@ -10930,3 +10930,5 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
   .bg-entries .hp-stage { min-width: 52px; padding: 6px 6px; }
   .bg-tbl__name { max-width: 92px; }
 }
+/* v815: 비경 수익 화면도 사냥터 수익과 같은 순서(머리글·모드 줄 다음, 각주 앞)에 놓습니다 */
+#dosul-body.ds-page--bigyeong > #bg-wrap { order: 4; }
