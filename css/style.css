@@ -10936,3 +10936,27 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 #dosul-body.ds-page--bigyeong > .ds-grouphead { display: none; }
 /* v818: 위 규칙(사냥터 묶음 머리글)보다 우선하도록 아이디로 잡고 !important (비경 화면에서는 감춤) */
 #dosul-body.ds-page--bigyeong > #ds-dosul-group { display: none !important; }
+
+/* 회피·치명타 계산기 (v819) */
+.ds-mode__btn[data-calc-mode="dodge"].is-on {
+  border-color: rgba(52, 96, 140, 0.62);
+  background: linear-gradient(180deg, rgba(52, 96, 140, 0.26), rgba(52, 96, 140, 0.15));
+  box-shadow: 0 0 0 1px rgba(52, 96, 140, 0.12) inset;
+}
+.ds-mode__btn[data-calc-mode="dodge"].is-on b { color: #1e2436; }
+.ds-mode__btn[data-calc-mode="dodge"].is-on em { color: #2b4a68; }
+#dosul-body.ds-page--dodge > #dc-wrap { order: 4; }
+#dosul-body.ds-page--dodge > #ds-dosul-group { display: none !important; }
+.dc-stage { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.dc-head2 { margin-top: 14px; }
+.dc-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 8px; }
+.dc-card { border: 1px solid #dfe6dc; border-radius: 12px; background: #fbfdfb; padding: 9px 8px; display: flex; flex-direction: column; gap: 3px; }
+.dc-card span { font-size: 10.5px; color: #6b8074; }
+.dc-card b { font-size: 17px; color: #1e6b45; }
+.dc-card em { font-style: normal; font-size: 9.5px; color: #8a9a90; line-height: 1.25; }
+.dc-card--unk { background: #fdf8ef; border-color: #e8dcc4; }
+.dc-card--unk b { color: #8a6a3a; font-size: 14px; }
+@media (max-width: 430px) {
+  .dc-card b { font-size: 15px; }
+  .dc-card em { font-size: 9px; }
+}
