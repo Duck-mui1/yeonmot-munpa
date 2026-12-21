@@ -203,31 +203,50 @@
     return null;
   }
 
-  /* 🎯 치명타 적중 → 치명타 확률(%) (v57)
+  /* 🎯 치명타 적중 → 치명타 확률(%) — v810 클라 확정 비율식으로 교체
      ---------------------------------------------------------
-     덱깨비(dekkaebi.com/calc) 「회피율·치명타율」 표와 **같은 식**입니다.
-       확률(%) = (치명타 적중 − 그 사냥터 요귀의 치명타 저항) × 0.1
-       → 0% ~ 80% 로 자르고 소수점 한 자리로 반올림(0.1% 단위)
-     · 적중 1 = 0.1%p · 상한 80%(적중이 저항보다 800 위면 이미 상한)
-     · 검증(2026-11-28 덱깨비 화면 · 적중 2,699)
-         385K 역병의 부화장(저항 979) → 80% · 820K 주술 결계 동굴(1,860) → 80%
-         · 925K 「고독한 귀족 지구 5단계」(2,277 · 비경) → 42.2%
-     · 사냥터 저항은 dosul-data.js 의 huntGrounds[].critRes 에 있습니다. */
-  var CRIT_RULE = (HUNT && HUNT.critRule) || { per: 0.1, cap: 80 };
+     AttrBattleFormulaService.DecideCritical / ComputeCritical (libil2cpp 디스어셈블리 판독 · 전투_계산식_정리_v2.md 11.3(c)):
+       확률 = min( CriRateMax(0.8) × max((A − B) ÷ (A + B), 0) + 기준확률(base) , 0.8 )
+       A = 치명타 적중(최대 0) · B = 요귀 치명타 저항(최대 0) · 기준확률 base = 0 (fbdataskilldamage PvECriticalChance 전 행 공란 = 기본값)
+     · 51단계 실측(적중 3,504 · 저항 1,367 → 크리 약 24%)과 맞는 식 — 옛 선형식 (적중 − 저항) × 0.1 은 80%로 치솟았습니다.
+     · 0% ~ cap(80%) 로 자르고 소수점 한 자리로 반올림(0.1% 단위). 사냥터 저항은 huntGrounds[].critRes · 이면 단계는 hunt2d-data stages[5]. */
+  var CRIT_RULE = (HUNT && HUNT.critRule) || { corr: 0.8, base: 0, cap: 80 };
 
   function huntCritPct(hit, res) {
     var h = Number(hit);
     var r = Number(res);
     if (!isFinite(h)) { h = 0; }
     if (!isFinite(r)) { r = 0; }
-    var p = (h - r) * (Number(CRIT_RULE.per) || 0.1);
+    var A = Math.max(h, 0), B = Math.max(r, 0);
+    var corr = Number(CRIT_RULE.corr); if (!isFinite(corr) || corr <= 0) { corr = 0.8; }
+    var base = Number(CRIT_RULE.base); if (!isFinite(base)) { base = 0; }
+    var cap = Number(CRIT_RULE.cap); if (!isFinite(cap)) { cap = 80; }
+    var ratio = (A + B) > 0 ? Math.max((A - B) / (A + B), 0) : 0;
+    var p = (ratio * corr + base) * 100;
     if (!(p > 0)) { return 0; }
-    var cap = Number(CRIT_RULE.cap) || 80;
     if (p > cap) { p = cap; }
     return Math.round(p * 10) / 10;
   }
 
-  function huntCritRule() { return { per: Number(CRIT_RULE.per) || 0.1, cap: Number(CRIT_RULE.cap) || 80 }; }
+  function huntCritRule() {
+    var corr = Number(CRIT_RULE.corr); if (!isFinite(corr) || corr <= 0) { corr = 0.8; }
+    var base = Number(CRIT_RULE.base); if (!isFinite(base)) { base = 0; }
+    var cap = Number(CRIT_RULE.cap); if (!isFinite(cap)) { cap = 80; }
+    return { corr: corr, base: base, basePct: base * 100, cap: cap };
+  }
+
+  /* 몹 1방 피해 자동 계산 — v810 실측 확정식 (PvE × 0.1 없음)
+       예상 몹 1방 피해 = 몹 공격력 × (몹 공격력 ÷ (몹 공격력 + 내 방어력)) × (1 − 피해 감소% ÷ 100)
+     · 51단계 몹 공격력 11,122 · 내 방어력 39,779 · 피해 감소 0.86% → 2,409 (실측 −2,491 ~ −2,770 구간과 일치)
+     · 2D 시뮬레이션 바닥 몹 공격력(계수 1.15 이전) 기준값입니다. */
+  function huntMobDmgAuto(mobAtk, myDef, reducePct) {
+    var a = Number(mobAtk) || 0, d = Number(myDef) || 0, r = Number(reducePct) || 0;
+    if (!(a > 0) || !(d > 0)) { return 0; }
+    r = Math.max(0, Math.min(100, r));
+    var v = a * (a / (a + d)) * (1 - r / 100);
+    return Math.max(1, Math.round(v));
+  }
+
 
   /* ---------------------------------------------------------
      🛡 기본 공격 회피 → 요귀 공격 빗나감 확률(%) (v761 · 준형 님 12/20 지시로 식 교체)
@@ -584,12 +603,16 @@
       var ct = rawCast;
       if (chargeFull && sk.ch) { ct += sk.ch; }
       var cdBase = o.cd > 0 ? o.cd : sk.cd;
-      var coeffBase = o.c > 0 ? o.c : sk.c;
 
       /* 강화는 그 도술의 계열 레벨을 따릅니다 */
       var enhLv = Math.round(Number(enh[sk.st]) || 0);
       var enhPct = enhanceBonus(enhLv, sk.id);
       var tr = transInfo(sk.id, transCfg[id], tr6Cfg);
+      /* v810 — 6돌파에서 타수·계수가 바뀌는 도술(조화의 파동: 0.5초 간격 4타 → 0.2초 간격 10타) */
+      var t6h = (tr.t6on && sk.h6) ? sk.h6 : 0;
+      var skH = t6h || sk.h;
+      var skC = (tr.t6on && sk.c6) ? sk.c6 : sk.c;
+      var coeffBase = o.c > 0 ? o.c : skC;
       /* 디버프 — 이 도술이 받는 조건부 추가 피해(db) · 거는 디버프(dbI) · 비공개 수치(unk) */
       var db = sk.db || null;
       var dbI = sk.dbI || null;
@@ -674,7 +697,7 @@
         chain: chain,
         chainCast: chain ? chain.castLen : 0,
         chainCoeff: chain ? chain.coeff : 0,
-        hits: sk.h + sinHits, charge: sk.ch || 0,
+        hits: skH + sinHits, charge: sk.ch || 0,
         enh: enhLv, enhPct: enhPct,
         gearPct: gearPct, gearAllPct: gearAllPct, gearStylePct: gearStylePct,
         trans: tr.step, transDmgPct: tr.dmgPct, transCd: tr.cdSec,
@@ -1912,6 +1935,8 @@
       /* 기본 공격 회피 — 화면에서 1 − 1.8×명중÷(명중+회피) 로 계산해 넘어오는 빗나감 확률 (v761).
          맞는 피해에 (1 − 확률)을 곱해 버티기를 계산합니다. */
       dodgePct: clampNum(c.dodgePct, 0, 100, 0),
+      /* v810 — 신식 개방 강화 효과 등 받는 피해 % 감소 (헌신 신식 개방 + 생명의 흐름 → 10%) */
+      takenReducePct: clampNum(c.takenReducePct, 0, 90, 0),
       /* 생존 계산 — 내 최대 체력 · 몹 1방 피격 · 몹 공격 주기 (0이면 생존 계산 생략) */
       maxHp: clampNum(c.maxHp, 0, 1e9, 0),
       mobDmg: clampNum(c.mobDmg, 0, 1e9, 0),
@@ -1970,8 +1995,9 @@
     var critFactor = critMode === 'full' ? critBase : critBase / (1 + 0.5 * 0.2);
     /* 일반 요괴 추가 대미지 (v58) — 평타·도술 전부에 같은 배수로 곱합니다 */
     var normalMult = 1 + cfg.normalMobDmgPct / 100;   /* normalMobDmgPct 는 0 이상으로 정리됨 */
-    /* 회피 — 요귀 기본 공격이 빗나갈 확률만큼 맞는 피해를 줄입니다 (v67 · 기대값 적용) */
-    var dodgeMul = 1 - cfg.dodgePct / 100;
+    /* 회피 — 요귀 기본 공격이 빗나갈 확률만큼 맞는 피해를 줄입니다 (v67 · 기대값 적용)
+       v810 — 받는 피해 % 감소(헌신 신식 개방 · 생명의 흐름 10%)도 같은 배율로 줄입니다 */
+    var dodgeMul = (1 - cfg.dodgePct / 100) * (1 - (cfg.takenReducePct || 0) / 100);
     var duration = cfg.duration;
 
     var built = buildEntries(cfg);
@@ -1993,6 +2019,10 @@
         list[i].healPlan = healPlan(list[i].id, list[i].enh, cfg.myAtk);
         list[i].healed = 0;
         list[i].hotTicks = 0;
+      } else {
+        /* v810 — 공격하면서 회복 틱도 주는 도술(조화의 파동)은 회복 계획만 붙여 둡니다 */
+        var hp0 = healPlan(list[i].id, list[i].enh, cfg.myAtk);
+        if (hp0) { list[i].healPlan = hp0; list[i].healed = 0; list[i].hotTicks = 0; }
       }
     }
 
@@ -2578,7 +2608,7 @@
           });
         }
         var killedNow = applyHit(hits, perHit, cur, end);
-        if (hpTrack && cur.kind === 'heal' && diedAt == null && cur.healPlan && cur.healPlan.on) {
+        if (hpTrack && cur.healPlan && cur.healPlan.on && diedAt == null) {
           var pl = cur.healPlan;
           healCasts += 1;
           cur.healCasts = (cur.healCasts || 0) + 1;
@@ -2728,7 +2758,7 @@
     var healRows = [];
     for (i = 0; i < n; i++) {
       var he = list[i];
-      if (he.kind !== 'heal' || !he.healPlan) { continue; }
+      if (!he.healPlan || (he.kind !== 'heal' && !(he.healCasts || 0))) { continue; }
       var hpl = he.healPlan;
       healRows.push({
         id: he.id, name: he.name, enh: hpl.enh, pct: hpl.pct, pctPerTick: hpl.pctPerTick,
@@ -2975,6 +3005,7 @@
     huntGround: huntGround,
     huntCritPct: huntCritPct,
     huntCritRule: huntCritRule,
+    huntMobDmgAuto: huntMobDmgAuto,
     huntDodgePct: huntDodgePct,
     huntDodgeRule: huntDodgeRule,
     huntTargets: huntTargets,

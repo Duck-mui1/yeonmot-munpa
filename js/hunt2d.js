@@ -118,15 +118,35 @@
     var normalPct = clamp(num_(h.normalMobDmgPct, 0), 0, 1000);
     var autoInterval = clamp(num_(h.autoInterval, 0.6) || 0.6, 0.1, 3);
     var maxHp = num_(h.maxHp, 0);
+    /* v810 — 몹 1방 피해: 직접 입력 우선, 비어 있으면 이면 단계 몹 공격력 + 내 방어력으로 자동 계산 (실측식, PvE ×0.1 없음) */
     var mobDmgInput = num_(h.mobDmg, 0);
-    var mobDmgDerived = Math.round(st[2] * 0.1);  /* 클라 PvE 보정 0.1과 같은 비율 — 근사 */
-    var mobDmg = mobDmgInput > 0 ? mobDmgInput : mobDmgDerived;
+    var abyssGround = (h.hpMode === 'ground' && typeof h.groundId === 'string' && h.groundId.indexOf('abyss:') === 0);
+    var myDef = num_(h.myDef, 0), dmgReducePct = clamp(num_(h.dmgReducePct, 0), 0, 100);
+    var mobDmgAuto = (abyssGround && myDef > 0 && st[2] > 0)
+      ? ((C && C.huntMobDmgAuto) ? C.huntMobDmgAuto(st[2], myDef, dmgReducePct) : Math.max(1, Math.round(st[2] * (st[2] / (st[2] + myDef)) * (1 - dmgReducePct / 100))))
+      : 0;
+    var mobDmg = mobDmgInput > 0 ? mobDmgInput : mobDmgAuto;
+    /* v810 — 헌신 신식 개방 강화: 생명의 흐름(1120010) 장착 + 헌신 신식 개방(헌신 3개) → 받는 피해 10% 감소 */
+    var takenReducePct = 0;
+    try {
+      var slotsA = (S && S.slots) || [];
+      var sins = (C && C.sinStyles) ? C.sinStyles(slotsA) : [];
+      var sacSin = false;
+      for (var siX = 0; siX < sins.length; siX++) { if (sins[siX].key === 'sacrifice') { sacSin = true; break; } }
+      var hasFlow = slotsA.indexOf(1120010) >= 0;
+      if (sacSin && hasFlow) { takenReducePct = 10; }
+    } catch (eX) { takenReducePct = 0; }
     var dodge = (h.dodge === null || h.dodge === undefined || h.dodge === '') ? null : Number(h.dodge);
     var dodgePct = 0;
     if (dodge != null && isFinite(dodge) && st[4] > 0) {
       dodgePct = clamp((1 - 1.8 * st[4] / (st[4] + dodge)) * 100, 0, 100.1);
     }
-    var critPct = clamp((critHit - st[5]) * 0.1, 0, 80); /* (치명타 적중 − 단계 몹 치명타 저항) × 0.1, 최대 80% */
+    /* v810 — 클라 확정 비율식: min(0.8 × (적중 − 저항) ÷ (적중 + 저항) + 기준 0%, 80%) */
+    var critPct = 0;
+    try {
+      critPct = (C && C.huntCritPct) ? C.huntCritPct(critHit, st[5])
+        : (function () { var A = Math.max(critHit, 0), B = Math.max(st[5] || 0, 0); var r = (A + B) > 0 ? Math.max((A - B) / (A + B), 0) : 0; return Math.round(Math.min(r * 0.8 * 100, 80) * 10) / 10; })();
+    } catch (eC) { critPct = 0; }
     var potion = (h.potion && typeof h.potion === 'object') ? h.potion : null;
     var potionAmt = 0, potionBelow = 0, potionUnit = 'pct';
     if (potion) {
@@ -158,7 +178,8 @@
       autoInterval: autoInterval,
       maxHp: maxHp, hpRegen: Math.max(0, num_(h.hpRegen, 0)),
       healAtPct: clamp(num_(h.healAtPct, 70), 0, 99),
-      mobDmg: mobDmg, mobDmgInput: mobDmgInput, mobDmgDerived: mobDmgDerived,
+      mobDmg: mobDmg, mobDmgInput: mobDmgInput, mobDmgAuto: mobDmgAuto, mobDmgDerived: mobDmgAuto,
+      myDef: myDef, dmgReducePct: dmgReducePct, takenReducePct: takenReducePct,
       mobAtkInterval: clamp(num_(h.mobAtkInterval, 2) || 2, 0.2, 30),
       aggroMode: h.aggroMode === 'aggro' ? 'aggro' : 'passive',
       counterMode: h.counterMode === 'avg' ? 'avg' : 'discrete',
@@ -229,6 +250,7 @@
         ct: Math.max(0.0001, d.ct || 0), cd: cd, baseCd: d.cd, rng: d.rng, ar: d.ar || d.rng,
         hg: hg, aoe: aoe, w: d.w || null, cc: d.cc || null, deb: d.deb || null, db: d.db || null,
         mult: mult, enhLv: enhLv, enhPct: enhPct, transStep: tr.step || 0, transText: tr.t6 || '',
+        seq: d.seq || null, zt: d.zt || 0,
         readyAt: 0, chainOn: !(S.chain && S.chain[id] === false), hasHit: !!(hg && hg.length),
         aura: tr.aura || 0, focusD: tr.focusD || 0, isUlt: sk.k === 'ult'
       };
@@ -245,7 +267,9 @@
       if (plan && plan.on) {
         plan = Object.assign({}, plan);
         if (fx.heartBuff) { plan.perTick = Math.round(plan.perTick * (1 + fx.heartBuff)); plan.total = Math.round(plan.total * (1 + fx.heartBuff)); plan.heart = true; }
-        e.healPlan = plan; e.heal = true; heals.push(e);
+        e.healPlan = plan;
+        if (e.hasHit) { e.hybrid = true; }   /* v810 — 공격 + 회복 도술(조화의 파동): 회전에선 공격 도술로 쓰고 시전 중 회복 틱도 들어갑니다 */
+        else { e.heal = true; heals.push(e); }
       } else if (sk.k === 'heal') { e.heal = true; e.noHealMath = true; }
       entries.push(e);
     });
@@ -313,7 +337,7 @@
 
   function settingsSig(set, built) {
     var parts = [selectedStage(), ui.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval,
-      set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct,
+      set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0)); });
     parts.push(JSON.stringify(built.fx));
@@ -354,7 +378,11 @@
 
   function healPlayer(amt) {
     var P = sim.player, st = sim.set;
-    if (!(st.maxHp > 0) || !(amt > 0)) { return 0; }
+    if (!(amt > 0)) { return 0; }
+    if (!(st.maxHp > 0)) {
+      /* v810 — 최대 체력을 비워도 회복 숫자는 보이도록 (버티기 계산은 생략 상태 그대로) */
+      sim.stats.healed += amt; visHeal(amt); return amt;
+    }
     var before = P.hp; P.hp = Math.min(st.maxHp, P.hp + amt);
     var got = P.hp - before; sim.stats.healed += got; visHeal(got); return got;
   }
@@ -368,7 +396,7 @@
     var st = sim.set;
     if (st.dodgePct > 0 && roll() * 100 < st.dodgePct) { sim.stats.mobDodges += 1; return; }
     sim.stats.mobHits += 1;
-    hurtPlayer(st.mobDmg);
+    hurtPlayer(st.mobDmg * (1 - (st.takenReducePct || 0) / 100));
   }
   function touchMob(m) {
     if (!m || !m.alive) { return; }
@@ -471,7 +499,24 @@
     }
   }
 
-  function procHit(e, isChain, ax, ay, dx, dy) {
+  /* v810 — 여러 틱에 나뉘어 들어가는 도술(조화의 파동 등)의 틱 하나 연출 */
+  function visSkillTick(e, isChain, targets, idx) {
+    if (!VFX_ON || !sim) { return; }
+    var now = visNow(), P = sim.player;
+    var src = (isChain && e.ch) ? e.ch : e;
+    var id = src.id || e.id;
+    var fx = skillFxOf(id);
+    var pal = skillPal(id), col = pal[0], col2 = pal[1];
+    var tg = targets[0];
+    if (!tg) { return; }
+    vfxPush({ k: 'impact', x: tg.x, y: tg.y, lift: 0.62, r: 0.64, soft: true, t0: now, dur: 0.28, col: col, col2: col2 });
+    vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: 1.4, thin: true, t0: now, dur: 0.4, col: col, col2: col2 });
+    vfxPush({ k: 'tick', x: tg.x, y: tg.y, lift: 0.62, seed: idx || 0, t0: now, dur: 0.18, col: col, col2: col2 });
+    fxBurst(now, tg.x, tg.y - 0.5, fxBurstKind(id, fx[2], fx[0], fx[1]), col, 6);
+    fxBurst(now + 0.02, tg.x, tg.y - 0.5, 'spark', col2, 4);
+  }
+
+  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx) {
     var st = sim.set, T = sim.t;
     var hg = isChain ? (e.ch ? e.ch.hg : null) : e.hg;
     if (!hg || !hg.length) { return; }
@@ -481,32 +526,40 @@
     var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0);
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets); return; }
-    visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy);
+    if (onlyIdx == null) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy); }
+    else { visSkillTick(e, isChain, targets, onlyIdx); }
     var rowKey = src.id || e.id;
     if (!sim.stats.rows[rowKey]) { sim.stats.rows[rowKey] = { id: rowKey, name: src.name || skillName(rowKey) || '연계', st: e.st, casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; }
-    if (!isChain) { sim.stats.rows[e.id].casts += 1; }
+    if (!isChain && (onlyIdx == null || onlyIdx === 0)) { sim.stats.rows[e.id].casts += 1; }
     var fall = 1;
     try { if (C && C.huntFalloffMul) { fall = C.huntFalloffMul(e.id, targets.length) || 1; } } catch (err) { fall = 1; }
     var dm = dmgMulNow(), mm = st.normalMult;
+    var kIdx = 0;
     for (var ti = 0; ti < targets.length; ti++) {
       var m = targets[ti];
       if (!m.alive) { continue; }
-      applyDebuffs(isChain ? e.ch : e, m);
+      if (!onlyIdx) { applyDebuffs(isChain ? e.ch : e, m); }
       var vm = vulnMul(m);
       for (var gi = 0; gi < hg.length; gi++) {
         var coeff = hg[gi][0], cnt = hg[gi][1] | 0;
         for (var hi = 0; hi < cnt; hi++) {
+          var curIdx = kIdx++;
+          if (onlyIdx != null && curIdx !== onlyIdx) { continue; }
           if (!m.alive) { break; }
           var force = (src.id === 1010081 && T < sim.sin.forceCritUntil);
           var crit = force ? true : (roll() * 100 < st.critPct);
           var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * (crit ? st.critMult : 1);
           applyDamage(m, dmg, crit, rowKey, false);
+          if (onlyIdx != null) { break; }
         }
-        if (!m.alive) { break; }
+        if (!m.alive || onlyIdx != null) { break; }
       }
+      if (onlyIdx != null) { break; }
     }
-    sim.fxList.push({ k: 'hit', x: ax, y: ay, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
-    if (sim.fxList.length > 60) { sim.fxList.splice(0, sim.fxList.length - 60); }
+    if (onlyIdx == null) {
+      sim.fxList.push({ k: 'hit', x: ax, y: ay, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
+      if (sim.fxList.length > 60) { sim.fxList.splice(0, sim.fxList.length - 60); }
+    }
   }
 
   function createZone(e, hg, ax, ay, dx, dy, targets) {
@@ -522,7 +575,7 @@
     var maxT = e.aoe && e.aoe[5] ? e.aoe[5] : 99;
     sim.zones.push({
       x: ax, y: ay, shape: w[0], r: w[1] || 0, w: w[2] || 0, l: w[3] || 0, max: maxT,
-      start: sim.t, end: sim.t + dur, nextAt: sim.t + Math.min(interval, 0.25), interval: interval, left: ticks,
+      start: sim.t, end: sim.t + dur, nextAt: sim.t + (e.zt > 0 ? Math.min(dur - 0.05, e.zt) : Math.min(interval, 0.25)), interval: interval, left: ticks,
       coeff: perCoeff, e: e, color: colorOf(e.st), dx: dx, dy: dy
     });
     visZoneCast(sim.zones[sim.zones.length - 1]);
@@ -578,6 +631,31 @@
     var ddx = ax - P.x, ddy = ay - P.y, dl = Math.hypot(ddx, ddy) || 1;
     var dx = ddx / dl, dy = ddy / dl;
     sim.castingUntil = T + ct;
+    /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
+    if (e.seq && e.hasHit) {
+      var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
+      var seqN = 0;
+      for (var sqi = 0; sqi < e.hg.length; sqi++) { seqN += e.hg[sqi][1] | 0; }
+      for (var sq = 0; sq < seqN; sq++) {
+        sim.pending.push({ at: T + ct + sq * seqGap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: sq });
+      }
+      var seqLast = T + ct + Math.max(0, seqN - 1) * seqGap;
+      if (e.hybrid && e.healPlan) {
+        var hpl = e.healPlan, htk = Math.max(1, hpl.ticks || 1), hgp = hpl.tickSec || 1;
+        sim.stats.healCasts += 1;
+        for (var sqh = 0; sqh < htk; sqh++) { sim.pending.push({ at: T + ct + hgp * (sqh + 1), fn: 'hybridHeal', e: e }); }
+        seqLast = Math.max(seqLast, T + ct + hgp * htk);
+      }
+      sim.castingUntil = Math.max(sim.castingUntil, seqLast);
+      if (e.ch && e.chainOn) {
+        var chctS = Math.max(0.0001, e.ch.ct || 0.1);
+        sim.castingUntil = Math.max(sim.castingUntil, seqLast + chctS);
+        sim.pending.push({ at: seqLast + chctS, fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
+      }
+      sim.pending.sort(function (a, b) { return a.at - b.at; });
+      visCastStart(e, { x: ax, y: ay }, false);
+      return;
+    }
     sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
     if (e.ch && e.chainOn) {
       var chct = Math.max(0.0001, e.ch.ct || 0.1);
@@ -594,9 +672,12 @@
     var T = sim.t, st = sim.set, P = sim.player;
     if (ev.fn === 'hit') {
       if (ev.e.id === 1010080 || (!ev.e.hasHit && !ev.e.ch)) { /* 버프/무피해 */ }
-      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy);
+      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null);
     } else if (ev.fn === 'chain') {
       procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy);
+    } else if (ev.fn === 'hybridHeal') {
+      var hpx = ev.e.healPlan;
+      if (hpx && hpx.perTick > 0) { healPlayer(hpx.perTick); sim.stats.hybridHealTicks = (sim.stats.hybridHealTicks || 0) + 1; }
     } else if (ev.fn === 'heal') {
       var pl = ev.e.healPlan;
       if (!pl) { return; }
@@ -745,7 +826,7 @@
       var cnt = 0;
       for (i = 0; i < sim.mobs.length; i++) { m = sim.mobs[i]; if (m.alive && m.aggro && T >= m.ccUntil) { cnt += 1; } }
       if (cnt > 0 && st.maxHp > 0) {
-        hurtPlayer(cnt * st.mobDmg * (1 - st.dodgePct / 100) / st.mobAtkInterval * TICK);
+        hurtPlayer(cnt * st.mobDmg * (1 - st.dodgePct / 100) * (1 - (st.takenReducePct || 0) / 100) / st.mobAtkInterval * TICK);
       }
     } else {
       for (i = 0; i < sim.mobs.length; i++) {
@@ -3378,7 +3459,7 @@
     var lines = [];
     lines.push('<p><b>자사계산기 설정 그대로</b> — ' + (es.length ? names : '도술 8칸이 비어 있습니다') + '</p>');
     lines.push('<p>공격력 <b>' + (set.myAtk > 0 ? fmt(set.myAtk) : '–') + '</b> · 치명타 확률 <b>' + num(set.critPct, 1) + '%</b>(적중 ' + fmt(set.critHit) + ' − 저항 ' + fmt(set.mobCritRes) + ') · 치명타 피해 <b>+' + num(set.critDmgPct, 1) + '%</b> · 일반 요괴 추가 <b>+' + num(set.normalPct, 2) + '%</b> · 평타 <b>' + num(set.autoInterval, 2) + '초</b>마다 1방' + (set.myAutoDmg > 0 ? ' (기본 평타 ' + fmt(set.myAutoDmg) + ')' : '') + '</p>');
-    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit * set.normalMult) + '</b> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgInput > 0 ? ' (자사계산기 입력값)' : ' (단계 몹 공격력 × 0.1 근사)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b> · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
+    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit * set.normalMult) + '</b> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgInput > 0 ? ' (자사계산기 직접 입력값)' : (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%))' : ' (미입력 — 생존 계산 생략)')) + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
     lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
     lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 1) + '%(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */

@@ -339,7 +339,7 @@
     var ct = it.ct == null ? 0.25 : it.ct;
     var windup = clamp(ct * 0.7 + 0.12, 0.16, 0.62);
 
-    var fx = [], hits = [], move = null, pullPlan = null, wardStart = 0;
+    var fx = [], hits = [], move = null, pullPlan = null, wardStart = 0, heals = [], buff = null;
     function add(t, dur, o) { o.t = Math.max(0, t); o.dur = Math.max(0.05, dur); fx.push(o); }
     function targetsFor(i) { var live = scares.filter(function (s) { return !s.over; }); if (!live.length) live = [scares[0]]; return live[i % live.length]; }
     var c0 = { x: 0, y: -g.cy };              // 영역 중심(월드)
@@ -609,6 +609,20 @@
       }
       if (hCount > 0) hit0 = hit0 + (hCount - 1) * tickGapW;
       totalDur = wStart + wardDur + 0.35;
+      /* v810 — 장판(ward)과 별개로 캐릭터에 걸리는 회복 (생명의 흐름: 장판 1.5초 · 체력 지속 회복 버프 5초 1초마다 5틱) */
+      if (it.heal) {
+        var hNw = Math.max(1, it.heal.ticks || 1);
+        if (it.heal.buffMs) {
+          buff = { t0: wStart, dur: it.heal.buffMs / 1000, label: it.heal.label || '체력 지속 회복' };
+          for (var hW = 0; hW < hNw; hW++) {
+            heals.push({ t: wStart + (it.heal.gap || 1) * (hW + 1), pct: it.heal.pct || 0, label: it.heal.label || '회복' });
+          }
+        } else {
+          for (var hWi = 0; hWi < hNw; hWi++) {
+            heals.push({ t: wStart + 0.08 + (it.heal.gap || 0) * hWi, pct: it.heal.pct || 0, label: it.heal.label || '회복' });
+          }
+        }
+      }
     }
 
     /* ---- 자기 주변 오라(버프·은신·회피·간파) ---- */
@@ -763,7 +777,11 @@
     /* ---- 직사각 파동(검기) / 조화의 파동 ---- */
     else if (F === 'wave') {
       hit0 = windup + 0.08;
-      if (S === 'harmony') { gap = hCount > 1 ? 0.5 : 0; spread = gap * Math.max(0, hCount - 1); }
+      if (S === 'harmony') {
+        /* v810 — 조화의 파동: 기본 0.5초 간격(4타) / 6돌 0.2초 간격(10타), 2초 지속 + 1초마다 회복 */
+        gap = hCount > 1 ? ((six && it.hitGap6) ? it.hitGap6 : (it.hitGap || 0.5)) : 0;
+        spread = gap * Math.max(0, hCount - 1);
+      }
       else { gap = fastGap(hCount); spread = gap * Math.max(0, hCount - 1); }
       if (S === 'harmony') {
         add(windup * 0.55, 0.95, { kind: 'harmony', x: 0, y: -0.2, r: g.r || 6, color: color });
@@ -772,6 +790,13 @@
           add(tH, 0.4, { kind: 'wardPulse', x: 0, y: -0.2, r: g.r || 6, color: color, thin: true });
           add(tH, 0.26, { kind: 'impact', x: targetsFor(hI).x, y: targetsFor(hI).y - 0.78, r: 0.6, color: color, soft: true });
           hits.push({ t: tH });
+        }
+        /* 회복 틱 — 자신과 주위 아군을 1초마다 (2초 지속 → 2회) */
+        if (it.heal) {
+          var hN = Math.max(1, it.heal.ticks || 1);
+          for (var hJ = 0; hJ < hN; hJ++) {
+            heals.push({ t: hit0 + (it.heal.gap || 1) * (hJ + 1), pct: it.heal.pct || 0, label: it.heal.label || '회복' });
+          }
         }
       } else {
         for (var wI = 0; wI < hCount; wI++) {
@@ -789,15 +814,17 @@
       var spR = g.shape === 'circle' ? g.r : 3;
       gap = fastGap(hCount); spread = gap * Math.max(0, hCount - 1);
       var spStart = windup * 0.5, spDur = clamp(spread + 0.7, 0.9, 1.6);
+      /* v810 — 응축하는 바람(1130050): 설명 「1초 후 267.54%의 피해를 1회」 → 1초 뒤 타격 */
+      if (it.id === 1130050) { spStart = Math.min(spStart, 0.2); spDur = 1.05; hit0 = 1.0; }
+      else { hit0 = spStart + 0.2; }
       add(spStart, spDur, { kind: 'spiral', x: c0.x, y: c0.y, r: spR, color: color });
-      hit0 = spStart + 0.2;
       for (var pI = 0; pI < hCount; pI++) {
         var tP = hit0 + pI * gap;
         add(tP, 0.26, { kind: 'impact', x: targetsFor(pI).x, y: targetsFor(pI).y - 0.78, r: 0.62, color: color, soft: true });
         add(tP, 0.4, { kind: 'wardPulse', x: c0.x, y: c0.y, r: spR, color: color, thin: true });
         hits.push({ t: tP });
       }
-      totalDur = spStart + spDur + 0.25;
+      totalDur = Math.max(spStart + spDur + 0.25, hit0 + 0.6);
     }
 
     /* ---- 연쇄 번개 ---- */
@@ -846,7 +873,8 @@
 
     /* ---- 가호의 등불 ---- */
     else if (F === 'lantern') {
-      var lStart = windup * 0.55, lDur = 1.9;
+      /* v810 — 가호의 등불: 설명 「5초간 밝힙니다」 → ward.dur(5초) 그대로 */
+      var lStart = windup * 0.55, lDur = (it.ward && it.ward.dur) ? clamp(it.ward.dur / 1000, 0.6, 12) : 1.9;
       add(lStart, lDur, { kind: 'lantern', x: c0.x, y: c0.y, r: g.shape === 'circle' ? g.r : 2, color: color });
       totalDur = lStart + lDur + 0.2;
     }
@@ -885,6 +913,14 @@
     }
 
     hits.sort(function (a, b) { return a.t - b.t; });
+    heals.sort(function (a, b) { return a.t - b.t; });
+    /* v810 — 회복 틱·버프가 타격보다 늦게 끝나면 시전 총 길이를 그만큼 늘려 재생이 잘리지 않게 */
+    if (heals.length || buff) {
+      var healEnd = 0;
+      for (var heI = 0; heI < heals.length; heI++) { if (heals[heI].t > healEnd) { healEnd = heals[heI].t; } }
+      if (buff && buff.t0 + buff.dur > healEnd) { healEnd = buff.t0 + buff.dur; }
+      if (healEnd + 0.65 > totalDur) { totalDur = healEnd + 0.65; }
+    }
     fx.forEach(function (f) { if (f.c2 == null) f.c2 = color2; });
     var finisherId = (it.id === 1100060);
     hits.forEach(function (h, hi) {
@@ -912,7 +948,7 @@
     return {
       it: it, six: six, g: g, rng: rng, scares: scares, cap: cap,
       hCount: hCount, perHitPct: hasHit ? ph : null, hitPcts: hitPcts, unknownDmg: unknownDmg, crit: crit,
-      hasHit: hasHit, fx: fx, hits: hits, move: move, totalDur: totalDur, chainNextAt: chainNextAt, wardDur: wardDur, wardStart: wardStart,
+      hasHit: hasHit, fx: fx, hits: hits, heals: heals, buff: buff, move: move, totalDur: totalDur, chainNextAt: chainNextAt, wardDur: wardDur, wardStart: wardStart,
       pull: pullPlan, beh: beh,
       color: color, color2: color2, accent: accent, pat: pat, mot: mot, F: F, S: S
     };
@@ -972,14 +1008,14 @@
       if (pl.hitPcts.some(function (v) { return v != null; })) knownHit = true;
       /* v4: 선행 도술의 남은 이펙트가 겹쳐도 다음 연계 도술은 클라 시전시간(ct) 직후 시작 */
       if (si > 0) t0 += segs[si - 1].plan.chainNextAt;
-      segs.push({ plan: pl, t0: t0, ei: 0, started: false, si: si });
+      segs.push({ plan: pl, t0: t0, ei: 0, hi: 0, started: false, si: si });
       maxEnd = Math.max(maxEnd, t0 + pl.totalDur);
       totalHits += pl.hasHit ? pl.hCount : 0;
     });
     fitViewPlans(segs, it);
     cast = {
       T0: perf(), segs: segs, plan: segs[0].plan, active: 0, _shownAct: 0, total: maxEnd,
-      hitCount: 0, sumPct: 0, sumDmg: 0, totalHits: totalHits, anyHit: anyHit, knownHit: knownHit,
+      hitCount: 0, sumPct: 0, sumDmg: 0, healCount: 0, healSum: 0, totalHits: totalHits, anyHit: anyHit, knownHit: knownHit,
       parts: [], floats: [], dyn: [], selfStatus: [], shakeT: -9, shakeAmp: 0,
       chain: seq.length > 1 ? seq.map(function (sit) { return { id: sit.id, it: sit }; }) : null
     };
@@ -1051,9 +1087,10 @@
     if (!cast) { elH.textContent = '0'; elM.textContent = '0'; elD.textContent = '0%'; return; }
     elM.textContent = cast.anyHit ? String(cast.totalHits) : '—';
     elH.textContent = cast.anyHit ? String(cast.hitCount) : '—';
-    if (!cast.anyHit) { elD.textContent = '—'; return; }
+    if (!cast.anyHit) { elD.textContent = cast.healCount ? ('회복 +' + fmt(cast.healSum * 10) + '% ' + cast.healCount + '회') : '—'; return; }
     if (!cast.knownHit) { elD.textContent = '미확인'; return; }
-    elD.textContent = (cast.hitCount === 0 ? '0%' : (cast.sumPct.toFixed(1) + '%')) + (cast.hitCount === 0 ? '' : ' (' + fmt(cast.sumDmg) + ')');
+    elD.textContent = (cast.hitCount === 0 ? '0%' : (cast.sumPct.toFixed(1) + '%')) + (cast.hitCount === 0 ? '' : ' (' + fmt(cast.sumDmg) + ')') +
+      (cast.healCount ? ' · 회복 +' + fmt(cast.healSum * 10) + '% ' + cast.healCount + '회' : '');
   }
 
   /* v3: 피해 숫자 슬롯 배치 — 화면 픽셀 기준 부채꼴·지그재그 후보 중 겹치지 않는 자리를 고른다 */
@@ -1207,6 +1244,19 @@
     updateHud();
   }
 
+  /* v810 — 회복 틱: 캐릭터 머리 위에 초록 +(공격력 대비 %) 숫자와 + 파티클 */
+  function fireHeal(T, h, seg) {
+    var p = seg.plan;
+    var pct = h && h.pct != null ? h.pct : 0;
+    var pos = castCasterPos(p, T - cast.T0 - seg.t0);
+    var ax = wx(pos.x + 0.62), ay = wy(pos.y - 1.35) - 6;
+    var txt = '+' + fmt(pct * 10);
+    spawnFloat(T, ax, ay, txt, '#2f8a4a', Math.min(14, Math.max(11.5, V.s * 0.5)) + 1, { dur: 1.15, rise: 12 });
+    burstPlus(pos.x, pos.y - 0.9, 4, '#3E9C6A');
+    cast.healCount += 1; cast.healSum += pct;
+    updateHud();
+  }
+
   /* v3: 피격 시 상태이상 부여 (CC·둔화·6돌 침묵) + 자신 버프 */
   function addScareStatus(sc, st, T) {
     sc.statuses = sc.statuses || [];
@@ -1274,6 +1324,15 @@
     });
     drawScarecrows(p, T);
     drawCaster(p, T, eA);
+    /* v810 — 체력 지속 회복 버프 표시 (캐릭터 위 남은 시간) */
+    cast.segs.forEach(function (seg, si) {
+      var esB = e - seg.t0; if (esB < 0) return;
+      var bf = seg.plan.buff;
+      if (bf && esB >= bf.t0 && esB < bf.t0 + bf.dur) {
+        var leftB = bf.t0 + bf.dur - esB;
+        pill('♻ ' + (bf.label || '체력 지속 회복') + ' ' + leftB.toFixed(1) + '초', 8, cssH - 10, '#2f8a4a', 'left');
+      }
+    });
     cast.segs.forEach(function (seg, si) {
       var es = e - seg.t0; if (es < 0) return;
       drawFxList(seg.plan, es, T, null, true, si);   // 나머지 fx(공중·타격)
@@ -3266,6 +3325,11 @@
           fireHit(T, seg.plan.hits[seg.ei], seg);
           seg.ei++;
         }
+        var segHeals = seg.plan.heals || [];
+        while (seg.hi < segHeals.length && segHeals[seg.hi].t <= es) {
+          fireHeal(T, segHeals[seg.hi], seg);
+          seg.hi++;
+        }
         if (seg.plan.pull) updatePull(seg, es);
       });
       cast.active = act; cast.plan = cast.segs[act].plan; cast.e = e;
@@ -3499,7 +3563,10 @@
     _debug: function () {
       return {
         mounted: mounted, running: running, rafId: rafId, state: { id: state.id, six: state.six, chain: state.chain, pull: state.pull },
-        cast: cast ? { total: cast.total, active: cast.active, segs: cast.segs.length, scares: cast.segs[0].plan.scares.length, hits: cast.plan.hits.length, e: perf() - cast.T0,
+        cast: cast ? { total: cast.total, active: cast.active, segs: cast.segs.length, scares: cast.segs[0].plan.scares.length, hits: cast.plan.hits.length,
+          heals: (cast.plan.heals || []).length, healTimes: (cast.plan.heals || []).map(function (h) { return Math.round(h.t * 100) / 100; }),
+          hitTimes: cast.plan.hits.map(function (h) { return Math.round(h.t * 100) / 100; }), healed: cast.healCount, healSum: cast.healSum,
+          buff: cast.plan.buff || null, e: perf() - cast.T0,
           range: cast.plan.g } : null,
         cssW: cssW, cssH: cssH, V: { s: V.s, ox: V.ox, oy: V.oy }
       };

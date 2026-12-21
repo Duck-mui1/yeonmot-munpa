@@ -191,6 +191,8 @@
         dodge: null, dodgeAcc: null, dodgePct: 0,
         autoCoeff: 54.5,
         maxHp: 160000, mobDmg: 0, mobAtkInterval: 2, healAtPct: 70,
+        /* v810 — 몹 1방 피해 자동 계산용: 내 방어력 · 피해 감소(%) */
+        myDef: 0, dmgReducePct: 0,
         /* 몹 반격 방식 — 'passive' 비선공(때린 몹만 · 기본) / 'aggro' 선공(전부) (v53) */
         aggroMode: 'passive',
         /* v72 — 몹 반격 박자: 'discrete' 처음 맞은 순간 즉시 1방 + 공격 주기마다 1방 (사용자 지정 가정) / 'avg' 예전 평균 차감 */
@@ -410,7 +412,9 @@
     if (S.hunt) { S.hunt.dodgePct = dodge.pct; }
     base.critDmgPct = Number(h.critDmgPct);
     base.maxHp = Number(h.maxHp) || 0;
-    base.mobDmg = Number(h.mobDmg) || 0;
+    /* v810 — 몹 1방 피해: 직접 입력 우선, 비어 있으면 이면 단계 + 내 방어력으로 자동 계산 */
+    base.mobDmg = huntMobDmgInfo(h).used;
+    base.takenReducePct = huntTakenReduceInfo().pct;
     base.mobAtkInterval = Number(h.mobAtkInterval) || 2;
     /* 몹 반격 방식 — 기본 「비선공 (때린 몹만)」 (v53) */
     base.aggroMode = h.aggroMode === 'aggro' ? 'aggro' : 'passive';
@@ -1211,7 +1215,7 @@
       killHits: h.killHits, maxMobs: h.maxMobs, respawnSec: h.respawnSec,
       critHit: h.critHit, critRes: h.critRes, critPct: h.critPct, critDmgPct: h.critDmgPct,
       dodge: h.dodge, dodgeAcc: h.dodgeAcc, dodgePct: h.dodgePct,
-      autoCoeff: h.autoCoeff, maxHp: h.maxHp, mobDmg: h.mobDmg,
+      autoCoeff: h.autoCoeff, maxHp: h.maxHp, mobDmg: h.mobDmg, myDef: h.myDef, dmgReducePct: h.dmgReducePct,
       mobAtkInterval: h.mobAtkInterval, healAtPct: h.healAtPct, aggroMode: h.aggroMode, counterMode: h.counterMode,
       myAtk: h.myAtk, myAutoDmg: h.myAutoDmg, hpRegen: h.hpRegen,
       normalMobDmgPct: h.normalMobDmgPct, autoInterval: h.autoInterval
@@ -1478,9 +1482,9 @@
     var g = groundMode && C.huntGround ? C.huntGround(h.groundId || HUNT_DEFAULT_GROUND) : null;
     var res = groundMode ? Number((g && g.critRes) || 0) : Number(h.critRes || 0);
     var pct = C.huntCritPct ? C.huntCritPct(hit, res) : 0;
-    var rule = C.huntCritRule ? C.huntCritRule() : { per: 0.1, cap: 80 };
+    var rule = C.huntCritRule ? C.huntCritRule() : { corr: 0.8, base: 0, basePct: 0, cap: 80 };
     return {
-      hit: hit, res: res, pct: pct, cap: rule.cap, per: rule.per,
+      hit: hit, res: res, pct: pct, cap: rule.cap, corr: rule.corr, basePct: rule.basePct,
       atCap: pct >= rule.cap - 1e-9, atFloor: !(pct > 0),
       groundMode: groundMode, ground: g
     };
@@ -1494,6 +1498,7 @@
     tail.push(c.groundMode
       ? '요귀 저항 ' + group(c.res)
       : '비경 저항 ' + group(c.res) + ' 기준 (저항은 공개되지 않음)');
+    tail.push('클라 비율식 ' + num(c.corr, 1) + '×(' + group(c.hit) + '−' + group(c.res) + ')÷(' + group(c.hit) + '+' + group(c.res) + ')');
     if (c.atCap) { tail.push('상한 ' + num(c.cap, 0) + '% (더 올려도 그대로)'); }
     else if (c.atFloor) { tail.push('적중이 저항보다 낮아 0%'); }
     return out + ' <em>· ' + tail.join(' · ') + '</em>';
@@ -1562,6 +1567,77 @@
     if (box) { box.innerHTML = huntDodgeLineHtml(S.hunt); }
   }
 
+  /* ---------------------------------------------------------
+     🛡 몹 1방 피해 자동 계산 (v810 — 실측 확정식, PvE × 0.1 없음)
+       예상 몹 1방 피해 = 몹 공격력 × (몹 공격력 ÷ (몹 공격력 + 내 방어력)) × (1 − 피해 감소% ÷ 100)
+     · 이면 단계를 고르면 그 단계 몹 공격력(stages[2])이 있고, 2 스펙에 「내 방어력」을 적으면 자동 계산합니다.
+     · 「몹 1마리 피격 데미지」 칸에 직접 적은 값이 있으면 그 값을 우선하고, 칸을 비우면 자동 계산으로 돌아갑니다.
+     · 51단계 공격력 11,122 · 방어 39,779 · 피감 0.86% → 2,409 (실측 −2,491~−2,770 구간) */
+  function huntMobDmgInfo(h) {
+    h = h || S.hunt || defaults().hunt;
+    var groundMode = h.hpMode === 'ground';
+    var g = (groundMode && C.huntGround) ? C.huntGround(h.groundId || HUNT_DEFAULT_GROUND) : null;
+    var abyss = !!(g && g.abyss);
+    var atk = abyss && g.atk ? Number(g.atk) : 0;
+    var myDef = Number(h.myDef) || 0;
+    var red = Math.max(0, Math.min(100, Number(h.dmgReducePct) || 0));
+    var auto = (groundMode && abyss && atk > 0 && myDef > 0 && C.huntMobDmgAuto) ? C.huntMobDmgAuto(atk, myDef, red) : 0;
+    var direct = Number(h.mobDmg) > 0 ? Number(h.mobDmg) : 0;
+    return {
+      groundMode: groundMode, ground: g, abyss: abyss, atk: atk, myDef: myDef, reduce: red,
+      auto: auto, direct: direct, used: direct > 0 ? direct : auto,
+      mode: direct > 0 ? 'direct' : (auto > 0 ? 'auto' : 'none')
+    };
+  }
+
+  function huntMobDmgLineHtml(h) {
+    var m = huntMobDmgInfo(h);
+    var formula = '몹 공격력 <b>' + group(m.atk) + '</b> × ' + group(m.atk) + ' ÷ (' + group(m.atk) + ' + 방어 <b>' + group(m.myDef) + '</b>) × (1 − <b>' + num(m.reduce, 2) + '%</b>) = <b>' + group(m.auto) + '</b>';
+    if (m.mode === 'auto') {
+      return '<b>자동 계산</b> — ' + formula + ' <em>· PvE ×0.1 없음 (실측식)</em>';
+    }
+    if (m.mode === 'direct') {
+      return '<b>직접 입력 ' + group(m.direct) + '</b> 사용 중' + (m.auto > 0
+        ? ' <em>· 칸을 비우면 자동 계산 ' + group(m.auto) + ' (' + group(m.atk) + ' → 방어 ' + group(m.myDef) + ' · 피감 ' + num(m.reduce, 2) + '%)</em>'
+        : ' <em>· 칸을 비우면 자동 계산으로 돌아갑니다 (이면 단계 + 내 방어력 필요)</em>');
+    }
+    if (m.groundMode && m.abyss && m.atk > 0) {
+      return m.myDef > 0
+        ? '자동 계산 준비 — 계산할 수 없습니다.'
+        : '이면 ' + esc(m.ground.abyss) + '단계 · 몹 공격력 <b>' + group(m.atk) + '</b> — 2 스펙의 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다.';
+    }
+    if (m.groundMode && m.ground && !m.abyss) {
+      return '일반 사냥터는 몹 공격력이 공개되지 않아 자동 계산을 못 합니다 — <b>몹 1마리 피격 데미지</b>를 직접 적어 주세요.';
+    }
+    return '이면 단계를 고르고 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다 (예: 51단계 · 방어 39,779 · 피감 0.86% → 2,409).';
+  }
+
+  function updateHuntMobDmgLine() {
+    var box = document.getElementById('ds-hunt-mobdmg');
+    if (box) { box.innerHTML = huntMobDmgLineHtml(S.hunt); }
+  }
+
+  /* 헌신 신식 개방 강화 효과 — 생명의 흐름(1120010) [신식 개방 강화 효과] 받는 피해 10% 감소 (인게임 스샷 확인, v810)
+     · 헌신 신식 개방(헌신 도술 3개 이상 장착) + 생명의 흐름 장착일 때 적용 */
+  function huntTakenReduceInfo() {
+    var slots = (S && S.slots) || [];
+    var sin = [];
+    try { sin = C.sinStyles ? C.sinStyles(slots) : []; } catch (e) { sin = []; }
+    var sac = false, i;
+    for (i = 0; i < sin.length; i++) { if (sin[i].key === 'sacrifice') { sac = true; break; } }
+    var hasFlow = false;
+    for (i = 0; i < slots.length; i++) { if (Number(slots[i]) === 1120010) { hasFlow = true; break; } }
+    var pct = (sac && hasFlow) ? 10 : 0;
+    return { pct: pct, sin: sac, hasFlow: hasFlow };
+  }
+
+  function huntTakenReduceLineHtml() {
+    var t = huntTakenReduceInfo();
+    if (t.pct > 0) { return '헌신 신식 개방 강화 — <b>생명의 흐름</b> 받는 피해 <b>' + num(t.pct, 0) + '% 감소</b> 적용 (버티기 판정에 반영)'; }
+    if (t.sin && !t.hasFlow) { return '헌신 신식 개방 중 — <b>생명의 흐름</b>을 넣으면 받는 피해 10% 감소가 버티기 판정에 붙습니다'; }
+    return '헌신 도술 3개를 넣어 <b>헌신 신식 개방</b> + <b>생명의 흐름</b>을 장착하면 받는 피해 <b>10% 감소</b>가 버티기 판정에 붙습니다';
+  }
+
   /* 일반 요괴 추가 대미지 줄 — 칸을 고치면 바로 ×배수로 바뀝니다 (v58) */
   function updateHuntNormalLine() {
     var box = document.getElementById('ds-hunt-normal');
@@ -1599,7 +1675,7 @@
     var atk = Number((S.hunt || {}).myAtk) || 0;
     S.slots.forEach(function (id) {
       var sk = id ? C.skillById(id) : null;
-      if (!sk || sk.k !== 'heal' || !C.healPlan) { return; }
+      if (!sk || !C.healPlan) { return; }
       var p = C.healPlan(id, enhLevelOf(sk.st), atk);
       if (p) { out.push(p); }
     });
@@ -1609,7 +1685,7 @@
   function huntHealLineHtml() {
     var rows = huntHealRows();
     if (!rows.length) {
-      return '장착한 <b>헌신 회복 도술</b>이 없습니다 — 8칸에 <b>생명의 흐름</b>이나 <b>생명의 축복</b>을 넣으면 회복량이 여기에 나옵니다.';
+      return '장착한 <b>헌신 회복 도술</b>이 없습니다 — 8칸에 <b>생명의 흐름</b>·<b>생명의 축복</b>·<b>조화의 파동</b>을 넣으면 회복량이 여기에 나옵니다.';
     }
     var lines = rows.map(function (p) {
       var head = '<b>' + esc(p.name) + '</b> <em>헌신 +' + p.enh + '강</em> · ';
@@ -1803,9 +1879,10 @@
       '    <input type="number" min="0.5" max="120" step="0.5" inputmode="decimal" data-hunt="respawnSec" value="' + num(h.respawnSec, 1) + '"></label>',
       '  <label class="ds-hunt__f"><span>몹 공격 주기(초)</span>',
       '    <input type="number" min="0.2" max="30" step="0.1" inputmode="decimal" data-hunt="mobAtkInterval" value="' + num(h.mobAtkInterval, 1) + '"></label>',
-      '  <label class="ds-hunt__f"><span>몹 1마리 피격 데미지</span>',
-      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="mobDmg" placeholder="비우면 생존 생략 · 예: 794" value="' + (Number(h.mobDmg) > 0 ? num(h.mobDmg, 0) : '') + '"></label>',
+      '  <label class="ds-hunt__f"><span>몹 1마리 피격 데미지 <em>비우면 자동 계산</em></span>',
+      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="mobDmg" placeholder="비우면 자동·생략 · 예: 2,409" value="' + (Number(h.mobDmg) > 0 ? num(h.mobDmg, 0) : '') + '"></label>',
       '</div>',
+      '<p class="ds-hunt__calc ds-hunt__mobdmg" id="ds-hunt-mobdmg">' + huntMobDmgLineHtml(h) + '</p>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">몹 반격</span><div class="ds-segs">' + aggroBtns + '</div></div>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">반격 박자</span><div class="ds-segs">' + counterBtns + '</div></div>',
       '<p class="ds-hunt__qnote"><b>개별 반격</b>은 <b>우리가 정한 가정</b>이에요(게임에서 확인된 규칙 아님) — 몹마다 <b>처음 맞은 순간 바로 1방</b>, 그 뒤 <b>몹 공격 주기마다 1방</b>씩 죽을 때까지 때립니다. 다시 맞아도 박자는 그대로(첫 반격 중복 없음), 몹이 죽으면 멈추고 다시 살아나면 새로 시작합니다. 선공이면 살아나는 즉시 시작. 같은 시각에 몹 공격과 회복이 겹치면 <b>몹 공격을 먼저</b> 반영합니다. 「평균 차감」은 때리는 몹 수 × 몹 1방 ÷ 주기를 시간에 걸쳐 연속으로 뺍니다.</p>',
@@ -1827,6 +1904,10 @@
       '    <input type="number" min="0.1" max="3" step="0.05" inputmode="decimal" data-hunt="autoInterval" value="' + num(huntAutoInterval(h), 2) + '"></label>',
       '  <label class="ds-hunt__f"><span>내 공격력 <em>헌신 회복 기준</em></span>',
       '    <input type="number" min="0" max="1000000000" step="100" inputmode="numeric" data-hunt="myAtk" placeholder="예: 120000" value="' + (Number(h.myAtk) > 0 ? num(h.myAtk, 0) : '') + '"></label>',
+      '  <label class="ds-hunt__f"><span>내 방어력 <em>몹 1방 자동 계산</em></span>',
+      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="myDef" placeholder="예: 39,779" value="' + (Number(h.myDef) > 0 ? num(h.myDef, 0) : '') + '"></label>',
+      '  <label class="ds-hunt__f"><span>피해 감소 <em>%</em></span>',
+      '    <input type="number" min="0" max="100" step="0.01" inputmode="decimal" data-hunt="dmgReducePct" placeholder="예: 0.86" value="' + (Number(h.dmgReducePct) > 0 ? num(Number(h.dmgReducePct), 2) : '') + '"></label>',
       '  <label class="ds-hunt__f"><span>치명타 적중 <em>상세 탭 값</em></span>',
       '    <input type="number" min="0" max="1000000" step="1" inputmode="numeric" data-hunt="critHit" value="' + num(c.hit, 0) + '"></label>',
       '  <label class="ds-hunt__f"><span>기본 공격 회피 <em>상세 탭 값</em></span>',
@@ -1839,7 +1920,7 @@
       '<p class="ds-hunt__gsum" id="ds-hunt-normal">' + huntNormalNoteHtml(h, groundMode) + '</p>',
       '<p class="ds-hunt__calc ds-hunt__crit" id="ds-hunt-crit">' + huntCritLineHtml(h) + '</p>',
       '<p class="ds-hunt__calc ds-hunt__dodge" id="ds-hunt-dodge">' + huntDodgeLineHtml(h) + '</p>',
-      '<p class="ds-hunt__qnote"><b>치명타 확률</b>은 <b>(치명타 적중 − 그 사냥터 요귀의 치명타 저항) ÷ 10</b> 으로 계산합니다 — 적중 1당 <b>0.1%</b> · 최대 <b>' + num(c.cap, 0) + '%</b> (덱깨비 「회피율·치명타율」과 같은 식). ' +
+      '<p class="ds-hunt__qnote"><b>치명타 확률</b>은 클라 확정 비율식 <b>min(0.8 × (치명타 적중 − 요귀 저항) ÷ (치명타 적중 + 요귀 저항) + 기준 ' + num(c.basePct || 0, 1) + '%, ' + num(c.cap, 0) + '%)</b> 으로 계산합니다 (51단계 적중 3,504 · 저항 1,367 → ' + (C.huntCritPct ? critPct(C.huntCritPct(3504, 1367)) : '35.1') + '%). ' +
         '사냥터를 고르면 그 사냥터 저항으로 확률이 바로 바뀝니다. ' +
         '<b>기본 공격 회피</b>를 적으면 <b>1 − 1.8×요귀 공격 정확도÷(요귀 공격 정확도+내 회피)</b>로 빗나감 확률이 나와(하한 0%·상한 100.1%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다. ' +
         '<b>치명타 피해</b>는 내 상세 탭의 치명타 피해 증가 수치를 적어 주세요.</p>',
@@ -1852,6 +1933,7 @@
       '    <input type="number" min="0" max="99" step="1" inputmode="numeric" data-hunt="healAtPct" value="' + num(h.healAtPct, 0) + '"></label>',
       '</div>',
       '<p class="ds-hunt__calc ds-hunt__healcalc" id="ds-hunt-heal">' + huntHealLineHtml() + '</p>',
+      '<p class="ds-hunt__calc ds-hunt__taken" id="ds-hunt-taken">' + huntTakenReduceLineHtml() + '</p>',
       '<p class="ds-hunt__qnote"><b>헌신 회복</b> — 체력이 <b>발동 %</b> 이하로 떨어지면 장착한 <b>헌신 회복 도술</b>(생명의 흐름·생명의 축복)을 <b>맨 먼저</b> 씁니다 — 회복량은 <b>내 공격력</b>과 그 도술의 <b>강화 단계</b>로 계산합니다. <b>체력 자연 회복</b>을 적으면 인게임처럼 <b>5초마다</b> 그만큼 즉시 회복합니다.</p>',
       potionSectionHtml()
     ].join('\n');
@@ -2192,7 +2274,7 @@
       JSON.stringify(cfg.trans), JSON.stringify(cfg.tr6), JSON.stringify(cfg.override), cfg.allDosulDmgPct,
       JSON.stringify(cfg.styleDmgPct), cfg.cdReducePct, cfg.castMode, cfg.chargeFull, cfg.autoInterval,
       cfg.gap, cfg.chain ? JSON.stringify(cfg.chain) : '', JSON.stringify(cfg.debuffOn),
-      cfg.maxHp, cfg.mobDmg, cfg.mobAtkInterval, cfg.healAtPct, cfg.myAtk, cfg.myAutoDmg, cfg.hpRegen, cfg.aggroMode, cfg.counterMode,
+      cfg.maxHp, cfg.mobDmg, cfg.mobAtkInterval, cfg.healAtPct, cfg.myAtk, cfg.myAutoDmg, cfg.hpRegen, cfg.aggroMode, cfg.counterMode, cfg.takenReducePct,
       (cfg.groundInfo ? cfg.groundInfo.id : '')].join('|');
     if (huntCache.key === key && huntCache.res) { return huntCache; }
     var res = C.simulateHunt(cfg);
@@ -2211,6 +2293,10 @@
     /* 회복량 안내 줄 — 장착·강화·공격력이 바뀌면 바로 갱신 (v54) */
     var healBox = document.getElementById('ds-hunt-heal');
     if (healBox) { healBox.innerHTML = huntHealLineHtml(); }
+    var takenBox = document.getElementById('ds-hunt-taken');
+    if (takenBox) { takenBox.innerHTML = huntTakenReduceLineHtml(); }
+    var mobBox = document.getElementById('ds-hunt-mobdmg');
+    if (mobBox) { mobBox.innerHTML = huntMobDmgLineHtml(h); }
     if (!C.simulateHunt) { out.innerHTML = '<p class="ds-hunt__empty">사냥 계산을 불러오지 못했어요.</p>'; lastHunt = null; renderSticky(); return; }
     var got = huntCompute();
     var r = got.res;
@@ -2295,7 +2381,8 @@
       survHtml = '<div class="ds-hunt__surv' + (lv ? ' ' + lv.cls : '') + '">' +
         '<p class="ds-hunt__survhead">버티기 <em>' + (sv.aggroMode === 'aggro' ? '선공 · 살아있는 몹 전부' : '비선공 · 때린 몹만') +
         ' · 때리는 몹 평균 ' + num(sv.avgAggro, 1) + '마리 · 몹 1방 ' + num(sv.mobDmg, 0) + ' · ' + num(sv.atkInterval, 1) + '초마다' +
-        (sv.dodgePct > 0 ? ' · 회피 빗나감 ' + critPct(sv.dodgePct) + '% 적용' : '') + '</em>' +
+        (sv.dodgePct > 0 ? ' · 회피 빗나감 ' + critPct(sv.dodgePct) + '% 적용' : '') +
+        (sv.takenReducePct > 0 ? ' · 받는 피해 -' + num(sv.takenReducePct, 0) + '% 적용' : '') + '</em>' +
         (lv ? '<b class="ds-hunt__lv ' + lv.cls + '">' + lv.mark + ' ' + lv.t + '</b>' : '') + '</p>' +
         hpChartHtml(sv, r) +
         '<div class="ds-cards ds-hunt__cards">' +
@@ -2309,7 +2396,7 @@
         '<p class="ds-hunt__survnote ds-hunt__survnote--dim">헌신 회복은 인게임 실측대로 <b>내 공격력 × 강화 단계별 %</b>로 계산합니다 — ' +
         '<b>생명의 축복</b> 30.9 + 0.5 × 강화% 즉시 · <b>생명의 흐름</b> (10.67 + 0.17 × 강화)% × 5초. ' +
         '회복은 <b>최대 체력을 넘지 않으므로</b> 체력이 거의 찬 상태에서 쓴 회복은 일부만 들어갑니다. ' +
-        '하트 3개 「헌신 이로운 효과 +30%」·물약·받는 피해 감소·보호막은 넣지 않았습니다.</p>' +
+        '하트 3개 「헌신 이로운 효과 +30%」·물약·보호막은 넣지 않았습니다' + (sv.takenReducePct > 0 ? ' (받는 피해 감소는 헌신 신식 개방 · 생명의 흐름 10%만 반영).' : '.') + '</p>' +
         '</div>';
     }
     var cmp = got.cmp ? got.cmp.rows : [];
@@ -3418,6 +3505,8 @@
         if (hk === 'dodge' || hk === 'dodgeAcc') {
           updateHuntDodgeLine();
         }
+        /* v810 — 몹 1방 피해 자동 계산 줄 갱신 */
+        if (hk === 'mobDmg' || hk === 'myDef' || hk === 'dmgReducePct') { updateHuntMobDmgLine(); }
         /* 일반 요괴 추가 대미지 — 아래 ×배수 줄과 「몇 방」 줄을 바로 갱신 (v58) */
         if (hk === 'normalMobDmgPct') {
           updateHuntNormalLine();
@@ -3546,6 +3635,7 @@
         var lim = { killHits: [0.5, 2000], maxMobs: [1, 60], respawnSec: [0.5, 120],
           critHit: [0, 1000000], critRes: [0, 100000], critDmgPct: [0, 500], dodge: [0, 1000000], dodgeAcc: [0, 100000], autoCoeff: [10, 3000], autoInterval: [0.1, 3],
           maxHp: [0, 100000000], mobDmg: [0, 100000000], mobAtkInterval: [0.2, 30],
+          myDef: [0, 100000000], dmgReducePct: [0, 100],
           healAtPct: [0, 99], myAtk: [0, 1000000000],
           myAutoDmg: [0, 100000000], hpRegen: [0, 100000000] };
         var rg = lim[hck] || [0, 1000000];
@@ -3565,6 +3655,7 @@
         if (hck === 'dodge' || hck === 'dodgeAcc') {
           updateHuntDodgeLine();
         }
+        if (hck === 'mobDmg' || hck === 'myDef' || hck === 'dmgReducePct') { updateHuntMobDmgLine(); }
         if (el.huntHint) {
           el.huntHint.textContent = huntHintText(S.hunt);
         }
