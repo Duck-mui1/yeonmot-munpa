@@ -3122,6 +3122,76 @@
     return '<div class="h2d-cmp"><b>자사계산기 비교</b><span>자사계산기 <em>' + esc(txt || '–') + '</em>' + (sttxt ? ' · ' + esc(sttxt) : '') + '</span></div>';
   }
 
+  /* v807 — 2D 결과 아래 「사냥터 수익 · 드랍템」 카드
+     · 고른 이면 단계(sim.set.stage)와 시뮬레이션 분당 처치 수(sm.kpm)로 시간당 엽전·단·드랍템 기대 개수를 계산합니다.
+     · 확률·가정은 「사냥터 수익」 탭(js/hunt-profit.js)의 YM_HUNT_PROFIT_API 를 그대로 씁니다. */
+  function revQty(n) {
+    if (n == null || !isFinite(n)) { return '0'; }
+    if (n >= 10) { return fmt(Math.round(n)); }
+    if (n >= 1) { return n.toFixed(2); }
+    return n.toFixed(3);
+  }
+  function revPct(v) {
+    if (!isFinite(v)) { return '–'; }
+    if (v >= 0.01) { return (v * 100).toFixed(1) + '%'; }
+    if (v >= 0.00001) { return (v * 100).toFixed(3) + '%'; }
+    return (v * 100).toFixed(4) + '%';
+  }
+  function revMan(n) {
+    if (n == null || !isFinite(n)) { return '–'; }
+    var m = n / 10000;
+    var t = m >= 1000 ? m.toFixed(0) : (m >= 100 ? m.toFixed(1) : m.toFixed(2));
+    return t.replace(/\.0+$/, '') + '만';
+  }
+  function revenueHtml(sm) {
+    var api = global.YM_HUNT_PROFIT_API;
+    var stageNo = sim && sim.set ? sim.set.stage : ui.stage;
+    if (!api || !api.revenue) {
+      return '<div class="h2d-rev" id="h2d-rev"><p class="h2d-rev__note">사냥터 수익 자료를 불러오지 못했습니다.</p></div>';
+    }
+    var rv = api.revenue(stageNo, sm.kpm);
+    if (!rv) {
+      return '<div class="h2d-rev" id="h2d-rev"><p class="h2d-rev__note">이면 ' + esc(stageNo) + '단계의 수익 자료가 없습니다.</p></div>';
+    }
+    var ICONS = global.YM_ITEM_ICON || {};
+    var started = sm.kills > 0;
+    var head = '<div class="h2d-rev__head"><b>💰 사냥터 수익 · 드랍템</b><em>이면 ' + esc(rv.stage) + '단계' +
+      (rv.zone ? ' · ' + esc(rv.zone) : '') + (rv.power ? ' · 권장 전투력 ' + fmt(rv.power) : '') + '</em></div>';
+    if (!started) {
+      return '<div class="h2d-rev" id="h2d-rev">' + head +
+        '<p class="h2d-rev__note">▶ 시작을 누르면 이 단계의 <b>시간당 수익(엽전·단)</b>과 <b>드랍템 목록·수량</b>이 시뮬레이션 처치 속도에 맞춰 나옵니다.</p>' +
+        '<p class="h2d-rev__foot">가정 — 스팟 하나 혼자 · 1시간 상한 10,800마리 · 확률은 클라 가중치 ÷ 1억 · 4종 균등. 분당 처치 수는 2D 시뮬레이션 결과를 씁니다.</p></div>';
+    }
+    var cells = [];
+    if (rv.coin) {
+      cells.push('<div class="h2d-rev__cell h2d-rev__cell--coin"><span>엽전 (시간당)</span><b>' +
+        revMan(rv.coin.lo) + '~' + revMan(rv.coin.hi) + '</b><em>1마리 ' + fmt(rv.coin.unit[0]) + '~' + fmt(rv.coin.unit[1]) + ' 엽전</em></div>');
+    }
+    rv.dan.forEach(function (d) {
+      cells.push('<div class="h2d-rev__cell"><span>' + esc(d.name) + ' (시간당)</span><b>' + revQty(d.perHour) + '</b><em>개 · 1마리 확률 ' + revPct(d.p) + '</em></div>');
+    });
+    var top = rv.items.slice(0, 8), rest = rv.items.slice(8);
+    function row(it) {
+      var ico = ICONS[String(it.id)] ? '<img src="' + ICONS[String(it.id)] + '" alt="" width="18" height="18" loading="lazy">' : '';
+      return '<div class="h2d-rev__row"><span class="h2d-rev__name">' + ico + esc(it.name) + '<small>' + esc(it.cls) + '</small></span>' +
+        '<span class="h2d-rev__qty">' + revQty(it.perHour) + '개</span><span class="h2d-rev__pct">' + revPct(it.p) + '</span></div>';
+    }
+    var rowHead = '<div class="h2d-rev__row h2d-rev__row--head"><span class="h2d-rev__name">드랍템 · 시간당 기대 개수</span><span class="h2d-rev__qty">1시간</span><span class="h2d-rev__pct">1마리 확률</span></div>';
+    var more = rest.length ? '<details class="h2d-rev__more"><summary>나머지 ' + rest.length + '종 보기</summary>' + rest.map(row).join('') + '</details>' : '';
+    return [
+      '<div class="h2d-rev" id="h2d-rev">',
+      head,
+      '  <p class="h2d-rev__note">지금 2D 시뮬레이션 결과 <b>분당 ' + num(sm.kpm, 1) + '마리</b> 기준 → 1시간 <b>' + fmt(Math.round(rv.perHour)) + '마리</b>' +
+        (rv.capped ? ' (스팟 상한 10,800마리로 자름)' : '') + ' · 누적 ' + fmt(sm.kills) + '마리.</p>',
+      '  <div class="h2d-rev__grid">' + cells.join('') + '</div>',
+      '  <div class="h2d-rev__rows">' + rowHead + top.map(row).join('') + '</div>',
+      more,
+      '  <p class="h2d-rev__foot">가정 — 스팟 하나 혼자 · 1시간 상한 10,800마리 · 확률은 클라 가중치 ÷ 1억(묶음에 아이템이 여러 개면 나눔) · 4종 균등. ' +
+        '경험치 수치는 클라 표에 없어 넣지 않았습니다. 전체 비교 표는 계산기 탭 「사냥터 수익」에서 볼 수 있어요.</p>',
+      '</div>'
+    ].join('');
+  }
+
   function renderResult() {
     var box = $('h2d-res');
     if (!box || !sim) { return; }
@@ -3174,7 +3244,8 @@
       '  <p class="h2d-v__line h2d-v__line--dim">' + (pendingInfo.join(' ') || '같은 tick 로직이라 30초·1분·3분 스킵과 끝까지 스킵도 결과가 같습니다.') + '</p>',
       '</div>',
       calcCompareLine(),
-      '<div class="h2d-tbl"><div class="h2d-row h2d-row--head"><span class="h2d-row__n">도술 · 기본 공격</span><span class="h2d-row__h">타수</span><span class="h2d-row__d">피해</span><span class="h2d-row__k">처치</span><span></span></div>' + (rowsHtml || '<p class="h2d-empty">아직 타격 기록이 없습니다.</p>') + '</div>'
+      '<div class="h2d-tbl"><div class="h2d-row h2d-row--head"><span class="h2d-row__n">도술 · 기본 공격</span><span class="h2d-row__h">타수</span><span class="h2d-row__d">피해</span><span class="h2d-row__k">처치</span><span></span></div>' + (rowsHtml || '<p class="h2d-empty">아직 타격 기록이 없습니다.</p>') + '</div>',
+      revenueHtml(sm)
     ].join('');
     var note = $('h2d-applied');
     if (note) {

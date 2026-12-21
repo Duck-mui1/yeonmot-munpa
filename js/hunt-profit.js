@@ -1139,6 +1139,8 @@
     wrap.style.display = on ? '' : 'none';
     var page = document.getElementById('dosul-body');
     if (!page) { return; }
+    /* v807 — 사냥터 수익 화면일 때 자사계산기 전용 순서·묶음 제목 CSS를 끄게 표시합니다 */
+    page.classList.toggle('ds-page--profit', !!on);
     var secs = page.querySelectorAll(':scope > section');
     for (var i = 0; i < secs.length; i++) {
       if (secs[i].id === 'hp-sec') { continue; }
@@ -1392,6 +1394,61 @@
         refreshZone(state.base);
       }
     });
+  }
+
+  /* ---------------------------------------------------------
+     v807 — 2D 자사 시뮬레이션 결과 아래 「사냥터 수익 · 드랍템」 카드용 공개 계산
+     · 선택한 이면 단계 + 시뮬레이션 분당 처치 수(마리/분) → 시간당 엽전·단·드랍템 기대 개수
+     · 확률·가정은 「사냥터 수익」 탭과 같습니다 (스팟 하나 혼자 · 1시간 10,800마리 상한 · 클라 가중치 ÷ 1억)
+     --------------------------------------------------------- */
+  function revenueFor(stageNo, perMin) {
+    var DD = (typeof window !== 'undefined' && window.YM_HUNT_PROFIT) || D;
+    if (!DD) { return null; }
+    var st = null;
+    var n = Number(stageNo);
+    for (var i = 0; i < DD.stages.length; i++) { if (DD.stages[i].s === n) { st = DD.stages[i]; break; } }
+    if (!st) { return null; }
+    var pm = Math.max(0, Number(perMin) || 0);
+    var rawHour = pm * 60;
+    var perHour = Math.min(rawHour, SPOT_CAP_PER_HOUR);
+    var coin = st.cur ? { lo: perHour * st.cur[0], hi: perHour * st.cur[1], unit: st.cur } : null;
+    var danMap = {}, items = [];
+    for (var k = 0; k < st.g.length; k++) {
+      var gname = String(st.g[k][0]), w = st.g[k][1] || 0;
+      var p = w / DROP_DEN;
+      var list = (DD.groupItems && DD.groupItems[gname]) || [];
+      var each = list.length ? p / list.length : 0;
+      for (var j = 0; j < list.length; j++) {
+        var it = list[j];
+        var lo = it[2] === null || it[2] === undefined ? 1 : it[2];
+        var hi = it[3] === null || it[3] === undefined ? lo : it[3];
+        var mid = (lo + hi) / 2;
+        var expHour = perHour * each * mid;
+        if (it[0] >= 1040 && it[0] <= 1043) {
+          danMap[it[0]] = { id: it[0], name: it[1], perHour: expHour, p: each, lo: lo, hi: hi };
+        } else {
+          items.push({ id: it[0], name: it[1], cls: catOf(it[0], it[1], gname), grade: itemGradeRank(it[0]),
+            perHour: expHour, p: each, lo: lo, hi: hi, group: gname });
+        }
+      }
+    }
+    var dan = DAN_ROWS.map(function (d) { return danMap[d.id] || { id: d.id, name: d.label, perHour: 0, p: 0, lo: 1, hi: 1 }; });
+    /* 같은 이름이 id만 달리해 두 번 들어 있는 품목(날카로운 송곳니 등)은 큰 쪽 한 줄만 — 사냥터 수익 탭과 같게 */
+    var byName = {};
+    for (var r = 0; r < items.length; r++) {
+      var prev = byName[items[r].name];
+      if (!prev || items[r].perHour > prev.perHour) { byName[items[r].name] = items[r]; }
+    }
+    items = Object.keys(byName).map(function (k) { return byName[k]; });
+    items.sort(function (a, b) { return b.perHour - a.perHour; });
+    return {
+      stage: st.s, zone: zoneName(st.s), power: stagePower(st.s), spots: st.spots || 0, mobs: st.mobs || [],
+      perMin: pm, perHour: perHour, rawPerHour: rawHour, capped: rawHour > SPOT_CAP_PER_HOUR,
+      coin: coin, dan: dan, items: items
+    };
+  }
+  if (typeof window !== 'undefined') {
+    window.YM_HUNT_PROFIT_API = { revenue: revenueFor, stageOf: stageOf, zoneName: zoneName, stagePower: stagePower };
   }
 
   if (document.readyState === 'loading') {

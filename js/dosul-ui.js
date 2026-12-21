@@ -27,6 +27,7 @@
   var SH = { status: 'idle', items: [], message: '', armed: '', expanded: false };
   var opened = false;
   var bound = false;
+  var hunt2dOpen = false;   /* v807 — 자사계산기 2D 시뮬레이션 펼침 상태 (기본 접힘 · 이 화면을 여는 동안만 유지) */
   var timer = null;
 
   var SLOT_NAMES = ['1번', '2번', '3번', '4번', '5번', '6번', '7번', '8번'];
@@ -459,20 +460,26 @@
       '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="kiman"><b>기만계산기</b><em>신식 3회째 순서</em></button>',
       '</div>',
 
+      /* v807 — 자사계산기 모드에서는 「3. 도술 설정(추천 도술 포함)」 묶음 제목 아래에 프리셋·공유·장착·순서가 옵니다 */
+      '<div class="ds-grouphead" id="ds-dosul-group">',
+      '  <span class="ds-sec__num" id="ds-dosul-group-num">3</span>',
+      '  <div class="ds-grouphead__t"><h3>도술 설정</h3><em>추천 도술 포함 · 문파 공유 · 장착 8칸 · 사용 순서</em></div>',
+      '</div>',
+
       '<section class="ds-sec ds-sec--gold" id="ds-presets-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">1</span><h3>인기 프리셋</h3><button type="button" class="ds-link" data-act="clear">전부 비우기</button></div>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-presets-num">1</span><h3>인기 프리셋</h3><button type="button" class="ds-link" data-act="clear">전부 비우기</button></div>',
       '  <p class="ds-sec__sub">실제 공략에서 쓰는 조합 — 누르면 8칸이 한 번에 채워집니다.</p>',
       '  <div class="ds-presets" id="ds-presets"></div>',
       '</section>',
 
       '<section class="ds-sec ds-sec--rose ds-shared" id="ds-shared">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">2</span><h3>문파 공유 조합</h3><span class="ds-hint" id="ds-shared-hint">눌러서 불러오기</span></div>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-shared-num">2</span><h3>문파 공유 조합</h3><span class="ds-hint" id="ds-shared-hint">눌러서 불러오기</span></div>',
       '  <p class="ds-sec__sub">문파원이 올린 조합을 눌러 그대로 불러옵니다. 강화·돌파·자사 설정까지 함께 저장됩니다.</p>',
       '  <div class="ds-shared__list" id="ds-shared-list"></div>',
       '</section>',
 
       '<section class="ds-sec" id="ds-slots-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">3</span><h3>도술 장착 8칸</h3><span class="ds-hint">칸을 누르면 도술을 고릅니다</span></div>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-slots-num">3</span><h3>도술 장착 8칸</h3><span class="ds-hint">칸을 누르면 도술을 고릅니다</span></div>',
       '  <p class="ds-sec__sub">게임의 도술 칸과 같습니다. <b>기본 1~5칸</b>에 같은 계열 3개가 들어가면 그 계열 <b>신식·궁극기(R)</b>가 열립니다.</p>',
       '  <div class="ds-slots" id="ds-slots"></div>',
       '  <div class="ds-subhead"><b>신식 · 궁극기</b></div>',
@@ -480,7 +487,7 @@
       '</section>',
 
       '<section class="ds-sec ds-sec--order" id="ds-order-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">4</span><h3>사용 순서 설정</h3><span class="ds-hint" id="ds-order-hint">시전 · DPS 계산 순서</span></div>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-order-num">4</span><h3>사용 순서 설정</h3><span class="ds-hint" id="ds-order-hint">시전 · DPS 계산 순서</span></div>',
       '  <p class="ds-sec__sub">전투에서 도술이 나가는 순서입니다. <b>장착 칸과 따로</b> 정해서, 신식 조건은 그대로 두고 <b>원하는 순서</b>로 바꿀 수 있습니다. 궁극기(R)도 원하는 자리에 놓을 수 있어요.</p>',
       '  <div class="ds-order" id="ds-order"></div>',
       '</section>',
@@ -506,16 +513,24 @@
       '  <div class="ds-result" id="ds-result"></div>',
       '</section>',
 
-      '<section class="ds-sec ds-sec--hunt" id="ds-hunt-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-num">6</span><h3>자사 결과</h3><span class="ds-hint" id="ds-hunt-hint"></span></div>',
-      '  <p class="ds-sec__sub">자동사냥 사냥터에서 <b>분당 몇 마리</b> 잡는지 계산합니다. 몹이 <b>평타 몇 방</b>에 죽는지만 넣으면, 지금 8칸 세팅으로 마리별 체력을 따라가며 시뮬레이션합니다.</p>',
+      /* v807 — 자사 스펙(입력)과 자사 결과(출력)를 따로 나눠 2번·4번 자리에 놓습니다 */
+      '<section class="ds-sec ds-sec--hunt" id="ds-hunt-spec-sec">',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-spec-num">2</span><h3>자사 스펙</h3><span class="ds-hint">공격력 · 치명타 · 평타 · 체력</span></div>',
+      '  <p class="ds-sec__sub">자동사냥 사냥터에서 <b>분당 몇 마리</b> 잡는지 계산할 스펙을 넣습니다. 몹이 <b>평타 몇 방</b>에 죽는지만 넣으면, 지금 8칸 세팅으로 마리별 체력을 따라가며 시뮬레이션합니다.</p>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
-      /* v805 — 🏹 2D 자사 시뮬레이션 (자사계산기 덱·스탯 S 를 그대로 읽어 2D 무대에서 자동사냥) */
+      '<section class="ds-sec ds-sec--hunt" id="ds-hunt-sec">',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-num">4</span><h3>자사 결과</h3><span class="ds-hint" id="ds-hunt-hint"></span></div>',
+      '  <p class="ds-sec__sub">입력한 <b>자사 스펙</b>과 <b>도술 설정</b>으로 <b>분당 몇 마리</b> 잡는지, 얼마나 버티는지 계산한 결과입니다.</p>',
+      '  <div class="ds-hunt__out" id="ds-hunt-out"></div>',
+      '</section>',
+
+      /* v805 — 🏹 2D 자사 시뮬레이션 (자사계산기 덱·스탯 S 를 그대로 읽어 2D 무대에서 자동사냥)
+         v807 — 상단 고정 바의 「🏹 2D」 토글로 접고 펼칩니다 (기본 접힘 · hunt 모드에서만) */
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt2d-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">6</span><h3>🏹 2D 자사 시뮬레이션</h3><span class="ds-hint">이면 1~112단계 · 도술 126종</span></div>',
-      '  <p class="ds-sec__sub">위 자사계산기의 <b>도술 8칸·사용 순서·스탯</b>을 그대로 읽어, 실제 <b>사거리·범위·시전시간·이동속도</b>로 2D 무대에서 자동사냥을 돌립니다. 배속·스킵을 해도 같은 tick 계산이라 결과가 같습니다.</p>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt2d-num">1</span><h3>🏹 2D 자사 시뮬레이션</h3><button type="button" class="ds-link ds-hunt2d-fold" id="ds-hunt2d-close" data-ds-2d-toggle="1">접기 ▴</button></div>',
+      '  <p class="ds-sec__sub">자사계산기의 <b>도술 8칸·사용 순서·스펙</b>을 그대로 읽어, 실제 <b>사거리·범위·시전시간·이동속도</b>로 2D 무대에서 자동사냥을 돌립니다. 배속·스킵을 해도 같은 tick 계산이라 결과가 같습니다.</p>',
       '  <div id="ds-hunt2d" class="h2d"></div>',
       '</section>',
 
@@ -1795,8 +1810,7 @@
       '</div>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">계산 시간</span><div class="ds-segs">' + durBtns + '</div></div>',
       '<p class="ds-hunt__qnote">치명타 확률은 <b>치명타 적중</b>에서 자동으로 나옵니다 — 지금 <b>적중 ' + group(huntCritInfo(h).hit) +
-        ' → ' + critPct(huntCritInfo(h).pct) + '%</b>. <b>치명타 피해</b>는 내 상세 탭의 치명타 피해 증가 수치를 적어 주세요.</p>',
-      '<div class="ds-hunt__out" id="ds-hunt-out"></div>'
+        ' → ' + critPct(huntCritInfo(h).pct) + '%</b>. <b>치명타 피해</b>는 내 상세 탭의 치명타 피해 증가 수치를 적어 주세요.</p>'
     ].join('\n');
     renderHuntOut();
   }
@@ -1868,6 +1882,9 @@
             '<i aria-hidden="true">' + stt.lv.mark + '</i><b>' + stt.lv.t + '</b><em>' + esc(stt.detail) + '</em></span>'
           : '<span class="ds-sticky__state is-none" id="ds-sticky-state" data-sticky-jump="surv">' +
             '<b>버티기</b><em>체력 입력 전</em></span>'),
+        /* v807 — 상단 고정 바에서 2D 자사 시뮬레이션을 접고 펼칩니다 */
+        '<button type="button" class="ds-sticky__2d' + (hunt2dOpen ? ' is-on' : '') + '" id="ds-sticky-2d" data-ds-2d-toggle="1" aria-controls="ds-hunt2d-sec" aria-expanded="' + (hunt2dOpen ? 'true' : 'false') + '">' +
+          '<b>🏹 2D</b><em>' + (hunt2dOpen ? '접기 ▴' : '펼치기 ▾') + '</em></button>',
         '<span class="ds-sticky__go" aria-hidden="true">▾</span>'
       ].join('\n');
     } else {
@@ -3005,6 +3022,14 @@
     el.root.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) { return; }
+      /* v807 — 상단 고정 바·2D 섹션의 「🏹 2D」 토글: 고정 바 탭(결과로 이동)보다 먼저 처리합니다 */
+      var tog2d = t.closest('[data-ds-2d-toggle]');
+      if (tog2d) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleHunt2d();
+        return;
+      }
       /* v55 — 고정 요약 바: 누르면 결과로, 상태 배지를 누르면 버티기 카드로 부드럽게 이동 */
       var chip = t.closest('[data-ds-chip]');
       if (chip) {
@@ -3575,6 +3600,78 @@
     el.close = null;
   }
 
+  /* v807 — 섹션 번호 배지.
+     자사계산기 펼침: 1 시뮬레이션 → 2 스펙 → 3 도술 설정(3-1~3-4) → 4 결과
+     자사계산기 접힘: 1 스펙 → 2 도술 설정(2-1~2-4) → 3 결과
+     단일 보스 DPS(raid): 예전 그대로 1~4 (프리셋·공유·장착·순서) · 결과 6 */
+  function setNum(sel, txt) {
+    var n = document.querySelector(sel);
+    if (n && n.textContent !== txt) { n.textContent = txt; }
+  }
+  function applySectionNums() {
+    var hunt = !!(S && S.mode === 'hunt');
+    if (hunt) {
+      var base = hunt2dOpen ? 2 : 1;
+      var g = String(base + 1);
+      setNum('#ds-hunt2d-num', '1');
+      setNum('#ds-hunt-spec-num', String(base));
+      setNum('#ds-dosul-group-num', g);
+      setNum('#ds-presets-num', g + '-1');
+      setNum('#ds-shared-num', g + '-2');
+      setNum('#ds-slots-num', g + '-3');
+      setNum('#ds-order-num', g + '-4');
+      setNum('#ds-hunt-num', String(base + 2));
+    } else {
+      setNum('#ds-presets-num', '1');
+      setNum('#ds-shared-num', '2');
+      setNum('#ds-slots-num', '3');
+      setNum('#ds-order-num', '4');
+      setNum('#ds-hunt-num', '6');
+    }
+  }
+
+  /* v807 — 🏹 2D 자사 시뮬레이션 접기/펼치기 (상단 고정 바의 「🏹 2D」 · 2D 섹션의 「접기」) */
+  function scrollSectionUnderSticky(node) {
+    if (!node || !el.root) { return; }
+    var off = el.sticky ? el.sticky.offsetHeight + 8 : 0;
+    var top = node.getBoundingClientRect().top - el.root.getBoundingClientRect().top + el.root.scrollTop - off;
+    if (typeof el.root.scrollTo === 'function') { el.root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
+    else { el.root.scrollTop = Math.max(0, top); }
+  }
+  function syncHunt2dSize() {
+    if (!global.YM_HUNT2D || !global.YM_HUNT2D.sync) { return; }
+    global.YM_HUNT2D.sync();
+    /* 숨김 상태에서 그렸다면 첫 동기화 때 다시 만들고, 레이아웃이 잡힌 뒤 한 번 더 크기를 잡습니다 */
+    global.setTimeout(function () { if (global.YM_HUNT2D && global.YM_HUNT2D.sync) { global.YM_HUNT2D.sync(); } }, 140);
+  }
+  function setHunt2dOpen(on, delay) {
+    if (!S || S.mode !== 'hunt') { return; }
+    var want = !!on;
+    if (hunt2dOpen === want) { return; }
+    hunt2dOpen = want;
+    applyMode();
+    var go = function () {
+      if (want) {
+        scrollSectionUnderSticky(document.getElementById('ds-hunt2d-sec'));
+        syncHunt2dSize();
+      } else {
+        scrollSectionUnderSticky(document.getElementById('ds-hunt-spec-sec'));
+      }
+    };
+    if (delay) { global.setTimeout(go, delay); } else { go(); }
+  }
+  function toggleHunt2d() {
+    if (!S) { return; }
+    var wasProfit = !!(el.body && el.body.classList.contains('ds-page--profit'));
+    if (wasProfit) {
+      /* 「사냥터 수익」 화면에서 열면 자사계산기로 돌아와 펼칩니다 */
+      var hb = el.body.querySelector('.ds-mode [data-calc-mode="hunt"]');
+      if (hb) { hb.click(); }
+    }
+    if (S.mode !== 'hunt') { return; }
+    setHunt2dOpen(!hunt2dOpen, wasProfit ? 180 : 0);
+  }
+
   /* 화면 모드 — 단일 보스 DPS / 자사계산기 */
   function applyMode() {
     if (!el.body) { return; }
@@ -3583,15 +3680,14 @@
     var kiman = !!(S && S.mode === 'kiman');
     el.body.classList.toggle('ds-page--raid', !hunt && !kiman);
     el.body.classList.toggle('ds-page--kiman', kiman);
+    el.body.classList.toggle('ds-2d-open', !!(hunt && hunt2dOpen));
     var btns = el.body.querySelectorAll('[data-calc-mode]');
     for (var i = 0; i < btns.length; i++) {
       var on = btns[i].getAttribute('data-calc-mode') === (hunt ? 'hunt' : (kiman ? 'kiman' : 'raid'));
       btns[i].classList.toggle('is-on', on);
       btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
-    var num = document.getElementById('ds-hunt-num');
-    /* v782: 「강화·돌파」·「내 스펙 조정」 카드를 빼서 번호가 5·6으로 당겨졌습니다 */
-    if (num) { num.textContent = hunt ? '5' : '6'; }
+    applySectionNums();
     /* v55 — 모드에 맞는 고정 요약 바 */
     renderSticky();
     /* v805 — 2D 무대 캔버스 크기·표시를 모드 전환에 맞춥니다 */

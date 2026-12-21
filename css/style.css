@@ -10416,3 +10416,152 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 .h2d-sixi { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 8px; border: 1px solid rgba(176,81,108,.35); background: rgba(255,255,255,.7); font-size: 10px; color: #1e2436; }
 .h2d-sixi input { width: 14px; height: 14px; accent-color: #7a2f4a; margin: 0; }
 .h2d-sixi b { color: #7a2f4a; font-size: 9px; }
+
+/* =========================================================
+   v807 (2026-12-21) — 자사계산기 순서 재배치 · 🏹 2D 시뮬레이션 접기/펼치기 · 수익·드랍 카드
+   · 자사계산기(hunt) 펼침: 1 시뮬레이션 → 2 스펙 → 3 도술 설정(3-1~3-4) → 4 결과
+   · 자사계산기(hunt) 접힘: 1 스펙 → 2 도술 설정(2-1~2-4) → 3 결과
+   · 단일 보스 DPS(raid)·사냥터 수익(profit)·기만(kiman) 화면의 순서·표시는 그대로 둡니다.
+   ========================================================= */
+/* 2D 패널은 자사계산기에서 펼침(ds-2d-open)일 때만 보입니다 (기본 접힘) */
+#dosul-body.ds-page--hunt:not(.ds-2d-open):not(.ds-page--profit) #ds-hunt2d-sec { display: none; }
+/* 자사 스펙(입력) 섹션 — 자사계산기에서만 */
+#dosul-body.ds-page--raid #ds-hunt-spec-sec,
+#dosul-body.ds-page--kiman #ds-hunt-spec-sec { display: none; }
+body.is-trial #ds-hunt-spec-sec, body.is-trial-link #ds-hunt-spec-sec,
+body.is-trial #ds-dosul-group, body.is-trial-link #ds-dosul-group { display: none !important; }
+
+/* 자사계산기 순서 — flex order (#dosul-body 는 .ds-page = flex column) */
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-sticky { order: 0; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-head { order: 1; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-lead { order: 2; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-mode { order: 3; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-hunt2d-sec { order: 4; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-hunt-spec-sec { order: 5; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-dosul-group { order: 6; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-presets-sec { order: 7; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-shared { order: 8; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-slots-sec { order: 9; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-order-sec { order: 10; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-enhance-sec { order: 11; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-tune { order: 12; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-hunt-sec { order: 13; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-credit { order: 20; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > .ds-share,
+#dosul-body.ds-page--hunt:not(.ds-page--profit) > #ds-picker { order: 30; }
+
+/* 「3. 도술 설정(추천 도술 포함)」 묶음 제목 — 자사계산기에서만 보입니다 */
+.ds-grouphead { display: none; }
+#dosul-body.ds-page--hunt:not(.ds-page--profit) #ds-dosul-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 2px 8px;
+}
+.ds-grouphead__t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ds-grouphead__t h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+  color: #1e2436;
+  white-space: nowrap;
+}
+.ds-grouphead__t em { font-style: normal; font-size: 9.5px; line-height: 1.4; color: #5a6472; word-break: keep-all; }
+
+/* 자사계산기 안 번호 배지 — 묶음 번호(3-1~3-4)를 담도록 넓이 자동 */
+#dosul-body.ds-page--hunt #ds-dosul-group-num,
+#dosul-body.ds-page--hunt #ds-presets-num,
+#dosul-body.ds-page--hunt #ds-shared-num,
+#dosul-body.ds-page--hunt #ds-slots-num,
+#dosul-body.ds-page--hunt #ds-order-num {
+  width: auto;
+  min-width: 22px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  letter-spacing: -.02em;
+  border-radius: 8px;
+}
+
+/* 상단 고정 바 안 「🏹 2D」 접기/펼치기 버튼 (자사계산기 전용) */
+.ds-sticky__2d {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(47, 122, 107, .45);
+  background: rgba(47, 122, 107, .12);
+  font-family: inherit;
+  color: #1e2436;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ds-sticky__2d b { font-size: 10.5px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.ds-sticky__2d em { font-style: normal; font-size: 8.5px; font-weight: 700; color: #5a6472; line-height: 1.15; white-space: nowrap; }
+.ds-sticky__2d.is-on { background: #1f3b2c; border-color: #1f3b2c; }
+.ds-sticky__2d.is-on b, .ds-sticky__2d.is-on em { color: #f7f1df; }
+.ds-sticky__2d:active { transform: scale(.97); }
+.ds-hunt2d-fold { flex: none; margin-left: auto; white-space: nowrap; }
+@media (max-width: 359px) {
+  .ds-sticky__state em { display: none; }
+  .ds-sticky__2d { padding: 3px 6px; }
+}
+
+/* 🏹 2D 시뮬레이션 결과 아래 「사냥터 수익 · 드랍템」 카드 (v807) */
+.h2d-rev {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 10px 9px;
+  border-radius: 13px;
+  border: 1px solid rgba(200, 169, 106, .55);
+  background: linear-gradient(168deg, rgba(255, 250, 236, .92), rgba(255, 255, 255, .86));
+}
+.h2d-rev__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; }
+.h2d-rev__head b { font-size: 12.5px; font-weight: 800; color: #1e2436; }
+.h2d-rev__head em { font-style: normal; font-size: 9.5px; color: #5a6472; }
+.h2d-rev__note { margin: 0; font-size: 9.5px; line-height: 1.55; color: #35483c; word-break: keep-all; }
+.h2d-rev__note b { color: #1e2436; }
+.h2d-rev__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.h2d-rev__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(47, 122, 107, .16);
+  min-width: 0;
+}
+.h2d-rev__cell > span { font-size: 9px; color: var(--muted); }
+.h2d-rev__cell > b { font-size: 15px; font-weight: 800; color: #1e2436; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
+.h2d-rev__cell > em { font-style: normal; font-size: 9px; color: var(--muted); }
+.h2d-rev__cell--coin { border-color: rgba(200, 169, 106, .6); background: rgba(255, 250, 236, .95); }
+.h2d-rev__sub { margin: 2px 0 0; font-size: 10px; font-weight: 800; color: #35483c; }
+.h2d-rev__rows { display: flex; flex-direction: column; gap: 2px; }
+.h2d-rev__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(47, 122, 107, .1);
+  font-size: 10px;
+  color: #1e2436;
+}
+.h2d-rev__row--head { font-size: 9px; color: var(--muted); border-bottom: 1px solid rgba(47, 122, 107, .24); }
+.h2d-rev__name { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.h2d-rev__name img { width: 18px; height: 18px; object-fit: contain; flex: none; border-radius: 3px; }
+.h2d-rev__name small { font-size: 8.5px; color: var(--muted); font-weight: 600; }
+.h2d-rev__qty { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 800; }
+.h2d-rev__pct { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: #7a602a; font-size: 9.5px; }
+.h2d-rev__more summary { cursor: pointer; font-size: 10px; font-weight: 800; color: #1a4b67; padding: 4px 2px; }
+.h2d-rev__foot { margin: 0; font-size: 9px; line-height: 1.55; color: var(--muted); word-break: keep-all; }
+.h2d-empty { margin: 4px 0; font-size: 10px; color: var(--muted); }

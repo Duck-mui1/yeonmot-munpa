@@ -221,15 +221,21 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 자사계산기 덱·스탯(S) 그대로 자동사냥 루프 — 가장 가까운 몹 락온(죽을 때까지 유지), 이동, ct 후 바로 다음 도술, 연계 바로 이어서
      · 배속(×1 ×2 ×5 ×10) · 스킵(30초/1분/3분/끝까지 — 같은 tick 즉시 계산, 결과 동일)
      · 결과: 분당 처치 수 · 버티기(여유/주의/위험·사망 시각) · 최저 체력% · 도술별 타수·피해·처치 (자사계산기와 나란히 비교)
+   v807 (2026-12-21) — 자사계산기 화면 순서 재배치 · 2D 시뮬레이션 접기/펼치기 · 결과 아래 사냥터 수익·드랍템 카드 (준형 님 요청)
+     · 자사계산기 순서: 1 시뮬레이션 → 2 스펙 → 3 도술 설정(추천 도술 포함) → 4 결과 (단일 보스 DPS 모드는 그대로)
+     · 자사 스펙(입력)과 자사 결과(출력)를 따로 나눠 자사 스펙 섹션을 새로 분리 · 「도술 설정」 묶음 제목 아래 인기 프리셋·문파 공유·장착 8칸·사용 순서(3-1~3-4)
+     · 상단 고정 바에 「🏹 2D 펼치기/접기」 버튼 — 기본 접힘(1 스펙 → 2 도술 설정 → 3 결과), 펼치면 고정 바 바로 아래에 2D 시뮬레이션(어느 위치에서도 그 자리에서 펼침)
+     · 🏹 2D 결과(도술별 표) 아래 「사냥터 수익 · 드랍템」 카드 — 고른 이면 단계와 시뮬레이션 분당 처치 수로 시간당 엽전·단·드랍템 기대 개수 계산 (사냥터 수익 탭 계산 공유)
+     · 사냥터 수익 화면일 때 자사계산기 전용 순서 CSS가 끼어들지 않게 처리
 */
-var CACHE_NAME = 'yeonmot-munpa-v806';
+var CACHE_NAME = 'yeonmot-munpa-v807';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
   './index.html',
   './battle-bobble-guide.html',
   './css/style.css',
-  './css/style.css?v=806',
+  './css/style.css?v=807',
   './assets/ticket/normal.webp',
   './assets/ticket/rare.webp',
   './assets/ticket/legend.webp',
@@ -297,9 +303,9 @@ var CORE_ASSETS = [
   './js/kiman-order.js',
   './js/dosul-ui.js',
   './js/hunt2d-data.js',
-  './js/hunt2d-data.js?v=806',
+  './js/hunt2d-data.js?v=807',
   './js/hunt2d.js',
-  './js/hunt2d.js?v=806',
+  './js/hunt2d.js?v=807',
   './img/hunt2d/bg_ground.webp',
   './img/hunt2d/char_hunter.webp',
   './img/hunt2d/mon_deer.webp',
@@ -310,7 +316,7 @@ var CORE_ASSETS = [
   './js/admin.js',
   './js/push.js',
   './css/admin.css',
-  './css/admin.css?v=806',
+  './css/admin.css?v=807',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
   './js/yeondan-data.js',
