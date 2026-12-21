@@ -2019,7 +2019,7 @@
     var out = '';
     for (var i = 0; i < list.length; i += 1) {
       out += '<option value="' + list[i].key + '"' + (list[i].key === k ? ' selected' : '') + '>' +
-        esc(list[i].name) + ' · ' + list[i].coeff + '%</option>';
+        esc(list[i].name) + ' · ' + list[i].coeff + '% · ' + list[i].range + 'm</option>';
     }
     return out;
   }
