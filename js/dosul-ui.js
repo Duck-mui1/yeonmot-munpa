@@ -8,16 +8,9 @@
   var C = global.YM_DOSUL;
   if (!C) { return; }
 
-  /* 🏹 평타 1타 계수 — 자사계산기의 고정 기준값입니다(사용자 입력 칸 없음).
-     v48·v49 때 285로 저장된 기기의 localStorage 값이 남아 v50 의 95 를 덮어썼습니다.
-     v51 부터는 읽어 들을 때도, 계산할 때도 언제나 이 값을 씁니다.
-     v60 — 값 자체를 54.5% 로 정정했습니다(준형 님 인게임 실측). 기기에 95·285·69.7 이 남아 있어도
-     마찬가지로 무시하고 이 값을 씁니다. */
-  var HUNT_AUTO_FIXED = (function () {
-    var h = (C.huntData && C.huntData()) || null;
-    var v = h ? Number(h.autoCoeff) : NaN;
-    return isFinite(v) && v > 0 ? v : 54.5;
-  })();
+  /* 🏹 평타 1타 계수 — v813부터 클라 도술표 기본 공격(1000000) hg 72% × 1타를 고정 기준으로 씁니다.
+     (cd 0.6초 = 기본 공격 속도). 기기에 95·285·54.5 가 남아 있어도 읽을 때도 계산할 때도 이 값을 씁니다. */
+  var HUNT_AUTO_FIXED = 72;
 
   var SAVE_KEY = 'ym.dosul.v1';
   var SHARE_KEY = 'ym.dosul.shared.v1';
@@ -182,24 +175,27 @@
            · critHit  치명타 적중 (기본 2,699 — 준형 님 상세 탭 값)
            · critRes  「직접 입력(비경)」에서 쓸 요귀 치명타 저항 (모르면 0)
            · critPct  계산된 확률 — 화면·결과 표기가 같은 값을 쓰도록 메모리에도 적어 둡니다 */
-        critHit: 2699, critRes: 0, critPct: 50, critDmgPct: 20, duration: 1200,
+        critHit: 0, critRes: 0, critPct: 0, critDmgPct: 0, duration: 1200,
         /* v761 — 「기본 공격 회피」를 받아 1 − 1.8×명중÷(명중+회피) 로 빗나감 확률을
            자동 계산하고, 그만큼 맞는 피해를 줄여 버티기에 적용합니다.
            · dodge     기본 공격 회피 — 모르면 빈칸(null). 2,408은 입력 칸 자리표시일 뿐 저장 기본값이 아닙니다 (v68)
            · dodgeAcc  「직접 입력(비경)」에서 쓸 요귀 공격 정확도 — 모르면 빈칸(null) · 명시한 0은 실제 값 (v68)
            · dodgePct  계산된 빗나감 확률 — 화면·결과 표기가 같은 값을 쓰도록 메모리에도 적어 둡니다 */
         dodge: null, dodgeAcc: null, dodgePct: 0,
-        autoCoeff: 54.5,
+        autoCoeff: 72,
         maxHp: 160000, mobDmg: 0, mobAtkInterval: 2, healAtPct: 70,
         /* v810 — 몹 1방 피해 자동 계산용: 내 방어력 · 피해 감소(%) */
         myDef: 0, dmgReducePct: 0,
+        /* v813 — 게임 상세 스펙 창 값: 피해 증가 % · 관통률 % · 이동 속도 증가 % */
+        dmgUpPct: 0, penPct: 0, moveSpeedPct: 0,
         /* 몹 반격 방식 — 'passive' 비선공(때린 몹만 · 기본) / 'aggro' 선공(전부) (v53) */
         aggroMode: 'passive',
         /* v72 — 몹 반격 박자: 'discrete' 처음 맞은 순간 즉시 1방 + 공격 주기마다 1방 (사용자 지정 가정) / 'avg' 예전 평균 차감 */
         counterMode: 'discrete',
         /* 내 공격력 — 헌신 회복량(생명의 흐름·생명의 축복)을 공격력 비례로 계산 (v54) */
         myAtk: 0,
-        /* 내 기본 평타 데미지(몹 체력 추정용) · 체력 자연 회복(5초마다) */
+        /* myAutoDmg — v813부터 입력 칸이 없습니다. 옛 저장분 폴백 전용(공격력이 있으면 무시).
+           체력 자연 회복(5초마다) */
         myAutoDmg: 0, hpRegen: 0,
         /* 일반 요괴 추가 대미지 % — 전설 장비 추가 옵션 (v58)
            · 소수점 2자리(0.01%)까지 · 기본 0(그대로) · 평타와 도술 전부에 곱합니다.
@@ -255,6 +251,7 @@
       var rawGroundId = base.hunt.groundId;
       var rawAggroMode = base.hunt.aggroMode;
       var rawCounterMode = base.hunt.counterMode;
+      var rawDodge813 = (base.hunt.dodge === null || base.hunt.dodge === undefined || base.hunt.dodge === '') ? null : base.hunt.dodge;
       for (var hk in hd) {
         if (Object.prototype.hasOwnProperty.call(hd, hk)) {
           base.hunt[hk] = Number(base.hunt[hk]) >= 0 ? Number(base.hunt[hk]) : hd[hk];
@@ -265,6 +262,21 @@
       base.hunt.groundId = huntAbyssSafeId(rawGroundId);
       base.hunt.maxMobs = 15; base.hunt.respawnSec = 5;
       base.hunt.mobDmg = 0;   /* 몹 1방 피해는 이면 몹 공격력·내 방어력·피해 감소로 항상 자동 계산 */
+      /* v813 — 기본 공격 회피는 빈칸(null)을 유지합니다 (numeric 정리에서 null→0 이 되지 않게) */
+      base.hunt.dodge = rawDodge813;
+      /* v813 — 2 스펙 개편: 평타·평타 속도는 이제 스펙 값에서 자동 계산합니다.
+         · 옛 기본값(치명타 적중 2,699 · 치명타 피해 20%)은 새 스펙 창 값이 아니므로 한 번 비웁니다.
+         · 공격력이 적혀 있으면 옛「내 기본 평타 데미지」는 무시하고 자동 계산합니다.
+         · 공격력 없이 옛 평타 값만 있는 저장분은 폴백으로 그 값을 씁니다. */
+      if (!base.mig || typeof base.mig !== 'object') { base.mig = {}; }
+      if (base.mig.v813 !== 1) {
+        if (Number(base.hunt.critHit) === 2699) { base.hunt.critHit = 0; }
+        if (Number(base.hunt.critDmgPct) === 20) { base.hunt.critDmgPct = 0; }
+        if (Number(base.hunt.myAtk) > 0) { base.hunt.myAutoDmg = 0; }
+        delete base.hunt.basicDmg;
+        base.hunt.autoInterval = HUNT_AUTO_INTERVAL;
+        base.mig.v813 = 1;
+      }
       /* v54 — 「회복량 최대 체력 %」 칸은 없앴습니다(공격력 비례 자동 계산으로 대체) */
       delete base.hunt.healPct;
       /* 반격 방식은 글자값이라 숫자 정리 뒤에 되돌려 넣습니다 — 없던 저장분은 기본 「비선공」 (v53) */
@@ -280,7 +292,7 @@
          옛 저장분에 회피(dodge)가 없으면 null(미입력)로 둡니다 — 임의의 기본값을 넣지 않습니다 (v68). */
       /* v56 — 평타 박자를 인게임 실측 평균 0.6초로 통일. 옛 저장분에 없으면 0.6이 들어갑니다 */
       if (!(Number(base.hunt.autoInterval) > 0)) { base.hunt.autoInterval = HUNT_AUTO_INTERVAL; }
-      base.hunt.autoInterval = Math.max(0.1, Math.min(3, Number(base.hunt.autoInterval)));
+      base.hunt.autoInterval = HUNT_AUTO_INTERVAL;
       /* v56 — 단일 계산기 평타 간격도 0.6초로. 예전 기본값 「1초」가 그대로 저장된 기기는
          한 번만 0.6으로 옮깁니다(이후에 다시 1로 고치시면 그대로 남습니다) */
       if (!base.mig || typeof base.mig !== 'object') { base.mig = {}; }
@@ -426,12 +438,14 @@
     /* 헌신 회복량 — 내 공격력 × 그 도술의 강화 단계별 % (v54) */
     base.myAtk = Number(h.myAtk) || 0;
     base.myAutoDmg = Number(h.myAutoDmg) || 0;
-    /* 일반 요괴 추가 대미지 — 전설 장비 추가 옵션, 0~1000% 안전 범위 (v58) */
-    base.normalMobDmgPct = Math.max(0, Math.min(1000, Number(h.normalMobDmgPct) || 0));
-    /* 평타 속도 — 인게임 실측 평균 0.6초가 기본. 레이드 쪽 「평타 속도」 칸과는 따로 둡니다 (v56) */
-    base.autoInterval = Math.max(0.1, Math.min(3, Number(h.autoInterval) || HUNT_AUTO_INTERVAL));
-    /* 사냥터를 골랐을 때는 예시 평타(2,475)로 환산했더라도 그 값을 결과에 남깁니다 */
+    /* v813 — 일반 요괴 피해 증가(%)는 평타 1타 자동 계산(huntBasicHit)에 이미 들어갑니다.
+       엔진에 또 넘기면 두 번 곱해지므로 0으로 둡니다(도술도 평타 1타와의 비율로 계산돼 같은 배율을 이미 탑니다). */
+    base.normalMobDmgPct = 0;
+    /* 평타 속도 — 클라 기본 공격 cd 0.6초 고정 (v813) */
+    base.autoInterval = HUNT_AUTO_INTERVAL;
+    /* 사냥터를 골랐을 때는 자동 계산 평타(없으면 예시 2,475)를 결과에 남깁니다 */
     if (gh) { base.myAutoDmg = gh.auto; }
+    else { base.myAutoDmg = huntAutoUsed(h); }
     base.hpRegen = Number(h.hpRegen) || 0;
     return base;
   }
@@ -531,7 +545,7 @@
 
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt-spec-sec">',
       '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-spec-num">2</span><h3>스펙</h3><span class="ds-hint">내 캐릭터 스펙</span></div>',
-      '  <p class="ds-sec__sub">내 <b>평타·평타 속도·공격력·치명타·회피·체력·회복·물약</b> 같은 캐릭터 스펙을 넣습니다.</p>',
+      '  <p class="ds-sec__sub">게임 <b>상세 스펙 창</b>의 공격·방어·유틸 수치만 적으면 <b>평타·치명타·몹 1방</b>까지 전부 자동 계산됩니다.</p>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
@@ -1221,7 +1235,8 @@
       autoCoeff: h.autoCoeff, maxHp: h.maxHp, mobDmg: h.mobDmg, myDef: h.myDef, dmgReducePct: h.dmgReducePct,
       mobAtkInterval: h.mobAtkInterval, healAtPct: h.healAtPct, aggroMode: h.aggroMode, counterMode: h.counterMode,
       myAtk: h.myAtk, myAutoDmg: h.myAutoDmg, hpRegen: h.hpRegen,
-      normalMobDmgPct: h.normalMobDmgPct, autoInterval: h.autoInterval
+      normalMobDmgPct: h.normalMobDmgPct, autoInterval: h.autoInterval,
+      dmgUpPct: h.dmgUpPct, penPct: h.penPct, moveSpeedPct: h.moveSpeedPct
     };
     return cfg;
   }
@@ -1467,22 +1482,88 @@
     return Number(String(huntAbyssSafeId(h.groundId)).slice(6)) || 0;
   }
 
-  function huntAutoUsed(h) {
-    var v = Number(h && h.myAutoDmg);
-    return v > 0 ? v : HUNT_EXAMPLE_AUTO;
+  /* ---------------------------------------------------------
+     🏹 v813 — 게임 「상세 스펙」 창 값으로 평타 1타를 자동 계산
+     · 기본 공격(1000000) = 공격력 × 72% × 0.1(PvE) × 0.497(레벨 보정) × (1 + 피해 증가%)
+                        × (1 + 일반 요괴 피해 증가%) × 공격력 ÷ (공격력 + 몹 방어력 × (1 − 관통률%))
+     · 51단계 실측(공격력 58,308 · 치명타 적중 3,504 · 치명타 피해 증가 23.19% · 일반 요괴 피해 증가 4.35%
+       · 관통률 1.8% · 피해 증가 39.89%) → 평타 3,045 · 치명타 3,751 (×1.2319)
+     · 저장된 옛 「내 기본 평타 데미지」는 공격력이 없을 때만 폴백으로 씁니다. */
+  function huntBasicInfo(h) {
+    h = h || (S && S.hunt) || defaults().hunt;
+    var atk = Number(h.myAtk) || 0;
+    var dmgUp = Math.max(0, Number(h.dmgUpPct) || 0);
+    var normal = Math.max(0, Number(h.normalMobDmgPct) || 0);
+    var pen = Math.max(0, Math.min(100, Number(h.penPct) || 0));
+    var g = (h.hpMode === 'ground' && C.huntGround) ? C.huntGround(huntAbyssSafeId(h.groundId)) : null;
+    var mobDef = Number((g && g.def) || 1) || 1;
+    var defEff = Math.max((1 - pen / 100) * mobDef, 1);
+    var defMul = atk > 0 ? atk / (atk + defEff) : 0;
+    var rule = C.huntBasicRule ? C.huntBasicRule() : { coeff: HUNT_AUTO_FIXED, pveCorr: 0.1, levelFactor: 0.497, interval: HUNT_AUTO_INTERVAL };
+    var calc = (atk > 0 && C.huntBasicHit) ? C.huntBasicHit(atk, dmgUp, normal, pen, mobDef) : 0;
+    var legacy = Number(h.myAutoDmg) || 0;
+    var used = calc > 0 ? calc : legacy;
+    var source = calc > 0 ? 'spec' : (legacy > 0 ? 'legacy' : 'none');
+    var critDmgPct = Math.max(0, Number(h.critDmgPct) || 0);
+    var critMult = Math.max(1.1, 1 + critDmgPct / 100);
+    var critDmg = used > 0 ? Math.floor(used * critMult + 1e-9) : 0;
+    return {
+      atk: atk, dmgUp: dmgUp, normal: normal, pen: pen, mobDef: mobDef, defEff: defEff, defMul: defMul,
+      calc: calc, legacy: legacy, dmg: used, source: source, critDmgPct: critDmgPct, critMult: critMult, critDmg: critDmg, rule: rule
+    };
   }
 
-  /* 평타 속도 — 저장값이 없으면 실측 기본 0.6초 (v56) */
+  function huntAutoUsed(h) {
+    var b = huntBasicInfo(h);
+    return b.dmg > 0 ? b.dmg : HUNT_EXAMPLE_AUTO;
+  }
+
+  /* 평타 속도 — 클라 기본 공격 cd 0.6초 고정 (v813) */
   function huntAutoInterval(h) {
-    var v = Number((h || {}).autoInterval);
-    return v > 0 ? v : HUNT_AUTO_INTERVAL;
+    return HUNT_AUTO_INTERVAL;
   }
 
   /* 고른 사냥터로 「평타 몇 방」을 환산 — 사냥터가 없으면 null */
   function huntGroundHits(h) {
     var g = C.huntGround ? C.huntGround(h.groundId || HUNT_DEFAULT_GROUND) : null;
     if (!g) { return null; }
-    return { ground: g, auto: huntAutoUsed(h), hits: g.hp / huntAutoUsed(h) };
+    var b = huntBasicInfo(h);
+    var auto = b.dmg > 0 ? b.dmg : HUNT_EXAMPLE_AUTO;
+    return { ground: g, auto: auto, basic: b, example: !(b.dmg > 0), hits: g.hp / auto };
+  }
+
+  /* 2 스펙 맨 위 1줄 요약 — 평타 · 치명타 · 몹 1방 */
+  function huntAutoLineHtml(h) {
+    h = h || S.hunt || defaults().hunt;
+    var b = huntBasicInfo(h);
+    if (b.source === 'spec') {
+      var c = huntCritInfo(h);
+      var m = huntMobDmgInfo(h);
+      return '내 평타 1타 <b>' + group(b.dmg) + '</b> <em>(공격 속도 ' + num(b.rule.interval, 2) + '초)</em>' +
+        ' · 치명타 <b>' + group(b.critDmg) + '</b> <em>(' + critPct(c.pct) + '% · ×' + num(b.critMult, 4) + ')</em>' +
+        (m.auto > 0 ? ' · 몹 1방 <b>' + group(m.auto) + '</b>' : '');
+    }
+    if (b.source === 'legacy') {
+      return '옛 저장값 평타 <b>' + group(b.dmg) + '</b> 사용 중 <em>· 위에 공격력·피해 증가를 적으면 자동 계산으로 바뀝니다</em>';
+    }
+    return '위 <b>공격력</b> 등을 적으면 평타·치명타가 자동으로 계산됩니다 <em>(지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>';
+  }
+
+  /* 2 스펙 접기 안 — 실제 숫자를 넣은 계산식 */
+  function huntAutoFormulaHtml(h) {
+    h = h || S.hunt || defaults().hunt;
+    var b = huntBasicInfo(h);
+    if (b.source === 'spec') {
+      var c = huntCritInfo(h);
+      var m = huntMobDmgInfo(h);
+      return '<b>내 평타 1타 자동 계산</b> — 공격력 <b>' + group(b.atk) + '</b> × ' + num(b.rule.coeff, 0) + '% × ' +
+        num(b.rule.pveCorr, 2) + ' × ' + num(b.rule.levelFactor, 3) + ' × (1 + 피해 <b>' + num(b.dmgUp, 2) + '%</b>) × (1 + 일반 요괴 <b>' + num(b.normal, 2) + '%</b>) × ' +
+        group(b.atk) + ' ÷ (' + group(b.atk) + ' + 방어 <b>' + num(b.defEff, 3) + '</b>) = <b>' + group(b.dmg) + '</b><br>' +
+        '<em>방어 ' + num(b.defEff, 3) + ' = max((1 − 관통 ' + num(b.pen, 2) + '%) × 몹 방어력 ' + num(b.mobDef, 0) + ', 1) · 치명타 피해 배율 max(1.1, 1 + ' + num(b.critDmgPct, 2) + '%) = ' + num(b.critMult, 4) + '배 → 치명타 ' + group(b.critDmg) + '</em>' +
+        (m.auto > 0 ? ' <em>· 몹 1방 ' + group(m.auto) + '</em>' : '') +
+        ' <em>· 치명타 확률 ' + critPct(c.pct) + '%</em>';
+    }
+    return huntAutoLineHtml(h);
   }
 
   /* ---------------------------------------------------------
@@ -1611,14 +1692,14 @@
 
   function huntMobDmgLineHtml(h) {
     var m = huntMobDmgInfo(h);
-    var formula = '몹 공격력 <b>' + group(m.atk) + '</b> × ' + group(m.atk) + ' ÷ (' + group(m.atk) + ' + 방어 <b>' + group(m.myDef) + '</b>) × (1 − <b>' + num(m.reduce, 2) + '%</b>) = <b>' + group(m.auto) + '</b>';
+    var formula = '몹 공격력 <b>' + group(m.atk) + '</b> × ' + group(m.atk) + ' ÷ (' + group(m.atk) + ' + 방어 <b>' + group(m.myDef) + '</b>) × (1 − <b>' + num(m.reduce, 2) + '%</b>) × 1.15 = <b>' + group(m.auto) + '</b>';
     if (m.mode === 'auto') {
-      return '<b>몹 1방 피해 자동 계산</b> — ' + formula + ' <em>· PvE ×0.1 없음 (실측식)</em>';
+      return '<b>몹 1방 피해 자동 계산</b> — ' + formula + ' <em>· 실측식(×1.15)</em>';
     }
     if (m.groundMode && m.abyss && m.atk > 0) {
       return '이면 ' + esc(m.ground.abyss) + '단계 · 몹 공격력 <b>' + group(m.atk) + '</b> — 2 스펙의 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다.';
     }
-    return '이면 단계를 고르고 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다 (예: 51단계 · 방어 39,779 · 피감 0.86% → 2,409).';
+    return '이면 단계를 고르고 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다 (예: 51단계 · 방어 39,779 · 피감 0.86% → 2,770).';
   }
 
   function updateHuntMobDmgLine() {
@@ -1714,12 +1795,11 @@
   function updateHuntCalcLine() {
     var box = document.getElementById('ds-hunt-calc');
     if (!box) { return; }
-    var gh = huntGroundHits({ groundId: S.hunt.groundId || HUNT_DEFAULT_GROUND, myAutoDmg: S.hunt.myAutoDmg });
+    var gh = huntGroundHits({ groundId: S.hunt.groundId || HUNT_DEFAULT_GROUND, myAtk: S.hunt.myAtk, dmgUpPct: S.hunt.dmgUpPct, normalMobDmgPct: S.hunt.normalMobDmgPct, penPct: S.hunt.penPct, myAutoDmg: S.hunt.myAutoDmg, hpMode: 'ground' });
     if (!gh) { box.textContent = '사냥터를 골라 주세요.'; return; }
     box.innerHTML = '몹 체력 <b>' + group(gh.ground.hp) + '</b> ÷ 내 평타 <b>' + group(gh.auto) + '</b> = <b>' +
       num(gh.hits, 2) + '방</b>' +
-      (Number(S.hunt.myAutoDmg) > 0 ? ''
-        : ' <em>· 평타를 적으면 내 값으로 바뀝니다 (지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>') +
+      (gh.example ? ' <em>· 2 스펙에 공격력을 적으면 내 평타로 바뀝니다 (지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>' : '') +
       critHitsNote(gh.hits, S.hunt);
   }
 
@@ -1730,35 +1810,39 @@
     h = h || S.hunt || {};
     var c = huntCritInfo(h);
     var cd = Number(h.critDmgPct);
-    /* 일반 요괴 추가 대미지도 같은 줄에서 함께 곱해 «실제 몇 방»을 보여 줍니다 (v58) */
-    var nmPct = Math.max(0, Number(h.normalMobDmgPct) || 0);
     if (!(hits > 0)) { return ''; }
     var critMul = c.pct > 0 ? 1 + (c.pct / 100) * (cd / 100) : 1;
-    var normalMul = 1 + nmPct / 100;
-    var parts = [];
-    if (critMul > 1) { parts.push('치명타 ' + critPct(c.pct) + '%·+' + num(cd, 1) + '%'); }
-    if (nmPct > 0) { parts.push('일반 요괴 +' + num(nmPct, 2) + '%'); }
-    if (!parts.length) { return ''; }
-    var head = ' <em>· ' + parts.join(' · ') + ' ';
-    if (h.hpMode === 'ground') {
-      return head + '넣으면 <b>' + num(hits / (critMul * normalMul), 2) + '방</b></em>';
-    }
-    return head + '→ 기준(50%·+20%) 대비 <b>×' + num((critMul / (1 + 0.5 * 0.2)) * normalMul, 3) + '</b></em>';
+    if (!(critMul > 1)) { return ''; }
+    /* v813 — 평타 1타에 일반 요괴 피해 증가가 이미 들어가므로 치명타 몫만 나눕니다 */
+    return ' <em>· 치명타 ' + critPct(c.pct) + '%·+' + num(cd, 1) + '% 넣으면 <b>' + num(hits / critMul, 2) + '방</b></em>';
   }
 
-  /* 일반 요괴 추가 대미지 — 전설 장비 추가 옵션 (v58)
-     · 준형 님 요청: 「평타·도술 전부」에 적용. 그래서 평타와 도술 피해에 같은 배수로 곱합니다.
-     · 사냥터 선택: 몹 체력 ÷ 내 기본 평타는 이 옵션이 붙지 않은 기준이라 그 위에 곱하면
-       실제로 필요한 방 수가 줄어듭니다.
-     · 직접 입력: 적은 「몇 방」이 이미 그 장비를 낀 채로 센 값이면 두 번 곱해지므로 0으로 두라고 적습니다. */
+  /* 일반 요괴 피해 증가 — 게임 상세 스펙 창의 「일반 요괴 피해 증가 %」(옛 전설 장비 추가 옵션과 같은 칸) */
   function huntNormalNoteHtml(h, groundMode) {
     h = h || S.hunt || {};
     var pct = Math.max(0, Number(h.normalMobDmgPct) || 0);
-    var head = pct > 0
-      ? '일반 요괴 추가 대미지 <b>+' + num(pct, 2) + '%</b> → 평타·도술 전부 <b>×' + num(1 + pct / 100, 4) + '</b>'
-      : '전설 장비 추가 옵션 · <b>평타와 도술 전부</b>에 똑같이 적용합니다 (0%면 그대로)';
-    return head + (groundMode ? ''
-      : ' — 적은 「몇 방」이 이미 그 장비를 낀 채로 센 값이라면 <b>0</b>으로 두세요');
+    if (pct > 0) {
+      return '일반 요괴 피해 증가 <b>+' + num(pct, 2) + '%</b> → 평타 1타 계산에 <b>×' + num(1 + pct / 100, 4) + '</b> 반영 (도술도 같은 기준)';
+    }
+    return '일반 요괴 피해 증가 <b>0%</b> — 상세 스펙 창의 「일반 요괴 피해 증가」 값을 적으면 평타 1타에 반영됩니다';
+  }
+
+  /* 2 스펙에서 바뀐 값을 모든 요약 줄에 한 번에 반영 */
+  function updateHuntSpecLines() {
+    var h = S.hunt || defaults().hunt;
+    var ab = document.getElementById('ds-hunt-auto');
+    if (ab) { ab.innerHTML = huntAutoLineHtml(h); }
+    var af = document.getElementById('ds-hunt-autoform');
+    if (af) { af.innerHTML = huntAutoFormulaHtml(h); }
+    updateHuntCritLine();
+    updateHuntDodgeLine();
+    updateHuntNormalLine();
+    updateHuntMobDmgLine();
+    updateHuntCalcLine();
+    var hb = document.getElementById('ds-hunt-heal');
+    if (hb) { hb.innerHTML = huntHealLineHtml(); }
+    var tb = document.getElementById('ds-hunt-taken');
+    if (tb) { tb.innerHTML = huntTakenReduceLineHtml(); }
   }
 
   function huntGroundOptions(sel) {
@@ -1779,9 +1863,10 @@
   }
 
   /* v808 — 자사계산기를 「1 사냥터」와 「2 스펙」 두 카드로 나눠 그립니다.
-     · 1 사냥터(#ds-hunt-ground): 사냥터 선택(일반 27곳 + 이면 1~112단계) / 직접 입력, 원터치(비경 10·5초, 사냥터 13·5초),
-       최대 마릿수 · 부활 시간 · 몹 공격 주기 · 몹 1방 피해 · 몹 반격 조건, 계산 시간
-     · 2 스펙(#ds-hunt): 내 기본 평타·평타 속도·공격력·치명타 적중·치명타 피해·회피·일반 요괴 추가 대미지·최대 체력·자연 회복·헌신 회복·물약
+     · 1 사냥터(#ds-hunt-ground): 이면 사냥터 1~112단계 · 몹 체력 ÷ 내 평타 · 몹 1방 피해 자동 계산 · 계산 시간
+     · 2 스펙(#ds-hunt): v813부터 게임 「상세 스펙」 창 값만 적습니다 —
+       공격(공격력·치명타 적중·치명타 피해 증가·피해 증가·일반 요괴 피해 증가·관통률) /
+       방어(방어력·피해 감소·기본 공격 회피) / 유틸·생존(체력·자연 회복·이동 속도 증가·헌신 회복·물약)
      · 두 카드 아래 3 도술(프리셋·공유·8칸·순서) → 4 결과(#ds-hunt-sec) 순서는 2D 드로어를 열고 닫아도 그대로입니다. */
   function renderHuntForm() {
     renderHuntGroundForm();
@@ -1798,14 +1883,14 @@
         esc(HUNT_DUR_LABEL[d]) + '</button>';
     }).join('');
     var sel = huntAbyssSafeId(h.groundId);
-    var gh = huntGroundHits({ groundId: sel, myAutoDmg: h.myAutoDmg });
+    var gh = huntGroundHits({ groundId: sel, myAtk: h.myAtk, dmgUpPct: h.dmgUpPct, normalMobDmgPct: h.normalMobDmgPct, penPct: h.penPct, myAutoDmg: h.myAutoDmg, hpMode: 'ground' });
     el.huntGround.innerHTML = [
       '<label class="ds-hunt__f ds-hunt__f--wide"><span>이면 사냥터 <em>1~112단계</em></span>',
       '  <select class="ds-hunt__select" data-hunt-ground="1" aria-label="이면 사냥터 고르기">' + huntGroundOptions(sel) + '</select></label>',
       '<p class="ds-hunt__gsum" id="ds-hunt-ground-sum">' + huntGroundSummary(gh ? gh.ground : null) + '</p>',
       '<p class="ds-hunt__calc" id="ds-hunt-calc">' + (gh
         ? '몹 체력 <b>' + group(gh.ground.hp) + '</b> ÷ 내 평타 <b>' + group(gh.auto) + '</b> = <b>' + num(gh.hits, 2) + '방</b>' + critHitsNote(gh.hits, h)
-          + (Number(h.myAutoDmg) > 0 ? '' : ' <em>· 평타를 적으면 내 값으로 바뀝니다 (지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>')
+          + (gh.example ? ' <em>· 2 스펙에 공격력을 적으면 내 평타로 바뀝니다 (지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>' : '')
         : '이면 단계를 골라 주세요.') + '</p>',
       '<p class="ds-hunt__calc ds-hunt__mobdmg" id="ds-hunt-mobdmg">' + huntMobDmgLineHtml(h) + '</p>',
       '<p class="ds-hunt__qnote">이면 1~112단계의 몹 체력·치명타 저항·공격 정확도·몹 공격력이 그대로 들어가고, <b>🏹 2D 시뮬레이션</b>과 <b>사냥터 수익·드랍템</b> 카드도 같은 단계로 이어집니다. <b>93단계부터는 선공형</b>(요귀가 먼저 공격)으로 자동 적용됩니다. 최대 마릿수 15마리 · 부활 5초 고정.</p>',
@@ -1814,51 +1899,66 @@
   }
 
 
+  /* v813 — 2 스펙: 게임 「상세」 스펙 창 3탭(공격·방어·유틸)의 수치만 적습니다.
+     평타·치명타·몹 1방은 전부 여기 값에서 자동 계산되고, 설명은 1줄 요약 + 접기(details)로 내렸습니다. */
+  function specNumVal(v, d) {
+    var n = Number(v);
+    if (!(n > 0)) { return ''; }
+    return num(n, d == null ? 2 : d);
+  }
   function renderHuntSpecForm() {
     if (!el.hunt) { return; }
     var h = S.hunt || defaults().hunt;
     var groundMode = h.hpMode === 'ground';
     var c = huntCritInfo(h);
+    function f(label, key, val, ph, opt) {
+      var o = opt || {};
+      var attrs = ' type="number" min="0" max="' + (o.max || 100000000) + '" step="' + (o.step || 1) + '" inputmode="' + (o.int ? 'numeric' : 'decimal') + '" data-hunt="' + key + '"';
+      return '<label class="ds-hunt__f"><span>' + label + (o.unit ? ' <em>' + o.unit + '</em>' : '') + '</span>' +
+        '<input' + attrs + ' placeholder="' + (ph || '') + '" value="' + val + '"></label>';
+    }
     el.hunt.innerHTML = [
+      '<p class="ds-hunt__ghead">공격</p>',
       '<div class="ds-hunt__grid">',
-      '  <label class="ds-hunt__f"><span>내 기본 평타 데미지</span>',
-      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="myAutoDmg" placeholder="예: ' + HUNT_EXAMPLE_AUTO + '" value="' + (Number(h.myAutoDmg) > 0 ? num(h.myAutoDmg, 0) : '') + '"></label>',
-      '  <label class="ds-hunt__f"><span>평타 속도 <em>초마다 1방</em></span>',
-      '    <input type="number" min="0.1" max="3" step="0.05" inputmode="decimal" data-hunt="autoInterval" value="' + num(huntAutoInterval(h), 2) + '"></label>',
-      '  <label class="ds-hunt__f"><span>내 공격력 <em>헌신 회복 기준</em></span>',
-      '    <input type="number" min="0" max="1000000000" step="100" inputmode="numeric" data-hunt="myAtk" placeholder="예: 120000" value="' + (Number(h.myAtk) > 0 ? num(h.myAtk, 0) : '') + '"></label>',
-      '  <label class="ds-hunt__f"><span>내 방어력 <em>몹 1방 자동 계산</em></span>',
-      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="myDef" placeholder="예: 39,779" value="' + (Number(h.myDef) > 0 ? num(h.myDef, 0) : '') + '"></label>',
-      '  <label class="ds-hunt__f"><span>피해 감소 <em>%</em></span>',
-      '    <input type="number" min="0" max="100" step="0.01" inputmode="decimal" data-hunt="dmgReducePct" placeholder="예: 0.86" value="' + (Number(h.dmgReducePct) > 0 ? num(Number(h.dmgReducePct), 2) : '') + '"></label>',
-      '  <label class="ds-hunt__f"><span>치명타 적중 <em>상세 탭 값</em></span>',
-      '    <input type="number" min="0" max="1000000" step="1" inputmode="numeric" data-hunt="critHit" value="' + num(c.hit, 0) + '"></label>',
-      '  <label class="ds-hunt__f"><span>기본 공격 회피 <em>상세 탭 값</em></span>',
-      '    <input type="number" min="0" max="1000000" step="1" inputmode="numeric" data-hunt="dodge" placeholder="예: 2,408" value="' + (h.dodge === null || h.dodge === undefined || h.dodge === '' ? '' : num(Number(h.dodge), 0)) + '"></label>',
-      '  <label class="ds-hunt__f"><span>치명타 피해 <em>기본 20%</em></span>',
-      '    <input type="number" min="0" max="500" step="0.1" inputmode="decimal" data-hunt="critDmgPct" value="' + num(h.critDmgPct, 1) + '"></label>',
-      '  <label class="ds-hunt__f"><span>일반 요괴 추가 대미지 <em>전설 장비 · %</em></span>',
-      '    <input type="number" min="0" max="1000" step="0.01" inputmode="decimal" data-hunt="normalMobDmgPct" placeholder="예: 15.25" value="' + num(Number(h.normalMobDmgPct) || 0, 2) + '"></label>',
+      f('공격력', 'myAtk', specNumVal(h.myAtk, 0), '예: 58,308', { int: true, step: 1, max: 1000000000 }),
+      f('치명타 적중', 'critHit', specNumVal(h.critHit, 0), '예: 3,504', { int: true, step: 1, max: 1000000 }),
+      f('치명타 피해 증가', 'critDmgPct', specNumVal(h.critDmgPct, 2), '예: 23.19', { unit: '%', step: 0.01, max: 500 }),
+      f('피해 증가', 'dmgUpPct', specNumVal(h.dmgUpPct, 2), '예: 39.89', { unit: '%', step: 0.01, max: 1000 }),
+      f('일반 요괴 피해 증가', 'normalMobDmgPct', specNumVal(h.normalMobDmgPct, 2), '예: 4.35', { unit: '%', step: 0.01, max: 1000 }),
+      f('관통률', 'penPct', specNumVal(h.penPct, 2), '예: 1.8', { unit: '%', step: 0.01, max: 100 }),
       '</div>',
-      '<p class="ds-hunt__gsum" id="ds-hunt-normal">' + huntNormalNoteHtml(h, groundMode) + '</p>',
-      '<p class="ds-hunt__calc ds-hunt__crit" id="ds-hunt-crit">' + huntCritLineHtml(h) + '</p>',
-      '<p class="ds-hunt__calc ds-hunt__dodge" id="ds-hunt-dodge">' + huntDodgeLineHtml(h) + '</p>',
-      '<p class="ds-hunt__qnote"><b>치명타 확률</b>은 클라 확정 비율식 <b>min(0.8 × (치명타 적중 − 요귀 저항) ÷ (치명타 적중 + 요귀 저항) + 기준 ' + num(c.basePct || 0, 1) + '%, ' + num(c.cap, 0) + '%)</b> 으로 계산합니다 (51단계 적중 3,504 · 저항 1,367 → ' + (C.huntCritPct ? critPct(C.huntCritPct(3504, 1367)) : '35.1') + '%). ' +
-        '사냥터를 고르면 그 사냥터 저항으로 확률이 바로 바뀝니다. ' +
-        '<b>기본 공격 회피</b>를 적으면 <b>1 − 1.8×요귀 공격 정확도÷(요귀 공격 정확도+내 회피)</b>로 빗나감 확률이 나와(하한 0%·상한 100.1%) <b>맞는 피해가 그만큼 줄어든 것</b>으로 버티기를 계산합니다. ' +
-        '<b>치명타 피해</b>는 내 상세 탭의 치명타 피해 증가 수치를 적어 주세요.</p>',
-      '<div class="ds-hunt__grid ds-hunt__grid--hp">',
-      '  <label class="ds-hunt__f"><span>내 최대 체력 <em>HP</em></span>',
-      '    <input type="number" min="0" max="100000000" step="1000" inputmode="numeric" data-hunt="maxHp" value="' + num(h.maxHp, 0) + '"></label>',
-      '  <label class="ds-hunt__f"><span>체력 자연 회복 <em>5초마다</em></span>',
-      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="hpRegen" placeholder="예: 4804" value="' + (Number(h.hpRegen) > 0 ? num(h.hpRegen, 0) : '') + '"></label>',
-      '  <label class="ds-hunt__f"><span>헌신 회복 발동 <em>체력 % 이하</em></span>',
-      '    <input type="number" min="0" max="99" step="1" inputmode="numeric" data-hunt="healAtPct" value="' + num(h.healAtPct, 0) + '"></label>',
+      '<p class="ds-hunt__ghead">방어</p>',
+      '<div class="ds-hunt__grid">',
+      f('방어력', 'myDef', specNumVal(h.myDef, 0), '예: 39,779', { int: true, step: 1 }),
+      f('피해 감소', 'dmgReducePct', specNumVal(h.dmgReducePct, 2), '예: 0.86', { unit: '%', step: 0.01, max: 100 }),
+      f('기본 공격 회피', 'dodge', (h.dodge === null || h.dodge === undefined || h.dodge === '' ? '' : specNumVal(h.dodge, 0)), '예: 3,225', { int: true, step: 1, max: 1000000 }),
       '</div>',
-      '<p class="ds-hunt__calc ds-hunt__healcalc" id="ds-hunt-heal">' + huntHealLineHtml() + '</p>',
-      '<p class="ds-hunt__calc ds-hunt__taken" id="ds-hunt-taken">' + huntTakenReduceLineHtml() + '</p>',
-      '<p class="ds-hunt__qnote"><b>헌신 회복</b> — 체력이 <b>발동 %</b> 이하로 떨어지면 장착한 <b>헌신 회복 도술</b>(생명의 흐름·생명의 축복)을 <b>맨 먼저</b> 씁니다 — 회복량은 <b>내 공격력</b>과 그 도술의 <b>강화 단계</b>로 계산합니다. <b>체력 자연 회복</b>을 적으면 인게임처럼 <b>5초마다</b> 그만큼 즉시 회복합니다.</p>',
-      potionSectionHtml()
+      '<p class="ds-hunt__ghead">유틸 · 생존</p>',
+      '<div class="ds-hunt__grid">',
+      f('체력', 'maxHp', specNumVal(h.maxHp, 0), '예: 205,432', { int: true, step: 1, max: 100000000 }),
+      f('체력 자연 회복', 'hpRegen', specNumVal(h.hpRegen, 0), '예: 6,350', { int: true, step: 1 }),
+      f('이동 속도 증가', 'moveSpeedPct', specNumVal(h.moveSpeedPct, 2), '예: 8.57', { unit: '%', step: 0.01, max: 500 }),
+      f('헌신 회복 발동', 'healAtPct', num(h.healAtPct, 0), '70', { unit: '% 이하', int: true, step: 1, max: 99 }),
+      '</div>',
+      '<p class="ds-hunt__calc ds-hunt__auto" id="ds-hunt-auto">' + huntAutoLineHtml(h) + '</p>',
+      '<details class="ds-hunt__fold">',
+      '  <summary>계산식 · 치명타 확률 · 빗나감 자세히</summary>',
+      '  <div class="ds-hunt__foldbody">',
+      '    <p class="ds-hunt__calc ds-hunt__autoform" id="ds-hunt-autoform">' + huntAutoFormulaHtml(h) + '</p>',
+      '    <p class="ds-hunt__calc ds-hunt__crit" id="ds-hunt-crit">' + huntCritLineHtml(h) + '</p>',
+      '    <p class="ds-hunt__calc ds-hunt__dodge" id="ds-hunt-dodge">' + huntDodgeLineHtml(h) + '</p>',
+      '    <p class="ds-hunt__calc" id="ds-hunt-normal">' + huntNormalNoteHtml(h, groundMode) + '</p>',
+      '    <p class="ds-hunt__calc ds-hunt__healcalc" id="ds-hunt-heal">' + huntHealLineHtml() + '</p>',
+      '    <p class="ds-hunt__calc" id="ds-hunt-taken">' + huntTakenReduceLineHtml() + '</p>',
+      '    <p class="ds-hunt__qnote"><b>치명타 확률</b>은 클라 확정 비율식 <b>min(0.8 × (치명타 적중 − 요귀 저항) ÷ (치명타 적중 + 요귀 저항), 80%)</b> — 51단계 적중 3,504 · 저항 1,367 → ' + (C.huntCritPct ? critPct(C.huntCritPct(3504, 1367)) : '35.1') + '%. ' +
+      '<b>기본 공격 회피</b>는 <b>1 − 1.8×요귀 공격 정확도÷(요귀 공격 정확도 + 내 회피)</b>로 빗나감 확률을 계산해 버티기에 반영합니다. ' +
+      '<b>헌신 회복</b>은 <b>내 공격력 × 강화 단계별 %</b>, <b>체력 자연 회복</b>은 게임처럼 <b>5초마다</b> 그만큼 회복합니다.</p>',
+      '  </div>',
+      '</details>',
+      '<details class="ds-hunt__fold ds-hunt__fold--potion">',
+      '  <summary>💊 물약 비교 설정 <em>자사 판정과 별개</em></summary>',
+      potionSectionHtml(),
+      '</details>'
     ].join('\n');
   }
 
@@ -2377,7 +2477,7 @@
         ? ''
         : '  <div class="ds-card"><span>평균 때리는 몹 <em>비선공</em></span><strong>' + num(r.avgAggro, 1) + '<small>마리</small></strong></div>'),
       '  <div class="ds-card"><span>평타 횟수</span><strong>' + r.autoCount + '<small>회</small></strong></div>',
-      (r.mobHpEstimate ? '  <div class="ds-card ds-card--wide"><span>추정 몹 체력</span><strong>약 ' + group(r.mobHpEstimate) + '<small>HP</small></strong><em>평타 ' + num(r.killHits, 2) + '방 × 내 기본 평타 ' + group(r.myAutoDmg) + '</em></div>' : ''),
+      (r.mobHpEstimate ? '  <div class="ds-card ds-card--wide"><span>추정 몹 체력</span><strong>약 ' + group(r.mobHpEstimate) + '<small>HP</small></strong><em>평타 ' + num(r.killHits, 2) + '방 × 내 평타 1타 ' + group(r.myAutoDmg) + '</em></div>' : ''),
       '</div>',
       /* v66 — 자사계산기에서도 바로 문파 공유 (준형 님 요청) */
       '<div class="ds-sharebar">' +
@@ -2397,10 +2497,9 @@
             '%</b> 기대 피해(×' + num(r.critFactor, 3) + ')를 그 위에 그대로 곱합니다. '
           : '입력한 방 수는 <b>치명타 ' + critPct(r.critPct) + '% · 치명타 피해 +' + num(r.critDmgPct, 1) +
             '%</b>에서 잰 값으로 보고 기준(50% · +20%) 대비 ×' + num(r.critFactor, 3) + ' 로 환산합니다. ') +
-        (r.normalMobDmgPct > 0
-          ? '일반 요괴 추가 대미지 <b>+' + num(r.normalMobDmgPct, 2) + '%</b>는 <b>평타와 모든 도술</b>에 똑같이 곱했습니다(×' + num(r.normalMult, 4) + '). '
-          : '') +
-        '도술 피해는 <b>계수 × 레이드 계산기의 시전당 평균 배수 ÷ 평타 1타 계수(' + num(r.autoCoeff, 1) + '%)</b>이고, ' +
+        '평타 1타는 <b>2 스펙의 공격력·피해 증가·일반 요괴 피해 증가·관통률</b>로 자동 계산합니다(계수 <b>' + num(r.autoCoeff, 0) + '%</b> · PvE 0.1 · 레벨 보정 0.497 · 공격 속도 0.6초). ' +
+        '일반 요괴 피해 증가는 <b>평타 1타에 이미 반영</b>되고, 도술도 같은 기준(평타 1타와의 계수 비율)으로 계산합니다. ' +
+        '도술 피해는 <b>계수 × 레이드 계산기의 시전당 평균 배수 ÷ 평타 1타 계수(' + num(r.autoCoeff, 0) + '%)</b>이고, ' +
         '맞는 대상은 <b>남은 체력이 가장 적은 몹부터</b> 최대 대상 수만큼입니다. ' +
         '죽은 몹은 <b>죽은 순간 +' + num(r.respawnSec, 1) + '초</b>에 그 몹만 풀피로 돌아오고, 시작할 때는 ' + num(r.maxMobs, 0) + '마리가 모두 살아 있습니다' +
         (r.aggroMode === 'aggro' ? '(<b>선공</b>이라 살아 있으면 바로 때립니다). ' : '(<b>비선공</b>이라 살아난 몹은 다시 얌전하고, 때린 몹만 죽을 때까지 반격합니다). ') +
@@ -3441,24 +3540,8 @@
           S.hunt[hk] = String(t.value).trim() === '' ? null : (isFinite(hv) ? hv : S.hunt[hk]);
           huntCache.key = '';
         } else if (isFinite(hv)) { S.hunt[hk] = hv; huntCache.key = ''; }
-        /* 사냥터를 고른 채 평타만 고치면 「÷ 내 평타 = 몇 방」 줄도 바로 바뀝니다 */
-        if (hk === 'myAutoDmg' && S.hunt.hpMode === 'ground') { updateHuntCalcLine(); }
-        /* 치명타 적중·저항을 고치면 「→ 치명타 확률 ○○.○%」 줄과 「몇 방」 줄을 바로 갱신 (v57) */
-        if (hk === 'critHit' || hk === 'critRes' || hk === 'critDmgPct') {
-          updateHuntCritLine();
-          if (S.hunt.hpMode === 'ground') { updateHuntCalcLine(); }
-        }
-        /* 기본 공격 회피·정확도를 고치면 「→ 빗나감 ○○.○%」 줄을 바로 갱신 (v67) */
-        if (hk === 'dodge' || hk === 'dodgeAcc') {
-          updateHuntDodgeLine();
-        }
-        /* v810 — 몹 1방 피해 자동 계산 줄 갱신 */
-        if (hk === 'mobDmg' || hk === 'myDef' || hk === 'dmgReducePct') { updateHuntMobDmgLine(); }
-        /* 일반 요괴 추가 대미지 — 아래 ×배수 줄과 「몇 방」 줄을 바로 갱신 (v58) */
-        if (hk === 'normalMobDmgPct') {
-          updateHuntNormalLine();
-          if (S.hunt.hpMode === 'ground') { updateHuntCalcLine(); }
-        }
+        /* v813 — 2 스펙 값이 바뀌면 평타·치명타·몹 1방·몇 방 줄을 한 번에 다시 그립니다 */
+        updateHuntSpecLines();
         if (el.huntHint) { el.huntHint.textContent = huntHintText(S.hunt); }
         recomputeSoon();
         return;
@@ -3574,7 +3657,7 @@
           S.hunt[hck] = null;
           t.value = '';
           huntCache.key = '';
-          updateHuntDodgeLine();
+          updateHuntSpecLines();
           if (el.huntHint) { el.huntHint.textContent = huntHintText(S.hunt); }
           recompute();
           return;
@@ -3583,6 +3666,7 @@
           critHit: [0, 1000000], critRes: [0, 100000], critDmgPct: [0, 500], dodge: [0, 1000000], dodgeAcc: [0, 100000], autoCoeff: [10, 3000], autoInterval: [0.1, 3],
           maxHp: [0, 100000000], mobDmg: [0, 100000000], mobAtkInterval: [0.2, 30],
           myDef: [0, 100000000], dmgReducePct: [0, 100],
+          dmgUpPct: [0, 1000], penPct: [0, 100], moveSpeedPct: [0, 500],
           healAtPct: [0, 99], myAtk: [0, 1000000000],
           myAutoDmg: [0, 100000000], hpRegen: [0, 100000000] };
         var rg = lim[hck] || [0, 1000000];
@@ -3593,16 +3677,7 @@
         S.hunt[hck] = vv;
         t.value = num(vv, 2);
         huntCache.key = '';
-        /* 치명타 적중·저항이 범위로 다듬어졌으면 확률 줄도 다시 (v57) */
-        if (hck === 'critHit' || hck === 'critRes' || hck === 'critDmgPct') {
-          updateHuntCritLine();
-          if (S.hunt.hpMode === 'ground') { updateHuntCalcLine(); }
-        }
-        /* 회피·정확도가 범위로 다듬어졌으면 빗나감 줄도 다시 (v67) */
-        if (hck === 'dodge' || hck === 'dodgeAcc') {
-          updateHuntDodgeLine();
-        }
-        if (hck === 'mobDmg' || hck === 'myDef' || hck === 'dmgReducePct') { updateHuntMobDmgLine(); }
+        updateHuntSpecLines();
         if (el.huntHint) {
           el.huntHint.textContent = huntHintText(S.hunt);
         }

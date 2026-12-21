@@ -5945,6 +5945,44 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__qnote { margin: -2px 0 0; font-size: 9.5px; line-height: 1.55; color: var(--muted); }
 .ds-hunt__qnote b { color: #1e2436; }
 
+/* v813 — 2 스펙: 상세 스펙 창 3탭 순서(공격·방어·유틸) 묶음 제목·자동 계산 1줄·접기 */
+.ds-hunt__ghead {
+  margin: 3px 0 -3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: #7a602a;
+}
+.ds-hunt__auto {
+  border-style: solid;
+  border-color: rgba(200, 169, 106, 0.42);
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.78));
+  font-size: 11px;
+}
+.ds-hunt__auto b { color: #7a602a; }
+.ds-hunt__fold {
+  border-radius: 11px;
+  border: 1px dashed rgba(47, 122, 107, 0.22);
+  background: rgba(255, 255, 255, 0.42);
+  padding: 0 10px;
+}
+.ds-hunt__fold > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ds-hunt__fold > summary::-webkit-details-marker { display: none; }
+.ds-hunt__fold > summary::before { content: '▸ '; }
+.ds-hunt__fold[open] > summary::before { content: '▾ '; }
+.ds-hunt__fold > summary em { font-style: normal; font-weight: 500; }
+.ds-hunt__foldbody { display: flex; flex-direction: column; gap: 7px; padding: 0 0 9px; }
+.ds-hunt__foldbody .ds-hunt__calc { margin: 0; }
+.ds-hunt__fold--potion { display: flex; flex-direction: column; gap: 0; }
+.ds-hunt__fold--potion .ds-hunt__potion { border: 0; background: transparent; padding: 0 0 9px; }
+
 .ds-hunt__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .ds-hunt__f {
   display: flex;

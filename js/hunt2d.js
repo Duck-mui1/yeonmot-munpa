@@ -49,7 +49,7 @@
     if (r > ZONE_R - 0.3) { x = x / r * (ZONE_R - 0.3); y = y / r * (ZONE_R - 0.3); }
     return { x: x, y: y };
   }
-  var BASE_COEFF = 54.5;        /* 평타 1타 계수 % (자사계산기 고정값) */
+  var BASE_COEFF = 72;          /* v813 — 기본 공격(도술 1000000) 계수 72% × 1타 (클라 도술표 hg 72.0) */
   var DEFAULT_PLAYER_SPEED = 3.4; /* m/s — 자사계산기에 값이 없어 2D 기본값 (옛 시안 3.4 유지) */
   /* v811 — 이면 93단계(권장 전투력 210만)부터 요귀가 먼저 공격(선공형) */
   var ABYSS_AGGRO_FROM = 93;
@@ -138,18 +138,17 @@
     var st = stageByNum(selectedStage(S));
     var num_ = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
     var myAtk = num_(h.myAtk, 0) || num_((S && S.dmgIn && S.dmgIn.atk), 0);
-    var myAutoDmg = num_(h.myAutoDmg, 0);
     var critHit = num_(h.critHit, 0);
-    var critDmgPct = num_(h.critDmgPct, 20);
+    var critDmgPct = num_(h.critDmgPct, 0);
     var normalPct = clamp(num_(h.normalMobDmgPct, 0), 0, 1000);
-    var autoInterval = clamp(num_(h.autoInterval, 0.6) || 0.6, 0.1, 3);
+    /* v813 — 평타 속도는 클라 기본 공격 cd 0.6초 고정, 평타 1타는 2 스펙에서 자동 계산 */
+    var autoInterval = 0.6;
     var maxHp = num_(h.maxHp, 0);
-    /* v810 — 몹 1방 피해: 직접 입력 우선, 비어 있으면 이면 단계 몹 공격력 + 내 방어력으로 자동 계산 (실측식, PvE ×0.1 없음) */
-    var mobDmgInput = 0;   /* v811 — 「몹 1마리 피격 데미지」 직접 입력 제거: 이면 몹 공격력·방어력·피감 자동 계산만 사용 */
+    var mobDmgInput = 0;   /* v811 — 「몹 1마리 피격 데미지」 직접 입력 제거 */
     var abyssGround = (h.hpMode === 'ground' && typeof h.groundId === 'string' && h.groundId.indexOf('abyss:') === 0);
     var myDef = num_(h.myDef, 0), dmgReducePct = clamp(num_(h.dmgReducePct, 0), 0, 100);
     var mobDmgAuto = (abyssGround && myDef > 0 && st[2] > 0)
-      ? ((C && C.huntMobDmgAuto) ? C.huntMobDmgAuto(st[2], myDef, dmgReducePct) : Math.max(1, Math.round(st[2] * (st[2] / (st[2] + myDef)) * (1 - dmgReducePct / 100))))
+      ? ((C && C.huntMobDmgAuto) ? C.huntMobDmgAuto(st[2], myDef, dmgReducePct) : Math.max(1, Math.floor(st[2] * (st[2] / (st[2] + myDef)) * (1 - dmgReducePct / 100) * 1.15)))
       : 0;
     var mobDmg = mobDmgInput > 0 ? mobDmgInput : mobDmgAuto;
     /* v810 — 헌신 신식 개방 강화: 생명의 흐름(1120010) 장착 + 헌신 신식 개방(헌신 3개) → 받는 피해 10% 감소 */
@@ -184,14 +183,20 @@
         if (pa > 0) { potionAmt = pa; }  /* %는 maxHp에 곱해 쓴다 */
       }
     }
-    /* 피해 단위: 클라 확정식 = 공격력 × 계수 × PvE 보정 0.1 × 공격력/(공격력+방어) (PvE AttackExponent 1 · DiffExponent 1)
-       · myAutoDmg(내 기본 평타 데미지)를 적었으면 그 값을 평타(계수 54.5%) 기준으로 삼아 계수 비례로 환산 —
-         자사계산기와 같은 「평타 1방 = 54.5%」 기준입니다. */
+    /* v813 — 피해 단위: 2 스펙(공격력·피해 증가·일반 요괴 피해 증가·관통률)으로 평타 1타를 자동 계산합니다.
+       · 평타 1타 = 공격력 × 72% × 0.1(PvE) × 0.497(레벨 보정) × (1 + 피해 증가%) × (1 + 일반 요괴 피해 증가%)
+                  × 공격력 ÷ (공격력 + max((1 − 관통률%) × 몹 방어력, 1))
+       · 도술·평타 피해는 이 「평타 1타」와의 계수 비율(÷ 72%)로 환산 — 일반 요괴 피해 증가는 이미 평타에 포함돼 있어
+         normalMult = 1 로 둡니다. 공격력이 없으면 옛 저장값 myAutoDmg 를 폴백으로 씁니다. */
     var def = Math.max(1, num_(st[3], 1));
+    var myAutoDmg = 0;
+    if (C && C.huntBasicHit && myAtk > 0) {
+      myAutoDmg = C.huntBasicHit(myAtk, num_(h.dmgUpPct, 0), normalPct, num_(h.penPct, 0), def);
+    }
+    if (!(myAutoDmg > 0)) { myAutoDmg = num_(h.myAutoDmg, 0); }
     var coeffUnit;
     if (myAutoDmg > 0) { coeffUnit = myAutoDmg / BASE_COEFF; }
     else if (myAtk > 0) { coeffUnit = myAtk * 0.1 * (myAtk / (myAtk + def)) / 100; }
-    else if (myAutoDmg > 0) { coeffUnit = myAutoDmg / BASE_COEFF; }
     else { coeffUnit = 0; }
     if (myAtk <= 0 && myAutoDmg > 0) { myAtk = Math.round(myAutoDmg * 100 / (0.1 * BASE_COEFF)); }
     return {
@@ -200,7 +205,8 @@
       respawn: clamp(num_(h.respawnSec, 5) || 5, 0.5, 120),
       myAtk: myAtk, myAutoDmg: myAutoDmg, coeffUnit: coeffUnit,
       critHit: critHit, critPct: critPct, critDmgPct: critDmgPct, critMult: Math.max(1.1, 1 + critDmgPct / 100),
-      normalPct: normalPct, normalMult: 1 + normalPct / 100,
+      /* v813 — 일반 요괴 피해 증가는 myAutoDmg(평타 1타)에 이미 들어가므로 피해 계산에는 다시 곱하지 않습니다 */
+      normalPct: normalPct, normalMult: 1,
       autoInterval: autoInterval,
       maxHp: maxHp, hpRegen: Math.max(0, num_(h.hpRegen, 0)),
       healAtPct: clamp(num_(h.healAtPct, 70), 0, 99),
@@ -212,7 +218,7 @@
       dodge: dodge, dodgePct: dodgePct,
       potion: (potionAmt > 0 && potionBelow > 0) ? { amt: potionAmt, unit: potionUnit, belowPct: potionBelow, tier: num_(potion.tier, 0) } : null,
       duration: stateDuration(S),
-      playerSpeed: DEFAULT_PLAYER_SPEED, basicRange: DEFAULT_BASIC_RANGE,
+      playerSpeed: DEFAULT_PLAYER_SPEED * (1 + clamp(num_(h.moveSpeedPct, 0), 0, 200) / 100), basicRange: DEFAULT_BASIC_RANGE,
       slots: (S && S.slots) || [], toggles: (S && S.toggles) || {}, enhance: (S && S.enhance) || {},
       trans: (S && S.trans) || {}, tr6: (S && S.tr6) || {}, chain: (S && S.chain) || {},
       allDosulDmgPct: num_((S && S.allDosulDmgPct), 0), styleDmgPct: (S && S.styleDmgPct) || {},
@@ -366,7 +372,7 @@
   }
 
   function settingsSig(set, built) {
-    var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval,
+    var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval, set.playerSpeed,
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0)); });
@@ -3867,8 +3873,8 @@
     var togs = sim.togglesOn.map(function (t) { return t.styleName + ':' + t.label; });
     var lines = [];
     lines.push('<p><b>자사계산기 설정 그대로</b> — ' + (es.length ? names : '도술 8칸이 비어 있습니다') + '</p>');
-    lines.push('<p>공격력 <b>' + (set.myAtk > 0 ? fmt(set.myAtk) : '–') + '</b> · 치명타 확률 <b>' + num(set.critPct, 1) + '%</b>(적중 ' + fmt(set.critHit) + ' − 저항 ' + fmt(set.mobCritRes) + ') · 치명타 피해 <b>+' + num(set.critDmgPct, 1) + '%</b> · 일반 요괴 추가 <b>+' + num(set.normalPct, 2) + '%</b> · 평타 <b>' + num(set.autoInterval, 2) + '초</b>마다 1방' + (set.myAutoDmg > 0 ? ' (기본 평타 ' + fmt(set.myAutoDmg) + ')' : '') + '</p>');
-    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit * set.normalMult) + '</b> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgInput > 0 ? ' (자사계산기 직접 입력값)' : (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%))' : ' (미입력 — 생존 계산 생략)')) + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
+    lines.push('<p>공격력 <b>' + (set.myAtk > 0 ? fmt(set.myAtk) : '–') + '</b> · 치명타 확률 <b>' + num(set.critPct, 1) + '%</b>(적중 ' + fmt(set.critHit) + ' − 저항 ' + fmt(set.mobCritRes) + ') · 치명타 피해 <b>+' + num(set.critDmgPct, 2) + '%</b> · 일반 요괴 피해 증가 <b>+' + num(set.normalPct, 2) + '%</b> · 평타 <b>' + num(set.autoInterval, 2) + '초</b>마다 1방</p>');
+    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit) + '</b> <em>(공격력 × 72% × 0.1 × 0.497 × 피해 증가 · 관통 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
     lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
     lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 1) + '%(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */

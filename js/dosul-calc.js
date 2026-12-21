@@ -62,6 +62,39 @@
   var HUNT = DATA.hunt || { targets: {}, falloff: {}, focus: {} };
 
   /* ---------------------------------------------------------
+     🏹 v813 — 기본 공격(도술 1000000) 자동 계산 상수
+     · 기본 공격 계수: 클라 도술표 1000000 hg = 72% × 1타 (공격 속도 cd 0.6초)
+     · PvE 보정: fbdatacombatconfig PVEdmgCorr = 0.1
+     · 레벨 보정: 클라 GetLevelFactorValue(기본 약 0.5) — 51단계 실측 3,045에 맞춘 0.497
+       (공격력 58,308 · 피해 증가 39.89% · 일반 요괴 피해 증가 4.35% · 관통률 1.8% · 몹 방어력 1
+        → 58,308 × 0.72 × 0.1 × 0.497 × 1.3989 × 1.0435 × 58,308/(58,308+1) = 3,045)
+     · 관통률: 클라 ComputeDefense — 실제 방어력 = max((1 − 관통률) × 몹 방어력, 1)
+     · 피해 증감: ComputeSkillDmg — (1 + 피해 증가) × (1 + 대상 종류(일반 요귀) 피해 증가)
+     --------------------------------------------------------- */
+  var HUNT_BASIC_COEFF = 72;
+  var HUNT_BASIC_PVE_CORR = 0.1;
+  var HUNT_BASIC_LEVEL_FACTOR = 0.497;
+  var HUNT_BASIC_INTERVAL = 0.6;
+
+  /* 기본 공격 1타 자동 계산 — 스펙 창(공격력·피해 증가·일반 요괴 피해 증가·관통률)과 몹 방어력만으로 구합니다.
+     반환: 정수 피해(치명타 아님 · 일반 요괴 피해 증가 포함). 공격력이 없으면 0. */
+  function huntBasicHit(atk, dmgUpPct, normalPct, penPct, mobDef) {
+    var a = Number(atk) || 0;
+    if (!(a > 0)) { return 0; }
+    var d = Math.max(1, Number(mobDef) || 1);
+    var pen = Math.max(0, Math.min(100, Number(penPct) || 0));
+    var defEff = Math.max((1 - pen / 100) * d, 1);
+    var dmgUp = Math.max(-100, Number(dmgUpPct) || 0);
+    var normal = Math.max(0, Number(normalPct) || 0);
+    var v = a * (HUNT_BASIC_COEFF / 100) * HUNT_BASIC_PVE_CORR * HUNT_BASIC_LEVEL_FACTOR
+      * (1 + dmgUp / 100) * (1 + normal / 100) * (a / (a + defEff));
+    return Math.max(0, Math.floor(v + 1e-9));
+  }
+  function huntBasicRule() {
+    return { coeff: HUNT_BASIC_COEFF, pveCorr: HUNT_BASIC_PVE_CORR, levelFactor: HUNT_BASIC_LEVEL_FACTOR, interval: HUNT_BASIC_INTERVAL };
+  }
+
+  /* ---------------------------------------------------------
      💗 헌신 회복 — 공격력 비례 · 강화 단계별 % (2026-11-28)
      · 인게임 실측: 생명의 축복(+39강 50.4% · +49강 55.4% 즉시 회복)
                     생명의 흐름(+39강 초당 17.3% · +49강 19.0% × 5초 = 총 86.5% · 95.0%)
@@ -171,7 +204,7 @@
           cp: null, lv: '', mobs: names.length,
           hp: hp, hpMin: hp, hpMax: hp,
           critRes: Number(r[5]) || 0, dodgeAcc: Number(r[4]) || 0,
-          atk: Number(r[2]) || 0, names: names
+          atk: Number(r[2]) || 0, def: Number(r[3]) || 1, names: names
         });
       });
     }
@@ -235,16 +268,17 @@
     return { corr: corr, base: base, basePct: base * 100, cap: cap };
   }
 
-  /* 몹 1방 피해 자동 계산 — v810 실측 확정식 (PvE × 0.1 없음)
-       예상 몹 1방 피해 = 몹 공격력 × (몹 공격력 ÷ (몹 공격력 + 내 방어력)) × (1 − 피해 감소% ÷ 100)
-     · 51단계 몹 공격력 11,122 · 내 방어력 39,779 · 피해 감소 0.86% → 2,409 (실측 −2,491 ~ −2,770 구간과 일치)
-     · 2D 시뮬레이션 바닥 몹 공격력(계수 1.15 이전) 기준값입니다. */
+  /* 몹 1방 피해 자동 계산 — v810 확정식 · v813 실측 계수 1.15 반영
+       예상 몹 1방 피해 = 몹 공격력 × (몹 공격력 ÷ (몹 공격력 + 내 방어력)) × (1 − 피해 감소% ÷ 100) × 1.15
+     · 51단계 몹 공격력 11,122 · 내 방어력 39,779 · 피해 감소 0.86%
+       → 2,409.3 × 1.15 = 2,770.7 → 버림 2,770 (51단계 영상 실측 -2,770과 일치 · v810의 2,409는 1.15 계수 전 값)
+     · 2D 시뮬레이터 바닥 몹 공격력에 ×1.15가 붙는 것과 같은 계수입니다. */
   function huntMobDmgAuto(mobAtk, myDef, reducePct) {
     var a = Number(mobAtk) || 0, d = Number(myDef) || 0, r = Number(reducePct) || 0;
     if (!(a > 0) || !(d > 0)) { return 0; }
     r = Math.max(0, Math.min(100, r));
-    var v = a * (a / (a + d)) * (1 - r / 100);
-    return Math.max(1, Math.round(v));
+    var v = a * (a / (a + d)) * (1 - r / 100) * 1.15;
+    return Math.max(1, Math.floor(v + 1e-9));
   }
 
 
@@ -1925,7 +1959,8 @@
       respawnSec: clampNum(c.respawnSec, 0.5, 120, HD.respawnSec || 5),
       /* v60 — 평타 1타 계수 기본값 54.5%(준형 님 인게임 실측). 옛 값(95·285)이 넘어와도 화면(js/dosul-ui.js)이
          고정값을 넣어 주지만, 엔진만 단독으로 부를 때도 54.5이 되도록 기본값을 맞춰 둡니다. */
-      huntAuto: clampNum(c.huntAutoCoeff != null ? c.huntAutoCoeff : (HUNT.autoCoeff || 54.5), 10, 3000, 54.5),
+      /* v813 — 기본 공격 1000000 계수 72% (클라 도술표 hg 72.0 × 1타). 옛 54.5%는 다른 도술 비교에서 나온 값 */
+      huntAuto: clampNum(c.huntAutoCoeff != null ? c.huntAutoCoeff : (HUNT.autoCoeff || 72), 10, 3000, 72),
       /* 치명타 — 기본 50%(2026-11-27 준형 님 지시) · 치명타 피해 증가 기본 +20%
          평타 타수(몹 체력)는 「치명타 50% · 치타피해 +20%」에서 잰 기준이므로,
          다른 확률로 바꾸면 그 기준 대비 기대 피해 배수로 환산합니다:
@@ -3005,6 +3040,8 @@
     huntGround: huntGround,
     huntCritPct: huntCritPct,
     huntCritRule: huntCritRule,
+    huntBasicHit: huntBasicHit,
+    huntBasicRule: huntBasicRule,
     huntMobDmgAuto: huntMobDmgAuto,
     huntDodgePct: huntDodgePct,
     huntDodgeRule: huntDodgeRule,
