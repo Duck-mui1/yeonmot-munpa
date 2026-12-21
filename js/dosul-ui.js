@@ -2559,7 +2559,7 @@
         if (x.focus) { meta.push('집중'); }
       }
       return '<div class="ds-hunt__row' + (isUlt ? ' is-ult' : '') + '">' +
-        '<span class="c-name">' + ico(x.iconId != null ? x.iconId : x.id, 'ds-ico--row', 18) +
+        '<span class="c-name">' + ((x.isBasic || x.isDot) ? '' : ico(x.iconId != null ? x.iconId : x.id, 'ds-ico--row', 18)) +
         '<b>' + esc(x.name) + '</b>' +
         '<small>' + meta.join(' · ') + '</small></span>' +
         '<span class="c-num">' + (x.casts ? x.casts + '회' : (x.hits ? x.hits + '타' : '–')) + '</span>' +
