@@ -210,20 +210,26 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 이벤트 복권에 아이템 경품 경로(뽑기·목록·운영진 지급), 복권 화면에 🎂 표시와 아이템 이름 당첨 표시
      · 크리스마스 케이크 5종을 비매품 아이템으로 등록(상점 미노출·되팔기 불가) + 에셋 추가
      · 상점 정적 목록 재생성(157 → 162개)
+   v806 (2026-12-21) — 🏹 2D 자사 시뮬레이션 무대 그래픽 업그레이드 (준형 님 지적: v805 캔버스가 초록 원·단순 도형뿐)
+     · 사냥터 바닥 이미지(img/hunt2d/bg_ground.webp) · 캐릭터 스프라이트(char_hunter.webp) + 공격 모션(전진·돌진·회전·시전 마법진)
+     · 몹 실제 아이콘 — 도감 몹 아이콘(assets/mon/*.webp)을 몹 이름으로 찾아 사용, 로딩 전·실패 시 img/hunt2d/mon_*.webp → 원형 폴백
+       (체력 바 · 타겟 락온 고리·이름표 · 피격 플래시/넉백 · 상태이상 표시 · 리스폰 남은 시간)
+     · 도술 126종 고유 팔레트(FX_PAL)와 연출 이식 — 장판·폭발·검기·낙뢰·화염·운석·사슬·감옥·환상술 막타 '펑!'·시전 범위 표시
+     · 다단히트 피해 숫자는 화면 픽셀 기준 지그재그 슬롯으로 겹치지 않게 배치 (치명·도트 구분)
    v805 (2026-12-21) — 자사계산기 안 「🏹 2D 자사 시뮬레이션」 (준형 님 요청)
      · 이면 1~112단계 몹 스펙·도술 126종 실제 시전시간·쿨·사거리·범위·타수·6돌을 2D 무대에 연결 (js/hunt2d-data.js)
      · 자사계산기 덱·스탯(S) 그대로 자동사냥 루프 — 가장 가까운 몹 락온(죽을 때까지 유지), 이동, ct 후 바로 다음 도술, 연계 바로 이어서
      · 배속(×1 ×2 ×5 ×10) · 스킵(30초/1분/3분/끝까지 — 같은 tick 즉시 계산, 결과 동일)
      · 결과: 분당 처치 수 · 버티기(여유/주의/위험·사망 시각) · 최저 체력% · 도술별 타수·피해·처치 (자사계산기와 나란히 비교)
 */
-var CACHE_NAME = 'yeonmot-munpa-v805';
+var CACHE_NAME = 'yeonmot-munpa-v806';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
   './index.html',
   './battle-bobble-guide.html',
   './css/style.css',
-  './css/style.css?v=805',
+  './css/style.css?v=806',
   './assets/ticket/normal.webp',
   './assets/ticket/rare.webp',
   './assets/ticket/legend.webp',
@@ -291,14 +297,20 @@ var CORE_ASSETS = [
   './js/kiman-order.js',
   './js/dosul-ui.js',
   './js/hunt2d-data.js',
-  './js/hunt2d-data.js?v=805',
+  './js/hunt2d-data.js?v=806',
   './js/hunt2d.js',
-  './js/hunt2d.js?v=805',
+  './js/hunt2d.js?v=806',
+  './img/hunt2d/bg_ground.webp',
+  './img/hunt2d/char_hunter.webp',
+  './img/hunt2d/mon_deer.webp',
+  './img/hunt2d/mon_golem.webp',
+  './img/hunt2d/mon_skeleton.webp',
+  './img/hunt2d/mon_snake.webp',
   './js/myhome.js',
   './js/admin.js',
   './js/push.js',
   './css/admin.css',
-  './css/admin.css?v=805',
+  './css/admin.css?v=806',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
   './js/yeondan-data.js',
