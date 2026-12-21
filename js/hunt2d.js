@@ -257,6 +257,59 @@
   };
   var GAUGE_MANAGED = { snipe: 1, cataclysm: 1, trickery: 1, sacrifice: 1, control: 1 };
 
+  /* =========================================================
+     ⚙️ v825 — 도술별 조건부 자가버프(태세 표식)·신식 개방(hx)·정조준 상태이상
+     ---------------------------------------------------------
+     클라 그래프(fbdataskillgraph)의 ApplyBuffToTarget·Branch / CancelBuffBySkill 와
+     fbdatabuffaffect 원값을 그대로 옮겼습니다.
+       · 태세 표식 4종(5초, 시전 시 무조건 자가 적용):
+           질풍 120009000 ← 1010010 찌르기 · 1010011 연속 찌르기
+           기세 120009002 ← 1040010 내려치기 · 1040011 올려치기 · 1040012 대검 찍기
+           정밀 120009010 ← 1020012 반동 사격 · 1020013 밀쳐내는 화살
+           수호 120009011 ← 1080010 방패 치기 · 1080040 방패 내려찍기
+         조건부 스킬은 HasBuffRankGroupStack(1200090xx) 확인 뒤 CancelBuffBySkill 로 그 표식을 소모합니다.
+       · 조건부 자가버프 수치(fbdatabuffaffect):
+           120009101·120009111 ApplyShield Attack 1500 = 공격력 15% 보호막 (10초)
+           120009103·120009110 DotHpByDamageAvg 1000 = 공격력 10% 회복
+           120009106 DamageDown 1000 = 받는 피해 -10% (10초)
+           120009107 CriticalUp 5 = 치명타 적중 +5 (10초)
+           120009109 DamageUp 1000 = 주는 피해 +10% (10초)
+           120009112 DefencePer 1000 = 방어력 +10% (10초)
+           120011201~205 DefencePer 3180/3360/3540/3720/3900 = 초월 2·4·6·8·10단계 방어력 +31.8/33.6/35.4/37.2/39.0% (5초,
+              그 아래 단계는 100410020 DefencePer 3000 = +30%)
+           108006002 DamageDown 5000 = 받는 피해 -50% (4초, 초월 6단계)
+           101008030 MoveSpeedRateUp 1000 = 이동 속도 +10% (10초, 초월 6단계 · 공격 시 해제)
+           112005103 DamageUp 1000 = 적에게 주는 피해 +10% (10초, 하트 3개 강화 120001205)
+           112005104 MoveSpeedRateUp 1000 = 이동 속도 +10% (4초, 하트 3개 강화)
+           110110030 / 120001212 불사 3초 / 20초 (하트 3개 강화 시 +17초 = 20초)
+       · 대상 버프 표식(HasTargetBuffMark b473=8·40) 3종(1010010·1020012·1030020)은
+         그 마스크가 어느 표식을 뜻하는지 클라 표에서 1:1 확인되지 않아 미반영입니다. */
+  var MARK_NAME = { '질풍': 1, '기세': 1, '정밀': 1, '수호': 1 };
+  /* 조건부 자가버프 표 — 클라 그래프 Branch 조건(표식 보유 / 초월 단계 / 120001205) */
+  var COND_SELF = {
+    1010011: [{ mark: '기세', k: 'shield', pct: 15, sec: 10 }],
+    1030010: [{ mark: '정밀', k: 'taken', pct: 10, sec: 10 }],
+    1030060: [{ mark: '기세', k: 'heal', pct: 10 }],
+    1040012: [{ mark: '정밀', k: 'dmg', pct: 10, sec: 10 }],
+    1040013: [{ mark: '정밀', k: 'crit', flat: 5, sec: 10 }],
+    1040030: [{ mark: '질풍', k: 'shield', pct: 15, sec: 10 }],
+    1070020: [{ mark: '기세', k: 'heal', pct: 10 }],
+    1090010: [{ mark: '수호', k: 'shield', pct: 15, sec: 10 }],
+    1090020: [{ mark: '수호', k: 'def', pct: 10, sec: 10 }],
+    1110010: [{ mark: '수호', k: 'heal', pct: 10 }],
+    1080010: [{ step: true, k: 'def', sec: 5 }],
+    1080060: [{ six: true, k: 'taken', pct: 50, sec: 4 }],
+    1010080: [{ six: true, k: 'move', pct: 10, sec: 10, hide: true }]
+  };
+  /* [신식 개방 활성화/강화 효과] hx — 헌신 계열(dosul-desc-data hx + fbdatabuffaffect/wardaffect 원값) */
+  var HX_SACR = {
+    1120080: { shieldPct: 20, shieldPctStrong: 40, takenStrong: 10, sec: 5 },   /* 112008001 20% · 112008003 40% · 112008002 -10% */
+    1120040: { atkPct: 10, sec: 5 },                                           /* 112005101 AttackPer 1000 (불굴 지대 5초) */
+    1120070: { atkPct: 10, sec: 10 },                                          /* 112005102 AttackPer 1000 (10초) */
+    1120060: { dmgPct: 10, sec: 10 },                                          /* 112005103 DamageUp 1000 */
+    1120055: { movePct: 10, moveSec: 4, rangeMul: 1.5, durAdd: 2 }             /* 112005104 · 사거리 +50% · 지속 +2초 */
+  };
+
   function syncFx(S, activeSin) {
     var fx = { dmg: 0, ultDmg: 0, snipeDmg: 0, cdPct: 0, ultCd: 0, halfCdEvery: 0, resetEvery: 0, dmgBuff: 0, dmgBuffEvery: 0, dmgBuffSec: 0, heartBuff: 0, quiver: 0 };
     var togglesOn = [];
@@ -316,6 +369,11 @@
       /* v823 — 「맞는 인원이 적을수록 증가」(focusD)는 실제 맞은 인원으로 환산하므로 고정 trDmg 에서 빼 둡니다(1D hunt 와 동일).
          6돌 조건부(when: overflow/bind)는 tr.conds 로 따로 받아 시전·대상 시점에 판정합니다. */
       var trDmg = (tr.dmgPct || 0) + (tr.d6 || 0) + (tr.extra || 0) - (tr.focusD || 0);
+      /* v825 — 1050070 황천의 부름 tr.mul: 돌파 누적 피해와 6돌 피해를 곱으로 합칩니다(1D dosul-calc.js transInfo·trMul 과 동일).
+         황천의 부름은 t6.d=0·추가 옵션 없음이라 값은 1+dmgPct/100 과 같지만, 1D와 식을 통일해 둡니다. */
+      var trMulFactor = tr.mul
+        ? (1 + (tr.dmgPct || 0) / 100) * (1 + ((tr.d6 || 0) + (tr.extra || 0) - (tr.focusD || 0)) / 100)
+        : (1 + trDmg / 100);
       var styleMul = 1 + (fx.dmg || 0);
       if (sk.k === 'ult') { styleMul *= (1 + (fx.ultDmg || 0)); }
       var gearPct = (set.allDosulDmgPct || 0) + (Number((S.styleDmgPct || {})[sk.st]) || 0);
@@ -323,7 +381,7 @@
       var sinMul = (d.sin && activeSin[d.sin[0]]) ? d.sin[1] : 1;
       var cd = Math.max(d.cd * 0.1, d.cd - (tr.cdSec || 0)) * (1 - clamp(set.cdReducePct, 0, 60) / 100) * (1 - (fx.cdPct || 0));
       if (sk.k === 'ult') { cd = Math.max(0.5, cd - (fx.ultCd || 0)); }
-      var mult = (1 + enhPct / 100) * (1 + trDmg / 100) * styleMul * gearMul * sinMul * (d.sp ? 1 : 1);
+      var mult = (1 + enhPct / 100) * trMulFactor * styleMul * gearMul * sinMul * (d.sp ? 1 : 1);
       var hg = (sixOn && d.hg6) ? d.hg6 : (d.hg || []);
       var aoe = (sixOn && d.a6) ? d.a6 : (d.a || null);
       var e = {
@@ -333,7 +391,8 @@
         mult: mult, enhLv: enhLv, enhPct: enhPct, transStep: tr.step || 0, transText: tr.t6 || '',
         seq: d.seq || (id === BLADES.id ? { gap: BLADES.gap, gap6: BLADES.gap, start: BLADES.start, dur: BLADES.dur, loose: true } : null), zt: d.zt || 0,
         readyAt: 0, chainOn: !(S.chain && S.chain[id] === false), hasHit: !!(hg && hg.length),
-        aura: tr.aura || 0, focusD: tr.focusD || 0, conds: tr.conds || [], extraCond: tr.extraCond || 0, isUlt: sk.k === 'ult'
+        aura: tr.aura || 0, focusD: tr.focusD || 0, conds: tr.conds || [], extraCond: tr.extraCond || 0, isUlt: sk.k === 'ult',
+        rawSelf: d.self || null, chainReadyAt: 0, chainSkips: 0
       };
       /* 연계 도술 — 바로 이어서 (v823: ch[5]=uses · ch[6]=회차별 계수 hg 목록. 1090070 2식 3회 · 1130090 2식 2회) */
       if (d.ch && d.ch[0]) {
@@ -345,8 +404,10 @@
           /* 회차별 hg — hg 는 [[계수, 타수], ...] 형식 (혹시 [계수, 타수] 한 쌍으로 주어지면 감싸 줍니다) */
           chList = d.ch[6].map(function (h) { return (Array.isArray(h) && Array.isArray(h[0])) ? h : [h]; });
         }
+        /* v825 — 연계 도술 자체 쿨(chain.cool, dosul-data skills[].chain.cool)을 같이 저장합니다 */
+        var chCool = (sk.chain && sk.chain.cool != null) ? (Number(sk.chain.cool) || 0) : 0;
         e.ch = { id: cid, name: skillName(cid) || ((sk.n || '') + ' 연계'), ct: Math.max(0.0001, d.ch[1] || 0.1), hg: chg || [], hg6: d.ch[3] || null,
-          hgList: chList, uses: chUses,
+          hgList: chList, uses: chUses, cool: chCool,
           a: cdta ? (cdta.a || null) : null, a6: cdta ? (cdta.a6 || null) : null, cc: cdta ? (cdta.cc || null) : null, db: cdta ? (cdta.db || null) : null, window: d.ch[4] || 0 };
       }
       /* 회복 도술 — 자사계산기의 헌신 회복 공식 사용 */
@@ -393,6 +454,7 @@
       t: 0, steps: 0, rng: rng, set: set, entries: built.entries, heals: built.heals, fx: built.fx,
       togglesOn: built.togglesOn, activeSin: built.activeSin, order: built.order,
       gaugePack: built.gauges || {}, gs: initGauges(built.gauges || {}),
+      self: { fx: [] },
       player: { x: 0, y: 0, hp: set.maxHp, maxHp: set.maxHp },
       mobs: mobs, targetId: null, castingUntil: 0, castLabel: '', castStart: 0, castEntry: null,
       pending: [], zones: [], hots: [], nextBasic: 0, nextRegen: 5, potionReadyAt: 0,
@@ -405,7 +467,8 @@
         rows: {}, healCasts: 0, healed: 0, potionCasts: 0, potionHealed: 0,
         regenTicks: 0, regenTotal: 0, mobHits: 0, mobDodges: 0, dmgTaken: 0, shieldAbsorbed: 0,
         hpMin: set.maxHp > 0 ? set.maxHp : 0, hpMinPct: set.maxHp > 0 ? 100 : null,
-        diedAt: null, alcove: set.maxHp <= 0, hpAt: {}
+        diedAt: null, alcove: set.maxHp <= 0, hpAt: {},
+        selfProc: {}, chainSkips: 0, chainWaits: 0, immortalProcs: 0, condHeals: 0, statusMax: 0, statusExtraCasts: 0
       }
     };
     sim.ultEntry = null;
@@ -438,9 +501,10 @@
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct),
       JSON.stringify(set.attrPct || {}), JSON.stringify(set.stageAttrs || null)];
-    built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0) + ':' + JSON.stringify(e.conds || []) + ':' + (e.focusD || 0) + ':' + (e.ch ? (e.ch.uses || 1) : 0)); });
+    built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0) + ':' + JSON.stringify(e.conds || []) + ':' + (e.focusD || 0) + ':' + (e.ch ? (e.ch.uses || 1) + '/' + (e.ch.cool || 0) + '/' + (e.ch.window || 0) : 0) + ':' + (e.transStep || 0)); });
     parts.push(JSON.stringify(built.fx));
     parts.push(JSON.stringify(built.gauges || {}));
+    parts.push(JSON.stringify(Object.keys(built.activeSin || {}).sort()));
     return parts.join('|');
   }
 
@@ -597,7 +661,8 @@
     }
     return mul;
   }
-  /* 받는 피해 배수 — 헌신 신식개방 고정값(takenReducePct) × 강건 -25% × 요기범람 -10% × 격노 중첩 -0.4%×n(최대 -20%) */
+  /* 받는 피해 배수 — 헌신 신식개방 고정값(takenReducePct) × 강건 -25% × 요기범람 -10% × 격노 중첩 -0.4%×n(최대 -20%)
+     × v825 조건부 자가버프 받는 피해 감소(1030010·1080060·1120080 hx) */
   function takenMulNow() {
     var st = sim.set, T = sim.t, m = 1 - clamp(st.takenReducePct || 0, 0, 90) / 100;
     var wp = gPack('will'), wg = gaugeOf('will');
@@ -608,6 +673,8 @@
     }
     var cb = comboBonusNow(T);
     if (cb > 0) { m *= 1 - cb; }
+    var sd = selfSum('taken', 'pct', T);
+    if (sd > 0) { m *= 1 - clamp(sd, 0, 90) / 100; }
     return Math.max(0, m);
   }
   /* 제압 — 푸른 사슬(120001225 속박 2초 · 120001226 받는 피해 +2%×중첩, 최대 9중첩, 10초) */
@@ -628,6 +695,8 @@
     var s = sim.sin, T = sim.t, m = 1;
     if (T < s.valourUntil) { m *= s.valourMul; }
     if (T < s.auraUntil) { m *= s.auraMul; }
+    var selfDmg = selfSum('dmg', 'pct', T);
+    if (selfDmg > 0) { m *= 1 + selfDmg / 100; }
     if (catWindow(T)) {
       var gcat = gaugeOf('cataclysm'), ov = gPack('cataclysm').def.overflow || {};
       if (gOn(gcat, ov.dmgGate || 'dmg')) { m *= 1 + (ov.dmg || 0.2); }
@@ -644,6 +713,155 @@
     if (m.vulnUntil && T < m.vulnUntil) { pct += (m.vulnPct || 0); }
     if (m.blueUntil && T < m.blueUntil && m.blueStacks > 0) { pct += 2 * m.blueStacks; }
     return pct > 0 ? 1 + pct / 100 : 1;
+  }
+
+  /* =========================================================
+     ⚙️ v825 — 자가 버프(태세 표식 · 조건부 자가버프 · 신식 개방 hx)
+     ========================================================= */
+  function selfPush(o, T) {
+    if (!sim || !sim.self) { return; }
+    var fx = sim.self.fx, i;
+    if (o.k === 'shield') {
+      /* 보호막 버프(120009101·120009111·112008001/3)는 Replace — 같은 시각에 더 큰 값을 남깁니다 */
+      for (i = fx.length - 1; i >= 0; i--) { if (fx[i].k === 'shield' && fx[i].until <= T + EPS) { fx.splice(i, 1); } }
+      fx.push({ k: 'shield', amt: o.amt || 0, until: T + (o.sec || 10), name: o.name || '보호막', procKey: 'shield' });
+    } else if (o.k === 'immortal') {
+      for (i = fx.length - 1; i >= 0; i--) { if (fx[i].k === 'immortal') { fx.splice(i, 1); } }
+      fx.push({ k: 'immortal', until: T + (o.sec || 3), procKey: 'immortal' });
+    } else {
+      fx.push({ k: o.k, pct: o.pct || 0, flat: o.flat || 0, until: T + (o.sec || 0), name: o.name || '', mark: !!o.mark, hide: !!o.hide, procKey: o.procKey || o.k });
+    }
+    var pr = sim.stats.selfProc || (sim.stats.selfProc = {});
+    var key = o.procKey || o.k; pr[key] = (pr[key] || 0) + 1;
+  }
+  function selfList(k, T) {
+    if (!sim || !sim.self) { return []; }
+    var out = [], fx = sim.self.fx;
+    for (var i = 0; i < fx.length; i++) { if ((!k || fx[i].k === k) && fx[i].until > T + EPS) { out.push(fx[i]); } }
+    return out;
+  }
+  function selfSum(k, field, T) {
+    var list = selfList(k, T), s = 0;
+    for (var i = 0; i < list.length; i++) { s += (list[i][field] || 0); }
+    return s;
+  }
+  function selfHasMark(name, T) {
+    var list = selfList('mark', T);
+    for (var i = 0; i < list.length; i++) { if (list[i].name === name) { return true; } }
+    return false;
+  }
+  function selfConsumeMark(name, T) {
+    var fx = sim.self.fx;
+    for (var i = 0; i < fx.length; i++) { if (fx[i].k === 'mark' && fx[i].name === name && fx[i].until > T + EPS) { fx.splice(i, 1); return true; } }
+    return false;
+  }
+  function critPctNow(T) {
+    var st = sim.set, add = selfSum('crit', 'flat', T);
+    if (add <= 0) { return st.critPct; }
+    try { if (C && C.huntCritPct) { return C.huntCritPct((st.critHit || 0) + add, st.mobCritRes); } } catch (e) {}
+    return Math.min(80, st.critPct + add * 0.1);
+  }
+  function defUpPctNow(T) { return selfSum('def', 'pct', T); }
+  /* 방어력 증가 버프가 도는 동안의 몹 1방 피해 — huntMobDmgAuto(몹 공격력, 방어력, 피해 감소%)에 방어력 ×(1+pct%) */
+  function mobDmgNow(T) {
+    var st = sim.set, dp = defUpPctNow(T == null ? sim.t : T);
+    if (!(dp > 0) || !(st.myDef > 0) || !(st.mobAtk > 0) || !(st.mobDmg > 0)) { return st.mobDmg; }
+    var nd = st.myDef * (1 + dp / 100);
+    try { if (C && C.huntMobDmgAuto) { return C.huntMobDmgAuto(st.mobAtk, nd, st.dmgReducePct || 0); } } catch (e) {}
+    return Math.max(1, Math.floor(st.mobAtk * (st.mobAtk / (st.mobAtk + nd)) * (1 - (st.dmgReducePct || 0) / 100) * 1.15));
+  }
+  function playerSpeedNow(T) { return sim.set.playerSpeed * (1 + selfSum('move', 'pct', T) / 100); }
+  /* 정조준(1020080) 「상태이상 1종당 +15%」 — 1D dosul-data db.types [bleed,burn,shock,weaken] 와 같은 4종을 셉니다.
+     2D 는 몹 도트(m.dot: bleed/burn/shock)와 표식(debNames: 출혈·화상·감전·약화)을 따로 기록하므로 둘 다 봅니다. */
+  function statusTypesOn(m, T) {
+    if (!m) { return 0; }
+    var mask = 0, nm;
+    if (m.dot && T < m.dot.until - EPS) {
+      if (m.dot.key === 'bleed') { mask |= 1; } else if (m.dot.key === 'burn') { mask |= 2; } else if (m.dot.key === 'shock') { mask |= 4; } else if (m.dot.key === 'weaken') { mask |= 8; }
+    }
+    if (m.debNames) {
+      for (nm in m.debNames) {
+        if (!Object.prototype.hasOwnProperty.call(m.debNames, nm)) { continue; }
+        if (m.debNames[nm] <= T + EPS) { continue; }
+        if (nm === '출혈') { mask |= 1; } else if (nm === '화상') { mask |= 2; } else if (nm === '감전') { mask |= 4; } else if (nm === '약화') { mask |= 8; }
+      }
+    }
+    var n = 0; while (mask) { n += mask & 1; mask >>>= 1; }
+    return n;
+  }
+  /* 시전 시점에 조건을 판정해 그 시전이 적용할 자가버프 목록을 만듭니다(자가버프는 적중 시점에 적용). */
+  function buildSelfSnap(e, T, snap) {
+    if (!snap || !e) { return; }
+    var st = sim.set, id = e.id, i, out = [];
+    var strong = !!(snap.heartMul && snap.heartMul > 1);   /* 120001205 = 헌신 하트 3개 소모(신식 개방 강화) */
+    var cs = COND_SELF[id];
+    if (cs) {
+      for (i = 0; i < cs.length; i++) {
+        var c = cs[i];
+        if (c.mark) {
+          if (!selfHasMark(c.mark, T)) { continue; }
+          selfConsumeMark(c.mark, T);
+        }
+        if (c.six && !e.six) { continue; }
+        if (c.step) {
+          var stp = e.transStep || 0;
+          var pctD = stp >= 10 ? 39.0 : stp >= 8 ? 37.2 : stp >= 6 ? 35.4 : stp >= 4 ? 33.6 : stp >= 2 ? 31.8 : 30.0;
+          out.push({ k: 'def', pct: pctD, sec: c.sec, procKey: 'def' });
+          continue;
+        }
+        if (c.k === 'shield') { out.push({ k: 'shield', amt: (st.myAtk || 0) * (c.pct / 100), sec: c.sec, procKey: 'shield' }); }
+        else if (c.k === 'heal') { out.push({ k: 'heal', pct: c.pct, procKey: 'condHeal' }); }
+        else { out.push({ k: c.k, pct: c.pct || 0, flat: c.flat || 0, sec: c.sec || 0, hide: !!c.hide, procKey: c.k }); }
+      }
+    }
+    var hx = HX_SACR[id];
+    if (hx) {
+      var sacSin = !!(sim.activeSin && sim.activeSin.sacrifice);
+      if (id === 1120080) {
+        /* 가호의 등불 [신식 개방 활성화] 보호막 20% / [강화] 40% + 받는 피해 -10% (5초) */
+        if (sacSin) {
+          out.push({ k: 'shield', amt: (st.myAtk || 0) * ((strong ? hx.shieldPctStrong : hx.shieldPct) / 100), sec: hx.sec, procKey: 'hx_shield' });
+          if (strong) { out.push({ k: 'taken', pct: hx.takenStrong, sec: hx.sec, procKey: 'hx_taken' }); }
+        }
+      } else if (id === 1120040 || id === 1120070) {
+        /* 불굴·개전의 가호 [신식 개방 강화] 공격력 +10% */
+        if (strong) { out.push({ k: 'dmg', pct: hx.atkPct, sec: hx.sec, name: '공격력 +10%', procKey: 'hx_atk' }); }
+      } else if (id === 1120060) {
+        /* 용맹의 기운 [신식 개방 강화] 적에게 주는 피해 +10% (10초) */
+        if (strong) { out.push({ k: 'dmg', pct: hx.dmgPct, sec: hx.sec, name: '적에게 주는 피해 +10%', procKey: 'hx_dmg' }); }
+      } else if (id === 1120055) {
+        /* 조화의 파동 [활성화] 지속 +2초 · [강화] 이동 속도 +10% (4초) · 사거리 +50% */
+        if (sacSin) { snap.seqMul = 1 + (hx.durAdd || 0) / 2; }  /* 지속 2초 → 4초: 같은 간격으로 타격·회복 횟수 2배 */
+        if (strong) {
+          out.push({ k: 'move', pct: hx.movePct, sec: hx.moveSec, procKey: 'hx_move' });
+          snap.rangeMul = hx.rangeMul || 1;
+        }
+      }
+    }
+    if (id === 1120050) { out.push({ k: 'immortal', sec: strong ? 20 : 3, procKey: 'immortal' }); }
+    snap.condFx = out;
+  }
+  /* 적중 시점(또는 무피해 도술 시전 시점)에 자가버프를 적용합니다 */
+  function applyCastSelf(e, T, snap) {
+    if (!sim || !e) { return; }
+    var st = sim.set, i;
+    var rs = e.rawSelf;
+    if (rs) {
+      for (i = 0; i < rs.length; i++) {
+        var nm = rs[i][0], ms = rs[i][1] || 0;
+        if (MARK_NAME[nm]) { selfPush({ k: 'mark', name: nm, sec: ms / 1000, mark: true, procKey: 'mark' }, T); }
+      }
+    }
+    var list = snap && snap.condFx;
+    if (list) {
+      for (i = 0; i < list.length; i++) {
+        var f = list[i];
+        if (f.k === 'heal') {
+          healPlayer((st.myAtk || 0) * (f.pct / 100));
+          sim.stats.condHeals = (sim.stats.condHeals || 0) + 1;
+        } else { selfPush(f, T); }
+      }
+    }
   }
 
   function healPlayer(amt) {
@@ -665,6 +883,15 @@
       var absorb = Math.min(wg.shield, amt);
       wg.shield -= absorb; amt -= absorb; sim.stats.shieldAbsorbed = (sim.stats.shieldAbsorbed || 0) + absorb;
     }
+    /* v825 — 조건부 자가버프 보호막(120009101·120009111·112008001/3)이 다음으로 흡수 */
+    if (amt > 0) {
+      var sl = selfList('shield', sim.t);
+      for (var si = 0; si < sl.length && amt > 0; si++) {
+        var sh = sl[si]; if (!(sh.amt > 0)) { continue; }
+        var ab2 = Math.min(sh.amt, amt);
+        sh.amt -= ab2; amt -= ab2; sim.stats.shieldAbsorbed = (sim.stats.shieldAbsorbed || 0) + ab2;
+      }
+    }
     /* 강인 — 피격 시 영력 +10 (재사용 대기 4초) */
     if (gPack('will') && wg && amt >= 0) {
       var wd = gPack('will').def;
@@ -675,6 +902,20 @@
       }
     }
     if (amt <= 0) { return; }
+    /* v825 — 최후의 저항 불사(1120050): 지속 중 사망에 이르는 피해를 1회 막고 불사를 소모합니다 */
+    if (st.maxHp > 0 && P.hp - amt <= 0) {
+      var im = selfList('immortal', sim.t);
+      if (im.length) {
+        im[0].until = 0;
+        sim.stats.immortalProcs = (sim.stats.immortalProcs || 0) + 1;
+        sim.stats.dmgTaken += amt;
+        P.hp = 1;
+        sim.stats.hpMin = Math.min(sim.stats.hpMin, 1);
+        sim.stats.hpMinPct = Math.min(sim.stats.hpMinPct == null ? 100 : sim.stats.hpMinPct, (1 / st.maxHp) * 100);
+        visHurt(amt);
+        return;
+      }
+    }
     sim.stats.dmgTaken += amt; P.hp = Math.max(0, P.hp - amt);
     visHurt(amt);
   }
@@ -682,7 +923,7 @@
     var st = sim.set;
     if (st.dodgePct > 0 && roll() * 100 < st.dodgePct) { sim.stats.mobDodges += 1; return; }
     sim.stats.mobHits += 1;
-    hurtPlayer(st.mobDmg * takenMulNow());
+    hurtPlayer(mobDmgNow(sim.t) * takenMulNow());
   }
   function touchMob(m) {
     if (!m || !m.alive) { return; }
@@ -742,6 +983,10 @@
   /* ---------- 피해 ---------- */
   function applyDamage(m, dmg, crit, rowKey, isDot) {
     if (!m || !m.alive) { return; }
+    /* v825 — 「검은 그림자」(1010080 은신 6돌) 이동 속도 버프는 공격 시 해제 */
+    if (sim && sim.self && sim.self.fx && sim.self.fx.length) {
+      for (var hi = sim.self.fx.length - 1; hi >= 0; hi--) { if (sim.self.fx[hi].hide) { sim.self.fx.splice(hi, 1); } }
+    }
     /* v814 — 이 몹 속성에 맞는 「○○속성 피해 증가」를 곱합니다 (게임: 그 속성 적에게 주는 피해 증가) */
     if (m.attr) {
       var attrP = Number((sim.set.attrPct || {})[m.attr]) || 0;
@@ -830,12 +1075,18 @@
     var st = sim.set, T = sim.t, P = sim.player;
     var hg = isChain ? ((chIdx != null && e.ch && e.ch.hgList && e.ch.hgList[chIdx]) || (e.ch ? e.ch.hg : null)) : e.hg;
     if (!hg || !hg.length) { return; }
+    /* v825 — 1120055 조화의 파동 [신식 개방 활성화] 지속 +2초: 타격 횟수를 같은 계수로 n배로 늘립니다(hg 를 이 시전만 확장) */
+    if (!isChain && snap && snap.seqMul > 1) { hg = hg.map(function (h) { return [h[0], (h[1] | 0) * snap.seqMul]; }); }
     var src = isChain && e.ch ? e.ch : e;
     var srcId = src.id || e.id;
     var aoe = isChain && e.ch ? ((e.six && e.ch.a6) ? e.ch.a6 : e.ch.a) : e.aoe;
     var w = (!isChain && e.w) ? e.w : null;
     /* v812 — 자기 중심 도술(1030060·1040070·1080030~60·1120020~60·1130040~90·1100070 등)은 캐릭터(px,py) 반경 판정 */
     var selfC = isSelfCentered(srcId);
+    /* v825 — 1120055 조화의 파동 [강화] 공격 사거리 +50%: 그 시전만 원형 반지름 ×1.5 */
+    if (!isChain && aoe && aoe[0] === 'c' && snap && snap.rangeMul && snap.rangeMul !== 1) {
+      aoe = aoe.slice(); aoe[1] = aoe[1] * snap.rangeMul;
+    }
     var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0, selfC);
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets, snap); return; }
@@ -878,6 +1129,15 @@
       }
       var vm = vulnMul(m);
       var tm = gMulCast * condOv * condTargetMul(e, m, T);
+      /* v825 — 정조준(1020080) 「상태이상 1종당 +15%」: 대상에 걸린 출혈·화상·감전·약화 종류 수만큼 증폭 (1D dosul-calc.js 와 동일) */
+      if (e.id === 1020080 && e.db && e.db[0] === 'status' && e.db[1] > 0) {
+        var stN = statusTypesOn(m, T);
+        if (stN > 0) {
+          tm *= 1 + (e.db[1] / 100) * stN;
+          sim.stats.statusExtraCasts = (sim.stats.statusExtraCasts || 0) + 1;
+          if (stN > (sim.stats.statusMax || 0)) { sim.stats.statusMax = stN; }
+        }
+      }
       /* v812 — 타수 인덱스(onlyIdx)는 대상마다 처음부터 셉니다(회전하는 칼날처럼 여러 대상을 매 틱 맞히는 도술) */
       kIdx = 0;
       for (var gi = 0; gi < hg.length; gi++) {
@@ -887,7 +1147,7 @@
           if (onlyIdx != null && curIdx !== onlyIdx) { continue; }
           if (!m.alive) { break; }
           var force = (src.id === 1010081 && T < sim.sin.forceCritUntil);
-          var crit = force ? true : (roll() * 100 < st.critPct);
+          var crit = force ? true : (roll() * 100 < critPctNow(T));
           var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * focMul * tm * (crit ? st.critMult : 1);
           applyDamage(m, dmg, crit, rowKey, false);
           didHit = true;
@@ -955,7 +1215,7 @@
       var m2 = list[k].m; if (!m2.alive) { continue; }
       if (z.left === 0 || z.left === 1) { applyDebuffs(e, m2); }
       if (!m2.alive) { continue; }
-      var crit = roll() * 100 < st.critPct;
+      var crit = roll() * 100 < critPctNow(T);
       var dmg = z.coeff * st.coeffUnit * e.mult * mm * dm * fall * vulnMul(m2) * focMul * gMulCast * condOv * condTargetMul(e, m2, T) * (crit ? st.critMult : 1);
       applyDamage(m2, dmg, crit, e.id, false);
     }
@@ -1099,8 +1359,9 @@
         else { tg.v = Math.min(td.max || 2, tg.v + 1); }
       }
     }
-    /* 헌신 — 하트 3개일 때 헌신 도술 시전 시 전부 소모 → 그 시전의 헌신 이로운 효과 +30% (120001205 1초) */
-    if (pack.sacrifice && !isUlt) {
+    /* 헌신 — 하트 3개일 때 헌신 도술 시전 시 전부 소모 → 그 시전의 헌신 이로운 효과 +30% (120001205 1초)
+       v825 — 궁극기 개전의 가호(1120070)도 헌신 도술이라 같은 강화 조건(HasBuff 120001205)을 씁니다 */
+    if (pack.sacrifice) {
       var vg = gs.sacrifice, vd = pack.sacrifice.def, vh = vd.heart || {};
       if (st === 'sacrifice' && gOn(vg, vh.gate || 'heart')) {
         if (vg.v >= (vd.max || 3) - EPS) { vg.v = 0; vg.buffUntil = T + (vh.sec || 1.0); vg.trig = (vg.trig || 0) + 1; snap.heartMul = 1 + (vh.buffPct || 0.3); }
@@ -1220,12 +1481,15 @@
       e.readyAt = T + e.cd;
       sim.castingUntil = T + ct;
       sim.pending.push({ at: T + ct, fn: 'heal', e: e, snap: snapH });
-      sim.pending.push({ at: T + ct + 1e-5, fn: 'gaugeEnd', e: e, snap: snapH });
+      /* v825 — 게이지 획득(gaugeEnd)은 시전 종료 tick 그대로(안정 정렬로 heal 뒤) — 다음 도술이 같은 tick 에 시작해도 하트·영력이 이미 반영되게 */
+      sim.pending.push({ at: T + ct, fn: 'gaugeEnd', e: e, snap: snapH });
       sim.pending.sort(function (a, b) { return a.at - b.at; });
       visCastStart(e, null, true);
       return;
     }
     var snap = gaugeCastStart(e, T);
+    /* v825 — 조건부 자가버프(태세 표식 소모·초월 단계·하트 3개 강화)·신식 개방 hx 판정 */
+    buildSelfSnap(e, T, snap);
     /* v823 — 신식 게이지의 쿨 변화: 기만 눈물 2개(이번 시전 쿨 50%) · 제압 강화 궁극기(쿨 -3/6/9초) */
     var cd = e.cd * (snap.halfCd ? 0.5 : 1);
     if (snap.cdFlat) { cd = Math.max(0.5, cd - snap.cdFlat); }
@@ -1235,6 +1499,20 @@
     var dx = ddx / dl, dy = ddy / dl;
     sim.castingUntil = T + ct;
     var chainUses = (e.ch && e.chainOn) ? Math.max(1, e.ch.uses || 1) : 0;
+    /* v825 — 연계 도술 자체 쿨(chain.cool) · 연계 가능 시간(chain.window): 1D dosul-calc.js chainPlan 과 동일
+       · 연계 쿨이 아직 안 돌았으면 윈도 안에서만 기다렸다 쓰고(chainWait), 윈도를 넘기면 이번엔 연계 없이 1단계만
+       · 연계를 쓰면 그 순간(cs0 = 시전 시작 + ct)부터 chain.cool 을 다시 돌립니다 */
+    var chDelay = 0;
+    if (chainUses) {
+      var cw = Number(e.ch.window) || 0, ccool = Number(e.ch.cool) || 0;
+      var cs0 = T + ct, cr = e.chainReadyAt || 0;
+      if (ccool > 0 && cr > cs0 + 1e-9) {
+        if (cr <= cs0 + cw + 1e-9) { chDelay = cr - cs0; e.chainReadyAt = cr + ccool; sim.stats.chainWaits = (sim.stats.chainWaits || 0) + 1; }
+        else { chainUses = 0; e.chainSkips = (e.chainSkips || 0) + 1; sim.stats.chainSkips = (sim.stats.chainSkips || 0) + 1; }
+      } else if (ccool > 0) {
+        e.chainReadyAt = cs0 + ccool;
+      }
+    }
     var chct = chainUses ? Math.max(0.0001, e.ch.ct || 0.1) : 0;
     var castEndT = T + ct;
     /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
@@ -1242,14 +1520,16 @@
       var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
       /* v812 — seq.start 가 있으면(회전하는 칼날: 0.383초) 그 시각부터, 없으면 기존처럼 ct 뒤부터 */
       var seqStart = (e.seq.start != null) ? e.seq.start : ct;
-      var seqN = 0;
+      var seqN = 0, seqMul = Math.max(1, snap.seqMul || 1);
       for (var sqi = 0; sqi < e.hg.length; sqi++) { seqN += e.hg[sqi][1] | 0; }
+      /* v825 — 1120055 조화의 파동 [신식 개방 활성화] 지속 시간 +2초: 같은 간격으로 타격 횟수 2배(4→8타 · 6돌 10→20타) */
+      seqN = Math.round(seqN * seqMul);
       for (var sq = 0; sq < seqN; sq++) {
         sim.pending.push({ at: T + seqStart + sq * seqGap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: sq, snap: snap });
       }
       var seqLast = T + seqStart + Math.max(0, seqN - 1) * seqGap;
       if (e.hybrid && e.healPlan) {
-        var hpl = e.healPlan, htk = Math.max(1, hpl.ticks || 1), hgp = hpl.tickSec || 1;
+        var hpl = e.healPlan, htk = Math.max(1, Math.round((hpl.ticks || 1) * seqMul)), hgp = hpl.tickSec || 1;
         sim.stats.healCasts += 1;
         for (var sqh = 0; sqh < htk; sqh++) { sim.pending.push({ at: T + ct + hgp * (sqh + 1), fn: 'hybridHeal', e: e, snap: snap }); }
         seqLast = Math.max(seqLast, T + ct + hgp * htk);
@@ -1262,31 +1542,34 @@
         sim.castingUntil = Math.max(sim.castingUntil, seqLast);
         if (chainUses) {
           for (var cs1 = 0; cs1 < chainUses; cs1++) {
-            sim.pending.push({ at: seqLast + chct * (cs1 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs1 });
+            sim.pending.push({ at: seqLast + chDelay + chct * (cs1 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs1 });
           }
-          castEndT = seqLast + chct * chainUses;
+          castEndT = seqLast + chDelay + chct * chainUses;
           sim.castingUntil = Math.max(sim.castingUntil, castEndT);
         }
       }
       if (e.id === 1120060) { sim.pending.push({ at: T + ct, fn: 'valour', snap: snap }); }
       if (e.id === 1010081 && e.six) { sim.pending.push({ at: T + ct, fn: 'forceCrit' }); }
-      /* v823 — 예약(쿨 초기화·게이지 획득)을 seq 조기 반환보다 먼저 넣어 1120055 조화의 파동도 빠지지 않게 */
-      sim.pending.push({ at: castEndT + 1e-5, fn: 'gaugeEnd', e: e, snap: snap });
+      /* v825 — 자가버프 적용은 타격 다음(같은 tick 안). v823 — 예약(쿨 초기화·게이지 획득)을 seq 조기 반환보다 먼저 */
+      sim.pending.push({ at: T + ct + 1e-4, fn: 'self', e: e, snap: snap });
+      sim.pending.push({ at: castEndT, fn: 'gaugeEnd', e: e, snap: snap });
       sim.pending.sort(function (a, b) { return a.at - b.at; });
       visCastStart(e, { x: ax, y: ay }, false);
       return;
     }
     sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap });
+    /* 자가버프 적용은 타격( hit ) 뒤 같은 시각 — 안정 정렬이라 push 순서( hit → self )가 지켜집니다 */
+    sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
     if (chainUses) {
       for (var cs2 = 0; cs2 < chainUses; cs2++) {
-        sim.pending.push({ at: T + ct + chct * (cs2 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs2 });
+        sim.pending.push({ at: T + ct + chDelay + chct * (cs2 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs2 });
       }
-      castEndT = T + ct + chct * chainUses;
+      castEndT = T + ct + chDelay + chct * chainUses;
       sim.castingUntil = castEndT;
     }
     if (e.id === 1120060) { sim.pending.push({ at: T + ct, fn: 'valour', snap: snap }); }
     if (e.id === 1010081 && e.six) { sim.pending.push({ at: T + ct, fn: 'forceCrit' }); }
-    sim.pending.push({ at: castEndT + 1e-5, fn: 'gaugeEnd', e: e, snap: snap });
+    sim.pending.push({ at: castEndT, fn: 'gaugeEnd', e: e, snap: snap });
     sim.pending.sort(function (a, b) { return a.at - b.at; });
     visCastStart(e, { x: ax, y: ay }, false);
   }
@@ -1339,6 +1622,8 @@
       } else {
         healPlayer(amt1);
       }
+    } else if (ev.fn === 'self') {
+      applyCastSelf(ev.e, T, ev.snap || null);
     } else if (ev.fn === 'gaugeEnd') {
       gaugeCastEnd(ev.e, ev.snap || null, T);
     } else if (ev.fn === 'reset') {
@@ -1357,7 +1642,7 @@
   function basicAttack(tgt) {
     var st = sim.set, T = sim.t;
     sim.nextBasic = T + st.autoInterval;
-    var crit = roll() * 100 < st.critPct;
+    var crit = roll() * 100 < critPctNow(T);
     var dmg = BASE_COEFF * st.coeffUnit * st.normalMult * dmgMulNow(null) * vulnMul(tgt) * (crit ? st.critMult : 1);
     sim.stats.autoHits += 1;
     sim.stats.rows.basic.casts += 1;
@@ -1410,7 +1695,7 @@
     }
     /* 4) 이동 — 사거리 밖이면 이동속도대로 접근 */
     var goal = isFinite(need) ? need : st.basicRange;
-    var step = st.playerSpeed * TICK;
+    var step = playerSpeedNow(T) * TICK;
     if (dist > goal + 0.02) {
       var mv = Math.min(step, dist - goal);
       movePlayerToward(tgt.x, tgt.y, mv);
@@ -1499,7 +1784,7 @@
       var cnt = 0;
       for (i = 0; i < sim.mobs.length; i++) { m = sim.mobs[i]; if (m.alive && m.aggro && T >= m.ccUntil) { cnt += 1; } }
       if (cnt > 0 && st.maxHp > 0) {
-        hurtPlayer(cnt * st.mobDmg * (1 - st.dodgePct / 100) * takenMulNow() / st.mobAtkInterval * TICK);
+        hurtPlayer(cnt * mobDmgNow(T) * (1 - st.dodgePct / 100) * takenMulNow() / st.mobAtkInterval * TICK);
       }
     } else {
       for (i = 0; i < sim.mobs.length; i++) {
@@ -4651,11 +4936,12 @@
       });
       var ccTxt = Object.keys(ccSet).map(function (n) { return n + '(' + ccSet[n] + ')'; }).join('·') || '없음';
       var dotTxt = Object.keys(dotSet).map(function (n) { return n + ' ' + dotSet[n]; }).join('·') || '없음';
-      note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율 · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 게이지 12계열(검의 형상·격노·강타 영력·척결·화살촉·연속 조준·구슬·요기범람·강건·연쇄·눈물·하트·자물쇠와 그 조건부 피해·쿨·받는 피해·회복·보호막) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
+      note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율(1050070 황천의 부름 돌파 곱연산 포함) · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 게이지 12계열(검의 형상·격노·강타 영력·척결·화살촉·연속 조준·구슬·요기범람·강건·연쇄·눈물·하트·자물쇠와 그 조건부 피해·쿨·받는 피해·회복·보호막) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
         ' · 6돌 도술 ' + (sixList.length ? esc(sixList.join(', ')) : '없음') + ' · 6돌 조건부(요기범람 중 하늘의 심판 +50% · 속박 대상 묵영점정·용사비등 +20%) · 적을수록 증가(난타·요기 폭발 — 실제 맞은 인원 비례) · CC ' + ccTxt + '(몹 이동·공격 정지) · 수치 확인된 도트/받는 피해 증가 ' + dotTxt +
         ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? num(sim.valourInfo.atkPct * 100, 1) : 0) + '% · 10초) · 헌신 회복·물약·자연 회복. ' +
-        (st.shieldAbsorbed ? '강건 보호막이 받은 피해 <b>' + fmt(st.shieldAbsorbed) + '</b>을 흡수했습니다. ' : '') +
-        '<em>수치가 공개되지 않은 버프·디버프(이동속도 증가·화상 피해량 등)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';
+        '<b>v825 추가</b> — 태세 표식 조건부 자가버프(질풍·기세·정밀·수호 소모 → 보호막 15% · 공격력 10% 회복 · 주는 피해 +10% · 치명타 적중 +5 · 받는 피해 -10% · 방어력 +10%) · 방패 치기 초월 단계 방어력 +30~39% · 전투의 함성 6돌 받는 피해 -50% · 검은 그림자 이동 속도 +10% · 헌신 신식 개방 hx(가호의 등불 보호막 20/40%·받피 -10%, 용맹의 기운 ② 적에게 주는 피해 +10%, 불굴·개전의 가호 공격력 +10%, 조화의 파동 지속 +2초·이동 속도 +10%·사거리 +50%, 최후의 저항 불사 3/20초) · 정조준 상태이상 1종당 +15% · 연계 도술 자체 쿨(chain.cool)·연계 가능 시간(window). ' +
+        (st.shieldAbsorbed ? '보호막이 받은 피해 <b>' + fmt(st.shieldAbsorbed) + '</b>을 흡수했습니다. ' : '') +
+        '<em>대상 버프 표식(HasTargetBuffMark) 조건부 3종(찌르기·반동 사격·휘둘러 내려치기)은 클라 마스크↔표식 대응이 확인되지 않아 미반영 · 수치가 공개되지 않은 버프·디버프(이동속도·화상 피해량·산들 바람 범위·생명의 축복 추가 회복량)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';
     }
   }
 
@@ -4841,6 +5127,8 @@
       verdict: { key: v.key, label: v.label, mark: v.mark, detail: v.detail },
       healCasts: st.healCasts, healed: st.healed, potionCasts: st.potionCasts, potionHealed: st.potionHealed,
       mobHits: st.mobHits, dmgTaken: st.dmgTaken, shieldAbsorbed: st.shieldAbsorbed || 0, skillStats: skills, gauges: gsum,
+      selfProc: st.selfProc || {}, condHeals: st.condHeals || 0, immortalProcs: st.immortalProcs || 0,
+      chainSkips: st.chainSkips || 0, chainWaits: st.chainWaits || 0, statusMax: st.statusMax || 0, statusExtraCasts: st.statusExtraCasts || 0,
       ms: Math.round((nowFn() - t0) * 10) / 10
     };
   }
