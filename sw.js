@@ -283,7 +283,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 「3 도술」의 무기·장비 도술 피해(전체·계열별)를 2 스펙으로 이동 — S.allDosulDmgPct · S.styleDmgPct 그대로 공유하고 중복 칸 제거 (계열 12종 · 장착 계열 배지)
      · 「일반 요괴 피해 증가」 표기를 게임과 같은 「일반 요귀 피해 증가」로 정정
 */
-var CACHE_NAME = 'yeonmot-munpa-v816';
+var CACHE_NAME = 'yeonmot-munpa-v817';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
