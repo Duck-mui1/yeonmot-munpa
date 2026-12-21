@@ -4669,7 +4669,7 @@
     g = sim.gs.combo; if (g) { out.push('연타 격노 ' + comboStacksNow(T) + '/50 (최대 ' + (g.max || 0) + ')'); }
     g = sim.gs.smash; if (g) { out.push('강타 영력 ' + Math.floor(g.v) + '/100 (강압 ' + (g.trig || 0) + '회)'); }
     g = sim.gs.execution; if (g) { out.push('척살 척결 ' + execLiveStacks(T) + '중첩 (발동 ' + (g.trig || 0) + '회 · 최대 ' + (g.maxStacks || 0) + ')'); }
-    g = sim.gs.snipe; if (g) { out.push('저격 영력 ' + Math.floor(snipeEnergy(T)) + '/300 · 화살촉 ' + (g.shots || 0) + '발 · 궁극기 화살촉 ' + (g.ultArrows || 0) + '개 · 연속 조준 최대 ' + (g.maxAim || 0)); }
+    g = sim.gs.snipe; if (g) { out.push('저격 영력 ' + Math.floor(snipeEnergy(T)) + '/300 · 화살촉 소모 ' + (g.shots || 0) + '회 · 궁극기 화살촉 ' + (g.ultArrows || 0) + '개 · 연속 조준 최대 ' + (g.maxAim || 0)); }
     g = sim.gs.hex; if (g) { out.push('주술 구슬 ' + Math.floor(hexVal(T)) + '/100 (최고 ' + (g.maxTier || 0) + '단계 · 남은 쿨 감소 ' + (g.cuts || 0) + '회)'); }
     g = sim.gs.cataclysm; if (g) { out.push('파멸 영력 ' + Math.floor(g.v) + '/200 (요기범람 ' + (g.trig || 0) + '회' + (catWindow(T) ? ' · 진행 중 ' + num(g.until - T, 1) + '초 남음' : '') + ')'); }
     g = sim.gs.will; if (g) { out.push('강인 영력 ' + Math.floor(g.v) + '/100 (강건 ' + (g.trig || 0) + '회 · 보호막 ' + fmt(g.shield || 0) + ')'); }
