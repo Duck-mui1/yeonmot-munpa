@@ -79,13 +79,14 @@
      · basic_attack_none(100000)은 0.6 + 연계 0.07·0.14·0.21·0.28·0.35·0.02 (첫 타 0.6만 계산)
      · 운(기본값) = 'staff'(봉 · 0.6) */
   var HUNT_BASIC_WEAPONS = [
-    { key: 'sword', name: '검 방패', coeff: 72, range: 2, id: 1000000 },
+    { key: 'sword', name: '검', coeff: 72, range: 2, id: 1000000 },
     { key: 'blade', name: '도', coeff: 72, range: 2, id: 2000000 },
-    { key: 'staff', name: '봉', coeff: 60, range: 5, id: 3000000 },
+    { key: 'staff', name: '지팡이', coeff: 60, range: 5, id: 3000000 },
     { key: 'fan', name: '부채', coeff: 63, range: 4, id: 4000000 },
     { key: 'bow', name: '활', coeff: 60, range: 5, id: 5000000 }
   ];
-  /* v829 — 무기별 기본 공격 사거리: 검 방패 2m · 도 2m · 봉 5m · 부채 4m · 활 5m (kkaebi.gg 기본 공격 안내 / 클라 기본 공격 표) */
+  /* v829 — 무기별 기본 공격 사거리: 검 2m · 도 2m · 지팡이 5m · 부채 4m · 활 5m (kkaebi.gg 기본 공격 안내 / 클라 기본 공격 표)
+     v833 — 표기는 준형님 지시대로 검 · 도 · 지팡이 · 부채 · 활 5종 */
   function huntWeaponInfo(key) {
     var k = String(key || 'staff');
     for (var i = 0; i < HUNT_BASIC_WEAPONS.length; i += 1) {

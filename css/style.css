@@ -5877,6 +5877,29 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__modebtn.is-on em { color: rgba(30, 36, 54, 0.9); }
 .ds-hunt__modebtn:active { transform: scale(.99); }
 
+.ds-hunt__wsel { display: flex; flex-wrap: wrap; gap: 4px; }
+.ds-hunt__wchk {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(47, 122, 107, 0.22);
+  background: rgba(255, 255, 255, 0.62);
+  font-size: 11.5px;
+  color: rgba(30, 36, 54, 0.72);
+  cursor: pointer;
+  user-select: none;
+}
+.ds-hunt__wchk input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ds-hunt__wchk.is-on {
+  border-color: rgba(47, 122, 107, 0.55);
+  background: rgba(47, 122, 107, 0.12);
+  color: #1e2436;
+  font-weight: 600;
+}
 .ds-hunt__select {
   width: 100%;
   padding: 7px 8px;

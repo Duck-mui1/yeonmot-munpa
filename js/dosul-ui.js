@@ -2012,6 +2012,19 @@
     if (!(n > 0)) { return ''; }
     return num(n, d == null ? 2 : d);
   }
+  /* v833 — 장착 무기 선택: 드롭다운 대신 5종 체크(라디오) 방식 (준형님 지시) */
+  function huntWeaponChips(cur) {
+    var list = (C.huntWeapons && C.huntWeapons()) || [];
+    var k = (C.huntWeaponInfo ? C.huntWeaponInfo(cur) : { key: 'staff' }).key;
+    var out = '';
+    for (var i = 0; i < list.length; i += 1) {
+      var w = list[i], on = (w.key === k);
+      out += '<label class="ds-hunt__wchk' + (on ? ' is-on' : '') + '">' +
+        '<input type="radio" name="ds-hunt-weapon" data-hunt-weapon="1" value="' + esc(w.key) + '"' + (on ? ' checked' : '') + '>' +
+        '<span>' + esc(w.name) + '</span></label>';
+    }
+    return out;
+  }
   /* v828 — 무기별 기본 공격 계수 선택 (클라 fbdataskillconfig basic_attack_*) */
   function huntWeaponOptions(cur) {
     var list = (C.huntWeapons && C.huntWeapons()) || [];
@@ -2083,8 +2096,8 @@
       f('관통률', 'penPct', specNumVal(h.penPct, 2), '0', { unit: '%', step: 0.01, max: 100 }),
       f('피해 증가', 'dmgUpPct', specNumVal(h.dmgUpPct, 2), '0', { unit: '%', step: 0.01, max: 1000 }),
       '</div>',
-      '<label class="ds-hunt__f ds-hunt__f--wide ds-hunt__f--weapon"><span>무기 <em>기본 공격 계수 (클라 표)</em></span>',
-      '  <select class="ds-hunt__select" data-hunt-weapon="1" aria-label="무기 기본 공격 계수">' + huntWeaponOptions(h.weapon) + '</select></label>',
+      '<div class="ds-hunt__f ds-hunt__f--wide ds-hunt__f--weapon"><span>장착 무기 <em>선택</em></span>',
+      '  <div class="ds-hunt__wsel" role="radiogroup" aria-label="장착 무기 선택">' + huntWeaponChips(h.weapon) + '</div></div>',
       '<p class="ds-hunt__ghead ds-hunt__ghead--attr" id="ds-hunt-attr">' + huntAttrLineHtml(h) + '</p>',
       '<div class="ds-hunt__grid ds-hunt__grid--attr">',
       attrCell('인간', 'attrHumanPct', '인간속성 피해 증가 (%)'),
@@ -3846,6 +3859,14 @@
       var hw = t.getAttribute && t.getAttribute('data-hunt-weapon');
       if (hw) {
         S.hunt.weapon = t.value || 'staff';
+        /* v833 — 체크 표시(선택된 칸 강조)를 바로 갱신 */
+        var wsel = t.closest ? t.closest('.ds-hunt__wsel') : null;
+        if (wsel) {
+          var wls = wsel.querySelectorAll('.ds-hunt__wchk');
+          for (var wi = 0; wi < wls.length; wi += 1) {
+            wls[wi].classList.toggle('is-on', !!(wls[wi].querySelector('input:checked')));
+          }
+        }
         huntCache.key = '';
         updateHuntSpecLines();
         recomputeSoon();
