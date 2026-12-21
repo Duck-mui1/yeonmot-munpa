@@ -512,6 +512,13 @@
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
+      /* v805 — 🏹 2D 자사 시뮬레이션 (자사계산기 덱·스탯 S 를 그대로 읽어 2D 무대에서 자동사냥) */
+      '<section class="ds-sec ds-sec--hunt" id="ds-hunt2d-sec">',
+      '  <div class="ds-sec__head"><span class="ds-sec__num">6</span><h3>🏹 2D 자사 시뮬레이션</h3><span class="ds-hint">이면 1~112단계 · 도술 126종</span></div>',
+      '  <p class="ds-sec__sub">위 자사계산기의 <b>도술 8칸·사용 순서·스탯</b>을 그대로 읽어, 실제 <b>사거리·범위·시전시간·이동속도</b>로 2D 무대에서 자동사냥을 돌립니다. 배속·스킵을 해도 같은 tick 계산이라 결과가 같습니다.</p>',
+      '  <div id="ds-hunt2d" class="h2d"></div>',
+      '</section>',
+
       '<section class="ds-sec ds-sec--rose km" id="km-sec">',
       '  <div class="ds-sec__head"><h3>기만 신식 순서 찾기</h3><span class="ds-hint">3회째 신식 쿨 -50%</span></div>',
       '  <div class="km-body" id="km-body"></div>',
@@ -2874,6 +2881,8 @@
     save();
     renderResult();
     renderHuntOut();
+    /* v805 — 자사계산기 값이 바뀌면 2D 시뮬레이터도 같은 S 로 다시 맞춥니다 (달라졌을 때만 첫 상태로) */
+    if (global.YM_HUNT2D && global.YM_HUNT2D.sync) { global.YM_HUNT2D.sync(); }
   }
 
   function recomputeSoon() {
@@ -3585,6 +3594,8 @@
     if (num) { num.textContent = hunt ? '5' : '6'; }
     /* v55 — 모드에 맞는 고정 요약 바 */
     renderSticky();
+    /* v805 — 2D 무대 캔버스 크기·표시를 모드 전환에 맞춥니다 */
+    global.setTimeout(function () { if (global.YM_HUNT2D && global.YM_HUNT2D.sync) { global.YM_HUNT2D.sync(); } }, 60);
   }
 
   function renderAll() {
@@ -3597,6 +3608,7 @@
     renderResult();
     renderHuntForm();
     applyMode();
+    if (global.YM_HUNT2D && global.YM_HUNT2D.mount) { global.YM_HUNT2D.mount(); }
   }
 
   function open(options) {

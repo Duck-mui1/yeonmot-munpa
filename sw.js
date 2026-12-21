@@ -210,15 +210,20 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 이벤트 복권에 아이템 경품 경로(뽑기·목록·운영진 지급), 복권 화면에 🎂 표시와 아이템 이름 당첨 표시
      · 크리스마스 케이크 5종을 비매품 아이템으로 등록(상점 미노출·되팔기 불가) + 에셋 추가
      · 상점 정적 목록 재생성(157 → 162개)
+   v805 (2026-12-21) — 자사계산기 안 「🏹 2D 자사 시뮬레이션」 (준형 님 요청)
+     · 이면 1~112단계 몹 스펙·도술 126종 실제 시전시간·쿨·사거리·범위·타수·6돌을 2D 무대에 연결 (js/hunt2d-data.js)
+     · 자사계산기 덱·스탯(S) 그대로 자동사냥 루프 — 가장 가까운 몹 락온(죽을 때까지 유지), 이동, ct 후 바로 다음 도술, 연계 바로 이어서
+     · 배속(×1 ×2 ×5 ×10) · 스킵(30초/1분/3분/끝까지 — 같은 tick 즉시 계산, 결과 동일)
+     · 결과: 분당 처치 수 · 버티기(여유/주의/위험·사망 시각) · 최저 체력% · 도술별 타수·피해·처치 (자사계산기와 나란히 비교)
 */
-var CACHE_NAME = 'yeonmot-munpa-v804';
+var CACHE_NAME = 'yeonmot-munpa-v805';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
   './index.html',
   './battle-bobble-guide.html',
   './css/style.css',
-  './css/style.css?v=804',
+  './css/style.css?v=805',
   './assets/ticket/normal.webp',
   './assets/ticket/rare.webp',
   './assets/ticket/legend.webp',
@@ -285,11 +290,15 @@ var CORE_ASSETS = [
   './js/dosul-icons.js',
   './js/kiman-order.js',
   './js/dosul-ui.js',
+  './js/hunt2d-data.js',
+  './js/hunt2d-data.js?v=805',
+  './js/hunt2d.js',
+  './js/hunt2d.js?v=805',
   './js/myhome.js',
   './js/admin.js',
   './js/push.js',
   './css/admin.css',
-  './css/admin.css?v=804',
+  './css/admin.css?v=805',
   './js/vendor/supabase.js',
   './js/codex-gear-data.js',
   './js/yeondan-data.js',
