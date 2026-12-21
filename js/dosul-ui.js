@@ -2510,19 +2510,59 @@
     var perMin = hunt2dSum ? hunt2dSum.kpm : r.killsPerMin;
     var k1 = hunt2dSum ? hunt2dSum.kills1m : (r.duration >= 60 ? r.kills1m : Math.round(perMin));
     var k3 = hunt2dSum ? hunt2dSum.kills3m : (r.duration >= 180 ? r.kills3m : Math.round(perMin * 3));
-    var skillW = Math.max(0, Math.min(100, r.skillShare));
-    var autoW = 100 - skillW;
+    /* v823 — 도술별 기여 표를 2D 헤드라인과 같은 2D 시뮬레이션 결과(skillStats)로 통일 */
+    var rowSrc = r.rows, use2dRows = false;
+    var shareSkill = Math.max(0, Math.min(100, r.skillShare)), shareAuto = r.autoShare;
     var maxRows = r.rows.length ? r.rows[0].damage : 1;
+    if (hunt2dSum && hunt2dSum.skillStats) {
+      var sk2 = hunt2dSum.skillStats, tot2 = 0, kk2;
+      for (kk2 in sk2) { if (Object.prototype.hasOwnProperty.call(sk2, kk2)) { tot2 += (sk2[kk2].dmg || 0); } }
+      if (tot2 > 0) {
+        var metaBy = {};
+        r.rows.forEach(function (x0) { metaBy[String(x0.id)] = x0; });
+        var arr2 = [];
+        for (kk2 in sk2) {
+          if (!Object.prototype.hasOwnProperty.call(sk2, kk2)) { continue; }
+          var s0 = sk2[kk2], mt0 = metaBy[kk2] || null;
+          var isBasic = kk2 === 'basic', isDot = kk2 === 'dot';
+          var nm0 = isBasic ? '기본 공격' : (isDot ? '지속 피해(도트)' : (s0.name || (mt0 && mt0.name) || kk2));
+          var isUlt0 = (s0.isUlt != null) ? !!s0.isUlt : !!(mt0 && mt0.kind === 'ult');
+          var slot0 = (s0.slot != null && s0.slot !== '') ? s0.slot : (mt0 ? mt0.slot : '');
+          var styleNm0 = s0.styleName || (mt0 ? mt0.styleName : '') || (isBasic ? '기본 공격' : (isDot ? '도트' : ''));
+          var col0 = s0.color || (mt0 ? mt0.color : '') || (isBasic ? '#b78a2f' : (isDot ? '#9c5a3c' : '#2f6b4f'));
+          var id0 = isBasic ? 'basic' : (isDot ? 'dot' : (s0.id != null ? s0.id : (mt0 ? mt0.id : kk2)));
+          arr2.push({ id: id0, iconId: (s0.iconId != null ? s0.iconId : id0), name: nm0, kind: isUlt0 ? 'ult' : 'attack', slot: slot0, styleName: styleNm0,
+            tgt: (mt0 && mt0.tgt != null) ? mt0.tgt : '', falloff: !!(mt0 && mt0.falloff), focus: (mt0 && mt0.focus) || '',
+            casts: s0.casts || 0, hits: s0.hits || 0, kills: s0.kills || 0, damage: s0.dmg || 0, chain: !!s0.chain,
+            share: (s0.dmg || 0) / tot2 * 100, color: col0, isBasic: isBasic, isDot: isDot });
+        }
+        arr2.sort(function (a, b) { return b.damage - a.damage; });
+        rowSrc = arr2; use2dRows = true;
+        var autoD0 = sk2.basic ? sk2.basic.dmg : 0, dotD0 = sk2.dot ? sk2.dot.dmg : 0;
+        shareSkill = Math.max(0, Math.min(100, (tot2 - autoD0 - dotD0) / tot2 * 100));
+        shareAuto = Math.max(0, Math.min(100, autoD0 / tot2 * 100));
+        maxRows = arr2.length ? arr2[0].damage : 1;
+      }
+    }
+    var skillW = Math.max(0, Math.min(100, shareSkill));
+    var autoW = 100 - skillW;
 
-    var rowsHtml = r.rows.map(function (x) {
+    var rowsHtml = rowSrc.map(function (x) {
       var isUlt = x.kind === 'ult';
+      var meta = [];
+      if (x.isBasic || x.isDot) { meta.push(x.isBasic ? '평타' : '도트'); }
+      else {
+        meta.push(isUlt ? 'R' : (x.slot ? x.slot + '번' : (x.chain ? '연계' : '')));
+        if (x.styleName) { meta.push(esc(x.styleName)); }
+        if (x.tgt !== '' && x.tgt != null) { meta.push('<em class="c-tgt">' + esc(x.tgt) + '명</em>'); }
+        if (x.falloff) { meta.push('감소' + (String(x.id) === '1070050' ? '(6~9인 곡선은 추정)' : '')); }
+        if (x.focus) { meta.push('집중'); }
+      }
       return '<div class="ds-hunt__row' + (isUlt ? ' is-ult' : '') + '">' +
-        '<span class="c-name">' + ico(x.id, 'ds-ico--row', 18) +
+        '<span class="c-name">' + ico(x.iconId != null ? x.iconId : x.id, 'ds-ico--row', 18) +
         '<b>' + esc(x.name) + '</b>' +
-        '<small>' + (isUlt ? 'R' : x.slot + '번') + ' · ' + esc(x.styleName) +
-        ' · <em class="c-tgt">' + x.tgt + '명</em>' +
-        (x.falloff ? ' · 감소' + (x.id === 1070050 ? '(6~9인 곡선은 추정)' : '') : '') + (x.focus ? ' · 집중' : '') + '</small></span>' +
-        '<span class="c-num">' + x.casts + '회</span>' +
+        '<small>' + meta.join(' · ') + '</small></span>' +
+        '<span class="c-num">' + (x.casts ? x.casts + '회' : (x.hits ? x.hits + '타' : '–')) + '</span>' +
         '<span class="c-num c-kill">' + x.kills + '</span>' +
         '<span class="c-pct">' + num(x.share, 1) + '%</span>' +
         '<span class="c-bar"><i style="width:' + Math.max(2, (x.damage / maxRows) * 100).toFixed(1) + '%;background:' + x.color + '"></i></span>' +
@@ -2629,7 +2669,7 @@
       '  <p class="ds-hunt__big">' + num(perMin, 1) + '<small>마리/분</small></p>',
       '  <div class="ds-hunt__pair"><span>1분 <b>' + k1 + '</b>마리</span><span>3분 <b>' + k3 + '</b>마리</span></div>',
       '  <div class="ds-hunt__bar"><i class="is-skill" style="width:' + skillW.toFixed(1) + '%"></i><i class="is-auto" style="width:' + autoW.toFixed(1) + '%"></i></div>',
-      '  <div class="ds-hunt__legend"><span><i class="is-skill"></i>도술 <b>' + num(r.skillShare, 1) + '%</b></span><span><i class="is-auto"></i>평타 <b>' + num(r.autoShare, 1) + '%</b></span></div>',
+      '  <div class="ds-hunt__legend"><span><i class="is-skill"></i>도술 <b>' + num(shareSkill, 1) + '%</b></span><span><i class="is-auto"></i>평타 <b>' + num(shareAuto, 1) + '%</b></span></div>',
       '</div>',
       '<div class="ds-cards ds-hunt__cards">',
       '  <div class="ds-card"><span>젠 소모율</span><strong>' + num(r.waveUse, 1) + '<small>%</small></strong></div>',
@@ -2646,7 +2686,7 @@
       '<button type="button" class="ds-btn ds-btn--share" data-act="share-open">💾 이 조합 문파에 공유하기</button>' +
       '<p class="ds-sharebar__note">장착 8칸 · 시전 순서 · <b>사냥터 · 자사 스펙</b>까지 함께 저장됩니다.</p>' +
       '</div>',
-      '<div class="ds-block"><p class="ds-block__title">도술별 기여 · 처치</p>' +
+      '<div class="ds-block"><p class="ds-block__title">도술별 기여 · 처치' + (use2dRows ? ' <em>2D 시뮬레이션 기준</em>' : '') + '</p>' +
         '<div class="ds-hunt__tbl"><div class="ds-hunt__row ds-hunt__row--head">' +
         '<span class="c-name">도술</span><span class="c-num">발동</span><span class="c-num c-kill">처치</span><span class="c-pct">비중</span></div>' +
         rowsHtml + '</div></div>',

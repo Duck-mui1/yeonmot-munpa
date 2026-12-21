@@ -233,6 +233,30 @@
     };
   }
 
+  /* v823 — 2D 신식 게이지 12계열.
+     · dosul-data.js styles[].gauge 가 있는 7계열(절명·연타·강타·척살·저격·주술·기동)은 그 정의를 그대로 씁니다.
+     · gauge 가 없는 5계열(파멸·강인·기만·헌신·제압)은 클라 원본 표의 값으로 여기에 정의합니다:
+         fbdatamechanic(1070000 Gauge 200 · 1080000 Gauge 100 · 1100000 Stack 2 · 1120000 Gauge 100 · 1130000 Stack 3),
+         fbdatamechanicgaugeevent(10 파멸 SkillCast 15 · 11 강인 Damaged 10/4000ms · 12 강인 SkillCast 5 ·
+           15 기만 SkillCast 1 · 17·24 헌신 StyleSkillCast/SkillCast 25 · 18 제압 SkillCast 1),
+         fbdataskillstylemechanicaffect(26~27 요기범람 120002255 + 쿨초기화 · 28~29 강건 120001240/120001241 ·
+           33 눈물 2개 → SkillCoolTimeReduceRatio 5000 · 38 헌신 100 → 120001205 ·
+           39~44·75~96 자물쇠 1·2·3 → 궁극기 쿨 -3/6/9초 · 도술 피해 +2/4/6% · 푸른 사슬 120001225/120001226),
+         fbdatabuff / fbdatabuffaffect(120002255 30초 DamageUp 2000 + 120001443 DamageDown 1000 ·
+           120001240 10초 DamageDown 2500 · 120001241 10초 ApplyShield Attack 20000 · 120001205 1초 ·
+           120001225 SNARE 2초 · 120001226 10초 9중첩 DamageDown -200×n).
+     · 이 5계열의 토글 fx(저격 quiver · 파멸 resetEvery/dmgBuff · 기만 halfCdEvery · 헌신 heartBuff · 제압 ultCd/dmg)는
+       고정 fx 가 아니라 아래 게이지 상태가 직접 처리합니다 (syncFx 에서 합산하지 않음). */
+  var GAUGE_EXTRA = {
+    cataclysm: { max: 200, perCast: 15, overflow: { sec: 30, dmg: 0.2, takenReduce: 0.1, resetGate: 'overflow', dmgGate: 'dmg' } },
+    will: { max: 100, perCast: 5, onDamaged: 10, onDamagedCd: 4, guard: { sec: 10, takenReduce: 0.25, shieldPct: 2.0, gate: 'shield' } },
+    trickery: { max: 2, perCast: 1, tear: { cdReducePct: 0.5, gate: 'tear' } },
+    sacrifice: { max: 3, perCast: 1, heart: { buffPct: 0.3, sec: 1.0, gate: 'heart' } },
+    control: { max: 3, perCast: 1, lock: { ultCdPer: 3, dmgPer: 0.02, gateUltCd: 'lock', gateDmg: 'dmg',
+      blueChain: { rootSec: 2, vulnPct: 0.02, maxStacks: 9, sec: 10 } } }
+  };
+  var GAUGE_MANAGED = { snipe: 1, cataclysm: 1, trickery: 1, sacrifice: 1, control: 1 };
+
   function syncFx(S, activeSin) {
     var fx = { dmg: 0, ultDmg: 0, snipeDmg: 0, cdPct: 0, ultCd: 0, halfCdEvery: 0, resetEvery: 0, dmgBuff: 0, dmgBuffEvery: 0, dmgBuffSec: 0, heartBuff: 0, quiver: 0 };
     var togglesOn = [];
@@ -244,7 +268,7 @@
         (st.toggles || []).forEach(function (t) {
           if (on.indexOf(t.id) < 0) { return; }
           togglesOn.push({ style: st.key, styleName: st.name, id: t.id, label: t.label });
-          if (st.key === 'snipe' && t.id === 'quiver') { fx.quiver = 0.45; }
+          if (GAUGE_MANAGED[st.key]) { return; }
           var f = t.fx || {};
           for (var k in f) { if (Object.prototype.hasOwnProperty.call(f, k)) { fx[k] = (fx[k] || 0) + f[k]; } }
         });
@@ -253,11 +277,28 @@
     return { fx: fx, togglesOn: togglesOn };
   }
 
+  /* 활성 신식 계열 중 게이지 정의가 있는 계열의 상태 틀 (토글 on 목록·게이트 판정에 사용) */
+  function buildGauges(S, activeSin) {
+    var out = {};
+    try {
+      var styles = (C && C.data && C.data.styles) || [];
+      styles.forEach(function (st) {
+        if (!activeSin[st.key]) { return; }
+        var def = st.gauge || GAUGE_EXTRA[st.key] || null;
+        if (!def) { return; }
+        var on = (S.toggles && S.toggles[st.key]) || [];
+        out[st.key] = { key: st.key, name: st.name || st.key, def: def, on: on.slice() };
+      });
+    } catch (e) {}
+    return out;
+  }
+
   function buildEntries(S, set) {
     var activeSin = {};
     try { (C && C.sinStyles ? C.sinStyles(S.slots) : []).forEach(function (x) { activeSin[x.key] = true; }); } catch (e) {}
     var fxPack = syncFx(S, activeSin);
     var fx = fxPack.fx;
+    var gaugePack = buildGauges(S, activeSin);
     var order = [];
     var src = (S.castOrder && S.castOrder.length) ? S.castOrder : (S.slots || []);
     src.forEach(function (id) { id = Number(id); if (id && D.skills[String(id)] && order.indexOf(id) < 0) { order.push(id); } });
@@ -269,13 +310,14 @@
       if (!d || !sk) { return; }
       var enhLv = Math.round(Number(S.enhance && S.enhance[sk.st]) || 0);
       var enhPct = (C && C.enhanceBonus) ? (C.enhanceBonus(enhLv, id) || 0) : 0;
-      var tr = { dmgPct: 0, cdSec: 0, d6: 0, extra: 0, step: 0, t6on: false, aura: 0, t6: '' };
+      var tr = { dmgPct: 0, cdSec: 0, d6: 0, extra: 0, step: 0, t6on: false, aura: 0, t6: '', conds: [], extraCond: 0, focusD: 0 };
       try { tr = (C && C.transInfo ? C.transInfo(id, (S.trans && S.trans[id]) || 0, S.tr6 || {}) : null) || tr; } catch (e) {}
       var sixOn = !!(d.sp && (tr.step || 0) >= 6);
-      var trDmg = (tr.dmgPct || 0) + (tr.d6 || 0) + (tr.extra || 0);
+      /* v823 — 「맞는 인원이 적을수록 증가」(focusD)는 실제 맞은 인원으로 환산하므로 고정 trDmg 에서 빼 둡니다(1D hunt 와 동일).
+         6돌 조건부(when: overflow/bind)는 tr.conds 로 따로 받아 시전·대상 시점에 판정합니다. */
+      var trDmg = (tr.dmgPct || 0) + (tr.d6 || 0) + (tr.extra || 0) - (tr.focusD || 0);
       var styleMul = 1 + (fx.dmg || 0);
       if (sk.k === 'ult') { styleMul *= (1 + (fx.ultDmg || 0)); }
-      if (sk.st === 'snipe' && sk.k !== 'ult' && fx.quiver) { styleMul *= (1 + fx.quiver); }
       var gearPct = (set.allDosulDmgPct || 0) + (Number((S.styleDmgPct || {})[sk.st]) || 0);
       var gearMul = 1 + clamp(gearPct, -99, 500) / 100;
       var sinMul = (d.sin && activeSin[d.sin[0]]) ? d.sin[1] : 1;
@@ -291,13 +333,20 @@
         mult: mult, enhLv: enhLv, enhPct: enhPct, transStep: tr.step || 0, transText: tr.t6 || '',
         seq: d.seq || (id === BLADES.id ? { gap: BLADES.gap, gap6: BLADES.gap, start: BLADES.start, dur: BLADES.dur, loose: true } : null), zt: d.zt || 0,
         readyAt: 0, chainOn: !(S.chain && S.chain[id] === false), hasHit: !!(hg && hg.length),
-        aura: tr.aura || 0, focusD: tr.focusD || 0, isUlt: sk.k === 'ult'
+        aura: tr.aura || 0, focusD: tr.focusD || 0, conds: tr.conds || [], extraCond: tr.extraCond || 0, isUlt: sk.k === 'ult'
       };
-      /* 연계 도술 — 바로 이어서 */
+      /* 연계 도술 — 바로 이어서 (v823: ch[5]=uses · ch[6]=회차별 계수 hg 목록. 1090070 2식 3회 · 1130090 2식 2회) */
       if (d.ch && d.ch[0]) {
         var cid = d.ch[0], cdta = D.skills[String(cid)] || null;
         var chg = (sixOn && d.ch[3]) ? d.ch[3] : d.ch[2];
+        var chUses = Math.max(1, Math.round(Number(d.ch[5]) || 1));
+        var chList = null;
+        if (Array.isArray(d.ch[6]) && d.ch[6].length) {
+          /* 회차별 hg — hg 는 [[계수, 타수], ...] 형식 (혹시 [계수, 타수] 한 쌍으로 주어지면 감싸 줍니다) */
+          chList = d.ch[6].map(function (h) { return (Array.isArray(h) && Array.isArray(h[0])) ? h : [h]; });
+        }
         e.ch = { id: cid, name: skillName(cid) || ((sk.n || '') + ' 연계'), ct: Math.max(0.0001, d.ch[1] || 0.1), hg: chg || [], hg6: d.ch[3] || null,
+          hgList: chList, uses: chUses,
           a: cdta ? (cdta.a || null) : null, a6: cdta ? (cdta.a6 || null) : null, cc: cdta ? (cdta.cc || null) : null, db: cdta ? (cdta.db || null) : null, window: d.ch[4] || 0 };
       }
       /* 회복 도술 — 자사계산기의 헌신 회복 공식 사용 */
@@ -305,14 +354,14 @@
       try { if (C && C.healPlan && set.myAtk > 0) { plan = C.healPlan(id, enhLv, set.myAtk); } } catch (err) { plan = null; }
       if (plan && plan.on) {
         plan = Object.assign({}, plan);
-        if (fx.heartBuff) { plan.perTick = Math.round(plan.perTick * (1 + fx.heartBuff)); plan.total = Math.round(plan.total * (1 + fx.heartBuff)); plan.heart = true; }
+        /* v823 — 헌신 「하트 3개 → 이로운 효과 +30%」는 build 때 고정하지 않고, 시전 스냅(snap.heartMul)으로 회복 틱마다 곱합니다 */
         e.healPlan = plan;
         if (e.hasHit) { e.hybrid = true; }   /* v810 — 공격 + 회복 도술(조화의 파동): 회전에선 공격 도술로 쓰고 시전 중 회복 틱도 들어갑니다 */
         else { e.heal = true; heals.push(e); }
       } else if (sk.k === 'heal') { e.heal = true; e.noHealMath = true; }
       entries.push(e);
     });
-    return { entries: entries, heals: heals, fx: fx, activeSin: activeSin, togglesOn: fxPack.togglesOn, order: order };
+    return { entries: entries, heals: heals, fx: fx, activeSin: activeSin, togglesOn: fxPack.togglesOn, order: order, gauges: gaugePack };
   }
 
   /* ---------- 시뮬레이션 만들기 ---------- */
@@ -335,7 +384,7 @@
       mobs.push({
         id: i, x: LAYOUT[i][0], y: LAYOUT[i][1], homeX: LAYOUT[i][0], homeY: LAYOUT[i][1], hp: set.mobHp, maxHp: set.mobHp, alive: true,
         aggro: set.aggroMode === 'aggro', firstHit: false, respawnAt: 0, ccUntil: 0, ccLabel: '',
-        debNames: {}, dot: null, vulnUntil: 0, vulnPct: 0, attackAt: 0, type: i % 4,
+        debNames: {}, dot: null, vulnUntil: 0, vulnPct: 0, blueUntil: 0, blueStacks: 0, bindUntil: 0, attackAt: 0, type: i % 4,
         /* v814 — 이 몹의 속성 (이면 단계 4종 몹 순서 · hunt2d-data stageAttrs) */
         attr: (set.stageAttrs && set.stageAttrs[i % 4]) || null
       });
@@ -343,21 +392,24 @@
     var sim = {
       t: 0, steps: 0, rng: rng, set: set, entries: built.entries, heals: built.heals, fx: built.fx,
       togglesOn: built.togglesOn, activeSin: built.activeSin, order: built.order,
+      gaugePack: built.gauges || {}, gs: initGauges(built.gauges || {}),
       player: { x: 0, y: 0, hp: set.maxHp, maxHp: set.maxHp },
       mobs: mobs, targetId: null, castingUntil: 0, castLabel: '', castStart: 0, castEntry: null,
       pending: [], zones: [], hots: [], nextBasic: 0, nextRegen: 5, potionReadyAt: 0,
-      sin: { seq: 0, dmgBuffUntil: 0, valourUntil: 0, auraUntil: 0, forceCritUntil: 0, valourMul: 1, auraMul: 1 },
+      sin: { seq: 0, valourUntil: 0, auraUntil: 0, forceCritUntil: 0, valourMul: 1, auraMul: 1, valourBase: 0 },
       finished: false, running: false, moving: false,
       fxList: [],
       stats: {
         kills: 0, killTimes: [], killLog: [], autoHits: 0, autoCrits: 0, autoDmg: 0, autoKills: 0,
         skillDmg: 0, skillKills: 0, dotDmg: 0, dotKills: 0, dotHits: 0,
         rows: {}, healCasts: 0, healed: 0, potionCasts: 0, potionHealed: 0,
-        regenTicks: 0, regenTotal: 0, mobHits: 0, mobDodges: 0, dmgTaken: 0,
+        regenTicks: 0, regenTotal: 0, mobHits: 0, mobDodges: 0, dmgTaken: 0, shieldAbsorbed: 0,
         hpMin: set.maxHp > 0 ? set.maxHp : 0, hpMinPct: set.maxHp > 0 ? 100 : null,
         diedAt: null, alcove: set.maxHp <= 0, hpAt: {}
       }
     };
+    sim.ultEntry = null;
+    for (var ue = 0; ue < built.entries.length; ue++) { if (built.entries[ue].isUlt) { sim.ultEntry = built.entries[ue]; break; } }
     /* 용맹의 기운(1120060) — 공격력 +15%(0강)~+20%(50강), 10초 · 6돌 aura */
     sim.sin.valourMul = 1;
     sim.sin.auraMul = 1;
@@ -367,8 +419,9 @@
       var lv = Math.min(50, ve.enhLv || 0);
       var atkPct = 0.15 + (0.20 - 0.15) * (lv / 50);
       if (ve.six) { atkPct = 0.15 + 0.001 * (lv - 1) - (lv >= 10 ? 0.001 : 0) + (lv >= 41 ? 0.001 : 0) + (lv >= 50 ? 0.001 : 0); }
-      if (sim.fx.heartBuff) { atkPct *= (1 + sim.fx.heartBuff); }
+      /* v823 — 하트 3개 「헌신 이로운 효과 +30%」는 용맹의 기운 시전 스냅(snap.heartMul)으로 적용 */
       sim.sin.valourMul = 1 + atkPct;
+      sim.sin.valourBase = atkPct;
       sim.sin.auraMul = 1 + ((ve.aura || 0) / 100 || (ve.six ? atkPct : 0));
       sim.valourInfo = { atkPct: atkPct, aura: ve.aura || 0, six: ve.six, enh: ve.enhLv };
     }
@@ -385,8 +438,9 @@
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct),
       JSON.stringify(set.attrPct || {}), JSON.stringify(set.stageAttrs || null)];
-    built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0)); });
+    built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0) + ':' + JSON.stringify(e.conds || []) + ':' + (e.focusD || 0) + ':' + (e.ch ? (e.ch.uses || 1) : 0)); });
     parts.push(JSON.stringify(built.fx));
+    parts.push(JSON.stringify(built.gauges || {}));
     return parts.join('|');
   }
 
@@ -413,14 +467,184 @@
     sim.targetId = m ? m.id : null;
     return m;
   }
-  function dmgMulNow() {
+  /* =========================================================
+     ⚙️ v823 — 신식 게이지 12계열 상태 도우미
+     ========================================================= */
+  function initGauges(pack) {
+    var g = {};
+    for (var k in pack) {
+      if (!Object.prototype.hasOwnProperty.call(pack, k)) { continue; }
+      g[k] = { key: k, name: pack[k].name, def: pack[k].def, on: pack[k].on || [], v: 0, max: 0, trig: 0, cuts: 0, ultBuffed: 0 };
+      if (k === 'combo') { g[k].lastHitT = -99; }
+      if (k === 'execution') { g[k].stacks = []; g[k].maxStacks = 0; }
+      if (k === 'snipe') { g[k].e = 0; g[k].eT = 0; g[k].aim = 0; g[k].aimUntil = -99; g[k].maxAim = 0; g[k].maxE = 0; g[k].shots = 0; g[k].ultArrows = 0; g[k].noArrow = 0; g[k].ultCasts = 0; }
+      if (k === 'hex') { g[k].t = 0; g[k].maxTier = 0; }
+      if (k === 'cataclysm') { g[k].until = -99; g[k].active = false; g[k].resets = 0; }
+      if (k === 'will') { g[k].until = -99; g[k].shield = 0; g[k].lastDmgGain = -99; }
+      if (k === 'dash') { g[k].until = -99; }
+      if (k === 'sacrifice') { g[k].buffUntil = -99; }
+      if (k === 'control') { g[k].blueMax = 0; }
+    }
+    return g;
+  }
+  function gOn(g, id) { return !!(g && id && g.on && g.on.indexOf(id) >= 0); }
+  function gaugeOf(k) { return (sim && sim.gs) ? sim.gs[k] : null; }
+  function gPack(k) { return (sim && sim.gaugePack) ? sim.gaugePack[k] : null; }
+  function comboStacksNow(T) {
+    var g = gaugeOf('combo');
+    if (!g || !gPack('combo')) { return 0; }
+    if (T - g.lastHitT > 3 + EPS) { return 0; }
+    return Math.min(50, Math.floor(g.v + EPS));
+  }
+  function comboBonusNow(T) {
+    var g = gaugeOf('combo'), pk = gPack('combo');
+    if (!g || !pk) { return 0; }
+    if (!gOn(g, (pk.def.stack && pk.def.stack.gate) || 'dmg')) { return 0; }
+    var n = comboStacksNow(T); if (n <= 0) { return 0; }
+    return Math.min(pk.def.stack.max || 0.2, (pk.def.stack.per || 0.004) * n);
+  }
+  function execLiveStacks(T) {
+    var g = gaugeOf('execution'), pk = gPack('execution');
+    if (!g || !pk || !g.stacks) { return 0; }
+    var sd = pk.def.stacks || {}, sec = sd.sec || 30, live = 0;
+    for (var i = 0; i < g.stacks.length; i++) { if (T - g.stacks[i] <= sec + EPS) { live++; } }
+    return Math.min(sd.max || 10, live);
+  }
+  function execBonusNow(T) {
+    var g = gaugeOf('execution'), pk = gPack('execution');
+    if (!g || !pk) { return 0; }
+    var sd = pk.def.stacks || {};
+    if (!gOn(g, sd.gate || 'cd')) { return 0; }
+    var n = execLiveStacks(T); if (n <= 0) { return 0; }
+    return Math.min((sd.dmg || 0.02) * (sd.max || 10), (sd.dmg || 0.02) * n);
+  }
+  function catEnabled() {
+    var g = gaugeOf('cataclysm'), pk = gPack('cataclysm');
+    if (!g || !pk) { return false; }
+    var ov = pk.def.overflow || {};
+    return gOn(g, ov.resetGate || 'overflow') || gOn(g, ov.dmgGate || 'dmg');
+  }
+  function catWindow(T) {
+    var g = gaugeOf('cataclysm');
+    return !!(g && catEnabled() && g.active && T < g.until - EPS);
+  }
+  function aimStacksNow(T) {
+    var g = gaugeOf('snipe'), pk = gPack('snipe');
+    if (!g || !pk) { return 0; }
+    var sd = pk.def;
+    if (!gOn(g, sd.aimGate || 'aim')) { return 0; }
+    if (T >= g.aimUntil - EPS) { if (g.aim) { g.aim = 0; } return 0; }
+    return g.aim;
+  }
+  function aimMulNow(T) {
+    var g = gaugeOf('snipe'), pk = gPack('snipe');
+    if (!g || !pk) { return 1; }
+    var n = aimStacksNow(T);
+    return n > 0 ? 1 + (pk.def.aimPerStack || 0.05) * n : 1;
+  }
+  function snipeEnergy(T) {
+    var g = gaugeOf('snipe'), pk = gPack('snipe');
+    if (!g || !pk) { return 0; }
+    var sd = pk.def;
+    return Math.max(0, Math.min(sd.max || 300, g.e + (sd.perSec || 0) * Math.max(0, T - g.eT)));
+  }
+  function snipeGainAim(T, n) {
+    var g = gaugeOf('snipe'), pk = gPack('snipe');
+    if (!g || !pk) { return; }
+    var sd = pk.def;
+    if (!gOn(g, sd.aimGate || 'aim') || !(n > 0)) { return; }
+    g.aim = Math.min(sd.aimMax || 5, g.aim + n);
+    g.aimUntil = T + (sd.aimSec || 10);
+    if (g.aim > g.maxAim) { g.maxAim = g.aim; }
+  }
+  function hexVal(T) {
+    var g = gaugeOf('hex'), pk = gPack('hex');
+    if (!g || !pk) { return 0; }
+    return Math.max(0, g.v - (pk.def.decayPerSec || 0) * Math.max(0, T - g.t));
+  }
+  function hexTier(T) {
+    var g = gaugeOf('hex'), pk = gPack('hex');
+    if (!g || !pk) { return 0; }
+    var tiers = pk.def.tiers || [], v = hexVal(T), idx = 0;
+    for (var i = 0; i < tiers.length; i++) { if (v >= tiers[i].at - EPS) { idx = i + 1; } }
+    return idx;
+  }
+  function smashTier(v) {
+    var pk = gPack('smash');
+    if (!pk) { return 0; }
+    var tiers = pk.def.tiers || [], idx = 0;
+    for (var i = 0; i < tiers.length; i++) { if (v >= tiers[i].at - EPS) { idx = i + 1; } }
+    return idx;
+  }
+  function isBoundNow(m, T) {
+    if (!m) { return false; }
+    if (m.bindUntil && T < m.bindUntil - EPS) { return true; }
+    return !!(m.ccUntil && T < m.ccUntil - EPS && m.ccLabel === '속박');
+  }
+  function focusShape(id, n) {
+    try { if (C && C.huntFocusShape) { return C.huntFocusShape(id, n); } } catch (e) {}
+    var t = Math.max(1, Number(n) || 1); if (t >= 5) { return 0; }
+    return (5 - t) / 4;
+  }
+  /* 6돌 when 조건부(대상별) — 속박된 대상 +20% (1110050·1110060). 요기범람은 시전 스냅(condOverflow) */
+  function condTargetMul(e, m, T) {
+    if (!e.conds || !e.conds.length) { return 1; }
+    var mul = 1;
+    for (var i = 0; i < e.conds.length; i++) {
+      var c = e.conds[i];
+      if (c.when === 'overflow') { continue; }
+      if (c.when === 'bind') { if (isBoundNow(m, T)) { mul *= 1 + (c.d || 0) / 100; } }
+    }
+    return mul;
+  }
+  /* 받는 피해 배수 — 헌신 신식개방 고정값(takenReducePct) × 강건 -25% × 요기범람 -10% × 격노 중첩 -0.4%×n(최대 -20%) */
+  function takenMulNow() {
+    var st = sim.set, T = sim.t, m = 1 - clamp(st.takenReducePct || 0, 0, 90) / 100;
+    var wp = gPack('will'), wg = gaugeOf('will');
+    if (wp && wg && gOn(wg, (wp.def.guard && wp.def.guard.gate) || 'shield') && T < wg.until - EPS) { m *= 1 - (wp.def.guard.takenReduce || 0.25); }
+    if (catWindow(T)) {
+      var cp = gPack('cataclysm');
+      m *= 1 - ((cp.def.overflow && cp.def.overflow.takenReduce) || 0.1);
+    }
+    var cb = comboBonusNow(T);
+    if (cb > 0) { m *= 1 - cb; }
+    return Math.max(0, m);
+  }
+  /* 제압 — 푸른 사슬(120001225 속박 2초 · 120001226 받는 피해 +2%×중첩, 최대 9중첩, 10초) */
+  function applyBlueChain(m, T) {
+    var lg = gaugeOf('control'), pk = gPack('control');
+    if (!m || !m.alive || !lg || !pk) { return; }
+    var bc = (pk.def.lock && pk.def.lock.blueChain) || { rootSec: 2, vulnPct: 0.02, maxStacks: 9, sec: 10 };
+    var root = bc.rootSec || 2;
+    m.bindUntil = Math.max(m.bindUntil || 0, T + root);
+    if (T + root > m.ccUntil) { m.ccUntil = T + root; m.ccLabel = CC_LABEL.SNARE || '속박'; }
+    if ((m.blueUntil || 0) > T + EPS) { m.blueStacks = Math.min(bc.maxStacks || 9, (m.blueStacks || 0) + 1); }
+    else { m.blueStacks = 1; }
+    m.blueUntil = T + (bc.sec || 10);
+    if (m.blueStacks > (lg.blueMax || 0)) { lg.blueMax = m.blueStacks; }
+  }
+
+  function dmgMulNow(snap) {
     var s = sim.sin, T = sim.t, m = 1;
     if (T < s.valourUntil) { m *= s.valourMul; }
     if (T < s.auraUntil) { m *= s.auraMul; }
-    if (T < s.dmgBuffUntil) { m *= (1 + (sim.fx.dmgBuff || 0)); }
+    if (catWindow(T)) {
+      var gcat = gaugeOf('cataclysm'), ov = gPack('cataclysm').def.overflow || {};
+      if (gOn(gcat, ov.dmgGate || 'dmg')) { m *= 1 + (ov.dmg || 0.2); }
+    }
+    var cb = comboBonusNow(T);
+    if (cb > 0) { m *= 1 + cb; }
+    var eb = execBonusNow(T);
+    if (eb > 0) { m *= 1 + eb; }
+    m *= (snap && snap.aimMul) ? snap.aimMul : aimMulNow(T);
     return m;
   }
-  function vulnMul(m) { return (m.vulnUntil && sim.t < m.vulnUntil) ? (1 + (m.vulnPct || 0) / 100) : 1; }
+  function vulnMul(m) {
+    var T = sim.t, pct = 0;
+    if (m.vulnUntil && T < m.vulnUntil) { pct += (m.vulnPct || 0); }
+    if (m.blueUntil && T < m.blueUntil && m.blueStacks > 0) { pct += 2 * m.blueStacks; }
+    return pct > 0 ? 1 + pct / 100 : 1;
+  }
 
   function healPlayer(amt) {
     var P = sim.player, st = sim.set;
@@ -435,6 +659,22 @@
   function hurtPlayer(amt) {
     var P = sim.player, st = sim.set;
     if (!(st.maxHp > 0)) { return; }
+    /* v823 — 강인 강건 보호막(120001241 공격력의 200%)이 먼저 흡수 */
+    var wg = gaugeOf('will');
+    if (wg && wg.shield > 0 && amt > 0) {
+      var absorb = Math.min(wg.shield, amt);
+      wg.shield -= absorb; amt -= absorb; sim.stats.shieldAbsorbed = (sim.stats.shieldAbsorbed || 0) + absorb;
+    }
+    /* 강인 — 피격 시 영력 +10 (재사용 대기 4초) */
+    if (gPack('will') && wg && amt >= 0) {
+      var wd = gPack('will').def;
+      if (sim.t - wg.lastDmgGain >= (wd.onDamagedCd || 4) - EPS) {
+        wg.lastDmgGain = sim.t;
+        wg.v = Math.min(wd.max || 100, wg.v + (wd.onDamaged || 10));
+        if (wg.v > wg.max) { wg.max = wg.v; }
+      }
+    }
+    if (amt <= 0) { return; }
     sim.stats.dmgTaken += amt; P.hp = Math.max(0, P.hp - amt);
     visHurt(amt);
   }
@@ -442,7 +682,7 @@
     var st = sim.set;
     if (st.dodgePct > 0 && roll() * 100 < st.dodgePct) { sim.stats.mobDodges += 1; return; }
     sim.stats.mobHits += 1;
-    hurtPlayer(st.mobDmg * (1 - (st.takenReducePct || 0) / 100));
+    hurtPlayer(st.mobDmg * takenMulNow());
   }
   function touchMob(m) {
     if (!m || !m.alive) { return; }
@@ -525,6 +765,8 @@
       else if (rowKey === 'dot') { st.dotKills += 1; }
       else { st.skillKills += 1; }
       if (sim.targetId === m.id) { sim.targetId = null; }
+      /* v823 — 척살 신식: 요괴 처치 시 영력 +10 */
+      gainExecution(10, sim.t, null);
     }
   }
 
@@ -537,6 +779,8 @@
         if (CC_STOP[c[0]]) {
           if (T + c[2] / 1000 > m.ccUntil) { m.ccUntil = T + c[2] / 1000; m.ccLabel = c[1] || CC_LABEL[c[0]] || c[0]; }
         }
+        /* v823 — 속박(SNARE) 지속을 m.bindUntil 에도 기록 (6돌 「속박 대상 +20%」 판정) */
+        if (c[0] === 'SNARE') { m.bindUntil = Math.max(m.bindUntil || 0, T + c[2] / 1000); }
       }
     }
     if (e.deb) {
@@ -582,9 +826,9 @@
     fxBurst(now + 0.02, tg.x, tg.y - 0.5, 'spark', col2, 4);
   }
 
-  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx) {
+  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx) {
     var st = sim.set, T = sim.t, P = sim.player;
-    var hg = isChain ? (e.ch ? e.ch.hg : null) : e.hg;
+    var hg = isChain ? ((chIdx != null && e.ch && e.ch.hgList && e.ch.hgList[chIdx]) || (e.ch ? e.ch.hg : null)) : e.hg;
     if (!hg || !hg.length) { return; }
     var src = isChain && e.ch ? e.ch : e;
     var srcId = src.id || e.id;
@@ -594,7 +838,7 @@
     var selfC = isSelfCentered(srcId);
     var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0, selfC);
     if (!targets.length) { return; }
-    if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets); return; }
+    if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets, snap); return; }
     /* v811 — 이동 방식 보정 (클라 그래프 기준)
        · 1090030/1090031 쌍검 가르기: 타겟 방향으로 직사각형 길이(6m) 끝까지 관통 돌진(무대 밖 클램프)
        · 1090020 휩쓸어 베기: 대상에게 돌진해 도착한 자리에서 r=3m 회전 베기 (도착 위치로 이동)
@@ -616,13 +860,24 @@
     if (!isChain && (onlyIdx == null || onlyIdx === 0)) { sim.stats.rows[e.id].casts += 1; }
     var fall = 1;
     try { if (C && C.huntFalloffMul) { fall = C.huntFalloffMul(e.id, targets.length) || 1; } } catch (err) { fall = 1; }
-    var dm = dmgMulNow(), mm = st.normalMult;
-    var kIdx = 0;
+    var dm = dmgMulNow(snap), mm = st.normalMult;
+    /* v823 — 게이지·6돌 조건 배율(시전 스냅)과 「적을수록 증가」(실제 맞은 인원 비례) */
+    var gMulCast = snap ? snap.gMul : 1;
+    var condOv = snap ? snap.condOverflow : 1;
+    var focMul = e.focusD ? (1 + (e.focusD / 100) * focusShape(e.id, targets.length)) : 1;
+    var inst = 0;
+    for (var ig = 0; ig < hg.length; ig++) { inst += hg[ig][1] | 0; }
+    var kIdx = 0, didHit = false;
     for (var ti = 0; ti < targets.length; ti++) {
       var m = targets[ti];
       if (!m.alive) { continue; }
-      if (!onlyIdx) { applyDebuffs(isChain ? e.ch : e, m); }
+      if (!onlyIdx) {
+        applyDebuffs(isChain ? e.ch : e, m);
+        /* v823 — 제압 강화 궁극기(자물쇠 1+): 푸른 사슬 (속박 2초 · 받는 피해 증가 중첩) */
+        if (snap && snap.blueChain && e.isUlt && e.st === 'control') { applyBlueChain(m, T); }
+      }
       var vm = vulnMul(m);
+      var tm = gMulCast * condOv * condTargetMul(e, m, T);
       /* v812 — 타수 인덱스(onlyIdx)는 대상마다 처음부터 셉니다(회전하는 칼날처럼 여러 대상을 매 틱 맞히는 도술) */
       kIdx = 0;
       for (var gi = 0; gi < hg.length; gi++) {
@@ -633,12 +888,18 @@
           if (!m.alive) { break; }
           var force = (src.id === 1010081 && T < sim.sin.forceCritUntil);
           var crit = force ? true : (roll() * 100 < st.critPct);
-          var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * (crit ? st.critMult : 1);
+          var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * focMul * tm * (crit ? st.critMult : 1);
           applyDamage(m, dmg, crit, rowKey, false);
+          didHit = true;
           if (onlyIdx != null) { break; }
         }
         if (!m.alive || onlyIdx != null) { break; }
       }
+    }
+    /* v823 — 신식 게이지 적중 획득: 절명 형상(시전 첫 적중 1) · 연타 격노(적중마다 1) */
+    if (didHit) {
+      if (!isChain && !e.isUlt && snap && gPack('assassinate') && !snap.gotShape) { snap.gotShape = true; assassinateGain(T); }
+      if (gPack('combo')) { comboGain(T, onlyIdx != null ? 1 : inst); }
     }
     if (onlyIdx == null) {
       var hcx = (selfC && aoe && aoe[0] === 'c') ? (P.x + (dx || 0) * (aoe[4] || 0)) : ax;
@@ -649,7 +910,7 @@
     if (reloc) { P.x = reloc.x; P.y = reloc.y; }
   }
 
-  function createZone(e, hg, ax, ay, dx, dy, targets) {
+  function createZone(e, hg, ax, ay, dx, dy, targets, snap) {
     var w = e.w;
     var dur = Math.max(0.2, wardVisMs(e.id, w) / 1000);
     var totalHits = 0, sum = 0;
@@ -666,7 +927,7 @@
     sim.zones.push({
       x: zx, y: zy, shape: w[0], r: w[1] || 0, w: w[2] || 0, l: w[3] || 0, max: maxT,
       start: sim.t, end: sim.t + dur, nextAt: sim.t + (e.zt > 0 ? Math.min(dur - 0.05, e.zt) : Math.min(interval, 0.25)), interval: interval, left: ticks,
-      coeff: perCoeff, e: e, color: colorOf(e.st), dx: dx, dy: dy
+      coeff: perCoeff, e: e, color: colorOf(e.st), dx: dx, dy: dy, snap: snap || null
     });
     visZoneCast(sim.zones[sim.zones.length - 1]);
   }
@@ -685,42 +946,297 @@
     visZoneTick(z, n);
     var fall = 1;
     try { if (C && C.huntFalloffMul) { fall = C.huntFalloffMul(e.id, n) || 1; } } catch (err) { fall = 1; }
-    var dm = dmgMulNow(), mm = st.normalMult;
+    var snap = z.snap || null;
+    var dm = dmgMulNow(snap), mm = st.normalMult;
+    var gMulCast = snap ? snap.gMul : 1;
+    var condOv = snap ? snap.condOverflow : 1;
+    var focMul = e.focusD ? (1 + (e.focusD / 100) * focusShape(e.id, n)) : 1;
     for (var k = 0; k < n; k++) {
       var m2 = list[k].m; if (!m2.alive) { continue; }
       if (z.left === 0 || z.left === 1) { applyDebuffs(e, m2); }
       if (!m2.alive) { continue; }
       var crit = roll() * 100 < st.critPct;
-      var dmg = z.coeff * st.coeffUnit * e.mult * mm * dm * fall * vulnMul(m2) * (crit ? st.critMult : 1);
+      var dmg = z.coeff * st.coeffUnit * e.mult * mm * dm * fall * vulnMul(m2) * focMul * gMulCast * condOv * condTargetMul(e, m2, T) * (crit ? st.critMult : 1);
       applyDamage(m2, dmg, crit, e.id, false);
     }
+    /* v823 — 연타 격노: 장판 틱도 적중 1회로 셈 */
+    if (gPack('combo')) { comboGain(T, 1); }
   }
 
   /* ---------- 시전 ---------- */
+  /* =========================================================
+     ⚙️ v823 — 신식 게이지 12계열: 시전 시작/끝 처리
+     ========================================================= */
+  function assassinateGain(T) {
+    var g = gaugeOf('assassinate'), pk = gPack('assassinate');
+    if (!g || !pk) { return; }
+    g.v = Math.min(pk.def.max || 5, g.v + (pk.def.perCast || 1));
+    if (g.v > g.max) { g.max = g.v; }
+  }
+  function comboGain(T, n) {
+    var g = gaugeOf('combo'), pk = gPack('combo');
+    if (!g || !pk || !(n > 0)) { return; }
+    g.v = Math.min(pk.def.max || 50, g.v + n);
+    g.lastHitT = T;
+    if (g.v > g.max) { g.max = g.v; }
+  }
+  function gainExecution(amount, T, srcEntry) {
+    var g = gaugeOf('execution'), pk = gPack('execution');
+    if (!g || !pk || !(amount > 0)) { return; }
+    var d = pk.def, stt = d.stacks || {};
+    g.v = Math.min(d.max || 100, g.v + amount);
+    if (g.v > g.max) { g.max = g.v; }
+    if (g.v < (d.max || 100) - EPS) { return; }
+    if (!gOn(g, stt.gate || 'cd')) { return; }
+    /* 척결 발동 — 중첩 획득 + 중첩을 얻는 순간 남은 쿨 감소(도술 -20% · 궁극기 -10%) */
+    g.v = 0;
+    g.stacks.push(T);
+    var sec = stt.sec || 30;
+    g.stacks = g.stacks.filter(function (tt) { return T - tt <= sec + EPS; });
+    if (g.stacks.length > g.maxStacks) { g.maxStacks = g.stacks.length; }
+    g.trig = (g.trig || 0) + 1;
+    for (var i = 0; i < sim.entries.length; i++) {
+      var e2 = sim.entries[i];
+      if (e2 === srcEntry || e2 === sim.castEntry) { continue; }
+      if (e2.readyAt > T + EPS) {
+        var cut = e2.isUlt ? (stt.ultCdCut || 0.1) : (stt.cdCut || 0.2);
+        e2.readyAt = T + (e2.readyAt - T) * (1 - cut);
+      }
+    }
+  }
+  function fireOverflow(at) {
+    var cg = gaugeOf('cataclysm'), pk = gPack('cataclysm');
+    if (!cg || !pk) { return; }
+    var ov = pk.def.overflow || {};
+    cg.v = 0; cg.active = true; cg.until = at + (ov.sec || 30);
+    cg.trig = (cg.trig || 0) + 1;
+    if (gOn(cg, ov.resetGate || 'overflow')) {
+      for (var i = 0; i < sim.entries.length; i++) {
+        var e = sim.entries[i];
+        if (!e.isUlt) { e.readyAt = Math.min(e.readyAt, at); }
+      }
+      cg.resets = (cg.resets || 0) + 1;
+    }
+  }
+
+  /* 시전 시작 시점 — 소모(화살촉·형상·눈물·하트·자물쇠·강압)와 이번 시전의 게이지 배율 스냅샷 */
+  function gaugeCastStart(e, T) {
+    var snap = { gMul: 1, condOverflow: 1, aimMul: 1, halfCd: false, cdFlat: 0, blueChain: false, heartMul: 1, smashOppress: false };
+    var gs = sim.gs, pack = sim.gaugePack || {};
+    if (!gs) { return snap; }
+    var st = e.st, isUlt = e.isUlt;
+    /* 6돌 when:overflow — 요기범람 30초 창 안에서 시작한 시전에만 +50% (1D condOn(now)) */
+    if (e.conds && e.conds.length) {
+      var cg0 = gs.cataclysm, cp0 = pack.cataclysm;
+      if (cp0 && catEnabled() && T < cg0.until - EPS) {
+        for (var ci = 0; ci < e.conds.length; ci++) {
+          if (e.conds[ci].when === 'overflow') { snap.condOverflow *= 1 + (e.conds[ci].d || 0) / 100; }
+        }
+      }
+    }
+    /* 저격 — 1초마다 영력 25(최대 300) → 100마다 화살촉 1개(최대 3). 소모 시 연속 조준 중첩 */
+    if (pack.snipe) {
+      var sg = gs.snipe, sd = pack.snipe.def;
+      var eNow = snipeEnergy(T);
+      if (eNow > sg.maxE) { sg.maxE = eNow; }
+      if (isUlt && st === 'snipe') {
+        sg.ultCasts = (sg.ultCasts || 0) + 1;
+        var arrows = Math.min(sd.arrowMax || 3, Math.floor(eNow / (sd.arrowPer || 100) + EPS));
+        if (arrows > 0) {
+          sg.e = Math.max(0, eNow - arrows * (sd.arrowPer || 100)); sg.eT = T;
+          if (gOn(sg, sd.ultGate || 'ultdmg')) { snap.gMul *= 1 + (sd.ultPerArrow || 0.25) * arrows; }
+          snipeGainAim(T, arrows);
+          sg.ultArrows += arrows;
+        }
+      } else if (!isUlt && st === 'snipe') {
+        if (eNow >= (sd.arrowPer || 100) - EPS) {
+          sg.e = Math.max(0, eNow - (sd.arrowPer || 100)); sg.eT = T;
+          sg.shots = (sg.shots || 0) + 1;
+          if (gOn(sg, sd.castGate || 'quiver')) { snap.gMul *= 1 + (sd.castDmg || 0.45); }
+          snipeGainAim(T, 1);
+        } else { sg.noArrow = (sg.noArrow || 0) + 1; }
+      }
+      snap.aimMul = aimMulNow(T);
+    }
+    /* 절명 — 궁극기가 형상을 모두 소모, 소모한 형상 수 3/4/5 → 궁극기 +55/75/125% */
+    if (pack.assassinate && isUlt && st === 'assassinate') {
+      var ag = gs.assassinate, ad = pack.assassinate.def;
+      var have = Math.min(ad.max || 5, Math.floor(ag.v + EPS));
+      if (have > ag.max) { ag.max = have; }
+      if (gOn(ag, ad.ultGate || 'ultdmg')) {
+        var best = 0;
+        (ad.ultTiers || []).forEach(function (t) { if (have >= t.at) { best = Math.max(best, t.dmg); } });
+        if (best > 0) { snap.gMul *= 1 + best; ag.ultBuffed = (ag.ultBuffed || 0) + 1; }
+      }
+      ag.v = 0;
+    }
+    /* 강타 — 영력 단계(33·66·100) → 피해 +3/7/10% · 영력 100에서 천벌은 강압(이번 시전 끝에 다른 도술 쿨 초기화) */
+    if (pack.smash) {
+      var mg = gs.smash, md = pack.smash.def;
+      if (gOn(mg, md.gate || 'dmg')) {
+        var mti = smashTier(mg.v);
+        if (mti > 0 && md.tiers[mti - 1].dmg) { snap.gMul *= 1 + md.tiers[mti - 1].dmg; }
+      }
+      if (isUlt && md.ultReset && md.ultReset.on === 'ult' && gOn(mg, md.ultReset.gate || 'reset') && mg.v >= (md.max || 100) - EPS) {
+        snap.smashOppress = true; mg.v = 0;
+      }
+    }
+    /* 주술 — 구슬 단계의 궁극기 피해 +30/60/90% (다른 도술 쿨 감소는 시전 끝) */
+    if (pack.hex && isUlt && st === 'hex') {
+      var xg = gs.hex, xd = pack.hex.def, xti = hexTier(T);
+      if (xti > 0 && gOn(xg, xd.tierUltGate || 'ultdmg') && xd.tiers[xti - 1].ultDmg) { snap.gMul *= 1 + xd.tiers[xti - 1].ultDmg; }
+    }
+    /* 기동 — 연쇄 10초 동안 궁극기 피해 +50% */
+    if (pack.dash && isUlt && st === 'dash') {
+      var dg = gs.dash, dd = pack.dash.def;
+      if (dd.ultBuff && gOn(dg, dd.ultBuff.gate || 'ultdmg') && T < dg.until - EPS) { snap.gMul *= 1 + (dd.ultBuff.pct || 0.5); }
+    }
+    /* 기만 — 눈물 2개일 때 궁극기 제외 도술 시전 시 전부 소모 → 그 시전 쿨 -50% (3회마다) */
+    if (pack.trickery && !isUlt) {
+      var tg = gs.trickery, td = pack.trickery.def;
+      if (gOn(tg, (td.tear && td.tear.gate) || 'tear')) {
+        if (tg.v >= (td.max || 2) - EPS) { tg.v = 0; snap.halfCd = true; tg.trig = (tg.trig || 0) + 1; }
+        else { tg.v = Math.min(td.max || 2, tg.v + 1); }
+      }
+    }
+    /* 헌신 — 하트 3개일 때 헌신 도술 시전 시 전부 소모 → 그 시전의 헌신 이로운 효과 +30% (120001205 1초) */
+    if (pack.sacrifice && !isUlt) {
+      var vg = gs.sacrifice, vd = pack.sacrifice.def, vh = vd.heart || {};
+      if (st === 'sacrifice' && gOn(vg, vh.gate || 'heart')) {
+        if (vg.v >= (vd.max || 3) - EPS) { vg.v = 0; vg.buffUntil = T + (vh.sec || 1.0); vg.trig = (vg.trig || 0) + 1; snap.heartMul = 1 + (vh.buffPct || 0.3); }
+        else if (T < vg.buffUntil - EPS) { snap.heartMul = 1 + (vh.buffPct || 0.3); }
+      }
+    }
+    /* 강인 — 영력 100일 때 강인 도술 시전 시 강건 10초 (받는 피해 -25% · 공격력 200% 보호막 120001240/120001241) */
+    if (pack.will && st === 'will') {
+      var wgc = gs.will, wdc = pack.will.def.guard || {};
+      if (gOn(wgc, wdc.gate || 'shield') && wgc.v >= (pack.will.def.max || 100) - EPS) {
+        wgc.v = 0; wgc.until = T + (wdc.sec || 10);
+        wgc.shield = Math.max(wgc.shield || 0, (wdc.shieldPct || 2.0) * (sim.set.myAtk || 0));
+        wgc.trig = (wgc.trig || 0) + 1;
+      }
+    }
+    /* 제압 — 자물쇠 수만큼 도술 피해 +2/4/6%(dmg 토글) · 강화 궁극기(자물쇠 1+)는 1개 소모 + 궁극기 쿨 -3/6/9초 + 푸른 사슬 */
+    if (pack.control) {
+      var lg = gs.control, ld = pack.control.def, lk = Math.min(ld.max || 3, Math.floor(lg.v + EPS));
+      if (gOn(lg, (ld.lock && ld.lock.gateDmg) || 'dmg')) { snap.gMul *= 1 + ((ld.lock && ld.lock.dmgPer) || 0.02) * lk; }
+      if (isUlt && st === 'control' && lk > 0) {
+        if (gOn(lg, (ld.lock && ld.lock.gateUltCd) || 'lock')) {
+          snap.cdFlat = (snap.cdFlat || 0) + ((ld.lock && ld.lock.ultCdPer) || 3) * lk;
+          snap.blueChain = true;
+        }
+        lg.v = Math.max(0, lk - 1); lg.trig = (lg.trig || 0) + 1;
+      }
+    }
+    return snap;
+  }
+
+  /* 시전 끝 시점 — 영력 획득과 최대치 발동(쿨 초기화·척결·구슬 쿨감·요기범람·연쇄·자물쇠) */
+  function gaugeCastEnd(e, snap, T) {
+    var gs = sim.gs, pack = sim.gaugePack || {};
+    if (!gs) { return; }
+    /* 강타 — 강압: 궁극기를 제외한 도술의 남은 쿨 초기화 (영력 100에서 천벌) */
+    if (snap && snap.smashOppress) {
+      for (var i = 0; i < sim.entries.length; i++) { var x = sim.entries[i]; if (!x.isUlt) { x.readyAt = Math.min(x.readyAt, T); } }
+      if (gs.smash) { gs.smash.trig = (gs.smash.trig || 0) + 1; }
+    }
+    if (e.isUlt) { return; }
+    var st = e.st;
+    /* 절명 — 형상이 최대(5)일 때 도술마다 궁극기 남은 쿨 -6초 */
+    if (pack.assassinate) {
+      var ag = gs.assassinate, ad = pack.assassinate.def;
+      if (ad.ultCdCut && gOn(ag, ad.ultCdCut.gate || 'ultcd') && ag.v >= (ad.max || 5) - EPS) {
+        var ue = sim.ultEntry;
+        if (ue && ue.readyAt > T + EPS) { ue.readyAt = Math.max(T, ue.readyAt - (ad.ultCdCut.sec || 6)); ag.cuts = (ag.cuts || 0) + 1; }
+      }
+    }
+    /* 강타 — 강타 도술 +20 · 다른 계열 +10 */
+    if (pack.smash) {
+      var mg = gs.smash, md = pack.smash.def;
+      mg.v = Math.min(md.max || 100, mg.v + (st === 'smash' ? (md.perCast || 20) : 10));
+      if (mg.v > mg.max) { mg.max = mg.v; }
+    }
+    /* 척살 — 시전 +3 (처치 +10 은 applyDamage 에서) */
+    if (pack.execution) { gainExecution(3, T, e); }
+    /* 주술 — 초당 -4 감쇠 뒤 +8, 구슬 단계만큼 다른 도술 남은 쿨 -0.1/-0.2/-0.3초 */
+    if (pack.hex) {
+      var xg = gs.hex, xd = pack.hex.def;
+      xg.v = Math.min(xd.max || 100, hexVal(T) + (xd.perCast || 8)); xg.t = T;
+      var xti = hexTier(T);
+      if (xti > xg.maxTier) { xg.maxTier = xti; }
+      if (xti > 0 && gOn(xg, xd.gate || 'orb') && xd.tiers[xti - 1].flatCd) {
+        var fc = xd.tiers[xti - 1].flatCd;
+        for (var j = 0; j < sim.entries.length; j++) {
+          var e2 = sim.entries[j]; if (e2 === e) { continue; }
+          if (e2.readyAt > T + EPS) { e2.readyAt = Math.max(T, e2.readyAt - fc); }
+        }
+        xg.cuts = (xg.cuts || 0) + 1;
+      }
+    }
+    /* 파멸 — 시전 +15. 200이 되면 요기범람 30초(지속 중에는 200 상한에서 대기, 끝나는 순간 200이면 재발동) */
+    if (pack.cataclysm && catEnabled()) {
+      var cg = gs.cataclysm, cd = pack.cataclysm.def;
+      cg.v = Math.min(cd.max || 200, cg.v + (cd.perCast || 15));
+      if (cg.v > cg.max) { cg.max = cg.v; }
+      if (!(T < cg.until - EPS) && cg.v >= (cd.max || 200) - EPS) { fireOverflow(T); }
+    }
+    /* 강인 — 시전 +5 */
+    if (pack.will) {
+      var wg = gs.will, wd = pack.will.def;
+      wg.v = Math.min(wd.max || 100, wg.v + (wd.perCast || 5));
+      if (wg.v > wg.max) { wg.max = wg.v; }
+    }
+    /* 기동 — 기동 도술 +15 · 다른 계열 +10. 200이면 궁극기 쿨 초기화 + 연쇄 10초 */
+    if (pack.dash) {
+      var dg = gs.dash, dd = pack.dash.def;
+      dg.v = Math.min(dd.max || 200, dg.v + (st === 'dash' ? (dd.perCast || 15) : 10));
+      if (dg.v > dg.max) { dg.max = dg.v; }
+      if (dd.ultReset && dd.ultReset.on === 'max' && gOn(dg, dd.ultReset.gate || 'chain') && dg.v >= (dd.max || 200) - EPS) {
+        if (sim.ultEntry) { sim.ultEntry.readyAt = Math.min(sim.ultEntry.readyAt, T); }
+        dg.v = 0; dg.trig = (dg.trig || 0) + 1;
+        if (dd.ultBuff) { dg.until = T + (dd.ultBuff.sec || 10); }
+      }
+    }
+    /* 헌신 — 시전마다 하트 +1 */
+    if (pack.sacrifice) {
+      var vg = gs.sacrifice, vd2 = pack.sacrifice.def;
+      if (vg.v < (vd2.max || 3)) { vg.v = Math.min(vd2.max || 3, vg.v + (vd2.perCast || 1)); }
+      if (vg.v > vg.max) { vg.max = vg.v; }
+    }
+    /* 제압 — 시전마다 자물쇠 +1 */
+    if (pack.control) {
+      var lg = gs.control, ld2 = pack.control.def;
+      if (lg.v < (ld2.max || 3)) { lg.v = Math.min(ld2.max || 3, lg.v + (ld2.perCast || 1)); }
+      if (lg.v > lg.max) { lg.max = lg.v; }
+    }
+  }
+
   function startCast(e, tgt, isHeal) {
     var T = sim.t, st = sim.set, P = sim.player;
     var ct = Math.max(0.0001, e.ct || 0);
     sim.castLabel = e.name; sim.castStart = T; sim.castEntry = e;
     if (isHeal) {
+      var snapH = gaugeCastStart(e, T);
       e.readyAt = T + e.cd;
       sim.castingUntil = T + ct;
-      sim.pending.push({ at: T + ct, fn: 'heal', e: e });
+      sim.pending.push({ at: T + ct, fn: 'heal', e: e, snap: snapH });
+      sim.pending.push({ at: T + ct + 1e-5, fn: 'gaugeEnd', e: e, snap: snapH });
+      sim.pending.sort(function (a, b) { return a.at - b.at; });
       visCastStart(e, null, true);
       return;
     }
-    var half = false, reset = false;
-    if (!e.isUlt) {
-      sim.sin.seq += 1;
-      if (sim.fx.halfCdEvery && sim.sin.seq % sim.fx.halfCdEvery === 0) { half = true; }
-      if (sim.fx.resetEvery && sim.sin.seq % sim.fx.resetEvery === 0) { reset = true; }
-      if (sim.fx.dmgBuffEvery && sim.sin.seq % sim.fx.dmgBuffEvery === 0) { sim.sin.dmgBuffUntil = T + (sim.fx.dmgBuffSec || 30); }
-    }
-    var cd = e.cd * (half ? 0.5 : 1);
+    var snap = gaugeCastStart(e, T);
+    /* v823 — 신식 게이지의 쿨 변화: 기만 눈물 2개(이번 시전 쿨 50%) · 제압 강화 궁극기(쿨 -3/6/9초) */
+    var cd = e.cd * (snap.halfCd ? 0.5 : 1);
+    if (snap.cdFlat) { cd = Math.max(0.5, cd - snap.cdFlat); }
     e.readyAt = T + cd;
     var ax = tgt ? tgt.x : P.x, ay = tgt ? tgt.y : P.y;
     var ddx = ax - P.x, ddy = ay - P.y, dl = Math.hypot(ddx, ddy) || 1;
     var dx = ddx / dl, dy = ddy / dl;
     sim.castingUntil = T + ct;
+    var chainUses = (e.ch && e.chainOn) ? Math.max(1, e.ch.uses || 1) : 0;
+    var chct = chainUses ? Math.max(0.0001, e.ch.ct || 0.1) : 0;
+    var castEndT = T + ct;
     /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
     if (e.seq && e.hasHit) {
       var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
@@ -729,39 +1245,49 @@
       var seqN = 0;
       for (var sqi = 0; sqi < e.hg.length; sqi++) { seqN += e.hg[sqi][1] | 0; }
       for (var sq = 0; sq < seqN; sq++) {
-        sim.pending.push({ at: T + seqStart + sq * seqGap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: sq });
+        sim.pending.push({ at: T + seqStart + sq * seqGap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: sq, snap: snap });
       }
       var seqLast = T + seqStart + Math.max(0, seqN - 1) * seqGap;
       if (e.hybrid && e.healPlan) {
         var hpl = e.healPlan, htk = Math.max(1, hpl.ticks || 1), hgp = hpl.tickSec || 1;
         sim.stats.healCasts += 1;
-        for (var sqh = 0; sqh < htk; sqh++) { sim.pending.push({ at: T + ct + hgp * (sqh + 1), fn: 'hybridHeal', e: e }); }
+        for (var sqh = 0; sqh < htk; sqh++) { sim.pending.push({ at: T + ct + hgp * (sqh + 1), fn: 'hybridHeal', e: e, snap: snap }); }
         seqLast = Math.max(seqLast, T + ct + hgp * htk);
       }
+      castEndT = seqLast;
       if (e.seq.loose) {
         /* v812 — 회전하는 칼날: 칼날이 몸 주위를 따라 돌며 14타를 넣는 동안에도 이동·다음 도술을 막지 않습니다 */
         sim.castingUntil = Math.max(sim.castingUntil, T + ct);
       } else {
         sim.castingUntil = Math.max(sim.castingUntil, seqLast);
-        if (e.ch && e.chainOn) {
-          var chctS = Math.max(0.0001, e.ch.ct || 0.1);
-          sim.castingUntil = Math.max(sim.castingUntil, seqLast + chctS);
-          sim.pending.push({ at: seqLast + chctS, fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
+        if (chainUses) {
+          for (var cs1 = 0; cs1 < chainUses; cs1++) {
+            sim.pending.push({ at: seqLast + chct * (cs1 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs1 });
+          }
+          castEndT = seqLast + chct * chainUses;
+          sim.castingUntil = Math.max(sim.castingUntil, castEndT);
         }
       }
+      if (e.id === 1120060) { sim.pending.push({ at: T + ct, fn: 'valour', snap: snap }); }
+      if (e.id === 1010081 && e.six) { sim.pending.push({ at: T + ct, fn: 'forceCrit' }); }
+      /* v823 — 예약(쿨 초기화·게이지 획득)을 seq 조기 반환보다 먼저 넣어 1120055 조화의 파동도 빠지지 않게 */
+      sim.pending.push({ at: castEndT + 1e-5, fn: 'gaugeEnd', e: e, snap: snap });
       sim.pending.sort(function (a, b) { return a.at - b.at; });
       visCastStart(e, { x: ax, y: ay }, false);
       return;
     }
-    sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
-    if (e.ch && e.chainOn) {
-      var chct = Math.max(0.0001, e.ch.ct || 0.1);
-      sim.castingUntil = T + ct + chct;
-      sim.pending.push({ at: T + ct + chct, fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
+    sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap });
+    if (chainUses) {
+      for (var cs2 = 0; cs2 < chainUses; cs2++) {
+        sim.pending.push({ at: T + ct + chct * (cs2 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs2 });
+      }
+      castEndT = T + ct + chct * chainUses;
+      sim.castingUntil = castEndT;
     }
-    if (reset) { sim.pending.push({ at: sim.castingUntil, fn: 'reset' }); }
-    if (e.id === 1120060) { sim.pending.push({ at: T + ct, fn: 'valour' }); }
+    if (e.id === 1120060) { sim.pending.push({ at: T + ct, fn: 'valour', snap: snap }); }
     if (e.id === 1010081 && e.six) { sim.pending.push({ at: T + ct, fn: 'forceCrit' }); }
+    sim.pending.push({ at: castEndT + 1e-5, fn: 'gaugeEnd', e: e, snap: snap });
+    sim.pending.sort(function (a, b) { return a.at - b.at; });
     visCastStart(e, { x: ax, y: ay }, false);
   }
 
@@ -769,7 +1295,7 @@
     var T = sim.t, st = sim.set, P = sim.player;
     if (ev.fn === 'hit') {
       if (ev.e.id === 1010080 || (!ev.e.hasHit && !ev.e.ch)) { /* 버프/무피해 */ }
-      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null);
+      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null, ev.snap || null, null);
     } else if (ev.fn === 'chain') {
       if (ev.e.id === 1090030 && ev.e.ch) {
         /* v811 — 쌍검 가르기 연계 '재돌진': 6m 관통 후 새 위치에서 대상을 다시 조죙해 되돌진 */
@@ -779,7 +1305,7 @@
           var cdx = tgtC.x - P.x, cdy = tgtC.y - P.y, cdl = Math.hypot(cdx, cdy) || 1;
           ev.ax = tgtC.x; ev.ay = tgtC.y; ev.dx = cdx / cdl; ev.dy = cdy / cdl;
         }
-        procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy);
+        procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy, null, ev.snap || null, ev.chIdx != null ? ev.chIdx : null);
       } else if (ev.e.id === 1090060 && ev.e.ch && ev.e.ch.id === 1090061 && sim.recordPos) {
         /* v811 — 월식 연계 '귀환': 그림자 출발 자리(sim.recordPos)로 순간 복귀 + 그 자리에서 폭발 */
         var rp = sim.recordPos, oldP = { x: P.x, y: P.y };
@@ -791,28 +1317,37 @@
           var mc = sim.mobs[ci3];
           if (mc.alive && Math.hypot(mc.x - rp.x, mc.y - rp.y) <= 2.5 + 0.35) { near++; }
         }
-        if (near > 0) { procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy); }
+        if (near > 0) { procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy, null, ev.snap || null, ev.chIdx != null ? ev.chIdx : null); }
         else { visReturnFx(rp, oldP); }
         sim.recordPos = null; visP.shadow = null;
       } else {
-        procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy);
+        procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy, null, ev.snap || null, ev.chIdx != null ? ev.chIdx : null);
       }
     } else if (ev.fn === 'hybridHeal') {
       var hpx = ev.e.healPlan;
-      if (hpx && hpx.perTick > 0) { healPlayer(hpx.perTick); sim.stats.hybridHealTicks = (sim.stats.hybridHealTicks || 0) + 1; }
+      var hhm = (ev.snap && ev.snap.heartMul) ? ev.snap.heartMul : 1;
+      if (hpx && hpx.perTick > 0) { healPlayer(hpx.perTick * hhm); sim.stats.hybridHealTicks = (sim.stats.hybridHealTicks || 0) + 1; }
     } else if (ev.fn === 'heal') {
       var pl = ev.e.healPlan;
       if (!pl) { return; }
+      var hm = (ev.snap && ev.snap.heartMul) ? ev.snap.heartMul : 1;
+      var amt1 = pl.perTick * hm;
       sim.stats.healCasts += 1; sim.stats.rows[ev.e.id].casts += 1;
       if (pl.ticks > 1) {
-        for (var i = 0; i < pl.ticks; i++) { sim.hots.push({ at: T + (pl.tickSec || 1) * (i + 1), amt: pl.perTick, id: ev.e.id }); }
+        for (var i = 0; i < pl.ticks; i++) { sim.hots.push({ at: T + (pl.tickSec || 1) * (i + 1), amt: amt1, id: ev.e.id }); }
         sim.hots.sort(function (a, b) { return a.at - b.at; });
       } else {
-        healPlayer(pl.perTick);
+        healPlayer(amt1);
       }
+    } else if (ev.fn === 'gaugeEnd') {
+      gaugeCastEnd(ev.e, ev.snap || null, T);
     } else if (ev.fn === 'reset') {
       for (var k = 0; k < sim.entries.length; k++) { var e2 = sim.entries[k]; if (!e2.isUlt) { e2.readyAt = Math.min(e2.readyAt, T); } }
     } else if (ev.fn === 'valour') {
+      /* v823 — 하트 3개 「헌신 이로운 효과 +30%」는 이 시전 스냅의 heartMul 로 용맹 공격력에 곱합니다 */
+      var atkB = sim.sin.valourBase || 0;
+      var vhm = (ev.snap && ev.snap.heartMul) ? ev.snap.heartMul : 1;
+      sim.sin.valourMul = 1 + atkB * vhm;
       sim.sin.valourUntil = T + 10; sim.sin.auraUntil = T + 10;
     } else if (ev.fn === 'forceCrit') {
       sim.sin.forceCritUntil = T + 3;
@@ -823,7 +1358,7 @@
     var st = sim.set, T = sim.t;
     sim.nextBasic = T + st.autoInterval;
     var crit = roll() * 100 < st.critPct;
-    var dmg = BASE_COEFF * st.coeffUnit * st.normalMult * dmgMulNow() * vulnMul(tgt) * (crit ? st.critMult : 1);
+    var dmg = BASE_COEFF * st.coeffUnit * st.normalMult * dmgMulNow(null) * vulnMul(tgt) * (crit ? st.critMult : 1);
     sim.stats.autoHits += 1;
     sim.stats.rows.basic.casts += 1;
     applyDamage(tgt, dmg, crit, 'basic', false);
@@ -889,6 +1424,20 @@
     sim.steps += 1; sim.t = sim.steps * TICK;
     var T = sim.t, st = sim.set, P = sim.player, i, m;
 
+    /* v823 — 신식 게이지 시간 처리: 파멸 요기범람 30초 창 종료/재발동 · 연타 격노 3초 미적중 소멸 · 저격 연속 조준 10초 만료 */
+    var gcat = gaugeOf('cataclysm');
+    if (gcat && catEnabled() && gcat.active && T >= gcat.until - EPS) {
+      var gOv = 0;
+      while (gcat.active && T >= gcat.until - EPS && gOv++ < 4) {
+        if (gcat.v >= (gPack('cataclysm').def.max || 200) - EPS) { fireOverflow(gcat.until); }
+        else { gcat.active = false; }
+      }
+    }
+    var gcombo = gaugeOf('combo');
+    if (gcombo && gPack('combo') && gcombo.v > 0 && T - gcombo.lastHitT > 3 + EPS) { gcombo.v = 0; }
+    var gsn = gaugeOf('snipe');
+    if (gsn && gPack('snipe') && gsn.aim > 0 && T >= gsn.aimUntil - EPS) { gsn.aim = 0; }
+
     /* 리스폰 */
     for (i = 0; i < sim.mobs.length; i++) {
       m = sim.mobs[i];
@@ -896,7 +1445,7 @@
         /* v821 — 부활은 죽은 자리가 아닌 원래 스폰 자리(homeX·homeY)에서 */
         m.x = (m.homeX != null) ? m.homeX : m.x; m.y = (m.homeY != null) ? m.homeY : m.y; m.respawnAt = 0;
         m.alive = true; m.hp = m.maxHp; m.aggro = st.aggroMode === 'aggro'; m.firstHit = false; m.ccUntil = 0; m.ccLabel = '';
-        m.debNames = {}; m.dot = null; m.vulnUntil = 0; m.vulnPct = 0; m.attackAt = T;
+        m.debNames = {}; m.dot = null; m.vulnUntil = 0; m.vulnPct = 0; m.blueUntil = 0; m.blueStacks = 0; m.bindUntil = 0; m.attackAt = T;
       }
     }
     /* 회복 도트(생명의 흐름) */
@@ -950,7 +1499,7 @@
       var cnt = 0;
       for (i = 0; i < sim.mobs.length; i++) { m = sim.mobs[i]; if (m.alive && m.aggro && T >= m.ccUntil) { cnt += 1; } }
       if (cnt > 0 && st.maxHp > 0) {
-        hurtPlayer(cnt * st.mobDmg * (1 - st.dodgePct / 100) * (1 - (st.takenReducePct || 0) / 100) / st.mobAtkInterval * TICK);
+        hurtPlayer(cnt * st.mobDmg * (1 - st.dodgePct / 100) * takenMulNow() / st.mobAtkInterval * TICK);
       }
     } else {
       for (i = 0; i < sim.mobs.length; i++) {
@@ -3787,6 +4336,49 @@
     ctx.restore();
   }
 
+  /* v823 — 캔버스 왼쪽 아래, 시전 도술 표시(ly=cssH-24) 바로 위에 활성 신식 게이지를 상시 표시.
+     예: 「파멸 영력 165/200」·「검의 형상 3/5」·「격노 12/50」·「화살촉 2/3」·「자물쇠 2/3」 */
+  function gaugeHudInfo() {
+    if (!sim || !sim.gs) { return null; }
+    var g = sim.gs, T = sim.t, v, i;
+    if (g.assassinate) { v = Math.min(g.assassinate.def.max || 5, Math.floor(g.assassinate.v + EPS)); return { key: 'assassinate', label: '검의 형상', val: v + '/' + (g.assassinate.def.max || 5), ratio: v / (g.assassinate.def.max || 5), extra: v >= (g.assassinate.def.max || 5) ? '궁극기 쿨 -6초' : '' }; }
+    if (g.combo) { v = comboStacksNow(T); var cb = comboBonusNow(T); return { key: 'combo', label: '격노', val: v + '/50', ratio: v / 50, extra: cb > 0 ? '+' + num(cb * 100, 1) + '%' : '' }; }
+    if (g.smash) { v = Math.floor(g.smash.v + EPS); var st = smashTier(g.smash.v); return { key: 'smash', label: '강타 영력', val: v + '/100', ratio: v / 100, extra: st > 0 ? st + '단계' : '' }; }
+    if (g.execution) { v = Math.floor(g.execution.v + EPS); var ls = execLiveStacks(T); return { key: 'execution', label: '척살 영력', val: v + '/100', ratio: v / 100, extra: ls > 0 ? '척결 ' + ls + '중첩' : '' }; }
+    if (g.snipe) { var en = snipeEnergy(T), arr = Math.min(3, Math.floor(en / 100 + EPS)), am = aimStacksNow(T); return { key: 'snipe', label: '화살촉', val: arr + '/3', ratio: en / 300, extra: am > 0 ? '조준 ' + am + '중첩' : '영력 ' + Math.floor(en) + '/300' }; }
+    if (g.hex) { v = Math.floor(hexVal(T)); var ti = hexTier(T); return { key: 'hex', label: '주술 구슬', val: v + '/100', ratio: v / 100, extra: ti > 0 ? ti + '단계' : '' }; }
+    if (g.cataclysm) { v = Math.floor(g.cataclysm.v); var ov = catWindow(T); return { key: 'cataclysm', label: '파멸 영력', val: v + '/200', ratio: v / 200, extra: ov ? '요기범람 ' + num(g.cataclysm.until - T, 1) + '초' : '' }; }
+    if (g.will) { v = Math.floor(g.will.v); var gd = T < g.will.until - EPS; return { key: 'will', label: '강인 영력', val: v + '/100', ratio: v / 100, extra: gd ? '강건 ' + num(g.will.until - T, 1) + '초 · 보호막 ' + fmt(g.will.shield || 0) : '' }; }
+    if (g.dash) { v = Math.floor(g.dash.v); var dn = T < g.dash.until - EPS; return { key: 'dash', label: '기동 영력', val: v + '/200', ratio: v / 200, extra: dn ? '연쇄 ' + num(g.dash.until - T, 1) + '초' : '' }; }
+    if (g.trickery) { v = Math.floor(g.trickery.v); return { key: 'trickery', label: '눈물', val: v + '/2', ratio: v / 2, extra: '' }; }
+    if (g.sacrifice) { v = Math.floor(g.sacrifice.v); return { key: 'sacrifice', label: '하트', val: v + '/3', ratio: v / 3, extra: T < g.sacrifice.buffUntil - EPS ? '효과 +30%' : '' }; }
+    if (g.control) { v = Math.floor(g.control.v); var ce = []; if (gOn(g.control, 'lock')) { ce.push('궁극기 쿨 -' + (3 * v) + '초'); } if (gOn(g.control, 'dmg')) { ce.push('피해 +' + (2 * v) + '%'); } return { key: 'control', label: '자물쇠', val: v + '/3', ratio: v / 3, extra: v > 0 ? ce.join(' · ') : '' }; }
+    return null;
+  }
+  function drawGaugeHud() {
+    var gi = gaugeHudInfo();
+    if (!gi) { return; }
+    var col = colorOf(gi.key);
+    var txt = gi.label + ' ' + gi.val + (gi.extra ? '  ' + gi.extra : '');
+    ctx.save();
+    ctx.font = '800 8.5px Pretendard,"Noto Sans KR",sans-serif';
+    var tw = ctx.measureText(txt).width;
+    var lx = 6, ly = cssH - 45, gh = 18;
+    var lw = Math.min(cssW - 12, Math.max(84, tw + 20));
+    ctx.fillStyle = 'rgba(255,253,247,0.94)'; roundRectPath(lx, ly, lw, gh, 9); ctx.fill();
+    ctx.strokeStyle = rgba(col, 0.8); ctx.lineWidth = 1; roundRectPath(lx, ly, lw, gh, 9); ctx.stroke();
+    /* 왼쪽 색 표시 */
+    ctx.fillStyle = rgba(col, 0.9); ctx.beginPath(); ctx.arc(lx + 7.5, ly + gh * 0.42, 2.6, 0, TAU); ctx.fill();
+    /* 아래쪽 가는 게이지 바 */
+    var bx = lx + 5, bw = lw - 10, by = ly + gh - 5, bh = 2.6;
+    ctx.fillStyle = rgba(col, 0.16); roundRectPath(bx, by, bw, bh, 1.3); ctx.fill();
+    var rr = clamp(gi.ratio || 0, 0, 1);
+    if (rr > 0) { ctx.fillStyle = rgba(col, 0.88); roundRectPath(bx, by, Math.max(2, bw * rr), bh, 1.3); ctx.fill(); }
+    ctx.fillStyle = '#1e2436'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, lx + 13, ly + gh * 0.42);
+    ctx.restore();
+  }
+
   function draw() {
     if (!ctx || !sim) { return; }
     var now = visNow();
@@ -3814,6 +4406,7 @@
     drawFxText(now);
     ctx.restore();
     drawScaleBar();
+    drawGaugeHud();
     for (var i = vfx.length - 1; i >= 0; i--) { if (now > vfx[i].t0 + vfx[i].dur + 0.08) { vfx.splice(i, 1); } }
     for (var j = floats.length - 1; j >= 0; j--) { if (now - floats[j].t0 > floats[j].dur) { floats.splice(j, 1); } }
   }
@@ -4040,6 +4633,7 @@
       '  </div>',
       '  <p class="h2d-v__line">' + surv.join(' · ') + '</p>',
       '  <p class="h2d-v__line h2d-v__line--dim">' + (pendingInfo.join(' ') || '같은 tick 로직이라 30초·1분·3분 스킵과 끝까지 스킵도 결과가 같습니다.') + '</p>',
+      (gaugeSummaryHtml() ? '  <p class="h2d-v__line h2d-v__line--dim h2d-v__gauge">' + gaugeSummaryHtml() + '</p>' : ''),
       '</div>',
       calcCompareLine()
     ].join('');
@@ -4057,14 +4651,35 @@
       });
       var ccTxt = Object.keys(ccSet).map(function (n) { return n + '(' + ccSet[n] + ')'; }).join('·') || '없음';
       var dotTxt = Object.keys(dotSet).map(function (n) { return n + ' ' + dotSet[n]; }).join('·') || '없음';
-      note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율 · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
-        ' · 6돌 도술 ' + (sixList.length ? esc(sixList.join(', ')) : '없음') + ' · CC ' + ccTxt + '(몹 이동·공격 정지) · 수치 확인된 도트/받는 피해 증가 ' + dotTxt +
+      note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율 · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 게이지 12계열(검의 형상·격노·강타 영력·척결·화살촉·연속 조준·구슬·요기범람·강건·연쇄·눈물·하트·자물쇠와 그 조건부 피해·쿨·받는 피해·회복·보호막) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
+        ' · 6돌 도술 ' + (sixList.length ? esc(sixList.join(', ')) : '없음') + ' · 6돌 조건부(요기범람 중 하늘의 심판 +50% · 속박 대상 묵영점정·용사비등 +20%) · 적을수록 증가(난타·요기 폭발 — 실제 맞은 인원 비례) · CC ' + ccTxt + '(몹 이동·공격 정지) · 수치 확인된 도트/받는 피해 증가 ' + dotTxt +
         ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? num(sim.valourInfo.atkPct * 100, 1) : 0) + '% · 10초) · 헌신 회복·물약·자연 회복. ' +
-        '<em>수치가 공개되지 않은 버프·디버프(이동속도 증가·받는 피해 감소·화상 피해량 등)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';
+        (st.shieldAbsorbed ? '강건 보호막이 받은 피해 <b>' + fmt(st.shieldAbsorbed) + '</b>을 흡수했습니다. ' : '') +
+        '<em>수치가 공개되지 않은 버프·디버프(이동속도 증가·화상 피해량 등)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';
     }
   }
 
   function renderAll2d() { renderHud(); renderResult(); }
+
+  /* v823 — 결과 화면의 간단한 신식 게이지 요약 (과한 UI 없이 한 줄) */
+  function gaugeSummaryHtml() {
+    if (!sim || !sim.gs) { return ''; }
+    var out = [], g, T = sim.t;
+    g = sim.gs.assassinate; if (g) { out.push('절명 형상 ' + Math.floor(g.v) + '/' + (g.def.max || 5) + ' (최대 ' + (g.max || 0) + ' · 궁극기 강화 ' + (g.ultBuffed || 0) + '회 · 궁극기 쿨 -6초 ' + (g.cuts || 0) + '회)'); }
+    g = sim.gs.combo; if (g) { out.push('연타 격노 ' + comboStacksNow(T) + '/50 (최대 ' + (g.max || 0) + ')'); }
+    g = sim.gs.smash; if (g) { out.push('강타 영력 ' + Math.floor(g.v) + '/100 (강압 ' + (g.trig || 0) + '회)'); }
+    g = sim.gs.execution; if (g) { out.push('척살 척결 ' + execLiveStacks(T) + '중첩 (발동 ' + (g.trig || 0) + '회 · 최대 ' + (g.maxStacks || 0) + ')'); }
+    g = sim.gs.snipe; if (g) { out.push('저격 영력 ' + Math.floor(snipeEnergy(T)) + '/300 · 화살촉 ' + (g.shots || 0) + '발 · 궁극기 화살촉 ' + (g.ultArrows || 0) + '개 · 연속 조준 최대 ' + (g.maxAim || 0)); }
+    g = sim.gs.hex; if (g) { out.push('주술 구슬 ' + Math.floor(hexVal(T)) + '/100 (최고 ' + (g.maxTier || 0) + '단계 · 남은 쿨 감소 ' + (g.cuts || 0) + '회)'); }
+    g = sim.gs.cataclysm; if (g) { out.push('파멸 영력 ' + Math.floor(g.v) + '/200 (요기범람 ' + (g.trig || 0) + '회' + (catWindow(T) ? ' · 진행 중 ' + num(g.until - T, 1) + '초 남음' : '') + ')'); }
+    g = sim.gs.will; if (g) { out.push('강인 영력 ' + Math.floor(g.v) + '/100 (강건 ' + (g.trig || 0) + '회 · 보호막 ' + fmt(g.shield || 0) + ')'); }
+    g = sim.gs.dash; if (g) { out.push('기동 영력 ' + Math.floor(g.v) + '/200 (연쇄 ' + (g.trig || 0) + '회' + (T < g.until - EPS ? ' · 진행 중' : '') + ')'); }
+    g = sim.gs.trickery; if (g) { out.push('기만 눈물 ' + Math.floor(g.v) + '/2 (쿨 -50% ' + (g.trig || 0) + '회)'); }
+    g = sim.gs.sacrifice; if (g) { out.push('헌신 하트 ' + Math.floor(g.v) + '/3 (이로운 효과 +30% ' + (g.trig || 0) + '회)'); }
+    g = sim.gs.control; if (g) { out.push('제압 자물쇠 ' + Math.floor(g.v) + '/3 (강화 궁극기 ' + (g.trig || 0) + '회 · 푸른 사슬 최대 ' + (g.blueMax || 0) + '중첩)'); }
+    if (!out.length) { return ''; }
+    return '<b>신식 게이지</b> — ' + esc(out.join(' · '));
+  }
 
   /* ---------- loop ---------- */
   function loop(ts) {
@@ -4192,17 +4807,40 @@
     var k1 = 0, k3 = 0, kt = st.killTimes || [];
     for (var j = 0; j < kt.length; j++) { if (kt[j] <= 60.0001) { k1++; } if (kt[j] <= 180.0001) { k3++; } }
     var skills = {};
+    var meta = { basic: { id: 'basic', name: '기본 공격', st: '', isUlt: false, slot: '', styleName: '' }, dot: { id: 'dot', name: '지속 피해(도트)', st: '', isUlt: false, slot: '', styleName: '' } };
+    s.entries.forEach(function (e0) {
+      var sl = e0.isUlt ? 'R' : ((s.set.slots || []).indexOf(e0.id) + 1);
+      meta[String(e0.id)] = { id: e0.id, name: e0.name, st: e0.st, isUlt: !!e0.isUlt, slot: sl > 0 ? sl : '', styleName: styleName(e0.st), color: colorOf(e0.st) };
+      if (e0.ch) { meta[String(e0.ch.id)] = { id: e0.ch.id, iconId: e0.id, name: e0.ch.name || (e0.name + ' 연계'), st: e0.st, isUlt: !!e0.isUlt, slot: sl > 0 ? sl : '', styleName: styleName(e0.st), color: colorOf(e0.st), chain: true }; }
+    });
     for (var key in st.rows) {
       if (!Object.prototype.hasOwnProperty.call(st.rows, key)) { continue; }
       var r = st.rows[key];
-      if (r.casts || r.hits || r.dmg) { skills[key] = { name: r.name, casts: r.casts, hits: r.hits, dmg: r.dmg, kills: r.kills }; }
+      if (r.casts || r.hits || r.dmg) {
+        var mt = meta[String(key)] || { id: key, name: r.name, st: r.st || '', isUlt: false, slot: '', styleName: r.st ? styleName(r.st) : '', color: r.st ? colorOf(r.st) : '#2f6b4f' };
+        skills[key] = { name: r.name, casts: r.casts, hits: r.hits, dmg: r.dmg, kills: r.kills,
+          id: mt.id, iconId: (mt.iconId != null ? mt.iconId : mt.id), isUlt: mt.isUlt, slot: mt.slot, st: mt.st, styleName: mt.styleName, color: mt.color, chain: !!mt.chain };
+      }
+    }
+    var gsum = {};
+    for (var gk in s.gs) {
+      if (!Object.prototype.hasOwnProperty.call(s.gs, gk)) { continue; }
+      var g0 = s.gs[gk];
+      gsum[gk] = { name: g0.name, v: Math.round(g0.v * 100) / 100, max: g0.max || 0, trig: g0.trig || 0, cuts: g0.cuts || 0 };
+      if (gk === 'snipe') { gsum[gk].shots = g0.shots || 0; gsum[gk].ultArrows = g0.ultArrows || 0; gsum[gk].maxAim = g0.maxAim || 0; }
+      if (gk === 'cataclysm') { gsum[gk].resets = g0.resets || 0; gsum[gk].fires = g0.trig || 0; }
+      if (gk === 'execution') { gsum[gk].maxStacks = g0.maxStacks || 0; }
+      if (gk === 'control') { gsum[gk].blueMax = g0.blueMax || 0; }
+      if (gk === 'assassinate') { gsum[gk].ultBuffed = g0.ultBuffed || 0; }
+      if (gk === 'will') { gsum[gk].absorbed = st.shieldAbsorbed || 0; }
+      if (gk === 'smash' || gk === 'dash' || gk === 'trickery' || gk === 'sacrifice') { gsum[gk].fired = g0.trig || 0; }
     }
     return {
       ok: true, duration: s.set.duration, kills: st.kills, kpm: sm.kpm, life: sm.life, kills1m: k1, kills3m: k3,
       lowestHpPct: st.hpMinPct, hpMin: st.hpMin, deathSec: st.diedAt, maxHp: s.set.maxHp,
       verdict: { key: v.key, label: v.label, mark: v.mark, detail: v.detail },
       healCasts: st.healCasts, healed: st.healed, potionCasts: st.potionCasts, potionHealed: st.potionHealed,
-      mobHits: st.mobHits, dmgTaken: st.dmgTaken, skillStats: skills,
+      mobHits: st.mobHits, dmgTaken: st.dmgTaken, shieldAbsorbed: st.shieldAbsorbed || 0, skillStats: skills, gauges: gsum,
       ms: Math.round((nowFn() - t0) * 10) / 10
     };
   }
