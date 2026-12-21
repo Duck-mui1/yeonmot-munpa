@@ -216,6 +216,7 @@
 
   function centerDist(it, g) {
     var off = g.off || 0, style = it.style, f14 = it.f14 || 2;
+    if (it.id === 1090020) return 2.4;   /* v811 휩쓸어 베기 — 무리 한가운데로 돌진하는 거리 */
     if (style === 'cataclysm' || style === 'hex' || style === 'snipe') return clamp(Math.max(off, f14 * 0.72), 2.6, 6.8);
     if (it.form === 'skyfall') return 2.4;
     if (it.sub === 'harmony') return 2.4;
@@ -269,6 +270,15 @@
     return [{ x: 0, y: -D }];
   }
 
+  /* v811 — 1120030 생명의 축복: 클라 지대(ward) 표는 3000ms이나 인게임은 1초도 안 되게 잠깐 번쩍 퍼지고 사라짐 */
+  var WARD_VIS_MS = { 1120030: 800 };
+  function wardVisMs(it, g) {
+    if (it && WARD_VIS_MS[it.id]) return WARD_VIS_MS[it.id];
+    if (g && g.dur) return g.dur;
+    if (it && it.ward && it.ward.dur) return it.ward.dur;
+    return 2000;
+  }
+
   function rangeText(it, g, six, short) {
     var s;
     if (g.shape === 'circle') s = '원 r=' + g.r + 'm' + (g.max ? ' · 최대 ' + g.max + '명' : '');
@@ -276,7 +286,7 @@
     else if (g.shape === 'self') s = short ? '자신 대상' : '자신 대상 · 공격 범위 없음';
     else if (g.shape === 'unknown') s = '지대형 · 범위 미확인';
     else s = short ? '단일 대상' : '단일 대상 (범위 노드 없음)';
-    if ((g.shape === 'circle' || g.shape === 'rect') && g.dur) s += ' · 지대 ' + (g.dur / 1000) + '초';
+    if ((g.shape === 'circle' || g.shape === 'rect') && g.dur) s += ' · 지대 ' + (Math.round(wardVisMs(it, g) / 100) / 10) + '초';
     return s;
   }
 
@@ -397,9 +407,12 @@
           if (i === 1 || hCount === 1) add(t - 0.01, 0.36, { kind: 'singleSlash', x: tg.x, y: tg.y - 0.78, ang: toC + (i ? -0.5 : 0.5), R: 0.84, wid: 6.5, color: color, c2: color2 });
           add(t, 0.3, { kind: 'impact', x: tg.x, y: tg.y - 0.78, r: 0.82, color: color, c2: color2 });
         } else if (pat === 'spin') {
-          /* 회전/주변 베기 → 캐릭터 중심 360도 회전 참격 고리 */
-          var sR = g.shape === 'circle' ? Math.max(1.0, g.r * 0.9) : Math.max(1.15, Math.hypot(tg.x, tg.y) * 0.78);
-          add(t - 0.04, 0.46, { kind: 'spinRing', x: 0, y: -0.35, r: sR, color: color, c2: color2, dir: i % 2 ? -1 : 1 });
+          /* 회전/주변 베기 → 캐릭터 중심 360도 회전 참격 고리
+             v811 — 휩쓸어 베기(1090020): 무리 한가운데로 돌진한 뒤 도착한 위치 중심(r=3m)에서 2회 */
+          var spMove = (it.id === 1090020);
+          var spX = spMove ? c0.x : 0, spY = spMove ? c0.y : -0.35;
+          var sR = g.shape === 'circle' ? Math.max(1.0, g.r) : Math.max(1.15, Math.hypot(tg.x, tg.y) * 0.78);
+          add(t - 0.04, 0.46, { kind: 'spinRing', x: spX, y: spY, r: sR, color: color, c2: color2, dir: i % 2 ? -1 : 1 });
           add(t, 0.26, { kind: 'impact', x: tg.x, y: tg.y - 0.78, r: 0.68, color: color, c2: color2 });
         } else {
           /* fallback: 기존 sub 기반 */
@@ -586,7 +599,7 @@
 
     /* ---- 지대(장판) — v3: 실제 지속 시간(dur ms) 동안 장판 유지 + 실제 틱 간격으로 타격 ---- */
     else if (F === 'ward') {
-      wardDur = g.dur ? g.dur / 1000 : (it.ward && it.ward.dur ? it.ward.dur / 1000 : 2.0);
+      wardDur = wardVisMs(it, g) / 1000;
       wardDur = clamp(wardDur, 0.6, 12);
       var wStart = Math.round(windup * 0.55 * 100) / 100;
       wardStart = wStart;
@@ -728,10 +741,18 @@
       var mvT0 = windup * 0.5, mvDur = 0.18;
       var dest = { x: 0, y: 0 };
       var behindT = (S === 'thrust' || it.id === 1010081);
+      /* v811 — 쌍검 가르기(1090030·연계 1090031): 타겟 앞에서 멈추지 않고 지정 직사각형 길이(6m) 끝까지 관통 돌진 */
+      var thruDash = (it.id === 1090030 || it.id === 1090031 || /쌍검|가르기/.test(it.name));
+      var dashLen = (g.shape === 'rect' && g.l) ? g.l : 6, dashDirX = 0, dashDirY = -1;
       if (S === 'backstep') dest = { x: 0, y: 1.5 };
       else if (S === 'iai') dest = { x: 0, y: -(g.cy + (g.shape === 'rect' ? g.l * 0.32 : 1.5)) };
-      else if (S === 'eclipse') dest = { x: c0.x, y: c0.y + 0.8 };
+      else if (S === 'eclipse') dest = (it.id === 1090061) ? { x: 0, y: 0 } : { x: c0.x, y: c0.y };
       else if (S === 'multi') dest = { x: scares[0].x, y: scares[0].y + 1.0 };
+      else if (thruDash) {
+        var tdl0 = Math.hypot(c0.x, c0.y) || 1;
+        dashDirX = c0.x / tdl0; dashDirY = c0.y / tdl0;
+        dest = { x: dashDirX * dashLen, y: dashDirY * dashLen };
+      }
       else if (behindT) dest = { x: targetsFor(0).x + 0.4, y: targetsFor(0).y - 0.9 };
       else dest = { x: targetsFor(0).x, y: targetsFor(0).y + 0.85 };
       move = { t0: mvT0, dur: mvDur, x: dest.x, y: dest.y };
@@ -746,9 +767,11 @@
           add(tD, 0.34, { kind: 'impact', x: tgD.x, y: tgD.y - 0.78, r: 0.9, color: color, c2: color2 });
           add(tD + 0.02, 0.6, { kind: 'scorch', x: tgD.x, y: tgD.y - 0.4, r: Math.max(1.2, g.w * 0.8), color: color, c2: color2 });
         } else if (S === 'eclipse') {
-          add(tD - 0.04, 0.5, { kind: 'eclipse', x: c0.x, y: c0.y, r: g.shape === 'circle' ? g.r : 1.5, color: color, c2: color2 });
+          /* v811 — 월식 폭발은 돌진해 도착한 자리(dest), 귀환(1090061) 폭발은 그림자 출발 자리(0,0) */
+          var er0 = g.shape === 'circle' ? g.r : 1.5;
+          add(tD - 0.04, 0.5, { kind: 'eclipse', x: dest.x, y: dest.y, r: er0, color: color, c2: color2 });
           add(tD, 0.3, { kind: 'impact', x: tgD.x, y: tgD.y - 0.78, r: 0.7, color: color, c2: color2 });
-          add(tD, 0.42, { kind: 'wardPulse', x: c0.x, y: c0.y, r: g.shape === 'circle' ? g.r : 1.5, color: color, c2: color2, thin: true });
+          add(tD, 0.42, { kind: 'wardPulse', x: dest.x, y: dest.y, r: er0, color: color, c2: color2, thin: true });
         } else if (S === 'backstep') {
           var btip = { x: targetsFor(dI).x, y: targetsFor(dI).y - 0.85 };
           add(windup * 0.55, 0.2, { kind: 'proj', ax: dest.x, ay: dest.y - 0.9, bx: btip.x, by: btip.y, color: color, c2: color2, sub: 'arrow' });
@@ -760,9 +783,16 @@
         } else if (S === 'thrust') {
           add(tD - 0.03, 0.3, { kind: 'stab', x1: dest.x, y1: dest.y - 0.9, x2: tgD.x, y2: tgD.y - 0.8, color: color, c2: color2, big: true });
           add(tD, 0.3, { kind: 'impact', x: tgD.x, y: tgD.y - 0.8, r: 0.8, color: color, c2: color2 });
-        } else if (/쌍검|가르기/.test(it.name)) {
-          add(tD - 0.05, 0.44, { kind: 'cross', x: tgD.x, y: tgD.y - 0.78, r: 1.05, ang: rnd(0, 0.35), color: color, c2: color2, wid: 8 });
-          add(tD, 0.3, { kind: 'impact', x: tgD.x, y: tgD.y - 0.78, r: 0.86, color: color, c2: color2 });
+        } else if (thruDash) {
+          /* v811 — 쌍검 가르기: 지나가는 경로 위 허수아비 전부에 교차 베기 (돌진 거리에 비례한 시점) */
+          var pathSs = scares.filter(function (s) { return !s.over; });
+          for (var csi = 0; csi < pathSs.length; csi++) {
+            var cs2 = pathSs[csi];
+            var along = cs2.x * dashDirX + cs2.y * dashDirY;
+            var tPass = mvT0 + mvDur * clamp(along / dashLen, 0, 1);
+            add(tPass - 0.05, 0.44, { kind: 'cross', x: cs2.x, y: cs2.y - 0.78, r: 1.05, ang: rnd(0, 0.35), color: color, c2: color2, wid: 8 });
+            add(tPass, 0.3, { kind: 'impact', x: cs2.x, y: cs2.y - 0.78, r: 0.86, color: color, c2: color2 });
+          }
         } else { // slash
           add(tD - 0.03, 0.34, { kind: 'singleSlash', x: tgD.x, y: tgD.y - 0.78, ang: -Math.PI / 2 + rnd(-0.4, 0.4), R: 1.0, wid: 8, color: color, c2: color2 });
           add(tD, 0.26, { kind: 'impact', x: tgD.x, y: tgD.y - 0.78, r: 0.78, color: color, c2: color2 });
@@ -771,6 +801,8 @@
       }
       add(hit0, 0.46, { kind: 'landShock', x: dest.x, y: dest.y, r: 1.0, color: color, c2: color2 });
       add(hit0 - 0.02, 0.28, { kind: 'teleportPuff', x: dest.x, y: dest.y - 0.35, color: color, c2: color2 });
+      /* v811 — 월식: 출발 자리에 남겨 두는 보라색 그림자 분신 (연계 귀환 때 이 자리로 복귀) */
+      if (it.id === 1090060) { add(0.12, 6.0, { kind: 'shadowClone', x: 0, y: 0, color: color, c2: color2 }); }
       totalDur = hit0 + spread + 0.78;
     }
 
@@ -896,6 +928,7 @@
     if (beh && beh.move && !move) {
       var bm = beh.move, tgM = targetsFor(0), destM = null;
       if (bm.k === 'back') { destM = { x: 0, y: Math.min(2.1, Math.max(0.9, bm.d * 0.5)) }; }
+      else if (it.id === 1090020) { destM = { x: c0.x, y: c0.y }; }   /* v811 휩쓸어 베기: 허수아비 무리 한가운데로 돌진 */
       else if (bm.k === 'through' || bm.k === 'toMain') { destM = { x: tgM.x + (bm.k === 'through' ? 0.45 : 0), y: tgM.y + (bm.k === 'through' ? -0.1 : 0.85) }; }
       else if (bm.k === 'toSkill') { destM = { x: c0.x, y: c0.y + 0.7 }; }
       else if (bm.k === 'dash') { destM = { x: tgM.x * 0.8, y: tgM.y * 0.8 + 0.4 }; }
@@ -907,9 +940,10 @@
       }
     }
     if (beh && beh.move && beh.move.k === 'return') {
-      // 월식 연계 '귀환' — 남겨 둔 그림자 자리(시전 위치)로 복귀
-      add(0, 0.45, { kind: 'ghostDash', x1: c0.x * 0.4, y1: c0.y * 0.4, x2: 0, y2: 0.2, color: color, c2: color2, sub: 'return' });
-      add(0, 0.4, { kind: 'teleportPuff', x: 0, y: -0.2, color: color, c2: color2 });
+      /* v811 — 월식 연계 '귀환': 월식이 순간이동한 자리(범위 중심 c0)에서 그림자 출발 자리(0,0)로 순간 복귀 */
+      var rT0 = (F === 'dash') ? mvT0 : 0;
+      add(rT0 - 0.06, 0.34, { kind: 'ghostDash', x1: c0.x, y1: c0.y, x2: 0, y2: 0, color: color, c2: color2, sub: 'return' });
+      add(rT0, 0.4, { kind: 'teleportPuff', x: 0, y: -0.2, color: color, c2: color2 });
     }
 
     hits.sort(function (a, b) { return a.t - b.t; });
@@ -945,7 +979,21 @@
     var lastHitTime = hits.length ? hits[hits.length - 1].t : 0;
     var ctBase = (it.ct == null) ? 0.35 : (it.ct > 0 ? it.ct : 0.15);
     var chainNextAt = Math.max(ctBase, lastHitTime + 0.06);
+    /* v811 — 조건부 자신 버프 안내 (예: 휩쓸어 베기 방어력 증가는 수호 보유 중 적중 시에만) */
+    var condNotes = [];
+    if (beh && beh.self) {
+      beh.self.forEach(function (bb) {
+        if (!bb.cond) return;
+        if (/초월 6단계/.test(bb.cond) && six) return;
+        var pre = bb.cond === '대상 버프 표식' ? '대상 버프 표식 시 적중하면'
+          : (/보유$/.test(bb.cond) ? bb.cond + ' 시 적중하면'
+          : (bb.cond === '초월 6단계 이상' ? '초월 6단계 이상(6돌)에서' : bb.cond));
+        var durT = bb.ms ? ' ' + (Math.round(bb.ms / 100) / 10) + '초' : '';
+        condNotes.push(pre + ' ' + bb.n + durT);
+      });
+    }
     return {
+      condNotes: condNotes,
       it: it, six: six, g: g, rng: rng, scares: scares, cap: cap,
       hCount: hCount, perHitPct: hasHit ? ph : null, hitPcts: hitPcts, unknownDmg: unknownDmg, crit: crit,
       hasHit: hasHit, fx: fx, hits: hits, heals: heals, buff: buff, move: move, totalDur: totalDur, chainNextAt: chainNextAt, wardDur: wardDur, wardStart: wardStart,
@@ -1332,6 +1380,12 @@
         var leftB = bf.t0 + bf.dur - esB;
         pill('♻ ' + (bf.label || '체력 지속 회복') + ' ' + leftB.toFixed(1) + '초', 8, cssH - 10, '#2f8a4a', 'left');
       }
+    });
+    /* v811 — 조건부 버프 안내 (조건 미충족 상태에서는 배지 대신 안내만) */
+    cast.segs.forEach(function (seg, si) {
+      var esN = e - seg.t0; if (esN < 0) return;
+      var cn = seg.plan.condNotes;
+      if (cn && cn.length) { pill('※ ' + cn.join(' · '), 8, cssH - 10, '#6b7280', 'left'); }
     });
     cast.segs.forEach(function (seg, si) {
       var es = e - seg.t0; if (es < 0) return;
@@ -1823,7 +1877,7 @@
   }
 
   /* ---------- FX 그리기 ---------- */
-  var GROUND_KEYS = { ward: 1, circleGlow: 1, scorch: 1, meteorWarn: 1, groundRing: 1, wardPulse: 1, barrier: 1, blades: 1, spiral: 1, lantern: 1, harmony: 1, aura: 1, roar: 1, chainGlow: 1, landShock: 1, dustPuff: 1, teleportPuff: 1, suction: 1 };
+  var GROUND_KEYS = { ward: 1, circleGlow: 1, scorch: 1, meteorWarn: 1, groundRing: 1, wardPulse: 1, barrier: 1, blades: 1, spiral: 1, lantern: 1, harmony: 1, aura: 1, roar: 1, chainGlow: 1, landShock: 1, dustPuff: 1, teleportPuff: 1, suction: 1, shadowClone: 1 };
 
   function drawFxList(p, e, T, only, inverse, si) {
     for (var i = 0; i < p.fx.length; i++) {
@@ -1894,6 +1948,7 @@
       case 'spinRing': fxSpinRing(f, p); break;
       case 'shockLines': fxShockLines(f, p); break;
       case 'ghostStep': fxGhostStep(f, p); break;
+      case 'shadowClone': fxShadowClone(f, p, T); break;
       case 'teleportPuff': fxTeleportPuff(f, p); break;
       case 'dustPuff': fxDustPuff(f, p); break;
       case 'landShock': fxLandShock(f, p); break;
@@ -3030,6 +3085,30 @@
     ctx.restore();
   }
 
+  /* v811 — 월식 출발 자리에 남는 보라색 그림자 분신 */
+  function fxShadowClone(f, p, T) {
+    var rem = f.dur - p * f.dur;
+    var alpha = clamp(Math.min(1, p * f.dur / 0.15) * clamp(rem / 0.4, 0, 1) * 0.62, 0, 1);
+    if (alpha <= 0.01) return;
+    var k = V.s, H = Math.max(42, 1.95 * k), W = H * (IMG.char ? IMG.char.naturalWidth / IMG.char.naturalHeight : 0.62);
+    var gx = wx(f.x), gy = wy(f.y || 0);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var gr = ctx.createRadialGradient(gx, gy - H * 0.5, 0, gx, gy - H * 0.5, H * 0.72);
+    gr.addColorStop(0, rgba(f.c2 || '#e2c4ff', 0.5)); gr.addColorStop(0.5, rgba(f.color || '#6a4fb8', 0.46)); gr.addColorStop(1, rgba(f.color || '#6a4fb8', 0));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(gx, gy - H * 0.5, W * 0.56, H * 0.6, 0, 0, TAU); ctx.fill();
+    if (IMG.char) {
+      ctx.globalAlpha = alpha * 0.62;
+      ctx.save(); ctx.translate(gx, gy); ctx.scale(0.94, 0.94);
+      try { ctx.filter = 'hue-rotate(235deg) saturate(1.5) brightness(0.85)'; } catch (e) {}
+      ctx.drawImage(IMG.char, -W / 2, -H, W, H);
+      ctx.restore();
+    }
+    ctx.globalAlpha = alpha * 0.9; ctx.strokeStyle = rgba(f.c2 || '#e2c4ff', 0.85); ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(gx, gy + 1, W * 0.34, H * 0.06, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
   function fxTeleportPuff(f, p) {
     var X = wx(f.x), Y = wy(f.y - 0.7);
     var alpha = 1 - p;
@@ -3378,7 +3457,11 @@
     var p = seg.plan, b = p.beh; if (!b || !b.self || !b.self.length) return;
     if (seg.si > 0) return;
     var prio = ['보호막', '면역', '슈퍼 아머', '방어력 증가', '이동 속도 증가', '은신', '회심', '불사', '수호', '원소', '기세', '정밀'];
-    var list = b.self.slice().sort(function (a, c) {
+    /* v811 — 조건부 버프(수호 보유·대상 버프 표식·초월 6단계 등)는 조건이 실제로 맞을 때만 적용 */
+    var list = b.self.filter(function (buf) {
+      if (!buf.cond) return true;
+      return !!(p.six && /초월 6단계/.test(buf.cond));
+    }).sort(function (a, c) {
       var ia = prio.indexOf(a.n), ic = prio.indexOf(c.n);
       return (ia < 0 ? 99 : ia) - (ic < 0 ? 99 : ic);
     });
@@ -3567,6 +3650,8 @@
           heals: (cast.plan.heals || []).length, healTimes: (cast.plan.heals || []).map(function (h) { return Math.round(h.t * 100) / 100; }),
           hitTimes: cast.plan.hits.map(function (h) { return Math.round(h.t * 100) / 100; }), healed: cast.healCount, healSum: cast.healSum,
           buff: cast.plan.buff || null, e: perf() - cast.T0,
+          move: cast.plan.move || null, condNotes: cast.plan.condNotes || [], wardDur: cast.plan.wardDur || 0, selfStatus: cast.selfStatus || [],
+          caster: castCasterPos(cast.plan, perf() - cast.T0 - cast.segs[cast.active].t0), active: cast.active,
           range: cast.plan.g } : null,
         cssW: cssW, cssH: cssH, V: { s: V.s, ox: V.ox, oy: V.oy }
       };

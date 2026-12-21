@@ -25,8 +25,18 @@
   var FX_ZOOM = 1.5;            /* 이펙트 크기 배율 (M 배율에 곱함) */
   var FX_LW = 1.35;             /* 이펙트 선 두께 배율 */
   var ZONE_R = 10.0;
+  /* v811 — 1120030 생명의 축복: 클라 지대(ward) 표는 3000ms이나 인게임은 1초도 안 되게 잠깐 번쩍 → 0.8초 */
+  var WARD_VIS_MS = { 1120030: 800 };
+  function wardVisMs(id, w) { return WARD_VIS_MS[id] || (w && w[4]) || 3000; }
+  function clampArena(x, y) {
+    var r = Math.hypot(x, y);
+    if (r > ZONE_R - 0.3) { x = x / r * (ZONE_R - 0.3); y = y / r * (ZONE_R - 0.3); }
+    return { x: x, y: y };
+  }
   var BASE_COEFF = 54.5;        /* 평타 1타 계수 % (자사계산기 고정값) */
   var DEFAULT_PLAYER_SPEED = 3.4; /* m/s — 자사계산기에 값이 없어 2D 기본값 (옛 시안 3.4 유지) */
+  /* v811 — 이면 93단계(권장 전투력 210만)부터 요귀가 먼저 공격(선공형) */
+  var ABYSS_AGGRO_FROM = 93;
   var DEFAULT_BASIC_RANGE = 4.5;  /* m — 기본 공격 사거리 (자사계산기에 값이 없어 2D 기본값) */
   var SAVE_KEY = 'ym.hunt2d.v1';
 
@@ -78,7 +88,7 @@
     try {
       var o = JSON.parse(global.localStorage.getItem(SAVE_KEY) || '{}');
       if (o && o.stage >= 1 && o.stage <= 112) { ui.stage = o.stage; }
-      if (o && [60, 180, 1200].indexOf(Number(o.duration)) >= 0) { ui.duration = Number(o.duration); }
+      if (o && [60, 180, 1200, 3600].indexOf(Number(o.duration)) >= 0) { ui.duration = Number(o.duration); }
       if (o && [1, 2, 5, 10].indexOf(Number(o.speed)) >= 0) { ui.speed = Number(o.speed); }
     } catch (e) {}
   }
@@ -119,7 +129,7 @@
     var autoInterval = clamp(num_(h.autoInterval, 0.6) || 0.6, 0.1, 3);
     var maxHp = num_(h.maxHp, 0);
     /* v810 — 몹 1방 피해: 직접 입력 우선, 비어 있으면 이면 단계 몹 공격력 + 내 방어력으로 자동 계산 (실측식, PvE ×0.1 없음) */
-    var mobDmgInput = num_(h.mobDmg, 0);
+    var mobDmgInput = 0;   /* v811 — 「몹 1마리 피격 데미지」 직접 입력 제거: 이면 몹 공격력·방어력·피감 자동 계산만 사용 */
     var abyssGround = (h.hpMode === 'ground' && typeof h.groundId === 'string' && h.groundId.indexOf('abyss:') === 0);
     var myDef = num_(h.myDef, 0), dmgReducePct = clamp(num_(h.dmgReducePct, 0), 0, 100);
     var mobDmgAuto = (abyssGround && myDef > 0 && st[2] > 0)
@@ -181,11 +191,11 @@
       mobDmg: mobDmg, mobDmgInput: mobDmgInput, mobDmgAuto: mobDmgAuto, mobDmgDerived: mobDmgAuto,
       myDef: myDef, dmgReducePct: dmgReducePct, takenReducePct: takenReducePct,
       mobAtkInterval: clamp(num_(h.mobAtkInterval, 2) || 2, 0.2, 30),
-      aggroMode: h.aggroMode === 'aggro' ? 'aggro' : 'passive',
+      aggroMode: (st[0] >= ABYSS_AGGRO_FROM || h.aggroMode === 'aggro') ? 'aggro' : 'passive',
       counterMode: h.counterMode === 'avg' ? 'avg' : 'discrete',
       dodge: dodge, dodgePct: dodgePct,
       potion: (potionAmt > 0 && potionBelow > 0) ? { amt: potionAmt, unit: potionUnit, belowPct: potionBelow, tier: num_(potion.tier, 0) } : null,
-      duration: ui.duration,
+      duration: stateDuration(S),
       playerSpeed: DEFAULT_PLAYER_SPEED, basicRange: DEFAULT_BASIC_RANGE,
       slots: (S && S.slots) || [], toggles: (S && S.toggles) || {}, enhance: (S && S.enhance) || {},
       trans: (S && S.trans) || {}, tr6: (S && S.tr6) || {}, chain: (S && S.chain) || {},
@@ -277,8 +287,12 @@
   }
 
   /* ---------- 시뮬레이션 만들기 ---------- */
-  function makeSim() {
-    var S = getState();
+  function stateDuration(S) {
+    var d = Number(((S && S.hunt) || {}).duration);
+    if ([60, 180, 300, 600, 1200, 3600].indexOf(d) >= 0) { return d; }
+    return ui.duration;
+  }
+  function buildSim(S) {
     if (!S) { return null; }
     rememberStage(S);
     var set = readSettings(S);
@@ -336,7 +350,7 @@
   }
 
   function settingsSig(set, built) {
-    var parts = [selectedStage(), ui.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval,
+    var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval,
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0)); });
@@ -517,7 +531,7 @@
   }
 
   function procHit(e, isChain, ax, ay, dx, dy, onlyIdx) {
-    var st = sim.set, T = sim.t;
+    var st = sim.set, T = sim.t, P = sim.player;
     var hg = isChain ? (e.ch ? e.ch.hg : null) : e.hg;
     if (!hg || !hg.length) { return; }
     var src = isChain && e.ch ? e.ch : e;
@@ -526,7 +540,22 @@
     var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0);
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets); return; }
-    if (onlyIdx == null) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy); }
+    /* v811 — 이동 방식 보정 (클라 그래프 기준)
+       · 1090030/1090031 쌍검 가르기: 타겟 방향으로 직사각형 길이(6m) 끝까지 관통 돌진(무대 밖 클램프)
+       · 1090020 휩쓸어 베기: 대상에게 돌진해 도착한 자리에서 r=3m 회전 베기 (도착 위치로 이동)
+       · 1090060 월식: 출발 자리를 기록하고 대상 위치로 순간이동 */
+    var srcId = src.id || e.id;
+    var dashEnd = null, reloc = null;
+    if (srcId === 1090030 || srcId === 1090031) {
+      var dlen = (aoe && aoe[0] === 'r') ? ((aoe[4] || 0) + (aoe[3] || 6) / 2) : 6;
+      dashEnd = clampArena(P.x + (dx || 0) * dlen, P.y + (dy || -1) * dlen); reloc = dashEnd;
+    } else if (srcId === 1090020) {
+      dashEnd = clampArena(ax, ay); reloc = dashEnd;
+    } else if (srcId === 1090060) {
+      sim.recordPos = { x: P.x, y: P.y };
+      dashEnd = clampArena(ax, ay); reloc = dashEnd;
+    }
+    if (onlyIdx == null) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd); }
     else { visSkillTick(e, isChain, targets, onlyIdx); }
     var rowKey = src.id || e.id;
     if (!sim.stats.rows[rowKey]) { sim.stats.rows[rowKey] = { id: rowKey, name: src.name || skillName(rowKey) || '연계', st: e.st, casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; }
@@ -560,11 +589,12 @@
       sim.fxList.push({ k: 'hit', x: ax, y: ay, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
       if (sim.fxList.length > 60) { sim.fxList.splice(0, sim.fxList.length - 60); }
     }
+    if (reloc) { P.x = reloc.x; P.y = reloc.y; }
   }
 
   function createZone(e, hg, ax, ay, dx, dy, targets) {
     var w = e.w;
-    var dur = Math.max(0.2, (w[4] || 3000) / 1000);
+    var dur = Math.max(0.2, wardVisMs(e.id, w) / 1000);
     var totalHits = 0, sum = 0;
     for (var i = 0; i < hg.length; i++) { totalHits += hg[i][1]; sum += hg[i][0] * hg[i][1]; }
     if (totalHits <= 0) { return; }
@@ -674,7 +704,32 @@
       if (ev.e.id === 1010080 || (!ev.e.hasHit && !ev.e.ch)) { /* 버프/무피해 */ }
       procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null);
     } else if (ev.fn === 'chain') {
-      procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy);
+      if (ev.e.id === 1090030 && ev.e.ch) {
+        /* v811 — 쌍검 가르기 연계 '재돌진': 6m 관통 후 새 위치에서 대상을 다시 조죙해 되돌진 */
+        var tgtC = (sim.targetId != null) ? mobById(sim.targetId) : null;
+        if (!tgtC || !tgtC.alive) { tgtC = nearestAlive(ev.ax, ev.ay); }
+        if (tgtC) {
+          var cdx = tgtC.x - P.x, cdy = tgtC.y - P.y, cdl = Math.hypot(cdx, cdy) || 1;
+          ev.ax = tgtC.x; ev.ay = tgtC.y; ev.dx = cdx / cdl; ev.dy = cdy / cdl;
+        }
+        procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy);
+      } else if (ev.e.id === 1090060 && ev.e.ch && ev.e.ch.id === 1090061 && sim.recordPos) {
+        /* v811 — 월식 연계 '귀환': 그림자 출발 자리(sim.recordPos)로 순간 복귀 + 그 자리에서 폭발 */
+        var rp = sim.recordPos, oldP = { x: P.x, y: P.y };
+        P.x = rp.x; P.y = rp.y;
+        ev.ax = rp.x; ev.ay = rp.y; ev.dx = 0; ev.dy = 0;
+        visP.returnFrom = oldP;
+        var near = 0;
+        for (var ci3 = 0; ci3 < sim.mobs.length; ci3++) {
+          var mc = sim.mobs[ci3];
+          if (mc.alive && Math.hypot(mc.x - rp.x, mc.y - rp.y) <= 2.5 + 0.35) { near++; }
+        }
+        if (near > 0) { procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy); }
+        else { visReturnFx(rp, oldP); }
+        sim.recordPos = null; visP.shadow = null;
+      } else {
+        procHit(ev.e, true, ev.ax, ev.ay, ev.dx, ev.dy);
+      }
     } else if (ev.fn === 'hybridHeal') {
       var hpx = ev.e.healPlan;
       if (hpx && hpx.perTick > 0) { healPlayer(hpx.perTick); sim.stats.hybridHealTicks = (sim.stats.hybridHealTicks || 0) + 1; }
@@ -1192,6 +1247,19 @@
     floats.push({ t0: now, dur: crit ? 1.0 : 0.85, wx: m.x, wy: m.y, v: dmg, crit: !!crit, dot: !!isDot, heal: false, col: col });
     if (floats.length > 72) { floats.splice(0, floats.length - 72); }
   }
+  /* v811 — 귀환 시 대상이 없어도 복귀 폭발 연출 */
+  function visReturnFx(rp, oldP) {
+    if (!VFX_ON || !sim) { return; }
+    var now = visNow(), pal = skillPal(1090061), col = pal[0], col2 = pal[1];
+    vfxPush({ k: 'ghostDash', x1: oldP.x, y1: oldP.y, x2: rp.x, y2: rp.y, t0: now, dur: 0.34, col: col, col2: col2, sub: 'eclipse' });
+    vfxPush({ k: 'eclipse', x: rp.x, y: rp.y, lift: 0.2, r: 2.5, t0: now, dur: 0.62, col: col, col2: col2 });
+    vfxPush({ k: 'wardPulse', x: rp.x, y: rp.y, r: 2.5, thin: true, t0: now, dur: 0.44, col: col, col2: col2 });
+    vfxPush({ k: 'landShock', x: rp.x, y: rp.y, r: 1.1, t0: now, dur: 0.46, col: col, col2: col2 });
+    vfxPush({ k: 'teleportPuff', x: rp.x, y: rp.y, t0: now, dur: 0.3, col: col, col2: col2 });
+    if (!sim.stats.rows[1090061]) { sim.stats.rows[1090061] = { id: 1090061, name: skillName(1090061) || '귀환', st: 'dash', casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; }
+    sim.stats.rows[1090061].casts += 1;
+    visP.dashAnim = { t0: now, x0: oldP.x, y0: oldP.y, x1: rp.x, y1: rp.y };
+  }
   function visHeal(got) {
     if (!VFX_ON || !sim || !(got > 0)) { return; }
     var now = visNow(), P = sim.player;
@@ -1231,6 +1299,11 @@
     if (isHeal) {
       vfxPush({ k: 'groundRing', x: P.x, y: P.y, r: 1.4, t0: now + 0.05, dur: 0.6, col: '#4fa85e', col2: '#ffffff' });
       vfxPush({ k: 'aura', x: P.x, y: P.y, t0: now + 0.05, dur: 1.1, col: '#4fa85e', col2: '#e8ffd8', sub: 'heal' });
+      /* v811 — 생명의 축복: 0.8초 잠깐 번쩍 퍼졌다 사라지는 회복 장판 (3초 유지 X) */
+      if (e.id === 1120030) {
+        vfxPush({ k: 'groundRing', x: P.x, y: P.y, r: 5, t0: now + 0.05, dur: 0.8, col: pal[0], col2: pal[1] });
+        vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: 5, thin: true, t0: now + 0.05, dur: 0.8, col: pal[0], col2: pal[1] });
+      }
       return;
     }
     if (hc === 0 && !(e.ch && e.chainOn)) {
@@ -1336,7 +1409,7 @@
   }
 
   /* 도술 타격 순간의 이펙트 — 도술 126종 form/sub/고유색으로 연출 결정 */
-  function visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy) {
+  function visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd) {
     if (!VFX_ON || !sim) { return; }
     var now = visNow();
     var P = sim.player;
@@ -1414,8 +1487,10 @@
           if (i === 1 || hc === 1) { add(t - 0.01, 0.36, { k: 'singleSlash', x: tg.x, y: tg.y, lift: body, ang: dirA + (i ? -0.5 : 0.5), R: 0.84, wid: 6.5 }); }
           add(t, 0.3, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.82 });
         } else if (pat === 'spin') {
-          var sR = (area && area.shape === 'c') ? Math.max(1.0, R * 0.9) : Math.max(1.15, far * 0.78);
-          add(t - 0.03, 0.46, { k: 'spinRing', x: caster.x, y: caster.y, lift: 0.35, r: sR, dir: i % 2 ? -1 : 1 });
+          /* v811 — 휩쓸어 베기(1090020): 무리 한가운데로 돌진해 도착한 위치 중심(r=3m)에서 회전 검기 2회 */
+          var spAt = (dashEnd && area && area.shape === 'c') ? dashEnd : caster;
+          var sR = (area && area.shape === 'c') ? Math.max(1.0, R) : Math.max(1.15, far * 0.78);
+          add(t - 0.03, 0.46, { k: 'spinRing', x: spAt.x, y: spAt.y, lift: 0.35, r: sR, dir: i % 2 ? -1 : 1 });
           add(t, 0.26, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.68 });
         } else if (sub === 'arc' || sub === 'fan') {
           add(t - 0.02, 0.3, { k: 'slash', x: tg.x, y: tg.y, lift: body, ang: dirA + rnd(-0.35, 0.35), R: 0.82, wid: sub === 'fan' ? 6 : 6.5, n: sub === 'fan' ? 3 : 1 });
@@ -1591,23 +1666,44 @@
       }
       hitT = isFin ? ilast : gapI * Math.max(0, hc - 1);
     } else if (form === 'dash') {
-      var destX = tg.x + (sub === 'thrust' ? 0.4 : 0), destY = tg.y - 0.55;
+      var destX = (id === 1090061) ? caster.x : (dashEnd ? dashEnd.x : (tg.x + (sub === 'thrust' ? 0.4 : 0))), destY = (id === 1090061) ? caster.y : (dashEnd ? dashEnd.y : (tg.y - 0.55));
+      if (dashEnd) {
+        visP.dashAnim = { t0: now, x0: caster.x, y0: caster.y, x1: destX, y1: destY };
+        if (id === 1090060) { visP.shadow = { x: caster.x, y: caster.y, t0: now, until: now + 5.6 }; }
+      } else if (id === 1090061 && visP.returnFrom) {
+        visP.dashAnim = { t0: now, x0: visP.returnFrom.x, y0: visP.returnFrom.y, x1: caster.x, y1: caster.y };
+      }
       add(0, 0.5, { k: 'dashTrail', x1: caster.x, y1: caster.y, x2: destX, y2: destY, sub: sub });
       add(0.12, 0.46, { k: 'landShock', x: destX, y: destY, r: 1.0 });
       add(0.1, 0.28, { k: 'teleportPuff', x: destX, y: destY });
       add(0.1, 0.42, { k: 'dustPuff', x: destX, y: destY + 0.4, lift: 0 });
-      add(0.02, 0.36, { k: 'ghostDash', x1: caster.x, y1: caster.y, x2: destX, y2: destY, sub: sub });
+      add(0.02, 0.36, { k: 'ghostDash', x1: (id === 1090061 && visP.returnFrom) ? visP.returnFrom.x : caster.x, y1: (id === 1090061 && visP.returnFrom) ? visP.returnFrom.y : caster.y, x2: destX, y2: destY, sub: sub });
       gap = fastGap(hc); spread = gap * Math.max(0, hc - 1);
       for (i = 0; i < hc; i++) {
         t = 0.12 + i * gap;
         var tgD = targets[i % targets.length];
         if (sub === 'thrust') { add(t, 0.3, { k: 'stab', x1: destX, y1: destY, x2: tgD.x, y2: tgD.y, lift: body, big: true }); add(t, 0.3, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.8 }); }
-        else if (sub === 'multi' || /쌍검|가르기/.test(name)) { add(t - 0.01, 0.44, { k: 'cross', x: tgD.x, y: tgD.y, lift: body, r: sub === 'multi' ? 0.9 : 1.05, ang: rnd(0, 0.4), wid: sub === 'multi' ? 6.5 : 8 }); add(t, 0.26, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.8 }); }
+        else if (sub === 'multi' || /쌍검|가르기/.test(name)) {
+          if (id === 1090030 || id === 1090031) {
+            /* v811 — 쌍검 가르기: 돌진 경로(0~6m 직사각형) 위의 적들을 지나가며 교차 베기 */
+            for (var tiP = 0; tiP < targets.length && tiP < 6; tiP++) {
+              var tgP = targets[tiP], tp2 = 0.04 + tiP * 0.05;
+              add(tp2, 0.44, { k: 'cross', x: tgP.x, y: tgP.y, lift: body, r: 1.05, ang: rnd(0, 0.4), wid: 8 });
+              add(tp2 + 0.06, 0.26, { k: 'impact', x: tgP.x, y: tgP.y, lift: body, r: 0.8 });
+              add(tp2 + 0.06, 0.16, { k: 'tick', x: tgP.x, y: tgP.y, lift: body, seed: tiP });
+            }
+          } else {
+            add(t - 0.01, 0.44, { k: 'cross', x: tgD.x, y: tgD.y, lift: body, r: sub === 'multi' ? 0.9 : 1.05, ang: rnd(0, 0.4), wid: sub === 'multi' ? 6.5 : 8 }); add(t, 0.26, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.8 });
+          }
+        }
         else if (sub === 'eclipse') {
-          add(t - 0.06, 0.62, { k: 'eclipse', x: tgD.x, y: tgD.y, lift: 0.2, r: Math.max(1.5, R || 1.6) });
+          /* v811 — 월식 폭발은 돌진해 도착한 자리(dashEnd), 연계 귀환(1090061) 폭발은 그림자 출발 자리(P) */
+          var ecx = (id === 1090061) ? caster.x : (dashEnd ? dashEnd.x : tgD.x);
+          var ecy = (id === 1090061) ? caster.y : (dashEnd ? dashEnd.y : tgD.y);
+          add(t - 0.06, 0.62, { k: 'eclipse', x: ecx, y: ecy, lift: 0.2, r: Math.max(1.5, R || 1.6) });
           add(t, 0.5, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.0, R * 0.8), sub: 'slash' });
           add(t, 0.4, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.75 });
-          add(t, 0.44, { k: 'wardPulse', x: tgD.x, y: tgD.y, r: Math.max(1.2, R || 1.6), thin: true });
+          add(t, 0.44, { k: 'wardPulse', x: ecx, y: ecy, r: Math.max(1.2, R || 1.6), thin: true });
         }
         else if (sub === 'iai') {
           add(t - 0.04, 0.52, { k: 'iai', x: tgD.x, yNear: caster.y, yFar: tgD.y, w: (area && area.shape === 'r') ? Math.max(1.6, area.w) : 1.8 });
@@ -2003,7 +2099,7 @@
     if (!sim.castEntry || !(sim.t < sim.castingUntil - EPS)) { return; }
     var e = sim.castEntry;
     var P = sim.player;
-    var tg = (sim.targetId != null) ? mobById(sim.targetId) : null;
+    var tg = (!e.heal && sim.targetId != null) ? mobById(sim.targetId) : null;
     var ax = tg ? tg.x : (visP.cast && visP.cast.tx != null ? visP.cast.tx : P.x);
     var ay = tg ? tg.y : (visP.cast && visP.cast.ty != null ? visP.cast.ty : P.y);
     var ddx = ax - P.x, ddy = ay - P.y, dl = Math.hypot(ddx, ddy) || 1, dx = ddx / dl, dy = ddy / dl;
@@ -2036,7 +2132,7 @@
       ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.fill();
       ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      drawRangePill('장판 r=' + num(w[1] || 1.5, 1) + 'm · ' + num((w[4] || 3000) / 1000, 1) + '초', Xw, Yw - Rw - 4, col);
+      drawRangePill('장판 r=' + num(w[1] || 1.5, 1) + 'm · ' + num(wardVisMs(e.id, w) / 1000, 1) + '초', Xw, Yw - Rw - 4, col);
     } else if (!w) {
       var Xs = PX(ax), Ys = PY(ay);
       ctx.strokeStyle = rgba(col, 0.7); ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
@@ -2235,7 +2331,15 @@
 
   function drawPlayer(now, dt) {
     var P = sim.player;
-    var X = PX(P.x), Y = PY(P.y);
+    var dvx = P.x, dvy = P.y, dashAnimOn = false;
+    if (visP.dashAnim) {
+      var da = visP.dashAnim, dAge = now - da.t0;
+      if (dAge >= 0 && dAge < 0.22) {
+        var du2 = easeOutCubic(clamp(dAge / 0.16, 0, 1));
+        dvx = da.x0 + (da.x1 - da.x0) * du2; dvy = da.y0 + (da.y1 - da.y0) * du2; dashAnimOn = true;
+      }
+    }
+    var X = PX(dvx), Y = PY(dvy);
     var im = imgGet(IMG_SRC.char);
     var H = Math.max(26, 2.05 * M), Wd = H * (im ? (im.naturalWidth / im.naturalHeight) : 0.62);
     var tg = (sim.targetId != null) ? mobById(sim.targetId) : null;
@@ -2266,9 +2370,11 @@
       } else if (pat === 'spin') {
         if (e > h0 - 0.08 && e < cast.animDur) { var env2 = clamp((e - (h0 - 0.08)) / 0.12, 0, 1) * clamp((cast.animDur - e) / 0.2, 0, 1); pose.rot = Math.sin(e * 20) * 0.18 * env2; pose.lift = 0.1 * env2; }
       } else if (pat === 'dash') {
-        var mv = clamp(e / 0.22, 0, 1), dd = Math.min(1.1, tl * 0.45);
-        pose.dx = dirx * dd * easeOutCubic(mv); pose.dy = diry * dd * easeOutCubic(mv); pose.rot = (diry < 0 ? -1 : 1) * 0.2 * Math.sin(mv * Math.PI);
-        if (e > 0.22 && e < 0.6) { var ld = pulse(e, 0.22, 0.3); pose.sy = 1 - 0.14 * ld; pose.sx = 1 + 0.1 * ld; }
+        if (!dashAnimOn) {
+          var mv = clamp(e / 0.22, 0, 1), dd = Math.min(1.1, tl * 0.45);
+          pose.dx = dirx * dd * easeOutCubic(mv); pose.dy = diry * dd * easeOutCubic(mv); pose.rot = (diry < 0 ? -1 : 1) * 0.2 * Math.sin(mv * Math.PI);
+          if (e > 0.22 && e < 0.6) { var ld = pulse(e, 0.22, 0.3); pose.sy = 1 - 0.14 * ld; pose.sx = 1 + 0.1 * ld; }
+        }
       } else {
         var rise = pulse(e, 0, Math.max(0.45, cast.wind + 0.3)); pose.lift = 0.12 * rise; pose.sy = 1 + 0.05 * rise; pose.sx = 1 - 0.025 * rise;
       }
@@ -2337,6 +2443,24 @@
     }
   }
 
+  /* v811 — 월식 출발 자리에 남는 보라색 그림자 분신 */
+  function drawShadowClone(now) {
+    var sh = visP.shadow;
+    if (!sh || now > sh.until) { return; }
+    var k = M, H = Math.max(42, 1.95 * k), W = H * 0.62;
+    var gx = PX(sh.x), gy = PY(sh.y);
+    var a = now - sh.t0;
+    var al = clamp(Math.min(1, a / 0.15 + 0.35) * Math.min(1, (sh.until - now) / 0.4) * 0.62, 0, 1);
+    ctx.save(); ctx.globalAlpha = al;
+    var gr = ctx.createRadialGradient(gx, gy - H * 0.5, 0, gx, gy - H * 0.5, H * 0.72);
+    gr.addColorStop(0, 'rgba(226,196,255,0.5)'); gr.addColorStop(0.5, 'rgba(143,95,216,0.46)'); gr.addColorStop(1, 'rgba(143,95,216,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(gx, gy - H * 0.5, W * 0.58, H * 0.6, 0, 0, TAU); ctx.fill();
+    var im = imgGet(IMG_SRC.char);
+    if (im) { ctx.globalAlpha = al * 0.62; ctx.drawImage(im, gx - W / 2, gy - H, W, H); }
+    ctx.globalAlpha = al * 0.9; ctx.strokeStyle = 'rgba(226,196,255,0.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(gx, gy + 1, W * 0.34, H * 0.06, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
   function drawActors(now, dt) {
     var list = [], i;
     for (i = 0; i < sim.mobs.length; i++) {
@@ -3583,6 +3707,7 @@
     ctx.save(); ctx.translate(shx, shy);
     drawZones(now);
     drawFxLayer(now, true);
+    drawShadowClone(now);
     drawCastRange(now);
     drawActors(now, dt);
     drawFxLayer(now, false);
@@ -3875,7 +4000,10 @@
       if (sp) { ui.speed = Number(sp) || 1; saveUi(); renderStatic(); return; }
       var du = t.getAttribute('data-dur');
       if (du) {
-        ui.duration = Number(du) || 180; saveUi();
+        var duN = Number(du) || 180;
+        ui.duration = duN; saveUi();
+        /* v811 — 판정 시간은 「계산 시간」과 같은 값 하나를 씁니다 (본문 1 사냥터·상단 바·2D 전부 같은 결과) */
+        if (global.YM_DOSUL_UI && global.YM_DOSUL_UI.setHuntDuration) { global.YM_DOSUL_UI.setHuntDuration(duN); }
         resetSim(); renderStatic(); return;
       }
       var sk = t.getAttribute('data-skip');
@@ -3913,7 +4041,7 @@
       '    <button type="button" data-speed="1" class="is-on">×1</button><button type="button" data-speed="2">×2</button><button type="button" data-speed="5">×5</button><button type="button" data-speed="10">×10</button>',
       '  </div></div>',
       '  <div class="h2d-seglab"><span>판정 시간</span><div class="h2d-seg" id="h2d-dur" role="group" aria-label="판정 시간">',
-      '    <button type="button" data-dur="60">1분</button><button type="button" data-dur="180" class="is-on">3분</button><button type="button" data-dur="1200">20분</button>',
+      '    <button type="button" data-dur="60">1분</button><button type="button" data-dur="180" class="is-on">3분</button><button type="button" data-dur="1200">20분</button><button type="button" data-dur="3600">1시간</button>',
       '  </div></div>',
       '</div>',
       '<div class="h2d-skip" id="h2d-skip" role="group" aria-label="시간 스킵"><span>⏩ 스킵</span>',
@@ -3940,6 +4068,42 @@
     ].join('\n');
     cv = host.querySelector('#h2d-cv'); ctx = cv ? cv.getContext('2d') : null;
     bindEvents();
+  }
+
+  function makeSim() {
+    return buildSim(getState());
+  }
+  /* v811 — 헤드리스 요약 계산: 화면 없이 현재 설정 그대로 끝까지(판정 시간까지) 같은 tick 로직으로 돌려
+     분당 처치 · 버티기 판정 · 최저 체력 · 사망 시각을 돌려줍니다 (2D 드로어의 스킵과 같은 로직·같은 숫자). */
+  function simulateSummary(opts) {
+    var S = (opts && opts.S) || getState();
+    if (!S) { return null; }
+    var nowFn = (global.performance && global.performance.now) ? function () { return global.performance.now(); } : function () { return Date.now(); };
+    var t0 = nowFn();
+    var keepSim = sim, keepVfx = VFX_ON, keepSig = ui.sig, keepRunning = ui.running;
+    var s = buildSim(S);
+    if (!s) { ui.sig = keepSig; return null; }
+    sim = s; VFX_ON = false; ui.running = false;
+    var steps = Math.ceil(s.set.duration / TICK) + 2;
+    for (var i = 0; i < steps && !s.finished; i++) { stepSim(); }
+    VFX_ON = keepVfx; sim = keepSim; ui.sig = keepSig; ui.running = keepRunning;
+    var sm = summaryOf(s), st = s.stats, v = sm.verdict;
+    var k1 = 0, k3 = 0, kt = st.killTimes || [];
+    for (var j = 0; j < kt.length; j++) { if (kt[j] <= 60.0001) { k1++; } if (kt[j] <= 180.0001) { k3++; } }
+    var skills = {};
+    for (var key in st.rows) {
+      if (!Object.prototype.hasOwnProperty.call(st.rows, key)) { continue; }
+      var r = st.rows[key];
+      if (r.casts || r.hits || r.dmg) { skills[key] = { name: r.name, casts: r.casts, hits: r.hits, dmg: r.dmg, kills: r.kills }; }
+    }
+    return {
+      ok: true, duration: s.set.duration, kills: st.kills, kpm: sm.kpm, life: sm.life, kills1m: k1, kills3m: k3,
+      lowestHpPct: st.hpMinPct, hpMin: st.hpMin, deathSec: st.diedAt, maxHp: s.set.maxHp,
+      verdict: { key: v.key, label: v.label, mark: v.mark, detail: v.detail },
+      healCasts: st.healCasts, healed: st.healed, potionCasts: st.potionCasts, potionHealed: st.potionHealed,
+      mobHits: st.mobHits, dmgTaken: st.dmgTaken, skillStats: skills,
+      ms: Math.round((nowFn() - t0) * 10) / 10
+    };
   }
 
   function resetSim() {
@@ -3988,7 +4152,7 @@
     else { resizeCanvas(); renderStatic(); }
   }
 
-  global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim,
+  global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim, simulateSummary: simulateSummary,
     debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }) }; } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */

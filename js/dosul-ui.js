@@ -176,7 +176,7 @@
       chain: {},
       /* 🏹 사냥터 분당 처치 — 몹 체력·젠·치명타 기준 (2026-11-27) */
       hunt: {
-        killHits: 10, maxMobs: 13, respawnSec: 5,
+        killHits: 10, maxMobs: 15, respawnSec: 5,
         /* v57 — 「치명타 확률」 직접 입력 대신 「치명타 적중」을 받아
            (적중 − 요귀 치명타 저항) × 0.1 로 확률을 자동 계산합니다.
            · critHit  치명타 적중 (기본 2,699 — 준형 님 상세 탭 값)
@@ -207,8 +207,8 @@
         normalMobDmgPct: 0,
         /* 평타 속도(초마다 1방) — 385K 영상 실측 평균 0.6초 (v56) */
         autoInterval: 0.6,
-        /* 몹 체력 넣는 방식 — 'hits'(직접 입력 몇 방, 기본) / 'ground'(사냥터 선택) */
-        hpMode: 'hits', groundId: ''
+        /* 몹 체력 넣는 방식 — v811부터 「이면 사냥터 1~112단계」만 사용 (이면 고정) */
+        hpMode: 'ground', groundId: 'abyss:35'
       },
       /* 디버프 — 파티가 걸어 주는 것으로 보는 보조 토글 */
       debuffOn: {},
@@ -260,8 +260,11 @@
           base.hunt[hk] = Number(base.hunt[hk]) >= 0 ? Number(base.hunt[hk]) : hd[hk];
         }
       }
-      base.hunt.hpMode = rawHpMode === 'ground' ? 'ground' : 'hits';
-      base.hunt.groundId = typeof rawGroundId === 'string' ? rawGroundId : '';
+      /* v811 — 1 사냥터는 「이면 1~112단계」만 사용: 옛 직접 입력(hits)·일반 사냥터 저장분은 이면으로 안전 폴백 */
+      base.hunt.hpMode = 'ground';
+      base.hunt.groundId = huntAbyssSafeId(rawGroundId);
+      base.hunt.maxMobs = 15; base.hunt.respawnSec = 5;
+      base.hunt.mobDmg = 0;   /* 몹 1방 피해는 이면 몹 공격력·내 방어력·피해 감소로 항상 자동 계산 */
       /* v54 — 「회복량 최대 체력 %」 칸은 없앴습니다(공격력 비례 자동 계산으로 대체) */
       delete base.hunt.healPct;
       /* 반격 방식은 글자값이라 숫자 정리 뒤에 되돌려 넣습니다 — 없던 저장분은 기본 「비선공」 (v53) */
@@ -416,8 +419,8 @@
     base.mobDmg = huntMobDmgInfo(h).used;
     base.takenReducePct = huntTakenReduceInfo().pct;
     base.mobAtkInterval = Number(h.mobAtkInterval) || 2;
-    /* 몹 반격 방식 — 기본 「비선공 (때린 몹만)」 (v53) */
-    base.aggroMode = h.aggroMode === 'aggro' ? 'aggro' : 'passive';
+    /* 몹 반격 방식 — 기본 「비선공 (때린 몹만)」 (v53) · v811 이면 93단계부터 자동 선공형 */
+    base.aggroMode = (huntStageNum(h) >= ABYSS_AGGRO_FROM) ? 'aggro' : 'passive';
     base.counterMode = h.counterMode === 'avg' ? 'avg' : 'discrete';
     base.healAtPct = Number(h.healAtPct);
     /* 헌신 회복량 — 내 공격력 × 그 도술의 강화 단계별 % (v54) */
@@ -521,8 +524,8 @@
 
       /* v808 — 1 사냥터(사냥터 선택·몹 조건) / 2 스펙(내 캐릭터 스펙) / (3 도술) / 4 결과 */
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt-ground-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-ground-num">1</span><h3>사냥터</h3><span class="ds-hint">이면 1~112단계 · 일반 사냥터 · 직접 입력</span></div>',
-      '  <p class="ds-sec__sub">사냥할 곳과 <b>몹 조건</b>을 정합니다. <b>이면 1~112단계</b>나 일반 사냥터를 고르면 몹 체력·치명타 저항·공격 정확도가 자동으로 들어가고, <b>🏹 2D 시뮬레이션</b>과 수익·드랍템 카드도 같은 이면 단계로 돌아갑니다.</p>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-ground-num">1</span><h3>사냥터</h3><span class="ds-hint">이면 1~112단계</span></div>',
+      '  <p class="ds-sec__sub">사냥할 <b>이면 사냥터(1~112단계)</b>를 고르면 몹 체력·치명타 저항·공격 정확도·공격력이 자동으로 들어가고, <b>🏹 2D 시뮬레이션</b>과 수익·드랍템 카드도 같은 단계로 돌아갑니다.</p>',
       '  <div class="ds-hunt" id="ds-hunt-ground"></div>',
       '</section>',
 
@@ -1386,11 +1389,12 @@
        - 직접 입력: 체감 방 수에 치명타가 섞여 있으므로 50%·+20% 기준 대비 배수로 환산합니다.
      · 평타 속도는 인게임 실측 평균 0.6초(초당 1.7방)가 기본입니다 (v56).
      --------------------------------------------------------- */
-  var HUNT_DURS = [60, 180, 300, 600, 1200];
-  var HUNT_DUR_LABEL = { 60: '1분', 180: '3분', 300: '5분', 600: '10분', 1200: '20분' };
-  /* 계산 시간 문구 — 60의 배수면 분, 아니면 초 */
+  var HUNT_DURS = [60, 180, 300, 600, 1200, 3600];
+  var HUNT_DUR_LABEL = { 60: '1분', 180: '3분', 300: '5분', 600: '10분', 1200: '20분', 3600: '1시간' };
+  /* 계산 시간 문구 — 60의 배수면 분, 3600은 시간 */
   function durText(sec) {
     var v = Number(sec) || 0;
+    if (v >= 3600 && v % 3600 === 0) { return (v / 3600) + '시간'; }
     return (v >= 60 && v % 60 === 0) ? (v / 60) + '분' : num(v, 0) + '초';
   }
   var HUNT_Q = [
@@ -1417,7 +1421,16 @@
   /* 평타 속도 기본값 — 준형 님 385K 사냥 영상 0.25초 프레임 실측: 0.50·1.00·1.50·2.25초마다 1방
      = 간격 0.5 · 0.5 · 0.75 → 평균 0.6초 (v56) */
   var HUNT_AUTO_INTERVAL = 0.6;
-  var HUNT_DEFAULT_GROUND = '101012';   /* 역병의 부화장 385K — 준형 님 실측 사냥터 */
+  var HUNT_DEFAULT_GROUND = 'abyss:35';   /* v811 — 1 사냥터는 이면 1~112단계만 (기본 35단계) */
+  /* v811 — 이면 93단계(권장 전투력 210만)부터 요귀가 먼저 공격(선공형) */
+  var ABYSS_AGGRO_FROM = 93;
+  function huntAbyssSafeId(id) {
+    if (typeof id === 'string' && id.indexOf('abyss:') === 0) {
+      var n = Number(id.slice(6));
+      if (n >= 1 && n <= 112) { return 'abyss:' + n; }
+    }
+    return HUNT_DEFAULT_GROUND;
+  }
   /* 치명타 적중 기본값 — 준형 님 「캐릭터 정보 → 상세」의 치명타 적중 (2026-11-27 제보) (v57) */
   var HUNT_CRIT_HIT = 2699;
   /* 기본 공격 회피 기본값 — 덱깨비 「회피율·치명타율」 예시 값 (v67 · 준형 님 값 확인 전 임시) */
@@ -1446,6 +1459,12 @@
       if (n >= 1 && n <= 112) { return n; }
     }
     return 0;
+  }
+  function huntStageNum(h) {
+    h = h || (S && S.hunt) || {};
+    var n = huntAbyssStage(h);
+    if (n) { return n; }
+    return Number(String(huntAbyssSafeId(h.groundId)).slice(6)) || 0;
   }
 
   function huntAutoUsed(h) {
@@ -1576,17 +1595,17 @@
   function huntMobDmgInfo(h) {
     h = h || S.hunt || defaults().hunt;
     var groundMode = h.hpMode === 'ground';
-    var g = (groundMode && C.huntGround) ? C.huntGround(h.groundId || HUNT_DEFAULT_GROUND) : null;
+    var g = (groundMode && C.huntGround) ? C.huntGround(huntAbyssSafeId(h.groundId)) : null;
     var abyss = !!(g && g.abyss);
     var atk = abyss && g.atk ? Number(g.atk) : 0;
     var myDef = Number(h.myDef) || 0;
     var red = Math.max(0, Math.min(100, Number(h.dmgReducePct) || 0));
     var auto = (groundMode && abyss && atk > 0 && myDef > 0 && C.huntMobDmgAuto) ? C.huntMobDmgAuto(atk, myDef, red) : 0;
-    var direct = Number(h.mobDmg) > 0 ? Number(h.mobDmg) : 0;
+    /* v811 — 「몹 1마리 피격 데미지」 직접 입력 칸 제거: 항상 자동 계산 */
     return {
       groundMode: groundMode, ground: g, abyss: abyss, atk: atk, myDef: myDef, reduce: red,
-      auto: auto, direct: direct, used: direct > 0 ? direct : auto,
-      mode: direct > 0 ? 'direct' : (auto > 0 ? 'auto' : 'none')
+      auto: auto, direct: 0, used: auto,
+      mode: auto > 0 ? 'auto' : 'none'
     };
   }
 
@@ -1594,20 +1613,10 @@
     var m = huntMobDmgInfo(h);
     var formula = '몹 공격력 <b>' + group(m.atk) + '</b> × ' + group(m.atk) + ' ÷ (' + group(m.atk) + ' + 방어 <b>' + group(m.myDef) + '</b>) × (1 − <b>' + num(m.reduce, 2) + '%</b>) = <b>' + group(m.auto) + '</b>';
     if (m.mode === 'auto') {
-      return '<b>자동 계산</b> — ' + formula + ' <em>· PvE ×0.1 없음 (실측식)</em>';
-    }
-    if (m.mode === 'direct') {
-      return '<b>직접 입력 ' + group(m.direct) + '</b> 사용 중' + (m.auto > 0
-        ? ' <em>· 칸을 비우면 자동 계산 ' + group(m.auto) + ' (' + group(m.atk) + ' → 방어 ' + group(m.myDef) + ' · 피감 ' + num(m.reduce, 2) + '%)</em>'
-        : ' <em>· 칸을 비우면 자동 계산으로 돌아갑니다 (이면 단계 + 내 방어력 필요)</em>');
+      return '<b>몹 1방 피해 자동 계산</b> — ' + formula + ' <em>· PvE ×0.1 없음 (실측식)</em>';
     }
     if (m.groundMode && m.abyss && m.atk > 0) {
-      return m.myDef > 0
-        ? '자동 계산 준비 — 계산할 수 없습니다.'
-        : '이면 ' + esc(m.ground.abyss) + '단계 · 몹 공격력 <b>' + group(m.atk) + '</b> — 2 스펙의 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다.';
-    }
-    if (m.groundMode && m.ground && !m.abyss) {
-      return '일반 사냥터는 몹 공격력이 공개되지 않아 자동 계산을 못 합니다 — <b>몹 1마리 피격 데미지</b>를 직접 적어 주세요.';
+      return '이면 ' + esc(m.ground.abyss) + '단계 · 몹 공격력 <b>' + group(m.atk) + '</b> — 2 스펙의 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다.';
     }
     return '이면 단계를 고르고 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다 (예: 51단계 · 방어 39,779 · 피감 0.86% → 2,409).';
   }
@@ -1659,6 +1668,7 @@
     if (g.abyss) {
       return '이면 ' + g.abyss + '단계 · 몹 ' + num(g.mobs, 0) + '종 · 몹 체력 ' + group(g.hp) +
         ' · 공격력 ' + group(g.atk) + ' · 공격 정확도 ' + group(g.dodgeAcc) + ' · 치명타 저항 ' + group(g.critRes) +
+        (g.abyss >= ABYSS_AGGRO_FROM ? ' · <b>선공형(먼저 공격)</b>' : '') +
         (g.names && g.names.length ? ' · ' + esc(g.names.join(', ')) : '');
     }
     var hp = g.hpMin && g.hpMax && g.hpMin !== g.hpMax
@@ -1752,20 +1762,8 @@
   }
 
   function huntGroundOptions(sel) {
-    var list = huntGroundList();
     var html = '';
-    var region = '';
-    list.forEach(function (g) {
-      if (g.region && g.region !== region) {
-        if (region) { html += '</optgroup>'; }
-        region = g.region;
-        html += '<optgroup label="' + esc(region) + '">';
-      }
-      html += '<option value="' + esc(g.id) + '"' + (String(g.id) === String(sel) ? ' selected' : '') + '>' +
-        esc(g.name) + ' · ' + group(g.cp) + '</option>';
-    });
-    if (region) { html += '</optgroup>'; }
-    /* v808 — 이면 1~112단계 (2D 자사 시뮬레이션과 같은 단계 자료) */
+    /* v811 — 일반 사냥터 27곳 제거: 「이면 1~112단계」만 표시 */
     var ab = huntAbyssList();
     if (ab.length) {
       html += '<optgroup label="이면 1~112단계">';
@@ -1792,104 +1790,29 @@
   }
 
   function renderHuntGroundForm() {
+    /* v811 — 1 사냥터는 「이면 사냥터 1~112단계」만: 이면 단계 선택 + 몹 스펙 안내 + 자동 계산 줄 + 계산 시간 */
     if (!el.huntGround) { return; }
     var h = S.hunt || defaults().hunt;
-    var act = huntQuickActive();
-    var qbtns = HUNT_Q.map(function (q) {
-      return '<button type="button" class="ds-hunt__qbtn' + (act === q.key ? ' is-on' : '') + '" data-hunt-preset="' + q.key + '">' +
-        esc(q.name) + ' <b>' + q.mobs + '마리 · ' + num(q.respawn, 0) + '초</b></button>';
-    }).join('');
     var durBtns = HUNT_DURS.map(function (d) {
       return '<button type="button" class="ds-seg' + (Number(h.duration) === d ? ' is-on' : '') + '" data-hunt-dur="' + d + '">' +
         esc(HUNT_DUR_LABEL[d]) + '</button>';
     }).join('');
-    /* 몹 반격 방식 — 기본 「비선공 (때린 몹만)」 (v53) */
-    var aggroMode = h.aggroMode === 'aggro' ? 'aggro' : 'passive';
-    var aggroBtns = [
-      { k: 'passive', t: '비선공', s: '때린 몹만' },
-      { k: 'aggro', t: '선공', s: '전부' }
-    ].map(function (m) {
-      return '<button type="button" class="ds-seg' + (aggroMode === m.k ? ' is-on' : '') + '"' +
-        ' aria-pressed="' + (aggroMode === m.k ? 'true' : 'false') + '" data-hunt-aggro="' + m.k + '">' +
-        esc(m.t) + ' <em>' + esc(m.s) + '</em></button>';
-    }).join('');
-
-    /* v72 — 몹 반격 박자 (사용자 지정 가정, 게임 확정 규칙 아님) */
-    var counterMode = h.counterMode === 'avg' ? 'avg' : 'discrete';
-    var counterBtns = [
-      { k: 'discrete', t: '개별 반격', s: '맞자마자 · 주기마다' },
-      { k: 'avg', t: '평균 차감', s: '예전 방식' }
-    ].map(function (m) {
-      return '<button type="button" class="ds-seg' + (counterMode === m.k ? ' is-on' : '') + '"' +
-        ' aria-pressed="' + (counterMode === m.k ? 'true' : 'false') + '" data-hunt-counter="' + m.k + '">' +
-        esc(m.t) + ' <em>' + esc(m.s) + '</em></button>';
-    }).join('');
-
-    var groundMode = h.hpMode === 'ground';
-    var sel = h.groundId || HUNT_DEFAULT_GROUND;
-    if (groundMode && !(C.huntGround && C.huntGround(sel))) { sel = HUNT_DEFAULT_GROUND; }
-    var gh = groundMode ? huntGroundHits({ groundId: sel, myAutoDmg: h.myAutoDmg }) : null;
-    var modeBtns = [
-      { k: 'ground', t: '사냥터 선택', s: '일반 27곳 · 이면 112단계' },
-      { k: 'hits', t: '직접 입력', s: '몹이 평타 몇 방에' }
-    ].map(function (m) {
-      return '<button type="button" class="ds-hunt__modebtn' + (groundMode === (m.k === 'ground') ? ' is-on' : '') + '"' +
-        ' role="tab" aria-selected="' + (groundMode === (m.k === 'ground') ? 'true' : 'false') + '"' +
-        ' data-hunt-hpmode="' + m.k + '"><b>' + esc(m.t) + '</b><em>' + esc(m.s) + '</em></button>';
-    }).join('');
-
-    var hpFields = '';
-    if (groundMode) {
-      hpFields = [
-        '<label class="ds-hunt__f ds-hunt__f--wide"><span>사냥터 <em>일반 ' + huntGroundList().length + '곳 · 이면 ' + huntAbyssList().length + '단계</em></span>',
-        '  <select class="ds-hunt__select" data-hunt-ground="1" aria-label="사냥터 고르기">' + huntGroundOptions(sel) + '</select></label>',
-        '<p class="ds-hunt__gsum" id="ds-hunt-ground-sum">' + huntGroundSummary(gh ? gh.ground : null) + '</p>',
-        '<p class="ds-hunt__calc" id="ds-hunt-calc">' + (gh
-          ? '몹 체력 <b>' + group(gh.ground.hp) + '</b> ÷ 내 평타 <b>' + group(gh.auto) + '</b> = <b>' + num(gh.hits, 2) + '방</b>' + critHitsNote(gh.hits, h)
-            + (Number(h.myAutoDmg) > 0 ? '' : ' <em>· 평타를 적으면 내 값으로 바뀝니다 (지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>')
-          : '사냥터를 골라 주세요.') + '</p>',
-        '<p class="ds-hunt__qnote"><b>이면 1~112단계</b>를 고르면 몹 체력·치명타 저항·공격 정확도가 그 이면 단계의 값으로 들어가고, <b>🏹 2D 시뮬레이션</b>과 <b>사냥터 수익·드랍템</b> 카드도 같은 단계로 이어집니다. ' +
-          '비경처럼 체력이 공개되지 않은 곳은 <b>직접 입력</b>에서 몇 방인지 적어 주세요.</p>'
-      ].join('\n');
-    } else {
-      hpFields = [
-        '<div class="ds-hunt__grid">',
-        '  <label class="ds-hunt__f"><span>몹이 평타 <b>몇 방</b>에 죽음</span>',
-        '    <input type="number" min="1" max="2000" step="1" inputmode="numeric" data-hunt="killHits" value="' + num(h.killHits, 2) + '"></label>',
-        '  <label class="ds-hunt__f"><span>요귀 치명타 저항 <em>비경 · 모르면 0</em></span>',
-        '    <input type="number" min="0" max="100000" step="1" inputmode="numeric" data-hunt="critRes" placeholder="예: 2,277" value="' + num(h.critRes, 0) + '"></label>',
-        '  <label class="ds-hunt__f"><span>요귀 공격 정확도 <em>비경 · 모르면 빈칸</em></span>',
-        '    <input type="number" min="0" max="100000" step="1" inputmode="numeric" data-hunt="dodgeAcc" placeholder="예: 1,895" value="' + (h.dodgeAcc === null || h.dodgeAcc === undefined || h.dodgeAcc === '' ? '' : num(Number(h.dodgeAcc), 0)) + '"></label>',
-        '</div>',
-        '<p class="ds-hunt__qnote"><b>직접 입력</b>의 「몇 방」은 인게임에서 <b>치명타가 섞인 채로 센 방 수</b>로 보고, 치명타 확률·피해를 바꾸면 <b>50% · +20% 기준 대비 기대 피해 배수</b>로 환산합니다. ' +
-          '비경은 요귀 저항이 공개돼 있지 않아 <b>저항을 적어야</b> 정확합니다 — 예) 925K 「고독한 귀족 지구 5단계」 2,277 · 590K 3단계 1,629. ' +
-          '몹 체력이 공개된 곳은 위 <b>사냥터 선택</b>에서 이면 1~112단계나 일반 사냥터를 고르세요.</p>'
-      ].join('\n');
-    }
-
+    var sel = huntAbyssSafeId(h.groundId);
+    var gh = huntGroundHits({ groundId: sel, myAutoDmg: h.myAutoDmg });
     el.huntGround.innerHTML = [
-      '<div class="ds-hunt__mode" role="tablist" aria-label="몹 체력 넣는 방식">' + modeBtns + '</div>',
-      '<div class="ds-hunt__quick" role="group" aria-label="사냥터 원터치 설정">' + qbtns + '</div>',
-      '<p class="ds-hunt__qnote">원터치로 <b>마릿수 · 부활 시간</b>이 바로 바뀝니다 — 아래 칸에서 직접 고쳐도 됩니다.</p>',
-      hpFields,
-      '<div class="ds-hunt__grid ds-hunt__grid--hp">',
-      '  <label class="ds-hunt__f"><span>최대 마릿수</span>',
-      '    <input type="number" min="1" max="60" step="1" inputmode="numeric" data-hunt="maxMobs" value="' + num(h.maxMobs, 0) + '"></label>',
-      '  <label class="ds-hunt__f"><span>부활 시간(초)</span>',
-      '    <input type="number" min="0.5" max="120" step="0.5" inputmode="decimal" data-hunt="respawnSec" value="' + num(h.respawnSec, 1) + '"></label>',
-      '  <label class="ds-hunt__f"><span>몹 공격 주기(초)</span>',
-      '    <input type="number" min="0.2" max="30" step="0.1" inputmode="decimal" data-hunt="mobAtkInterval" value="' + num(h.mobAtkInterval, 1) + '"></label>',
-      '  <label class="ds-hunt__f"><span>몹 1마리 피격 데미지 <em>비우면 자동 계산</em></span>',
-      '    <input type="number" min="0" max="100000000" step="1" inputmode="numeric" data-hunt="mobDmg" placeholder="비우면 자동·생략 · 예: 2,409" value="' + (Number(h.mobDmg) > 0 ? num(h.mobDmg, 0) : '') + '"></label>',
-      '</div>',
+      '<label class="ds-hunt__f ds-hunt__f--wide"><span>이면 사냥터 <em>1~112단계</em></span>',
+      '  <select class="ds-hunt__select" data-hunt-ground="1" aria-label="이면 사냥터 고르기">' + huntGroundOptions(sel) + '</select></label>',
+      '<p class="ds-hunt__gsum" id="ds-hunt-ground-sum">' + huntGroundSummary(gh ? gh.ground : null) + '</p>',
+      '<p class="ds-hunt__calc" id="ds-hunt-calc">' + (gh
+        ? '몹 체력 <b>' + group(gh.ground.hp) + '</b> ÷ 내 평타 <b>' + group(gh.auto) + '</b> = <b>' + num(gh.hits, 2) + '방</b>' + critHitsNote(gh.hits, h)
+          + (Number(h.myAutoDmg) > 0 ? '' : ' <em>· 평타를 적으면 내 값으로 바뀝니다 (지금은 예시 ' + group(HUNT_EXAMPLE_AUTO) + ')</em>')
+        : '이면 단계를 골라 주세요.') + '</p>',
       '<p class="ds-hunt__calc ds-hunt__mobdmg" id="ds-hunt-mobdmg">' + huntMobDmgLineHtml(h) + '</p>',
-      '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">몹 반격</span><div class="ds-segs">' + aggroBtns + '</div></div>',
-      '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">반격 박자</span><div class="ds-segs">' + counterBtns + '</div></div>',
-      '<p class="ds-hunt__qnote"><b>개별 반격</b>은 <b>우리가 정한 가정</b>이에요(게임에서 확인된 규칙 아님) — 몹마다 <b>처음 맞은 순간 바로 1방</b>, 그 뒤 <b>몹 공격 주기마다 1방</b>씩 죽을 때까지 때립니다. 다시 맞아도 박자는 그대로(첫 반격 중복 없음), 몹이 죽으면 멈추고 다시 살아나면 새로 시작합니다. 선공이면 살아나는 즉시 시작. 같은 시각에 몹 공격과 회복이 겹치면 <b>몹 공격을 먼저</b> 반영합니다. 「평균 차감」은 때리는 몹 수 × 몹 1방 ÷ 주기를 시간에 걸쳐 연속으로 뺍니다.</p>',
-      '<p class="ds-hunt__qnote"><b>버티기</b> — 내 체력과 <b>몹 1마리 피격 데미지</b>를 적으면 나를 때리는 몹 수만큼 맞는 피해로 버티는 시간을 계산합니다(비우면 생략). 기본은 <b>비선공</b> — 처음엔 안 맞고 <b>내가 평타·도술로 한 번이라도 때린 몹만</b> 죽을 때까지 반격합니다(다시 살아나면 또 얌전).</p>',
+      '<p class="ds-hunt__qnote">이면 1~112단계의 몹 체력·치명타 저항·공격 정확도·몹 공격력이 그대로 들어가고, <b>🏹 2D 시뮬레이션</b>과 <b>사냥터 수익·드랍템</b> 카드도 같은 단계로 이어집니다. <b>93단계부터는 선공형</b>(요귀가 먼저 공격)으로 자동 적용됩니다. 최대 마릿수 15마리 · 부활 5초 고정.</p>',
       '<div class="ds-hunt__dur"><span class="ds-hunt__durlabel">계산 시간</span><div class="ds-segs">' + durBtns + '</div></div>'
     ].join('\n');
   }
+
 
   function renderHuntSpecForm() {
     if (!el.hunt) { return; }
@@ -1954,6 +1877,23 @@
   };
   var lastRaid = null;   /* renderResult 가 계산한 최근 결과 — 고정 바가 또 계산하지 않도록 */
   var lastHunt = null;   /* renderHuntOut 이 계산한 최근 결과 */
+  /* v811 — 2D 시뮬레이터 헤드리스 요약 (분당 처치·버티기 판정을 2D 스킵 결과와 똑같이) */
+  var hunt2dSum = null;
+  function huntSummaryNow() {
+    try {
+      if (global.YM_HUNT2D && global.YM_HUNT2D.simulateSummary && S && S.mode === 'hunt') {
+        return global.YM_HUNT2D.simulateSummary({ S: S });
+      }
+    } catch (e) { hunt2dSum = null; }
+    return null;
+  }
+  function huntStatusSum(sum) {
+    if (!sum || !sum.verdict) { return null; }
+    var k = sum.verdict.key;
+    if (k === 'off') { return null; }
+    var lv = SURV_LV[k] || SURV_LV.safe;
+    return { key: k, lv: lv, detail: sum.verdict.detail, sum: sum };
+  }
 
   /* 버티기 상태 — 색과 함께 보여 줄 말까지 정리 */
   function huntStatus(r) {
@@ -1989,12 +1929,13 @@
     var html;
     if (hunt) {
       var r = lastHunt;
-      var stt = r ? huntStatus(r) : null;
+      var sum = hunt2dSum;
+      var stt = sum ? huntStatusSum(sum) : (r ? huntStatus(r) : null);
       cls += ' ds-sticky--hunt' + (stt ? ' ' + stt.lv.cls : '');
       html = [
         '<div class="ds-sticky__main">',
         '  <span class="ds-sticky__cap">분당 처치</span>',
-        '  <span class="ds-sticky__val" id="ds-sticky-permin">' + (r ? num(r.killsPerMin, 1) : '–') + '<em>마리/분</em></span>',
+        '  <span class="ds-sticky__val" id="ds-sticky-permin">' + (sum ? num(sum.kpm, 1) : (r ? num(r.killsPerMin, 1) : '–')) + '<em>마리/분</em></span>',
         '</div>',
         /* v62 — 가운데 빈 공간: 실제 사냥과의 차이 안내 (자사 모드에서만)
            v65 — 「이보다」 → 「약 10%」로 구체적으로 */
@@ -2288,6 +2229,7 @@
     if (!el.hunt) { return; }
     var out = $('#ds-hunt-out');
     if (!out) { return; }
+    hunt2dSum = huntSummaryNow();
     var h = S.hunt || defaults().hunt;
     if (el.huntHint) { el.huntHint.textContent = huntHintText(h); }
     /* 회복량 안내 줄 — 장착·강화·공격력이 바뀌면 바로 갱신 (v54) */
@@ -2303,9 +2245,9 @@
     if (!r || !r.ok) { out.innerHTML = '<p class="ds-hunt__empty">' + esc((r && r.message) || '계산하지 못했어요.') + '</p>'; lastHunt = null; renderSticky(); return; }
     lastHunt = r;
 
-    var perMin = r.killsPerMin;
-    var k1 = r.duration >= 60 ? r.kills1m : Math.round(perMin);
-    var k3 = r.duration >= 180 ? r.kills3m : Math.round(perMin * 3);
+    var perMin = hunt2dSum ? hunt2dSum.kpm : r.killsPerMin;
+    var k1 = hunt2dSum ? hunt2dSum.kills1m : (r.duration >= 60 ? r.kills1m : Math.round(perMin));
+    var k3 = hunt2dSum ? hunt2dSum.kills3m : (r.duration >= 180 ? r.kills3m : Math.round(perMin * 3));
     var skillW = Math.max(0, Math.min(100, r.skillShare));
     var autoW = 100 - skillW;
     var maxRows = r.rows.length ? r.rows[0].damage : 1;
@@ -2327,9 +2269,13 @@
 
     /* 버티기 — 받는 DPS · 버티는 시간 · 헌신 회복 · 안전도 */
     var sv = r.survival;
-    var stt = huntStatus(r);
+    var stt = hunt2dSum ? huntStatusSum(hunt2dSum) : huntStatus(r);
     var lv = stt ? stt.lv : null;
     var survHtml = '';
+    var surv2dHtml = hunt2dSum ? ('<p class="ds-hunt__survsum">🏹 <b>2D 시뮬레이션 결과</b> — 분당 처치 <b>' + num(hunt2dSum.kpm, 1) + '마리/분</b> · 버티기 <b>' +
+      (stt ? stt.lv.mark + ' ' + stt.lv.t + (stt.detail ? ' (' + esc(stt.detail) + ')' : '') : '판정 없음') + '</b>' +
+      (hunt2dSum.maxHp > 0 ? ' · 최저 체력 <b>' + num(hunt2dSum.lowestHpPct, 1) + '%</b>' : '') +
+      (hunt2dSum.deathSec != null ? ' · 사망 <b>' + num(hunt2dSum.deathSec, 1) + '초</b>' : ' · ' + durText(hunt2dSum.duration) + ' 생존') + '</p>') : '';
     if (sv) {
       var line = [];
       if (sv.aggroMode === 'aggro') {
@@ -2388,7 +2334,7 @@
         '<div class="ds-cards ds-hunt__cards">' +
         '  <div class="ds-card"><span>받는 피해(초당)</span><strong>' + num(sv.dps, 0) + '<small>HP/초</small></strong></div>' +
         '  <div class="ds-card"><span>1분 동안 받는 피해</span><strong>' + num(sv.dmg60, 0) + '<small>HP</small></strong></div>' +
-        '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (sv.diedAt != null ? num(sv.diedAt, 1) : (sv.maxHp > 0 ? durText(r.duration) + '+' : '–')) + '<small>' + (sv.maxHp > 0 && sv.diedAt != null ? '초' : '') + '</small></strong></div>' +
+        '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (hunt2dSum ? (hunt2dSum.deathSec != null ? num(hunt2dSum.deathSec, 1) : (hunt2dSum.maxHp > 0 ? durText(hunt2dSum.duration) + '+' : '–')) : (sv.diedAt != null ? num(sv.diedAt, 1) : (sv.maxHp > 0 ? durText(r.duration) + '+' : '–'))) + '<small>' + ((hunt2dSum ? (hunt2dSum.maxHp > 0 && hunt2dSum.deathSec != null) : (sv.maxHp > 0 && sv.diedAt != null)) ? '초' : '') + '</small></strong></div>' +
         '  <div class="ds-card"><span>헌신 회복</span><strong>' + sv.healCasts + '<small>회</small></strong></div>' +
         (sv.hpRegen > 0 ? '  <div class="ds-card"><span>자연 회복 (' + num(sv.regenInterval, 0) + '초마다)</span><strong>' + sv.regenTicks + '<small>회 · +' + num(sv.regenTotal, 0) + ' HP</small></strong></div>' : '') +
         '</div>' +
@@ -2399,6 +2345,7 @@
         '하트 3개 「헌신 이로운 효과 +30%」·물약·보호막은 넣지 않았습니다' + (sv.takenReducePct > 0 ? ' (받는 피해 감소는 헌신 신식 개방 · 생명의 흐름 10%만 반영).' : '.') + '</p>' +
         '</div>';
     }
+    if (surv2dHtml) { survHtml = surv2dHtml + survHtml; }
     var cmp = got.cmp ? got.cmp.rows : [];
     var cmpMax = got.cmp ? Math.max(1, got.cmp.best) : 1;
     var cmpHtml = cmp.length ? '<div class="ds-hunt__cmp">' +
@@ -3897,7 +3844,7 @@
   function open(options) {
     grabDom();
     if (!el.root || !el.body) { return; }
-    if (!S) { S = load(); }
+    if (!S) { S = load(); save(); }
     if (!el.body.dataset.built) {
       buildShell();
       el.body.dataset.built = '1';
@@ -3932,6 +3879,17 @@
     refreshShared: loadShared,
     saveBuild: function () { openShare(); },
     simulate: function () { return C.simulate(config()); },
+    setHuntDuration: function (d) {
+      if (!S || !S.hunt) { return; }
+      var n = Number(d) || 1200;
+      S.hunt.duration = n;
+      if (!S.mig) { S.mig = {}; }
+      S.mig.dur20 = 1;
+      huntCache.key = '';
+      save();
+      renderHuntGroundForm();
+      recompute();
+    },
     reset: function () {
       S = defaults();
       renderAll();
