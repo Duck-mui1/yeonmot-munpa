@@ -49,7 +49,7 @@
     if (r > ZONE_R - 0.3) { x = x / r * (ZONE_R - 0.3); y = y / r * (ZONE_R - 0.3); }
     return { x: x, y: y };
   }
-  var BASE_COEFF = 72;          /* v813 — 기본 공격(도술 1000000) 계수 72% × 1타 (클라 도술표 hg 72.0) */
+  var BASE_COEFF = 60;          /* v827 — 기본 공격 계수 60% (오즈 확인식 · 12-22 실측 3,093) */
   var DEFAULT_PLAYER_SPEED = 3.4; /* m/s — 자사계산기에 값이 없어 2D 기본값 (옛 시안 3.4 유지) */
   /* v811 — 이면 93단계(권장 전투력 210만)부터 요귀가 먼저 공격(선공형) */
   var ABYSS_AGGRO_FROM = 93;
@@ -183,10 +183,10 @@
         if (pa > 0) { potionAmt = pa; }  /* %는 maxHp에 곱해 쓴다 */
       }
     }
-    /* v813 — 피해 단위: 2 스펙(공격력·피해 증가·일반 요괴 피해 증가·관통률)으로 평타 1타를 자동 계산합니다.
-       · 평타 1타 = 공격력 × 72% × 0.1(PvE) × 0.497(레벨 보정) × (1 + 피해 증가%) × (1 + 일반 요괴 피해 증가%)
+    /* v827 — 피해 단위: 2 스펙(공격력·피해 증가·일반 요괴 피해 증가·관통률)으로 평타 1타를 자동 계산합니다. (12-22 오즈 확인식)
+       · 평타 1타 = 공격력 × 60% × 0.1(PvE) × (1 + 피해 증가%) × (1 + 일반 요괴 피해 증가%)
                   × 공격력 ÷ (공격력 + max((1 − 관통률%) × 몹 방어력, 1))
-       · 도술·평타 피해는 이 「평타 1타」와의 계수 비율(÷ 72%)로 환산 — 일반 요괴 피해 증가는 이미 평타에 포함돼 있어
+       · 도술·평타 피해는 이 「평타 1타」와의 계수 비율(÷ 60%)로 환산 — 일반 요괴 피해 증가는 이미 평타에 포함돼 있어
          normalMult = 1 로 둡니다. 공격력이 없으면 옛 저장값 myAutoDmg 를 폴백으로 씁니다. */
     var def = Math.max(1, num_(st[3], 1));
     var myAutoDmg = 0;
@@ -4774,7 +4774,7 @@
     var attrLbl = { human: '인간', demonic: '요마', bestial: '요수', aberrant: '요물', spectral: '원귀' };
     var attrOn = [];
     Object.keys(set.attrPct || {}).forEach(function (k) { if (Number(set.attrPct[k]) > 0) { attrOn.push((attrLbl[k] || k) + ' +' + num(set.attrPct[k], 2) + '%'); } });
-    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit) + '</b> <em>(공격력 × 72% × 0.1 × 0.497 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
+    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit) + '</b> <em>(공격력 × 60% × 0.1 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
     lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
     lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 1) + '%(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */

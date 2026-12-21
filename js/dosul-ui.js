@@ -8,9 +8,9 @@
   var C = global.YM_DOSUL;
   if (!C) { return; }
 
-  /* 🏹 평타 1타 계수 — v813부터 클라 도술표 기본 공격(1000000) hg 72% × 1타를 고정 기준으로 씁니다.
-     (cd 0.6초 = 기본 공격 속도). 기기에 95·285·54.5 가 남아 있어도 읽을 때도 계산할 때도 이 값을 씁니다. */
-  var HUNT_AUTO_FIXED = 72;
+  /* 🏹 평타 1타 계수 — v827부터 60% (12-22 오즈 확인식: 공격력 × 0.6 × 0.1 × (1+일반 요괴 피해 증가)).
+     (cd 0.6초 = 기본 공격 속도). 기기에 다른 값이 남아 있어도 읽을 때도 계산할 때도 이 값을 씁니다. */
+  var HUNT_AUTO_FIXED = 60;
 
   var SAVE_KEY = 'ym.dosul.v1';
   var SHARE_KEY = 'ym.dosul.shared.v1';
@@ -189,7 +189,7 @@
            · dodgeAcc  「직접 입력(비경)」에서 쓸 요귀 공격 정확도 — 모르면 빈칸(null) · 명시한 0은 실제 값 (v68)
            · dodgePct  계산된 빗나감 확률 — 화면·결과 표기가 같은 값을 쓰도록 메모리에도 적어 둡니다 */
         dodge: null, dodgeAcc: null, dodgePct: 0,
-        autoCoeff: 72,
+        autoCoeff: 60,
         maxHp: 160000, mobDmg: 0, mobAtkInterval: 2, healAtPct: 70,
         /* v810 — 몹 1방 피해 자동 계산용: 내 방어력 · 피해 감소(%) */
         myDef: 0, dmgReducePct: 0,
@@ -1518,10 +1518,11 @@
 
   /* ---------------------------------------------------------
      🏹 v813 — 게임 「상세 스펙」 창 값으로 평타 1타를 자동 계산
-     · 기본 공격(1000000) = 공격력 × 72% × 0.1(PvE) × 0.497(레벨 보정) × (1 + 피해 증가%)
+     · v827 (12-22 오즈 확인식 · 준형 님 실측)
+       기본 공격(1000000) = 공격력 × 0.6 × 0.1(PvE) × (1 + 피해 증가%)
                         × (1 + 일반 요괴 피해 증가%) × 공격력 ÷ (공격력 + 몹 방어력 × (1 − 관통률%))
-     · 51단계 실측(공격력 58,308 · 치명타 적중 3,504 · 치명타 피해 증가 23.19% · 일반 요괴 피해 증가 4.35%
-       · 관통률 1.8% · 피해 증가 39.89%) → 평타 3,045 · 치명타 3,751 (×1.2319)
+     · 51단계 실측(공격력 49,411 · 일반 요괴 4.35%) → 3,093 · 치명타(23.19%) 3,810
+     · v813~v826의 72% × 0.497(레벨 보정)은 12-21 실측 3,045에 끼워 맞춘 값이라 폐기
      · 저장된 옛 「내 기본 평타 데미지」는 공격력이 없을 때만 폴백으로 씁니다. */
   function huntBasicInfo(h) {
     h = h || (S && S.hunt) || defaults().hunt;
@@ -1533,7 +1534,7 @@
     var mobDef = Number((g && g.def) || 1) || 1;
     var defEff = Math.max((1 - pen / 100) * mobDef, 1);
     var defMul = atk > 0 ? atk / (atk + defEff) : 0;
-    var rule = C.huntBasicRule ? C.huntBasicRule() : { coeff: HUNT_AUTO_FIXED, pveCorr: 0.1, levelFactor: 0.497, interval: HUNT_AUTO_INTERVAL };
+    var rule = C.huntBasicRule ? C.huntBasicRule() : { coeff: HUNT_AUTO_FIXED, pveCorr: 0.1, levelFactor: 1, interval: HUNT_AUTO_INTERVAL };
     var calc = (atk > 0 && C.huntBasicHit) ? C.huntBasicHit(atk, dmgUp, normal, pen, mobDef) : 0;
     var legacy = Number(h.myAutoDmg) || 0;
     var used = calc > 0 ? calc : legacy;
@@ -2699,7 +2700,7 @@
             '%</b> 기대 피해(×' + num(r.critFactor, 3) + ')를 그 위에 그대로 곱합니다. '
           : '입력한 방 수는 <b>치명타 ' + critPct(r.critPct) + '% · 치명타 피해 +' + num(r.critDmgPct, 1) +
             '%</b>에서 잰 값으로 보고 기준(50% · +20%) 대비 ×' + num(r.critFactor, 3) + ' 로 환산합니다. ') +
-        '평타 1타는 <b>2 스펙의 공격력·피해 증가·일반 요귀 피해 증가·관통률</b>로 자동 계산합니다(계수 <b>' + num(r.autoCoeff, 0) + '%</b> · PvE 0.1 · 레벨 보정 0.497 · 공격 속도 0.6초). ' +
+        '평타 1타는 <b>2 스펙의 공격력·피해 증가·일반 요귀 피해 증가·관통률</b>로 자동 계산합니다(계수 <b>' + num(r.autoCoeff, 0) + '%</b> · PvE 0.1 · 공격 속도 0.6초). ' +
         '일반 요귀 피해 증가는 <b>평타 1타에 이미 반영</b>되고, 도술도 같은 기준(평타 1타와의 계수 비율)으로 계산합니다. ' +
         (huntAttrInfo(h).mul > 1.0000001 ? '이 사냥터 몬스터 속성에 맞는 <b>속성 피해 증가</b>도 몹별로 반영했습니다. ' : '') +
         '도술 피해는 <b>계수 × 레이드 계산기의 시전당 평균 배수 ÷ 평타 1타 계수(' + num(r.autoCoeff, 0) + '%)</b>이고, ' +
