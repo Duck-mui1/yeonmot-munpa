@@ -294,7 +294,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 계산기 6개 모드 화면 격리: 단일 보스 DPS · 자사계산기 · 기만계산기 · 사냥터 수익 · 비경 수익 · 회피·치명타 — 한 번에 한 모드만
        (사냥터 수익·비경 수익·회피·치명타에서 1 사냥터·2 스펙·3 도술·결과·sticky 2D 버튼이 섞여 나오던 문제 수정 · 모드 버튼 강조·전환을 한 곳에서 처리)
 */
-var CACHE_NAME = 'yeonmot-munpa-v830';
+var CACHE_NAME = 'yeonmot-munpa-v831';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

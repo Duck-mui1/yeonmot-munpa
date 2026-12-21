@@ -3956,6 +3956,19 @@
     for (i = 0; i < 5; i++) { var aj = i * 1.3; ctx.beginPath(); ctx.arc(X + Math.cos(aj) * R * 0.4, Y + Math.sin(aj) * R * 0.4, R * 0.075, 0, TAU); ctx.fill(); }
     ctx.restore();
   }
+  /* v831 — 낙뢰 계열 이펙트가 쓰는 지그재그 좌표 함수(boltPoints)가 이 파일 안에 없어
+     fxBolt·fxBoltSeg 가 매 프레임 ReferenceError 를 냈습니다(라이브 콘솔 확인).
+     dosul2d.js 에 있는 같은 함수를 이 파일 안으로 옮겨 옵니다. */
+  function boltPoints(x1, y1, x2, y2, jag) {
+    var pts = [], N = 7, nx = -(y2 - y1), ny = (x2 - x1), len = Math.hypot(nx, ny) || 1;
+    nx /= len; ny /= len;
+    for (var i = 0; i <= N; i++) {
+      var t = i / N;
+      var off = (i === 0 || i === N) ? 0 : rnd(-1, 1) * jag;
+      pts.push([x1 + (x2 - x1) * t + nx * off, y1 + (y2 - y1) * t + ny * off]);
+    }
+    return pts;
+  }
   function fxBolt(f, p) {
     var X = fxP(f.x), Y = fxY(f);
     var top = -30, tx = X + rnd(-2, 2);
