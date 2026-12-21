@@ -206,7 +206,7 @@
       myAtk: myAtk, myAutoDmg: myAutoDmg, coeffUnit: coeffUnit,
       critHit: critHit, critPct: critPct, critDmgPct: critDmgPct, critMult: Math.max(1.1, 1 + critDmgPct / 100),
       /* v813 — 일반 요괴 피해 증가는 myAutoDmg(평타 1타)에 이미 들어가므로 피해 계산에는 다시 곱하지 않습니다 */
-      normalPct: normalPct, normalMult: 1,
+      normalPct: normalPct, normalMult: 1, dmgUpPct: num_(h.dmgUpPct, 0), penPct: num_(h.penPct, 0),
       autoInterval: autoInterval,
       maxHp: maxHp, hpRegen: Math.max(0, num_(h.hpRegen, 0)),
       healAtPct: clamp(num_(h.healAtPct, 70), 0, 99),
@@ -4745,8 +4745,8 @@
         var n0 = Number(h0.groundId.slice(6));
         linked = n0 >= 1 && n0 <= 112;
       }
-      info.innerHTML = '이면 <b>' + st[0] + '단계</b> · 몹 <b>' + fmt(st[1]) + ' HP</b> · 공격력 <b>' + fmt(st[2]) + '</b>' +
-        ' · 공격 정확도 <b>' + fmt(st[4]) + '</b> · 치명타 저항 <b>' + fmt(st[5]) + '</b> · ' + st[10].map(esc).join(', ') +
+      info.innerHTML = '이면 <b>' + st[0] + '단계</b> · 몹 <b>' + fmt(st[1]) + ' HP</b> · 몹 공격력 <b>' + fmt(st[2]) + '</b>' +
+        ' · 몹 공격 정확도 <b>' + fmt(st[4]) + '</b> · 몹 치명타 저항 <b>' + fmt(st[5]) + '</b> · ' + st[10].map(esc).join(', ') +
         ' <em>· ' + (linked ? '1 사냥터에서 고른 이면 단계' : '1 사냥터에서 이면 단계를 고르면 함께 바뀝니다 (기본 35단계 · 마지막 선택)') + '</em>';
     }
     var durBox = $('h2d-dur');
@@ -4774,7 +4774,7 @@
     var attrLbl = { human: '인간', demonic: '요마', bestial: '요수', aberrant: '요물', spectral: '원귀' };
     var attrOn = [];
     Object.keys(set.attrPct || {}).forEach(function (k) { if (Number(set.attrPct[k]) > 0) { attrOn.push((attrLbl[k] || k) + ' +' + num(set.attrPct[k], 2) + '%'); } });
-    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit) + '</b> <em>(공격력 × 72% × 0.1 × 0.497 × 피해 증가 · 관통 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
+    lines.push('<p>평타 1타 <b>' + fmt(BASE_COEFF * set.coeffUnit) + '</b> <em>(공격력 × 72% × 0.1 × 0.497 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
     lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
     lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 1) + '%(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */
