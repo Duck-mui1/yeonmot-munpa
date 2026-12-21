@@ -1074,7 +1074,7 @@
     fxBurst(now + 0.02, tg.x, tg.y - 0.5, 'spark', col2, 4);
   }
 
-  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx) {
+  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx, onlyMob, lastHit) {
     var st = sim.set, T = sim.t, P = sim.player;
     var hg = isChain ? ((chIdx != null && e.ch && e.ch.hgList && e.ch.hgList[chIdx]) || (e.ch ? e.ch.hg : null)) : e.hg;
     if (!hg || !hg.length) { return; }
@@ -1091,6 +1091,8 @@
       aoe = aoe.slice(); aoe[1] = aoe[1] * snap.rangeMul;
     }
     var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0, selfC);
+    /* v832 — 돌진 경로 위 적을 한 마리씩 때리는 예약(v832 hitOne)에서 온 호출은 그 몹만 계산합니다 */
+    if (onlyMob) { targets = [onlyMob]; }
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets, snap); return; }
     /* v811 — 이동 방식 보정 (클라 그래프 기준)
@@ -1107,11 +1109,23 @@
       sim.recordPos = { x: P.x, y: P.y };
       dashEnd = clampArena(ax, ay); reloc = dashEnd;
     }
-    if (onlyIdx == null) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd); }
+    if (onlyMob) { visSkillTick(e, isChain, targets, 0); }
+    else if (onlyIdx == null) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd); }
     else { visSkillTick(e, isChain, targets, onlyIdx); }
     var rowKey = src.id || e.id;
     if (!sim.stats.rows[rowKey]) { sim.stats.rows[rowKey] = { id: rowKey, name: src.name || skillName(rowKey) || '연계', st: e.st, casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; }
     if (!isChain && (onlyIdx == null || onlyIdx === 0)) { sim.stats.rows[e.id].casts += 1; }
+    /* v832 — 쌍검 가르기(1090030)·재돌진(1090031): 돌진 경로 위 적을 가까운 순서대로 한 마리씩 때리고,
+       위치 이동은 마지막 타격이 끝난 뒤에 확정합니다. (준형님 지시 순서 = 돌진 → 관통 피해 → 이동) */
+    if ((srcId === 1090030 || srcId === 1090031) && onlyIdx == null && !onlyMob && targets.length > 1) {
+      var dashSpan = 0.16, tn = targets.length;
+      for (var dq = 0; dq < tn; dq++) {
+        sim.pending.push({ at: T + 0.02 + dashSpan * dq / Math.max(1, tn - 1), fn: 'hitOne', e: e, isChain: isChain,
+          ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: chIdx, m: targets[dq], last: (dq === tn - 1) });
+      }
+      sim.pending.sort(function (a, b) { return a.at - b.at; });
+      return;
+    }
     var fall = 1;
     try { if (C && C.huntFalloffMul) { fall = C.huntFalloffMul(e.id, targets.length) || 1; } } catch (err) { fall = 1; }
     var dm = dmgMulNow(snap), mm = st.normalMult;
@@ -1170,7 +1184,7 @@
       sim.fxList.push({ k: 'hit', x: hcx, y: hcy, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
       if (sim.fxList.length > 60) { sim.fxList.splice(0, sim.fxList.length - 60); }
     }
-    if (reloc) { P.x = reloc.x; P.y = reloc.y; }
+    if (reloc && !(onlyMob && !lastHit)) { P.x = reloc.x; P.y = reloc.y; }
   }
 
   function createZone(e, hg, ax, ay, dx, dy, targets, snap) {
@@ -1582,6 +1596,9 @@
     if (ev.fn === 'hit') {
       if (ev.e.id === 1010080 || (!ev.e.hasHit && !ev.e.ch)) { /* 버프/무피해 */ }
       procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null, ev.snap || null, null);
+    } else if (ev.fn === 'hitOne') {
+      /* v832 — 돌진 경로 위 한 마리 타격(쌍검 가르기·재돌진). 마지막 타격에서 이동을 확정합니다. */
+      procHit(ev.e, !!ev.isChain, ev.ax, ev.ay, ev.dx, ev.dy, null, ev.snap || null, ev.chIdx != null ? ev.chIdx : null, ev.m, !!ev.last);
     } else if (ev.fn === 'chain') {
       if (ev.e.id === 1090030 && ev.e.ch) {
         /* v811 — 쌍검 가르기 연계 '재돌진': 6m 관통 후 새 위치에서 대상을 다시 조죙해 되돌진 */
