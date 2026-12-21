@@ -25,7 +25,9 @@ USER = 'postgres.cwkyvpummgwelylcaayy'
 DB = 'postgres'
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-STATE = os.path.join(BASE, 'state', 'member_snapshot.json')
+# 스냅샷은 저장소 밖(재빌드에도 남는 /workspace)에 둡니다.
+# 저장소 안에 두면 (1) git 이 옛 사본으로 되돌려 변동이 중복되고 (2) Pages 로 공개 배포됩니다.
+STATE = os.environ.get('MEMBER_SNAPSHOT') or '/workspace/munpa_state/member_snapshot.json'
 KST = timezone(timedelta(hours=9))
 
 HUMAN_ROLES = ('member', 'officer', 'admin')

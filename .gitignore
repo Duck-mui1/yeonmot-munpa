@@ -1,0 +1,4 @@
+node_modules/
+
+# 문파원 스냅샷 — 저장소 밖(/workspace/munpa_state/)에 둡니다. 공개 배포 금지.
+tools/state/

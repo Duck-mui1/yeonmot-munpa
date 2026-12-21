@@ -4,7 +4,7 @@
 
 | 스크립트 | 하는 일 | 실행 |
 | --- | --- | --- |
-| `member_report.py` | 문파원 변동 아침 보고(읽기 전용). `state/member_snapshot.json` 과 비교하고 스냅샷을 갱신 | `PGPASSWORD="$(cat <vault pw 파일>)" python3 tools/member_report.py` |
+| `member_report.py` | 문파원 변동 아침 보고(읽기 전용). `/workspace/munpa_state/member_snapshot.json` (저장소 밖) 과 비교하고 스냅샷을 갱신 | `PGPASSWORD="$(cat <vault pw 파일>)" python3 tools/member_report.py` |
 | `pinball_retention.py` | 핀볼 기록 보관 — 백업 전용. 지우지 않음. `PB_SCHEDULED=1` 이면 commit 거부 | `PGPASSWORD=... PB_SCHEDULED=1 python3 tools/pinball_retention.py backup` |
 | `room_post.py` | 회의실 읽기/글쓰기, 일지 게시(브라우저 없이) | `ROOM_PW_FILE=<vault pw 파일> python3 tools/room_post.py read` |
 

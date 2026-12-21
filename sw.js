@@ -301,7 +301,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 연계 1090031 재돌진: 1타 시작 약 1.0초 뒤(ct 0.45 + 재돌진 ct 0.5) 1타 도착 지점에서 대상 반대 방향으로 같은 연출 반복 (도감 2D 연계 간격도 0.95초로 통일)
      · v832 타격 판정(돌진 경로 위 가까운 순서대로 1마리씩 타격 + 마지막 타격 뒤 이동 확정)과 v830~v833 변경은 그대로 유지
 */
-var CACHE_NAME = 'yeonmot-munpa-v834';
+var CACHE_NAME = 'yeonmot-munpa-v835';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
