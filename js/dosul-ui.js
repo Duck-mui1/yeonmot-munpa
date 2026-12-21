@@ -1851,7 +1851,8 @@
   function huntGroundSummary(g) {
     if (!g) { return ''; }
     if (g.abyss) {
-      return '이면 ' + g.abyss + '단계 · 몹 ' + num(g.mobs, 0) + '종 · 몹 체력 ' + group(g.hp) +
+      return (g.cp ? '권장 전투력 ' + group(g.cp) + ' · ' : '') +
+        '이면 ' + g.abyss + '단계 · 몹 ' + num(g.mobs, 0) + '종 · 몹 체력 ' + group(g.hp) +
         ' · 공격력 ' + group(g.atk) + ' · 공격 정확도 ' + group(g.dodgeAcc) + ' · 치명타 저항 ' + group(g.critRes) +
         (g.abyss >= ABYSS_AGGRO_FROM ? ' · <b>선공형(먼저 공격)</b>' : '') +
         (g.names && g.names.length ? ' · ' + esc(g.names.join(', ')) : '');
@@ -1960,7 +1961,7 @@
         var first = (g.names && g.names[0]) ? g.names[0] : '';
         var tail = (g.names && g.names.length > 1) ? ' 외 ' + (g.names.length - 1) + '종' : '';
         html += '<option value="' + esc(g.id) + '"' + (String(g.id) === String(sel) ? ' selected' : '') + '>' +
-          esc(g.abyss + '단계 · 체력 ' + group(g.hp) + (first ? ' · ' + first + tail : '')) + '</option>';
+          esc(g.abyss + '단계 · ' + (g.cp ? '전투력 ' + group(g.cp) + ' · ' : '') + '체력 ' + group(g.hp) + (first ? ' · ' + first + tail : '')) + '</option>';
       });
       html += '</optgroup>';
     }

@@ -251,6 +251,16 @@
      · 이면 단계를 고르지 않았을 때(직접 입력·일반 사냥터)는 2D 가 마지막에 고른 단계(기본 35)를 그대로 씁니다. */
   var ABYSS_GROUNDS = null;
   var ABYSS_BY_ID = null;
+  /* 이면 단계 권장 전투력 — 도감 지역 표(js/codex-zone-data.js)의 140xxx 행 power 값.
+     112단계 전부 값이 있고, 사냥터도감 「이면」 목록에 보이는 숫자와 같습니다. (v834) */
+  function abyssPower(step) {
+    var Z = global.CODEX_ZONE || [];
+    var id = '140' + ('00' + step).slice(-3);
+    for (var i = 0; i < Z.length; i++) {
+      if (String(Z[i].id) === id) { return Number(Z[i].power) || 0; }
+    }
+    return 0;
+  }
   function abyssGrounds() {
     if (ABYSS_GROUNDS) { return ABYSS_GROUNDS; }
     var out = [];
@@ -262,7 +272,7 @@
         var hp = Number(r[1]) || 0;
         out.push({
           id: 'abyss:' + r[0], abyss: Number(r[0]), name: '이면 ' + r[0] + '단계', region: '이면',
-          cp: null, lv: '', mobs: names.length,
+          cp: abyssPower(Number(r[0])), lv: '', mobs: names.length,
           hp: hp, hpMin: hp, hpMax: hp,
           critRes: Number(r[5]) || 0, dodgeAcc: Number(r[4]) || 0,
           atk: Number(r[2]) || 0, def: Number(r[3]) || 1, names: names,
