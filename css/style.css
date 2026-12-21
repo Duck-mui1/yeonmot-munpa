@@ -10934,3 +10934,5 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 #dosul-body.ds-page--bigyeong > #bg-wrap { order: 4; }
 /* v817: 비경 수익 화면에서는 아래 「도술」 묶음 머리글을 감춥니다 (사냥터 수익과 같은 정리) */
 #dosul-body.ds-page--bigyeong > .ds-grouphead { display: none; }
+/* v818: 위 규칙(사냥터 묶음 머리글)보다 우선하도록 아이디로 잡고 !important (비경 화면에서는 감춤) */
+#dosul-body.ds-page--bigyeong > #ds-dosul-group { display: none !important; }
