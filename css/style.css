@@ -10632,12 +10632,13 @@ body.is-trial #ds-dosul-group, body.is-trial-link #ds-dosul-group { display: non
 }
 .ds-grouphead__t em { font-style: normal; font-size: 9.5px; line-height: 1.4; color: #5a6472; word-break: keep-all; }
 
-/* 자사계산기 안 번호 배지 — 묶음 번호(3-1~3-4)를 담도록 넓이 자동 */
+/* 자사계산기 안 번호 배지 — 묶음 번호(3-1~3-5)를 담도록 넓이 자동 */
 #dosul-body.ds-page--hunt #ds-dosul-group-num,
 #dosul-body.ds-page--hunt #ds-presets-num,
 #dosul-body.ds-page--hunt #ds-shared-num,
 #dosul-body.ds-page--hunt #ds-slots-num,
-#dosul-body.ds-page--hunt #ds-order-num {
+#dosul-body.ds-page--hunt #ds-order-num,
+#dosul-body.ds-page--hunt #ds-enhance-num {
   width: auto;
   min-width: 22px;
   padding: 0 5px;
@@ -10963,3 +10964,115 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 /* v820: 회피·치명타 입력 칸은 네 자리 숫자가 다 보이게 넓힙니다 */
 .hp-pm__f input[data-dc-in] { width: 78px; }
 @media (max-width: 430px) { .hp-pm__f input[data-dc-in] { width: 70px; } }
+
+/* =========================================================
+   v822 (2026-12-21) — 「3 도술」 안 컴팩트 「강화 · 돌파」
+   · ① 계열 강화(Lv) : 계열 한 줄에 이름·값 / 슬라이더 + 0·9·19·29·50강 칩
+   · ② 도술 돌파(0~6돌) : 2열 그리드 타일, 슬라이더(0~10) + 0~6돌 칩 + 반영값 + 6돌 미리보기
+   · 6돌 옵션이 열린 특별 도술은 타일이 가로 전체로 펴져 체크박스 줄을 읽기 좋게 보여 줍니다.
+   ========================================================= */
+#ds-enhance-sec .ds-enh-wrap--compact { gap: 6px; }
+#ds-enhance-sec .ds-enh__label { margin: 0 0 4px; font-size: 11px; gap: 5px; }
+#ds-enhance-sec .ds-enh__label em { font-size: 8.5px; }
+#ds-enhance-sec .ds-enh__styles { gap: 5px; }
+#ds-enhance-sec .ds-enh { padding: 6px 8px 6px; border-radius: 11px; }
+#ds-enhance-sec .ds-enh__top { margin-bottom: 2px; gap: 6px; }
+#ds-enhance-sec .ds-enh__name { font-size: 11.5px; gap: 4px; }
+#ds-enhance-sec .ds-enh__name em { font-size: 8.5px; }
+#ds-enhance-sec .ds-enh__val { font-size: 9.5px; }
+#ds-enhance-sec .ds-enh__val b { font-size: 11px; }
+#ds-enhance-sec .ds-enh__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#ds-enhance-sec .ds-enh__line input[type="range"] { flex: 1 1 80px; min-width: 0; width: auto; margin: 0; height: 20px; }
+#ds-enhance-sec .ds-enh__chips { flex: none; display: flex; gap: 2px; margin: 0; }
+#ds-enhance-sec .ds-enh__chip { flex: none; min-width: 24px; padding: 3px 4px; font-size: 8.5px; line-height: 1.1; border-radius: 6px; }
+#ds-enhance-sec .ds-enh__note { margin: 3px 0 6px; font-size: 8.5px; line-height: 1.5; }
+#ds-enhance-sec .ds-enh__empty { padding: 9px 10px; font-size: 10px; }
+#ds-enhance-sec .ds-trans__list--compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; align-items: start; }
+#ds-enhance-sec .ds-trans { padding: 6px 7px 5px; border-radius: 11px; min-width: 0; }
+#ds-enhance-sec .ds-trans.is-sp { border-color: rgba(200, 169, 106, .5); background: linear-gradient(168deg, rgba(255, 250, 236, .82), rgba(255, 255, 255, .76)); }
+#ds-enhance-sec .ds-trans.is-six { grid-column: 1 / -1; }
+#ds-enhance-sec .ds-trans__top { gap: 4px; }
+#ds-enhance-sec .ds-ico--tune { --ds-ico-size: 18px; width: 18px; height: 18px; flex: none; }
+#ds-enhance-sec .ds-trans__name { gap: 3px; min-width: 0; flex: 1 1 auto; display: flex; align-items: baseline; }
+#ds-enhance-sec .ds-trans__name b { font-size: 11px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ds-enhance-sec .ds-trans__name em { font-size: 8.5px; }
+#ds-enhance-sec .ds-trans__step { min-width: 34px; padding: 1px 5px; font-size: 9px; }
+#ds-enhance-sec .ds-trans__line { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; min-width: 0; }
+#ds-enhance-sec .ds-trans__line input[type="range"] { width: 100%; height: 18px; margin: 0; }
+#ds-enhance-sec .ds-trans__chips { display: flex; gap: 2px; }
+#ds-enhance-sec .ds-trans__chip { flex: 1 1 0; min-width: 0; padding: 3px 0; border-radius: 6px; border: 1px solid rgba(47, 122, 107, 0.22); background: rgba(255, 255, 255, 0.72); font-size: 8.5px; line-height: 1.1; color: #1e2436; font-variant-numeric: tabular-nums; }
+#ds-enhance-sec .ds-trans__chip.is-on { border-color: rgba(200, 169, 106, 0.62); background: rgba(200, 169, 106, 0.176); color: #7a602a; font-weight: 800; }
+#ds-enhance-sec .ds-trans__meta { margin: 2px 0 0; font-size: 8.5px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+#ds-enhance-sec .ds-trans__meta:empty { display: none; }
+#ds-enhance-sec .ds-trans__none { margin: 2px 0 0; font-size: 8.5px; }
+#ds-enhance-sec .ds-six { margin: 4px 0 0; padding: 4px 5px; border-radius: 8px; }
+#ds-enhance-sec .ds-six--pre .ds-six__head { display: none; }
+#ds-enhance-sec .ds-six--pre .ds-six__preview { margin: 0; font-size: 8.5px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
+#ds-enhance-sec .ds-six--pre .ds-six__preview::before { content: "6돌 "; font-weight: 800; color: #7a602a; }
+#ds-enhance-sec .ds-six.is-on { padding: 6px 7px 5px; }
+#ds-enhance-sec .ds-six__head b { font-size: 9.5px; }
+#ds-enhance-sec .ds-six__head em { font-size: 8px; }
+#ds-enhance-sec .ds-six__li { font-size: 9.5px; gap: 4px; }
+#ds-enhance-sec .ds-six__li em { font-size: 8px; }
+#ds-enhance-sec .ds-six__foot { font-size: 8px; line-height: 1.4; }
+#ds-enhance-sec .ds-enh__foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; font-size: 8.5px; }
+@media (max-width: 339px) {
+  #ds-enhance-sec .ds-trans__list--compact { grid-template-columns: 1fr; }
+}
+
+/* =========================================================
+   v822 — 계산기 6개 모드 화면 격리
+   (단일 보스 DPS · 자사계산기 · 기만계산기 · 사냥터 수익 · 비경 수익 · 회피·치명타)
+   · #dosul-body 에는 언제나 딱 한 개의 ds-page--<mode> 클래스만 붙습니다.
+   · 어떤 섹션이 어느 모드에 보이는지는 이 규칙이 정하고, 스크립트는 섹션 inline display 를 건드리지 않습니다.
+   ========================================================= */
+/* 별도 모드 화면 래퍼는 그 모드에서만 */
+#dosul-body > #hp-wrap,
+#dosul-body > #bg-wrap,
+#dosul-body > #dc-wrap { display: none !important; }
+#dosul-body.ds-page--profit > #hp-wrap { display: block !important; order: 4; }
+#dosul-body.ds-page--bigyeong > #bg-wrap { display: block !important; order: 4; }
+#dosul-body.ds-page--dodge > #dc-wrap { display: block !important; order: 4; }
+
+/* 자사계산기 전용: 1 사냥터 · 2 스펙 · 4 결과 · 2D 드로어 · 3 도술 묶음 머리글 — hunt에서만 */
+#dosul-body:not(.ds-page--hunt) > #ds-hunt-ground-sec,
+#dosul-body:not(.ds-page--hunt) > #ds-hunt-spec-sec,
+#dosul-body:not(.ds-page--hunt) > #ds-hunt-sec,
+#dosul-body:not(.ds-page--hunt) > #ds-hunt2d-sec,
+#dosul-body:not(.ds-page--hunt) > #ds-h2d-dim,
+#dosul-body:not(.ds-page--hunt) > #ds-dosul-group { display: none !important; }
+
+/* 단일 보스 DPS 결과 — raid에서만 */
+#dosul-body:not(.ds-page--raid) > #ds-result-sec { display: none !important; }
+
+/* 기만계산기 화면 — kiman에서만 */
+#dosul-body:not(.ds-page--kiman) > #km-sec { display: none !important; }
+
+/* 도술 공통 섹션(프리셋·공유·장착·순서·강화·돌파) — raid · hunt에서만 */
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-presets-sec,
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-shared,
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-slots-sec,
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-order-sec,
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-enhance-sec { display: none !important; }
+
+/* 오버레이(공유 창·도술 고르기)는 도술 화면이 있는 raid · hunt에서만 */
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > .ds-share,
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-picker { display: none !important; }
+
+/* 상단 고정 요약 바(자사 2D 버튼 포함)는 raid · hunt에서만 — 기만·수익·회피·비경 화면에는 띄우지 않습니다 */
+#dosul-body:not(.ds-page--raid):not(.ds-page--hunt) > #ds-sticky { display: none !important; }
+
+/* 별도 모드(사냥터 수익 · 비경 수익 · 회피·치명타): 머리글 → 모드 버튼 → 그 모드 화면 → 각주.
+   도술 안내문(.ds-lead)은 도술 계산기 얘기라 숨깁니다. */
+#dosul-body.ds-page--profit > .ds-head,
+#dosul-body.ds-page--bigyeong > .ds-head,
+#dosul-body.ds-page--dodge > .ds-head { order: 1; }
+#dosul-body.ds-page--profit > .ds-lead,
+#dosul-body.ds-page--bigyeong > .ds-lead,
+#dosul-body.ds-page--dodge > .ds-lead { display: none !important; }
+#dosul-body.ds-page--profit > .ds-mode,
+#dosul-body.ds-page--bigyeong > .ds-mode,
+#dosul-body.ds-page--dodge > .ds-mode { order: 3; }
+#dosul-body.ds-page--profit > .ds-credit,
+#dosul-body.ds-page--bigyeong > .ds-credit,
+#dosul-body.ds-page--dodge > .ds-credit { order: 20; }

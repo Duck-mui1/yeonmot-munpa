@@ -1134,24 +1134,11 @@
   }
 
   function showProfit(on) {
+    /* v822 — 모드 전환·섹션 격리는 YM_DOSUL_UI.setMode 와 CSS 한 곳에서 처리합니다.
+       여기서는 다른 스크립트가 직접 부를 때만 자기 화면만 보이게 합니다. */
+    if (on && window.YM_DOSUL_UI && window.YM_DOSUL_UI.setMode) { window.YM_DOSUL_UI.setMode('profit'); return; }
     var wrap = document.getElementById('hp-wrap');
-    if (!wrap) { return; }
-    wrap.style.display = on ? '' : 'none';
-    var page = document.getElementById('dosul-body');
-    if (!page) { return; }
-    /* v807 — 사냥터 수익 화면일 때 자사계산기 전용 순서·묶음 제목 CSS를 끄게 표시합니다 */
-    page.classList.toggle('ds-page--profit', !!on);
-    var secs = page.querySelectorAll(':scope > section');
-    for (var i = 0; i < secs.length; i++) {
-      if (secs[i].id === 'hp-sec') { continue; }
-      secs[i].style.display = on ? 'none' : '';
-    }
-    var btns = page.querySelectorAll('[data-calc-mode]');
-    for (var j = 0; j < btns.length; j++) {
-      var isProfit = btns[j].getAttribute('data-calc-mode') === 'profit';
-      btns[j].classList.toggle('is-on', on ? isProfit : (!isProfit && btns[j].classList.contains('is-on')));
-      if (on) { btns[j].setAttribute('aria-selected', isProfit ? 'true' : 'false'); }
-    }
+    if (wrap) { wrap.style.display = on ? '' : 'none'; }
   }
 
   function addProfitButton() {
@@ -1352,10 +1339,7 @@
         e.preventDefault();
         return;
       }
-      var profit = t.closest('[data-calc-mode="profit"]');
-      var other = t.closest('[data-calc-mode]');
-      if (profit) { e.preventDefault(); e.stopPropagation(); showProfit(true); return; }
-      if (other) { showProfit(false); }
+      /* v822 — 계산기 모드 버튼은 YM_DOSUL_UI(#dosul-body)가 한 곳에서 처리합니다 */
     }, true);
     document.addEventListener('change', function (e) {
       var t = e.target;

@@ -23,13 +23,20 @@
   var ds2dObs = false;      /* v808 — 사냥터 수익 화면 전환 감지용 MutationObserver 등록 여부 */
   var hunt2dOpen = false;   /* v807 — 자사계산기 2D 시뮬레이션 펼침 상태 (기본 접힘 · 이 화면을 여는 동안만 유지) */
   var timer = null;
+  /* v822 — 계산기 화면 모드 6개를 한 곳에서 관리합니다.
+     raid(단일 보스 DPS) · hunt(자사계산기) · kiman(기만계산기)은 S.mode 와 계산이 이어지고,
+     profit(사냥터 수익) · bigyeong(비경 수익) · dodge(회피·치명타)는 별도 화면이라
+     viewMode만 바꾸고 S.mode(마지막 핵심 모드)는 그대로 둡니다. */
+  var CALC_MODES = { raid: 1, hunt: 1, kiman: 1, profit: 1, bigyeong: 1, dodge: 1 };
+  var viewMode = '';
 
   var SLOT_NAMES = ['1번', '2번', '3번', '4번', '5번', '6번', '7번', '8번'];
   /* 전투 시간 — 300초(5분)는 기만처럼 편차가 큰 신식을 평균으로 보고
      60초 쿨 궁극기가 여러 번 돌아가는지 확인할 때 씁니다 */
   /* v782 (준형님 12/21): 계산기 화면에서 「강화·돌파」·「내 스펙 조정」 카드를 뺐습니다.
-     입력값(S.enh·S.trans·S.cdReducePct 등)과 계산·저장·공유 기능은 그대로 남아 있습니다. */
-  var SHOW_INPUT_CARDS = false;
+     v822 (12/21): 「내 스펙 조정」은 2 스펙으로 옮겨진 채 두고, 「3 도술」 안에 계열 강화(Lv)·
+     도술 돌파(0~6돌)만 컴팩트 그리드/칩으로 되살렸습니다. 입력값은 예전 그대로
+     S.enhance[st] · S.trans[id] · S.tr6[id] 를 쓰고 계산·저장·공유·2D 시뮬레이션이 그대로 읽습니다. */
 
   var DURATIONS = [30, 60, 120, 300];
   var DUR_LABEL = { 30: '30초', 60: '60초', 120: '120초', 300: '300초 (5분)' };
@@ -487,10 +494,10 @@
       '</div>',
 
       /* v808 — 자사계산기 모드: 1 사냥터 → 2 스펙 → 3 도술 → 4 결과 (본문 순서 고정)
-         3 도술 묶음 제목 아래에 3-1 추천 도술(인기 프리셋) · 3-2 문파 공유 · 3-3 장착 8칸 · 3-4 사용 순서 */
+         v822 — 3 도술 묶음 제목 아래에 3-1 추천 도술 · 3-2 문파 공유 · 3-3 장착 8칸 · 3-4 사용 순서 · 3-5 강화·돌파 */
       '<div class="ds-grouphead" id="ds-dosul-group">',
       '  <span class="ds-sec__num" id="ds-dosul-group-num">3</span>',
-      '  <div class="ds-grouphead__t"><h3>도술</h3><em>3-1 추천 도술 · 3-2 문파 공유 · 3-3 장착 8칸 · 3-4 사용 순서</em></div>',
+      '  <div class="ds-grouphead__t"><h3>도술</h3><em>3-1 추천 도술 · 3-2 문파 공유 · 3-3 장착 8칸 · 3-4 사용 순서 · 3-5 강화·돌파</em></div>',
       '</div>',
 
       '<section class="ds-sec ds-sec--gold" id="ds-presets-sec">',
@@ -519,21 +526,16 @@
       '  <div class="ds-order" id="ds-order"></div>',
       '</section>',
 
-      (SHOW_INPUT_CARDS ? [
-      '<details class="ds-sec ds-sec--gold ds-tune ds-enh-fold" id="ds-enhance-sec">',
-      '  <summary><span class="ds-sec__num">5</span><span class="ds-tune__title">강화 · 돌파 (도술 9종)</span><em id="ds-enh-sum"></em></summary>',
-      '  <p class="ds-sec__sub">강화는 <b>계열 단위</b>(확인된 값은 Lv50 · 피해 +75%, 상한은 100까지 열렸고 51강 이상은 <b>값 확인 중</b>), 돌파는 <b>도술 하나씩</b>(10단계 · 단계마다 피해 +3% · 쿨 -1.5%). <b>특별</b> 도술 17개만 6돌파에서 <b>[돌파 효과]</b>가 열립니다.</p>',
-      '  <div class="ds-enh-wrap" id="ds-enhance"></div>',
-      '</details>',
-
-      '<details class="ds-sec ds-tune" id="ds-tune">',
-      '  <summary><span class="ds-sec__num">6</span><span class="ds-tune__title">내 스펙 조정</span><em id="ds-tune-sum">쿨감 0% · 60초</em></summary>',
-      '  <div class="ds-tune__body" id="ds-tune-body"></div>',
-      '</details>',
-      ].join('\n') : ''),
+      /* v822 — 「3 도술」 안에 계열 강화(Lv) · 도술별 돌파(0~6돌)를 컴팩트 그리드/칩으로 복원.
+         「내 스펙 조정」은 2 스펙에 합쳐져 있어 다시 켜지 않습니다. */
+      '<section class="ds-sec ds-sec--gold ds-dosul-enh" id="ds-enhance-sec">',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-enhance-num">3-5</span><h3>강화 · 돌파</h3><span class="ds-hint" id="ds-enh-sum">강화 0계열 · 돌파 0개</span></div>',
+      '  <p class="ds-sec__sub">계열 <b>강화</b>는 한 계열을 올리면 그 계열 도술이 모두 함께 오르고, <b>돌파</b>는 도술 하나씩(단계마다 피해 +3% · 쿨 -1.5%) 오릅니다. <b>특별</b> 도술은 6돌파에서 [돌파 효과]가 열립니다.</p>',
+      '  <div class="ds-enh-wrap ds-enh-wrap--compact" id="ds-enhance"></div>',
+      '</section>',
 
       '<section class="ds-sec ds-sec--result" id="ds-result-sec">',
-      '  <div class="ds-sec__head"><span class="ds-sec__num">5</span><h3>계산 결과</h3>',
+      '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-result-num">5</span><h3>계산 결과</h3>',
       '    <div class="ds-segs ds-dur-quick" id="ds-dur-quick" role="group" aria-label="전투 시간 빠른 전환"></div>',
       '  </div>',
       '  <p class="ds-sec__sub ds-dur-quick__note">전투 시간 <b>1분(60초) · 2분(120초) · 5분(300초)</b> — 5분으로 보면 기만처럼 편차가 큰 신식의 평균과 60초 쿨 궁극기의 여러 번 발동을 한눈에 볼 수 있습니다.</p>',
@@ -867,15 +869,18 @@
     /* 저장된 값이 잠긴 구간(51강 이상)이면 슬라이더는 잠급니다 — 손잡이가 50에 있어 만지면 조용히 덮어써지기 때문.
        대신 아래 칩은 그대로 눌러서 고를 수 있게 둡니다(사용자가 직접 고른 값). */
     var locked = lv > maxLv;
+    /* v822 컴팩트 — 한 줄에 이름·값, 그 아래 줄에 슬라이더 + 바로 고르는 칩 */
     return '<div class="ds-enh' + (locked ? ' is-locked' : '') + '" data-enh-row="' + esc(key) + '" style="--ds-style:' + st.color + '">' +
       '<div class="ds-enh__top">' +
       '<span class="ds-enh__name"><i></i>' + esc(st.name) + '<em>' + count + '개 장착</em></span>' +
       '<span class="ds-enh__val" data-enh-val="' + esc(key) + '">Lv <b>' + lv + '</b> · 피해 <b>' + enhPctText(key) + '</b></span>' +
       '</div>' +
+      '<div class="ds-enh__line">' +
       '<input type="range" min="0" max="' + maxLv + '" step="1" value="' + Math.min(lv, maxLv) + '"' +
       (locked ? ' disabled' : '') +
       ' data-enh="' + esc(key) + '" aria-label="' + esc(st.name) + ' 계열 강화 레벨">' +
       '<div class="ds-enh__chips">' + chips + '</div>' +
+      '</div>' +
       '</div>';
   }
 
@@ -963,33 +968,44 @@
         if (t.extra) { parts.push('옵션 피해 +' + num(t.extra, 0) + '%'); }
         if (t.extraCond) { parts.push('요기범람 중 +' + num(t.extraCond, 0) + '%'); }
         if (t.aura) { parts.push('10초 구간 +' + num(t.aura, 0) + '%'); }
-      } else {
-        parts.push('돌파 0단계');
       }
     }
     return parts.join(' · ');
   }
 
+  /* v822 컴팩트 — 2열 그리드 타일: 이름·단계 배지 / 슬라이더 / 0~6돌 칩 / 반영값·6돌 미리보기.
+     6돌파 옵션이 열린 특별 도술은 타일을 가로 전체로 펼쳐 체크박스 줄을 읽기 좋게 둡니다. */
   function transRow(sk, label) {
     var st = C.styleOf(sk.st);
     var step = Math.max(0, Math.round(Number(S.trans[sk.id]) || 0));
     var t = C.transInfo(sk.id, step, S.tr6);
     var meta = transMetaText(sk.id, t);
+    var isSp = C.isSpecial(sk.id);
+    var sixOn = !!(t.has6 && t.step >= 6);
+    var chips = '';
+    if (t.has) {
+      chips = [0, 1, 2, 3, 4, 5, 6].map(function (n) {
+        return '<button type="button" class="ds-trans__chip' + (t.step === n ? ' is-on' : '') + '"' +
+          ' data-trans-set="' + sk.id + ':' + n + '" aria-label="' + esc(sk.n) + ' ' + n + '돌파">' + n + '</button>';
+      }).join('');
+    }
     var control = t.has
-      ? '<input type="range" min="0" max="10" step="1" value="' + t.step + '"' +
-        ' data-trans="' + sk.id + '" aria-label="' + esc(sk.n) + ' 돌파 단계">'
+      ? '<div class="ds-trans__line">' +
+        '<input type="range" min="0" max="10" step="1" value="' + t.step + '"' +
+        ' data-trans="' + sk.id + '" aria-label="' + esc(sk.n) + ' 돌파 단계">' +
+        '<div class="ds-trans__chips">' + chips + '</div>' +
+        '</div>'
       : '<p class="ds-trans__none">공개된 돌파 수치가 없습니다.</p>';
-    return '<div class="ds-trans' + (t.has ? '' : ' is-none') + (C.isSpecial(sk.id) ? ' is-sp' : '') +
+    return '<div class="ds-trans' + (t.has ? '' : ' is-none') + (isSp ? ' is-sp' : '') + (sixOn ? ' is-six' : '') +
       '" data-trans-row="' + sk.id + '" style="--ds-style:' + (st ? st.color : '#7fd1bd') + '">' +
       '<div class="ds-trans__top">' +
       ico(sk.id, 'ds-ico--tune', 18) +
-      '<span class="ds-trans__name"><b>' + esc(sk.n) + '</b><em>' + esc(label) + ' · ' + esc(C.styleName(sk.st)) + '</em></span>' +
-      gradeBadge(sk.id) +
+      '<span class="ds-trans__name"><b>' + esc(sk.n) + '</b><em>' + esc(label) + '</em></span>' +
       '<span class="ds-trans__step" data-trans-val="' + sk.id + '">' + (t.has ? t.step + '돌파' : '–') + '</span>' +
       '</div>' +
       control +
-      (meta ? '<p class="ds-trans__meta">' + meta + '</p>' : '') +
-      sixBlockHtml(sk, t) +
+      '<p class="ds-trans__meta">' + meta + '</p>' +
+      (t.has6 ? sixBlockHtml(sk, t) : '') +
       '</div>';
   }
 
@@ -999,8 +1015,7 @@
     var targets = transTargets();
     var enhOn = styles.filter(function (k) { return enhLevelOf(k) > 0; }).length;
     var trOn = targets.filter(function (t) {
-      var info = C.transInfo(t.sk.id, S.trans[t.sk.id]);
-      return info.step > 0;
+      return (Number(S.trans[t.sk.id]) || 0) > 0;
     }).length;
     if (el.enhSum) {
       el.enhSum.textContent = targets.length
@@ -1017,11 +1032,9 @@
     el.enhance.innerHTML =
       '<p class="ds-enh__label">계열 강화 <em>계열 하나를 올리면 그 계열 도술이 모두 함께 오릅니다</em></p>' +
       '<div class="ds-enh__styles">' + styleHtml + '</div>' +
-      '<p class="ds-enh__note">100까지 확장 준비 중 · 값이 확인되면 열립니다</p>' +
+      '<p class="ds-enh__note">Lv1~100 · Lv50 피해 +75% (게임 계열 강화 표 기준)</p>' +
       '<p class="ds-enh__label">도술 돌파 <em>도술 하나씩 · 특별은 6돌파에 [돌파 효과]</em></p>' +
-      '<p class="ds-enh__grade">등급 배지 <b class="ds-gr ds-gr--nm">일반</b> (도감 표기 영웅) · ' +
-      '<b class="ds-gr ds-gr--sp">특별</b> (도감 표기 전설) — ' + esc(C.special.note6) + '</p>' +
-      '<div class="ds-trans__list">' + transHtml + '</div>' +
+      '<div class="ds-trans__list ds-trans__list--compact">' + transHtml + '</div>' +
       '<div class="ds-enh__foot">' +
       '<span>도깨비지지 확인값 (2026-11-24)</span>' +
       '<button type="button" class="ds-link" data-act="trans-reset">돌파 모두 0으로</button>' +
@@ -1035,6 +1048,15 @@
     for (var i = 0; i < vals.length; i++) {
       var key = vals[i].getAttribute('data-enh-val');
       vals[i].innerHTML = 'Lv <b>' + enhLevelOf(key) + '</b> · 피해 <b>' + enhPctText(key) + '</b>';
+      var er = vals[i].closest ? vals[i].closest('[data-enh-row]') : null;
+      if (er) {
+        var lvNow = enhLevelOf(key);
+        var ech = er.querySelectorAll('[data-enh-set]');
+        for (var ec = 0; ec < ech.length; ec++) {
+          var ep = ech[ec].getAttribute('data-enh-set').split(':');
+          ech[ec].classList.toggle('is-on', (Number(ep[1]) || 0) === lvNow);
+        }
+      }
     }
     var steps = el.enhance.querySelectorAll('[data-trans-val]');
     for (var j = 0; j < steps.length; j++) {
@@ -1046,6 +1068,14 @@
       var meta = row ? row.querySelector('.ds-trans__meta') : null;
       if (meta && info.has) {
         meta.textContent = transMetaText(id, info);
+      }
+      if (row) {
+        row.classList.toggle('is-six', !!(info.has6 && info.step >= 6));
+        var tch = row.querySelectorAll('[data-trans-set]');
+        for (var tc = 0; tc < tch.length; tc++) {
+          var tp = tch[tc].getAttribute('data-trans-set').split(':');
+          tch[tc].classList.toggle('is-on', (Number(tp[1]) || 0) === info.step);
+        }
       }
       var box = row ? row.querySelector('.ds-six') : null;
       if (box && sk) {
@@ -3351,15 +3381,13 @@
         stickyJump(t.closest('[data-sticky-jump]') ? 'surv' : 'out');
         return;
       }
-      /* ⑦/⑧ 모드 전환 — 단일 보스 DPS ↔ 자사계산기 */
+      /* ⑥/⑦ 모드 전환 — 계산기 6개 모드 모두 여기서 한 곳으로 처리합니다 */
       var md = t.closest('[data-calc-mode]');
       if (md) {
-        var mk0 = md.getAttribute('data-calc-mode'); var mk = (mk0 === 'hunt' || mk0 === 'kiman') ? mk0 : 'raid';
-        if (S.mode !== mk) {
-          S.mode = mk;
-          if (hunt2dOpen) { hunt2dOpen = false; }
-          applyMode();
-          save();
+        var mk0 = md.getAttribute('data-calc-mode') || 'raid';
+        var mk = CALC_MODES[mk0] ? mk0 : 'raid';
+        if (viewMode !== mk) {
+          setCalcMode(mk);
           /* v51 — 모드가 바뀌면 결과 중간이 아니라 계산기 맨 위부터 보이게 합니다 */
           scrollDosulTop();
           global.setTimeout(scrollDosulTop, 60);
@@ -3553,6 +3581,17 @@
       if (enhSet) {
         var parts2 = enhSet.getAttribute('data-enh-set').split(':');
         S.enhance[parts2[0]] = Number(parts2[1]) || 0;
+        S.opt = null;
+        renderEnhance(); recompute();
+        return;
+      }
+      /* v822 — 도술 돌파 0~6돌 칩 */
+      var transSet = t.closest('[data-trans-set]');
+      if (transSet) {
+        var tsp = transSet.getAttribute('data-trans-set').split(':');
+        var tid = Number(tsp[0]);
+        var tn = Math.max(0, Math.min(10, Number(tsp[1]) || 0));
+        S.trans[tid] = tn;
         S.opt = null;
         renderEnhance(); recompute();
         return;
@@ -3891,7 +3930,7 @@
     if (n && n.textContent !== txt) { n.textContent = txt; }
   }
   function applySectionNums() {
-    var hunt = !!(S && S.mode === 'hunt');
+    var hunt = viewMode === 'hunt';
     if (hunt) {
       setNum('#ds-hunt-ground-num', '1');
       setNum('#ds-hunt-spec-num', '2');
@@ -3900,12 +3939,16 @@
       setNum('#ds-shared-num', '3-2');
       setNum('#ds-slots-num', '3-3');
       setNum('#ds-order-num', '3-4');
+      setNum('#ds-enhance-num', '3-5');
+      setNum('#ds-result-num', '4');
       setNum('#ds-hunt-num', '4');
     } else {
       setNum('#ds-presets-num', '1');
       setNum('#ds-shared-num', '2');
       setNum('#ds-slots-num', '3');
       setNum('#ds-order-num', '4');
+      setNum('#ds-enhance-num', '5');
+      setNum('#ds-result-num', '6');
       setNum('#ds-hunt-num', '6');
     }
   }
@@ -3945,7 +3988,7 @@
     global.setTimeout(function () { if (global.YM_HUNT2D && global.YM_HUNT2D.sync) { global.YM_HUNT2D.sync(); } }, 140);
   }
   function setHunt2dOpen(on, delay) {
-    if (!S || S.mode !== 'hunt') { return; }
+    if (!S || S.mode !== 'hunt' || (viewMode && viewMode !== 'hunt')) { return; }
     var want = !!on;
     if (hunt2dOpen === want) { return; }
     if (want && el.body && el.body.classList.contains('ds-page--profit')) { return; }
@@ -3980,19 +4023,44 @@
     setHunt2dOpen(!hunt2dOpen, 0);
   }
 
-  /* 화면 모드 — 단일 보스 DPS / 자사계산기 */
+  /* 화면 모드 — 6개 모드(단일 보스 DPS · 자사계산기 · 기만계산기 · 사냥터 수익 · 비경 수익 · 회피·치명타)
+     · #dosul-body 에는 언제나 딱 한 개의 ds-page--<mode> 클래스만 붙습니다.
+     · 어떤 섹션이 어느 모드에 보이는지는 css/style.css 끝의 v822 모드 격리 규칙이 정합니다. */
+  function setCalcMode(mode) {
+    if (!CALC_MODES[mode]) { mode = 'raid'; }
+    viewMode = mode;
+    if (mode !== 'hunt' && hunt2dOpen) { hunt2dOpen = false; }
+    if (mode !== 'raid' && mode !== 'hunt') {
+      if (el.shareBox && !el.shareBox.hidden) { closeShare(); }
+      if (el.picker && !el.picker.hidden) { closePicker(); }
+    }
+    if (S) {
+      if (mode === 'raid' || mode === 'hunt' || mode === 'kiman') {
+        if (S.mode !== mode) { S.mode = mode; }
+        save();
+      }
+    }
+    applyMode();
+  }
+
   function applyMode() {
     if (!el.body) { return; }
-    var hunt = !!(S && S.mode === 'hunt');
+    if (!viewMode || !CALC_MODES[viewMode]) {
+      viewMode = (S && (S.mode === 'hunt' || S.mode === 'kiman')) ? S.mode : 'raid';
+    }
+    var hunt = viewMode === 'hunt';
+    var kiman = viewMode === 'kiman';
     el.body.classList.toggle('ds-page--hunt', hunt);
-    var kiman = !!(S && S.mode === 'kiman');
-    el.body.classList.toggle('ds-page--raid', !hunt && !kiman);
+    el.body.classList.toggle('ds-page--raid', viewMode === 'raid');
     el.body.classList.toggle('ds-page--kiman', kiman);
+    el.body.classList.toggle('ds-page--profit', viewMode === 'profit');
+    el.body.classList.toggle('ds-page--bigyeong', viewMode === 'bigyeong');
+    el.body.classList.toggle('ds-page--dodge', viewMode === 'dodge');
     el.body.classList.toggle('ds-2d-open', !!(hunt && hunt2dOpen));
     if (hunt && hunt2dOpen) { positionHunt2dDrawer(); }
     var btns = el.body.querySelectorAll('[data-calc-mode]');
     for (var i = 0; i < btns.length; i++) {
-      var on = btns[i].getAttribute('data-calc-mode') === (hunt ? 'hunt' : (kiman ? 'kiman' : 'raid'));
+      var on = btns[i].getAttribute('data-calc-mode') === viewMode;
       btns[i].classList.toggle('is-on', on);
       btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
@@ -4050,6 +4118,8 @@
     close: close,
     isOpen: function () { return !!opened; },
     state: function () { return S; },
+    mode: function () { return viewMode; },
+    setMode: function (m) { setCalcMode(m); return viewMode; },
     shared: function () { return { status: SH.status, items: SH.items, message: SH.message }; },
     refreshShared: loadShared,
     saveBuild: function () { openShare(); },

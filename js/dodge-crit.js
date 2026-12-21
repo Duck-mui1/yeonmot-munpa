@@ -103,32 +103,10 @@
   }
 
   function show(on) {
+    /* v822 — 모드 전환·섹션 격리는 YM_DOSUL_UI.setMode 와 CSS 한 곳에서 처리합니다. */
+    if (on && window.YM_DOSUL_UI && window.YM_DOSUL_UI.setMode) { window.YM_DOSUL_UI.setMode('dodge'); return; }
     var wrap = document.getElementById('dc-wrap');
-    if (!wrap) { return; }
-    wrap.style.display = on ? '' : 'none';
-    var page = document.getElementById('dosul-body');
-    if (!page) { return; }
-    page.classList.toggle('ds-page--dodge', !!on);
-    var secs = page.querySelectorAll(':scope > section');
-    for (var i = 0; i < secs.length; i++) {
-      if (secs[i].id === 'dc-sec') { continue; }
-      secs[i].style.display = on ? 'none' : '';
-    }
-    if (on) {
-      var hp = document.getElementById('hp-wrap'); if (hp) { hp.style.display = 'none'; }
-      var bg = document.getElementById('bg-wrap'); if (bg) { bg.style.display = 'none'; }
-    }
-    var btns = page.querySelectorAll('[data-calc-mode]');
-    for (var j = 0; j < btns.length; j++) {
-      var mine = btns[j].getAttribute('data-calc-mode') === 'dodge';
-      if (on) {
-        btns[j].classList.toggle('is-on', mine);
-        btns[j].setAttribute('aria-selected', mine ? 'true' : 'false');
-      } else if (mine) {
-        btns[j].classList.remove('is-on');
-        btns[j].setAttribute('aria-selected', 'false');
-      }
-    }
+    if (wrap) { wrap.style.display = on ? '' : 'none'; }
   }
 
   function addModeButton() {
@@ -164,10 +142,7 @@
         state.stage = Math.max(1, Math.min(112, n));
         render(); e.preventDefault(); return;
       }
-      var mine = t.closest('[data-calc-mode="dodge"]');
-      var other = t.closest('[data-calc-mode]');
-      if (mine) { e.preventDefault(); e.stopPropagation(); show(true); return; }
-      if (other) { show(false); }
+      /* v822 — 계산기 모드 버튼은 YM_DOSUL_UI(#dosul-body)가 한 곳에서 처리합니다 */
     }, true);
     document.addEventListener('change', function (e) {
       var t = e.target;
