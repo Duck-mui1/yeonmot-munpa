@@ -28,6 +28,22 @@
   /* v811 — 1120030 생명의 축복: 클라 지대(ward) 표는 3000ms이나 인게임은 1초도 안 되게 잠깐 번쩍 → 0.8초 */
   var WARD_VIS_MS = { 1120030: 800 };
   function wardVisMs(id, w) { return WARD_VIS_MS[id] || (w && w[4]) || 3000; }
+  /* v812 — 자기 중심(캐릭터 px,py 기준) 도술 판정
+     · 클라 도술표 `대상(f20)`이 Caster(자기 자신)인 도술 + 전방 오프셋 0인 Direction 원형 도술 + 1070042(자기 자리 서리 장판)은
+       타겟 위치(ax,ay)가 아니라 캐릭터(px,py) 중심으로 그려지고 타격됩니다.
+     · 클라 그래프 AddTargetInCircle(eae6 오프셋 0) 실측에서도 이 도술들의 중심은 시전자입니다. */
+  var SELF_CENTER_IDS = {
+    1030060: 1, 1040010: 1, 1040011: 1, 1040012: 1, 1040013: 1, 1040020: 1, 1040030: 1, 1040060: 1, 1040070: 1,
+    1070042: 1, 1080030: 1, 1080040: 1, 1080050: 1, 1080060: 1, 1090061: 1, 1100070: 1,
+    1120010: 1, 1120020: 1, 1120030: 1, 1120040: 1, 1120055: 1, 1120060: 1,
+    1130040: 1, 1130070: 1, 1130090: 1, 1130091: 1
+  };
+  function isSelfCentered(id) { return !!SELF_CENTER_IDS[id]; }
+  /* v812 — 1100070 회전하는 칼날: 클라 그래프(trickery_skill_spinningblade) 실측
+     · Delay 383ms → Repeat 14회 [ RequestSubTransform → OnSubTransform: AddTargetInCircle r=3.0m · 최대 7명 → Delay 475ms ]
+     · 칼날 이펙트(fx_skill_trickery_spinningblade_atk) 지속 7000ms
+     → 0.383초부터 0.475초 간격으로 14타, 칼날은 7.0초 동안 캐릭터를 따라 돕니다. */
+  var BLADES = { id: 1100070, start: 0.383, gap: 0.475, dur: 7.0, r: 3, max: 7 };
   function clampArena(x, y) {
     var r = Math.hypot(x, y);
     if (r > ZONE_R - 0.3) { x = x / r * (ZONE_R - 0.3); y = y / r * (ZONE_R - 0.3); }
@@ -260,7 +276,7 @@
         ct: Math.max(0.0001, d.ct || 0), cd: cd, baseCd: d.cd, rng: d.rng, ar: d.ar || d.rng,
         hg: hg, aoe: aoe, w: d.w || null, cc: d.cc || null, deb: d.deb || null, db: d.db || null,
         mult: mult, enhLv: enhLv, enhPct: enhPct, transStep: tr.step || 0, transText: tr.t6 || '',
-        seq: d.seq || null, zt: d.zt || 0,
+        seq: d.seq || (id === BLADES.id ? { gap: BLADES.gap, gap6: BLADES.gap, start: BLADES.start, dur: BLADES.dur, loose: true } : null), zt: d.zt || 0,
         readyAt: 0, chainOn: !(S.chain && S.chain[id] === false), hasHit: !!(hg && hg.length),
         aura: tr.aura || 0, focusD: tr.focusD || 0, isUlt: sk.k === 'ult'
       };
@@ -428,7 +444,7 @@
   }
 
   /* ---------- 타격 대상 고르기 ---------- */
-  function pickTargets(cx, cy, dx, dy, aoe, repeatCap) {
+  function pickTargets(cx, cy, dx, dy, aoe, repeatCap, selfCenter) {
     var list = [];
     var i, m, d;
     if (!aoe) {
@@ -437,8 +453,10 @@
       return t ? [t] : [];
     }
     if (aoe[0] === 'c') {
-      var rx = cx, ry = cy;
-      if (aoe[4]) { rx = sim.player.x + dx * aoe[4]; ry = sim.player.y + dy * aoe[4]; }
+      /* v812 — 자기 중심 도술은 캐릭터(px,py) 반경, 그 외(GroundCenter·Target·GroundMove)는 지정 지점(cx,cy) 반경 */
+      var rx, ry, off = aoe[4] || 0;
+      if (selfCenter) { rx = sim.player.x + (dx || 0) * off; ry = sim.player.y + (dy || 0) * off; }
+      else { rx = cx + (dx || 0) * off; ry = cy + (dy || 0) * off; }
       for (i = 0; i < sim.mobs.length; i++) {
         m = sim.mobs[i]; if (!m.alive) { continue; }
         d = Math.hypot(m.x - rx, m.y - ry);
@@ -521,6 +539,19 @@
     var id = src.id || e.id;
     var fx = skillFxOf(id);
     var pal = skillPal(id), col = pal[0], col2 = pal[1];
+    if (fx[0] === 'blades') {
+      /* v812 — 회전하는 칼날: 몸 주위 r=3m를 도는 칼날이 범위 안 모든 적을 14타로 베어 냅니다 */
+      vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: BLADES.r, thin: true, t0: now, dur: 0.34, col: col, col2: col2 });
+      for (var bti = 0; bti < targets.length; bti++) {
+        var mt = targets[bti];
+        vfxPush({ k: 'slash', x: mt.x, y: mt.y, lift: 0.62, ang: rnd(0, TAU), R: 0.82, wid: 5.4, n: 1, ghosty: true, t0: now, dur: 0.26, col: col, col2: col2 });
+        vfxPush({ k: 'impact', x: mt.x, y: mt.y, lift: 0.62, r: 0.64, soft: true, t0: now, dur: 0.28, col: col, col2: col2 });
+        vfxPush({ k: 'tick', x: mt.x, y: mt.y, lift: 0.62, seed: (idx || 0) + bti, t0: now, dur: 0.18, col: col, col2: col2 });
+        fxBurst(now, mt.x, mt.y - 0.5, 'spark', col, 5);
+        fxBurst(now + 0.02, mt.x, mt.y - 0.5, 'spark', col2, 4);
+      }
+      return;
+    }
     var tg = targets[0];
     if (!tg) { return; }
     vfxPush({ k: 'impact', x: tg.x, y: tg.y, lift: 0.62, r: 0.64, soft: true, t0: now, dur: 0.28, col: col, col2: col2 });
@@ -535,16 +566,18 @@
     var hg = isChain ? (e.ch ? e.ch.hg : null) : e.hg;
     if (!hg || !hg.length) { return; }
     var src = isChain && e.ch ? e.ch : e;
+    var srcId = src.id || e.id;
     var aoe = isChain && e.ch ? ((e.six && e.ch.a6) ? e.ch.a6 : e.ch.a) : e.aoe;
     var w = (!isChain && e.w) ? e.w : null;
-    var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0);
+    /* v812 — 자기 중심 도술(1030060·1040070·1080030~60·1120020~60·1130040~90·1100070 등)은 캐릭터(px,py) 반경 판정 */
+    var selfC = isSelfCentered(srcId);
+    var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0, selfC);
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets); return; }
     /* v811 — 이동 방식 보정 (클라 그래프 기준)
        · 1090030/1090031 쌍검 가르기: 타겟 방향으로 직사각형 길이(6m) 끝까지 관통 돌진(무대 밖 클램프)
        · 1090020 휩쓸어 베기: 대상에게 돌진해 도착한 자리에서 r=3m 회전 베기 (도착 위치로 이동)
        · 1090060 월식: 출발 자리를 기록하고 대상 위치로 순간이동 */
-    var srcId = src.id || e.id;
     var dashEnd = null, reloc = null;
     if (srcId === 1090030 || srcId === 1090031) {
       var dlen = (aoe && aoe[0] === 'r') ? ((aoe[4] || 0) + (aoe[3] || 6) / 2) : 6;
@@ -569,6 +602,8 @@
       if (!m.alive) { continue; }
       if (!onlyIdx) { applyDebuffs(isChain ? e.ch : e, m); }
       var vm = vulnMul(m);
+      /* v812 — 타수 인덱스(onlyIdx)는 대상마다 처음부터 셉니다(회전하는 칼날처럼 여러 대상을 매 틱 맞히는 도술) */
+      kIdx = 0;
       for (var gi = 0; gi < hg.length; gi++) {
         var coeff = hg[gi][0], cnt = hg[gi][1] | 0;
         for (var hi = 0; hi < cnt; hi++) {
@@ -583,10 +618,11 @@
         }
         if (!m.alive || onlyIdx != null) { break; }
       }
-      if (onlyIdx != null) { break; }
     }
     if (onlyIdx == null) {
-      sim.fxList.push({ k: 'hit', x: ax, y: ay, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
+      var hcx = (selfC && aoe && aoe[0] === 'c') ? (P.x + (dx || 0) * (aoe[4] || 0)) : ax;
+      var hcy = (selfC && aoe && aoe[0] === 'c') ? (P.y + (dy || 0) * (aoe[4] || 0)) : ay;
+      sim.fxList.push({ k: 'hit', x: hcx, y: hcy, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
       if (sim.fxList.length > 60) { sim.fxList.splice(0, sim.fxList.length - 60); }
     }
     if (reloc) { P.x = reloc.x; P.y = reloc.y; }
@@ -603,8 +639,11 @@
     var interval = dur / ticks;
     sim.stats.rows[e.id].casts += 1;
     var maxT = e.aoe && e.aoe[5] ? e.aoe[5] : 99;
+    /* v812 — 자기 중심 장판(1120010~40 생명의 흐름·산들 바람·생명의 축복·불굴, 1070042 서리의 잔향)은 캐릭터 자리에 생성 */
+    var zx = ax, zy = ay;
+    if (isSelfCentered(e.id)) { zx = sim.player.x; zy = sim.player.y; }
     sim.zones.push({
-      x: ax, y: ay, shape: w[0], r: w[1] || 0, w: w[2] || 0, l: w[3] || 0, max: maxT,
+      x: zx, y: zy, shape: w[0], r: w[1] || 0, w: w[2] || 0, l: w[3] || 0, max: maxT,
       start: sim.t, end: sim.t + dur, nextAt: sim.t + (e.zt > 0 ? Math.min(dur - 0.05, e.zt) : Math.min(interval, 0.25)), interval: interval, left: ticks,
       coeff: perCoeff, e: e, color: colorOf(e.st), dx: dx, dy: dy
     });
@@ -664,23 +703,30 @@
     /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
     if (e.seq && e.hasHit) {
       var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
+      /* v812 — seq.start 가 있으면(회전하는 칼날: 0.383초) 그 시각부터, 없으면 기존처럼 ct 뒤부터 */
+      var seqStart = (e.seq.start != null) ? e.seq.start : ct;
       var seqN = 0;
       for (var sqi = 0; sqi < e.hg.length; sqi++) { seqN += e.hg[sqi][1] | 0; }
       for (var sq = 0; sq < seqN; sq++) {
-        sim.pending.push({ at: T + ct + sq * seqGap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: sq });
+        sim.pending.push({ at: T + seqStart + sq * seqGap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: sq });
       }
-      var seqLast = T + ct + Math.max(0, seqN - 1) * seqGap;
+      var seqLast = T + seqStart + Math.max(0, seqN - 1) * seqGap;
       if (e.hybrid && e.healPlan) {
         var hpl = e.healPlan, htk = Math.max(1, hpl.ticks || 1), hgp = hpl.tickSec || 1;
         sim.stats.healCasts += 1;
         for (var sqh = 0; sqh < htk; sqh++) { sim.pending.push({ at: T + ct + hgp * (sqh + 1), fn: 'hybridHeal', e: e }); }
         seqLast = Math.max(seqLast, T + ct + hgp * htk);
       }
-      sim.castingUntil = Math.max(sim.castingUntil, seqLast);
-      if (e.ch && e.chainOn) {
-        var chctS = Math.max(0.0001, e.ch.ct || 0.1);
-        sim.castingUntil = Math.max(sim.castingUntil, seqLast + chctS);
-        sim.pending.push({ at: seqLast + chctS, fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
+      if (e.seq.loose) {
+        /* v812 — 회전하는 칼날: 칼날이 몸 주위를 따라 돌며 14타를 넣는 동안에도 이동·다음 도술을 막지 않습니다 */
+        sim.castingUntil = Math.max(sim.castingUntil, T + ct);
+      } else {
+        sim.castingUntil = Math.max(sim.castingUntil, seqLast);
+        if (e.ch && e.chainOn) {
+          var chctS = Math.max(0.0001, e.ch.ct || 0.1);
+          sim.castingUntil = Math.max(sim.castingUntil, seqLast + chctS);
+          sim.pending.push({ at: seqLast + chctS, fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy });
+        }
       }
       sim.pending.sort(function (a, b) { return a.at - b.at; });
       visCastStart(e, { x: ax, y: ay }, false);
@@ -1306,6 +1352,11 @@
       }
       return;
     }
+    if (e.id === BLADES.id) {
+      /* v812 — 회전하는 칼날: 클라 그래프 실측 7.0초 동안 캐릭터(px,py)를 중심으로 따라 도는 칼날 이펙트 */
+      vfxPush({ k: 'blades', follow: true, x: P.x, y: P.y, lift: 0.3, r: BLADES.r, t0: now, dur: BLADES.dur, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'groundRing', follow: true, x: P.x, y: P.y, r: BLADES.r, t0: now + BLADES.start, dur: 0.55, col: pal[0], col2: pal[1] });
+    }
     if (hc === 0 && !(e.ch && e.chainOn)) {
       /* 공격 타격이 없는 버프/오라/회피 도술 — 몸 주변 빛 */
       var at = Math.min(0.42, ct * 0.8);
@@ -1424,11 +1475,14 @@
     var name = skillName(id) || '';
     var body = 0.62;
     /* 실제 타격 영역(클라 그래프 · pickTargets 와 같은 계산) */
+    var selfC = isSelfCentered(id);
     var area = null;
     if (aoe) {
       if (aoe[0] === 'c') {
-        var cx = ax, cy = ay;
-        if (aoe[4]) { cx = P.x + dx * aoe[4]; cy = P.y + dy * aoe[4]; }
+        /* v812 — 자기 중심 도술은 캐릭터(px,py) 중심, 그 외는 지정 지점(ax,ay) 중심 */
+        var cx, cy, offA = aoe[4] || 0;
+        if (selfC) { cx = P.x + (dx || 0) * offA; cy = P.y + (dy || 0) * offA; }
+        else { cx = ax + (dx || 0) * offA; cy = ay + (dy || 0) * offA; }
         area = { shape: 'c', x: cx, y: cy, r: aoe[1] || 1.5 };
       } else {
         var ox = P.x + dx * (aoe[4] || 0), oy = P.y + dy * (aoe[4] || 0);
@@ -1509,6 +1563,15 @@
         } else {
           add(t - 0.02, 0.28, { k: 'slash', x: tg.x, y: tg.y, lift: body, ang: dirA, R: 0.8, wid: 6, n: 1 });
           add(t, 0.24, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.6 });
+        }
+        /* v812 — 자기 중심 원형 베기(회전 난격·올려치기·크게 베기·돌풍 강격·방패 내려찍기·회전 일격·지진 등):
+           캐릭터(area.x,area.y) 중심 범위 링과 범위 안 모든 대상 타격 표시 */
+        if (selfC && area && area.shape === 'c') {
+          if (i === 0 && pat !== 'spin') { add(t - 0.02, 0.5, { k: 'groundRing', x: area.x, y: area.y, r: R }); }
+          for (var tmi = 1; tmi < targets.length && tmi < 8; tmi++) {
+            add(t, 0.26, { k: 'impact', x: targets[tmi].x, y: targets[tmi].y, lift: body, r: 0.62, soft: true });
+            add(t, 0.16, { k: 'tick', x: targets[tmi].x, y: targets[tmi].y, lift: body, seed: i + tmi });
+          }
         }
         add(t, 0.16, { k: 'tick', x: tg.x, y: tg.y, lift: body, seed: i });
       }
@@ -1634,7 +1697,8 @@
       add(0, 7.0, { k: 'barrier', x: tx, y: ty, lift: 0.3, r: R, id: id });
       add(0.1, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R });
     } else if (form === 'blades') {
-      add(0, 1.0, { k: 'blades', x: tx, y: ty, lift: 0.3, r: R });
+      /* v812 — 회전하는 칼날: 타겟 발밑이 아니라 캐릭터를 중심으로 돌며 따라다니는 칼날 (7.0초) */
+      add(0, BLADES.dur, { k: 'blades', follow: true, x: caster.x, y: caster.y, lift: 0.3, r: R || BLADES.r });
     } else if (form === 'illusion') {
       var isFin = (id === 1100060) && hc > 1;
       var gapI = isFin ? 0.06 : fastGap(hc);
@@ -2108,8 +2172,11 @@
     ctx.save();
     if (aoe) {
       if (aoe[0] === 'c') {
-        var cx = ax, cy = ay;
-        if (aoe[4]) { cx = P.x + dx * aoe[4]; cy = P.y + dy * aoe[4]; }
+        /* v812 — 자기 중심 도술은 캐릭터(px,py) 중심으로 범위 점선 표시 */
+        var cSelf = isSelfCentered(e.id);
+        var cx, cy, offR = aoe[4] || 0;
+        if (cSelf) { cx = P.x + dx * offR; cy = P.y + dy * offR; }
+        else { cx = ax + dx * offR; cy = ay + dy * offR; }
         var R = (aoe[1] || 1.5) * MFX, X = PX(cx), Y = PY(cy);
         ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
         ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -now * 16;
@@ -2128,7 +2195,10 @@
         drawRangePill('직사각 ' + num(wM, 1) + '×' + num(lM, 1) + 'm' + (aoe[5] ? ' · 최대 ' + aoe[5] + '명' : ''), Xo, Yo - Math.max(Wp, Hp) * 0.5 - 8, col);
       }
     } else if (w && w[0] === 'c') {
-      var Xw = PX(ax), Yw = PY(ay), Rw = (w[1] || 1.5) * MFX;
+      /* v812 — 자기 중심 장판(산들 바람·불굴 등)은 캐릭터 자리에 범위 점선 */
+      var wSelf = isSelfCentered(e.id);
+      var wx0 = wSelf ? P.x : ax, wy0 = wSelf ? P.y : ay;
+      var Xw = PX(wx0), Yw = PY(wy0), Rw = (w[1] || 1.5) * MFX;
       ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.fill();
       ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -2484,6 +2554,8 @@
   function drawFxLayer(now, groundOnly) {
     for (var i = 0; i < vfx.length; i++) {
       var f = vfx[i];
+      /* v812 — follow:true 이펙트(회전하는 칼날)는 시전 중 캐릭터(px,py)를 매 프레임 따라갑니다 */
+      if (f.follow && sim) { f.x = sim.player.x; f.y = sim.player.y; }
       if (now < f.t0 || now > f.t0 + f.dur) { continue; }
       if (f.k === 'bigBang') { if (groundOnly) { continue; } }
       else if (!!GROUND_KINDS[f.k] !== !!groundOnly) { continue; }
@@ -3207,8 +3279,9 @@
     ctx.restore();
   }
   function fxBlades(f, p, T) {
+    /* v812 — 1100070 회전하는 칼날: 7.0초 동안 캐릭터(px,py) 중심 r=3m 궤도를 돕니다 */
     var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
-    var alpha = p < 0.1 ? p / 0.1 : (p > 0.88 ? (1 - p) / 0.12 : 1), i;
+    var alpha = p < 0.06 ? p / 0.06 : (p > 0.9 ? (1 - p) / 0.1 : 1), i;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
     ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = (1.5) * FX_LW; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 30;
     ctx.beginPath(); ctx.arc(X, Y, R * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -4153,7 +4226,7 @@
   }
 
   global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim, simulateSummary: simulateSummary,
-    debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }) }; } };
+    debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }), items: vfx.slice(-10).map(function (f) { return { k: f.k, x: Math.round(f.x * 100) / 100, y: Math.round(f.y * 100) / 100, follow: !!f.follow, dur: f.dur }; }) }; } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */
 })(window);

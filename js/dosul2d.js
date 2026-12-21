@@ -222,7 +222,8 @@
     if (it.sub === 'harmony') return 2.4;
     if (style === 'sacrifice') return 0.4;
     if (it.form === 'chain') return 2.6;
-    if (it.sub === 'barrier' || it.sub === 'illusion' || it.sub === 'circle' || it.sub === 'blades') return 2.0;
+    if (it.sub === 'barrier' || it.sub === 'illusion' || it.sub === 'circle') return 2.0;
+    if (it.sub === 'blades') return 0;   /* v812 회전하는 칼날 — 캐릭터(0,0) 중심 r=3m 자리 주변을 도는 궁극기 */
     if (it.sub === 'eclipse') return 1.4;
     if (it.form === 'ward') return 2.0;
     if (it.sub === 'evade') return 0;
@@ -246,6 +247,10 @@
 
   function scaresFor(it, g) {
     if (g.shape === 'circle') {
+      /* v812 회전하는 칼날 — 캐릭터 주변 r=3m 안 3마리가 14타를 나눠 맞도록 배치 */
+      if (it.sub === 'blades') {
+        return [{ x: -1.5, y: -1.25 }, { x: 1.5, y: -1.25 }, { x: 0, y: -2.15 }];
+      }
       if (g.r < 1.3) return [{ x: 0, y: -g.cy }];
       var rr = g.r * 0.62;
       return [
@@ -686,17 +691,20 @@
 
     /* ---- 회전하는 칼날 ---- */
     else if (F === 'blades') {
+      /* v812 — 클라 그래프(trickery_skill_spinningblade) 실측
+         Delay 383ms → Repeat 14회 × 475ms · 이펙트(fx_skill_trickery_spinningblade_atk) 7000ms · r=3m · 최대 7명 · 캐릭터(0,0) 중심 */
       var bR = g.shape === 'circle' ? g.r : 3;
-      gap = fastGap(hCount); spread = gap * Math.max(0, hCount - 1);
-      var blStart = windup * 0.6, blDur = Math.max(0.95, spread + 0.7);
-      add(blStart, blDur, { kind: 'blades', x: c0.x, y: c0.y, r: bR, color: color });
-      hit0 = blStart + 0.18;
+      var blStart = 0.383, blDur = 7.0;
+      gap = 0.475; spread = gap * Math.max(0, hCount - 1);
+      add(blStart - 0.02, blDur, { kind: 'blades', x: 0, y: 0, r: bR, color: color });
+      add(blStart, 0.55, { kind: 'groundRing', x: 0, y: 0, r: bR, color: color });
+      hit0 = blStart;
       for (var di = 0; di < hCount; di++) {
         var td = hit0 + di * gap;
-        add(td, 0.24, { kind: 'impact', x: targetsFor(di).x, y: targetsFor(di).y - 0.78, r: 0.55, color: color, soft: true });
+        add(td, 0.34, { kind: 'wardPulse', x: 0, y: 0, r: bR, color: color, c2: color2, thin: true });
         hits.push({ t: td });
       }
-      totalDur = blStart + blDur + 0.25;
+      totalDur = blStart + blDur + 0.3;
     }
 
     /* ---- 환상(기만) 다단 베기 — 환상술은 단검 6타(27.5%) 뒤 마지막 7타(164.9%) '펑!' 막타 폭발 ---- */
@@ -2616,8 +2624,9 @@
   }
 
   function fxBlades(f, p, T) {
+    /* v812 — 1100070 회전하는 칼날: 7.0초 동안 캐릭터(0,0) 중심 r=3m 궤도를 돕니다 */
     var X = wx(f.x), Y = wy(f.y), R = f.r * V.s;
-    var alpha = p < 0.1 ? p / 0.1 : (p > 0.88 ? (1 - p) / 0.12 : 1);
+    var alpha = p < 0.06 ? p / 0.06 : (p > 0.9 ? (1 - p) / 0.1 : 1);
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.strokeStyle = rgba(f.color, 0.55); ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 30;
     ctx.beginPath(); ctx.arc(X, Y, R * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
