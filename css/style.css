@@ -6690,6 +6690,20 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__potion { margin-top: 12px; padding: 11px 12px; border-radius: 14px; border: 1px solid rgba(47, 122, 107, 0.288); background: linear-gradient(168deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.86)); }
 .ds-hunt__pothead { margin: 0 0 8px; font-size: 12px; font-weight: 800; color: #1e2436; }
 .ds-hunt__pothead em { display: block; font-style: normal; font-size: 9px; font-weight: 500; opacity: .75; margin-top: 2px; }
+/* v839 — 💊 물약 비교: 1~4단 선택 + 고른 단계의 클라 자료 고정값 카드 (회복량·쿨타임·가격 직접 입력 칸 제거) */
+.ds-hunt__potion .ds-pot-tiers { margin-top: 3px; }
+.ds-pot-below { grid-template-columns: 1fr !important; margin-top: 2px; }
+.ds-pot-fixed { margin: 8px 0 7px; padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(47, 122, 107, 0.24); background: rgba(47, 122, 107, 0.07); }
+.ds-pot-fixed.is-empty { border-color: rgba(30, 36, 54, 0.10); background: rgba(30, 36, 54, 0.035); }
+.ds-pot-fixed__hint { margin: 0; font-size: 10.5px; line-height: 1.5; color: #3b4358; word-break: keep-all; }
+.ds-pot-fixed__name { margin: 0 0 6px; font-size: 12px; font-weight: 800; color: #1e2436; }
+.ds-pot-fixed__name em { font-style: normal; font-size: 9px; font-weight: 500; opacity: .7; margin-left: 4px; }
+.ds-pot-fixed__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ds-pot-fixed__cell { min-width: 0; padding: 6px 3px 5px; border-radius: 9px; background: rgba(255, 255, 255, 0.74); text-align: center; }
+.ds-pot-fixed__cell span { display: block; font-size: 9.5px; font-weight: 600; color: #55607a; line-height: 1.3; }
+.ds-pot-fixed__cell b { display: inline-block; font-size: 14px; font-weight: 800; color: #1e2436; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.ds-pot-fixed__cell em { font-style: normal; font-size: 9px; margin-left: 2px; opacity: .72; }
+@media (max-width: 360px) { .ds-pot-fixed__cell b { font-size: 12.5px; } }
 
 /* v75 물약 단계 비교 표 */
 .ds-pot-tbl{width: 100%;border-collapse: collapse;font-size: 12.5px;margin: 6px 0;}

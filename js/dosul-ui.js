@@ -105,7 +105,7 @@
     return counts;
   }
 
-  /* 「쿨감 0% · 도술 +10% · 파멸 +15% · 60초」 — ⑥ 요약 줄 */
+  /* 「도술 +10% · 파멸 +15% · 60초」 — ⑥ 요약 줄 (v839 — 게임에 없는 「전역 쿨감」 항목은 뺐습니다) */
   function styleDmgSummary() {
     var parts = [];
     var allPct = clampPct(S.allDosulDmgPct);
@@ -123,7 +123,7 @@
 
   function tuneSumText() {
     var extra = styleDmgSummary();
-    return '쿨감 ' + num(S.cdReducePct, 0) + '%' + (extra ? ' · ' + extra : '') + ' · ' + S.duration + '초';
+    return (extra ? extra + ' · ' : '') + S.duration + '초';
   }
 
   function updateTuneSum() {
@@ -156,7 +156,7 @@
       /* 사용 순서 — 장착 8칸과 별개. 실제 전투에서 도술이 나가는 순서(궁극기 포함) */
       castOrder: [],
       duration: 60,
-      cdReducePct: 0,
+      cdReducePct: 0,   /* v839 — 게임에 없는 스탯(전체 재사용 대기시간 감소). 옛 저장값이 있어도 항상 0으로 고정합니다 */
       /* 무기·장비 — 전체 도술 피해 +% · 계열별 도술 피해 +% (계열 key → %) */
       allDosulDmgPct: 0,
       styleDmgPct: {},
@@ -310,14 +310,20 @@
         base.hunt.duration = 1200;
         base.mig.dur20 = 1;
       }
-      /* v74 — 물약 비교 입력 (자사 판정과 별개). 모르면 빈칸(null) — 임의 기본값을 넣지 않습니다 */
+      /* v839 — 게임에 없는 스탯 「전체 재사용 대기시간 감소」: 옛 localStorage·공유 조합의 cdReducePct 값은 무시하고 0 고정 */
+      base.cdReducePct = 0;
+      /* v839 — 💊 물약 비교는 클라 자료 고정값(1~4단)만 씁니다. 단계(tier 1~4)와 「자동 복용 체력 % 이하」만 저장하고,
+         회복량(amt)·단위(unit)·가격(cost)은 고른 단계의 고정값으로 채웁니다.
+         옛 저장분에 단계 없이 amt 만 있으면 tier 0(미선택 안내)으로 두고 오류 없이 무시합니다. */
       var rpt = (base.hunt.potion && typeof base.hunt.potion === 'object') ? base.hunt.potion : {};
+      var rptTier = (Number(rpt.tier) >= 1 && Number(rpt.tier) <= 4) ? Math.floor(Number(rpt.tier)) : 0;
+      var rptDef = null;
+      for (var rpi = 0; rpi < POTION_TIERS.length; rpi++) { if (POTION_TIERS[rpi].t === rptTier) { rptDef = POTION_TIERS[rpi]; } }
       base.hunt.potion = {
-        name: typeof rpt.name === 'string' ? rpt.name.slice(0, 14) : '',
-        amt: Number(rpt.amt) > 0 ? Number(rpt.amt) : null,
-        unit: rpt.unit === 'hp' ? 'hp' : 'pct',
-        tier: (Number(rpt.tier) >= 1 && Number(rpt.tier) <= 4) ? Math.floor(Number(rpt.tier)) : 0,
-        cost: Number(rpt.cost) >= 0 && rpt.cost !== null && rpt.cost !== '' ? Number(rpt.cost) : null,
+        tier: rptTier,
+        amt: rptDef ? rptDef.hp : null,
+        unit: 'hp',
+        cost: rptDef ? rptDef.cost : null,
         belowPct: (Number(rpt.belowPct) >= 1 && Number(rpt.belowPct) <= 99) ? Number(rpt.belowPct) : null
       };
       if (base.mig.auto06 !== 1) {
@@ -342,7 +348,7 @@
       if (S.hunt) { S.hunt.autoCoeff = HUNT_AUTO_FIXED; }
       var out = {
         slots: S.slots, castOrder: S.castOrder,
-        duration: S.duration, cdReducePct: S.cdReducePct,
+        duration: S.duration, cdReducePct: 0,
         castMode: S.castMode, chargeFull: S.chargeFull, ultFirst: S.ultFirst,
         autoInterval: S.autoInterval, autoCoeff: S.autoCoeff, gap: S.gap,
         toggles: S.toggles, override: S.override,
@@ -388,7 +394,7 @@
       slots: S.slots,
       castOrder: S.castOrder,
       duration: S.duration,
-      cdReducePct: S.cdReducePct,
+      cdReducePct: 0,   /* v839 — 전역 쿨감은 게임에 없는 스탯이라 항상 0 */
       castMode: S.castMode,
       chargeFull: S.chargeFull,
       ultFirst: S.ultFirst,
@@ -1113,7 +1119,7 @@
     return {
       castOrder: S.castOrder,
       duration: S.duration,
-      cdReducePct: S.cdReducePct,
+      cdReducePct: 0,   /* v839 — 전역 쿨감은 게임에 없는 스탯이라 항상 0 */
       castMode: S.castMode,
       chargeFull: S.chargeFull,
       ultFirst: S.ultFirst,
@@ -1359,7 +1365,7 @@
     slots = slots.map(function (v) { return v && C.skillById(Number(v)) ? Number(v) : null; });
     S.slots = slots;
     if (cfg.duration) { S.duration = Number(cfg.duration) || 60; }
-    S.cdReducePct = Number(cfg.cdReducePct) || 0;
+    S.cdReducePct = 0;   /* v839 — 옛 공유 조합에 cdReducePct가 있어도 무시 */
     S.castMode = cfg.castMode === 'motion' ? 'motion' : 'delay';
     S.chargeFull = cfg.chargeFull !== false;
     S.ultFirst = cfg.ultFirst !== false;
@@ -2330,37 +2336,62 @@
 
   /* ---------------------------------------------------------
      v74 — 💊 물약 비교 (자사 판정·위 계산에는 넣지 않고, 같은 조건으로 한 번 더 돌려 체력 그래프만 비교)
-     · 자동 물약: 체력이 「복용 체력 %」 이하가 되면 마시고, 한 번 마시면 20초 뒤에 다시 마실 수 있음 (사용자 설명 · 쿨 20초 고정)
-     · 물약 종류별 회복량은 사용자가 알려주는 대로 입력 (기본값 없음)
+     v839 — 클라 자료 고정값(1~4단)만 씁니다. 회복량·쿨타임·가격 직접 입력 칸을 빼고,
+            사용자는 「1단~4단」과 「자동 복용 체력 % 이하」만 고릅니다.
+       · 클라 아이템 표 90001010~90001040: 1단 4,100 HP/100 엽전 · 2단 10,300/1,200 · 3단 20,500/3,400 · 4단 40,300/10,000
+       · 네 단계 모두 쿨타임 20초 고정 · 자동 물약: 체력이 그 % 이하가 되면 마시고 20초 뒤 다시 마심
      --------------------------------------------------------- */
-  /* 사용자 제공(08:31): 물약 단계별 HP 회복량과 1개 가격(엽전) */
   var POTION_TIERS = [
-    { t: 1, hp: 4100, cost: 100 }, { t: 2, hp: 10300, cost: 1200 },
-    { t: 3, hp: 20500, cost: 3400 }, { t: 4, hp: 40300, cost: 10000 }
+    { t: 1, name: '1단 체력 회복 물약', id: 90001010, hp: 4100, cd: 20, cost: 100 },
+    { t: 2, name: '2단 체력 회복 물약', id: 90001020, hp: 10300, cd: 20, cost: 1200 },
+    { t: 3, name: '3단 체력 회복 물약', id: 90001030, hp: 20500, cd: 20, cost: 3400 },
+    { t: 4, name: '4단 체력 회복 물약', id: 90001040, hp: 40300, cd: 20, cost: 10000 }
   ];
+  function potionTierOf(p) {
+    var t = Math.floor(Number(p && p.tier) || 0);
+    for (var i = 0; i < POTION_TIERS.length; i++) { if (POTION_TIERS[i].t === t) { return POTION_TIERS[i]; } }
+    return null;
+  }
   function potionState() {
-    if (!S.hunt) { return { name: '', amt: null, unit: 'pct', tier: 0, cost: null, belowPct: null }; }
+    if (!S.hunt) { return { tier: 0, belowPct: null }; }
     var p = S.hunt.potion;
-    if (!p || typeof p !== 'object') { p = { name: '', amt: null, unit: 'pct', tier: 0, cost: null, belowPct: null }; S.hunt.potion = p; }
+    if (!p || typeof p !== 'object') { p = { tier: 0, belowPct: null }; S.hunt.potion = p; }
+    /* 옛 저장분(tier 없이 amt·unit·cost 만 저장)은 tier 0(미선택 안내)으로 정리 — 오류 없이 무시합니다 */
+    var def = potionTierOf(p);
+    p.tier = def ? def.t : 0;
+    p.amt = def ? def.hp : null;
+    p.unit = 'hp';
+    p.cost = def ? def.cost : null;
     return p;
+  }
+
+  function potionFixedHtml(p) {
+    var def = potionTierOf(p);
+    if (!def) {
+      return '<div class="ds-pot-fixed is-empty" id="ds-pot-fixed">' +
+        '<p class="ds-pot-fixed__hint">1~4단 중 마실 물약을 고르면 클라 자료 고정값이 적용돼요 — ' +
+        POTION_TIERS.map(function (x) { return x.t + '단 ' + group(x.hp); }).join(' · ') + ' HP (모두 쿨 20초 · 100 / 1,200 / 3,400 / 10,000 엽전)</p>' +
+        '</div>';
+    }
+    return '<div class="ds-pot-fixed" id="ds-pot-fixed">' +
+      '<p class="ds-pot-fixed__name">' + esc(def.name) + ' <em>클라 자료 고정값 · 직접 입력하지 않아요</em></p>' +
+      '<div class="ds-pot-fixed__grid">' +
+      '<div class="ds-pot-fixed__cell"><span>회복량</span><b>' + group(def.hp) + '</b><em>HP</em></div>' +
+      '<div class="ds-pot-fixed__cell"><span>쿨타임</span><b>' + def.cd + '</b><em>초</em></div>' +
+      '<div class="ds-pot-fixed__cell"><span>1개 가격</span><b>' + group(def.cost) + '</b><em>엽전</em></div>' +
+      '</div></div>';
   }
 
   function potionSectionHtml() {
     var p = potionState();
     return '<div class="ds-hunt__potion" id="ds-potion">' +
-      '<p class="ds-hunt__pothead">💊 물약 비교 <em>자사 판정·위 계산에는 들어가지 않아요</em></p>' +
-      '<div class="ds-hunt__f"><span>물약 단계 <em>누르면 회복량·가격이 채워져요</em></span><div class="ds-segs">' +
-      POTION_TIERS.map(function (x) { return '<button type="button" class="ds-seg' + (p.tier === x.t ? ' is-on' : '') + '" data-potion-tier="' + x.t + '">' + x.t + '단</button>'; }).join('') + '</div></div>' +
-      '<div class="ds-hunt__grid ds-hunt__grid--hp">' +
-      '<label class="ds-hunt__f"><span>한 번에 차는 양 <em>' + (p.unit === 'hp' ? 'HP' : '최대 체력 %') + '</em></span>' +
-      '<input type="number" min="0" max="100000000" step="any" inputmode="decimal" data-potion="amt" placeholder="물약 회복량" value="' + (p.amt > 0 ? esc(String(p.amt)) : '') + '"></label>' +
+      '<p class="ds-hunt__pothead">💊 물약 비교 <em>자사 판정·위 계산에는 들어가지 않아요 · 클라 자료 고정값</em></p>' +
+      '<div class="ds-hunt__f"><span>물약 단계 <em>클라 자료 1~4단</em></span><div class="ds-segs ds-pot-tiers">' +
+      POTION_TIERS.map(function (x) { return '<button type="button" class="ds-seg' + (p.tier === x.t ? ' is-on' : '') + '" data-potion-tier="' + x.t + '" aria-pressed="' + (p.tier === x.t ? 'true' : 'false') + '">' + x.t + '단</button>'; }).join('') + '</div></div>' +
+      potionFixedHtml(p) +
+      '<div class="ds-hunt__grid ds-hunt__grid--hp ds-pot-below">' +
       '<label class="ds-hunt__f"><span>자동 복용 <em>체력 % 이하</em></span>' +
       '<input type="number" min="1" max="99" step="1" inputmode="numeric" data-potion="belowPct" placeholder="예: 50" value="' + (p.belowPct > 0 ? esc(String(p.belowPct)) : '') + '"></label>' +
-      '<div class="ds-hunt__f"><span>회복량 단위</span><div class="ds-segs">' +
-      '<button type="button" class="ds-seg' + (p.unit === 'hp' ? '' : ' is-on') + '" data-potion-unit="pct">체력 %</button>' +
-      '<button type="button" class="ds-seg' + (p.unit === 'hp' ? ' is-on' : '') + '" data-potion-unit="hp">HP</button></div></div>' +
-      '<label class="ds-hunt__f"><span>1개 가격 <em>엽전 · 선택</em></span>' +
-      '<input type="number" min="0" max="100000000" step="any" inputmode="decimal" data-potion="cost" placeholder="비용 계산용" value="' + (p.cost != null && p.cost >= 0 ? esc(String(p.cost)) : '') + '"></label>' +
       '</div>' +
       '<div id="ds-potion-res"></div>' +
       '</div>';
@@ -2369,15 +2400,20 @@
   var potCache = { hk: '', m: {} };
   var potionTimer = null;
   function potionRun(pOverride) {
-    var p = pOverride || potionState();
+    var p = potionState();
+    var def = potionTierOf(p);
+    var amt = def ? def.hp : 0;
+    var below = p.belowPct;
+    if (pOverride && pOverride.hp) { amt = Number(pOverride.hp) || 0; }
+    if (pOverride && pOverride.belowPct != null) { below = pOverride.belowPct; }
     var cfg = huntConfig();
     if (cfg.counterMode !== 'discrete') { return { why: 'avg' }; }
     if (!(cfg.maxHp > 0) || !(cfg.mobDmg > 0)) { return { why: 'nohp' }; }
-    if (!(p.amt > 0) || !(p.belowPct >= 1 && p.belowPct <= 99)) { return { why: 'empty' }; }
-    var key = huntCache.key + '|' + p.amt + '|' + p.unit + '|' + p.belowPct;
+    if (!(amt > 0) || !(below >= 1 && below <= 99)) { return { why: 'empty' }; }
+    var key = huntCache.key + '|' + amt + '|' + below;
     if (potCache.hk !== huntCache.key) { potCache = { hk: huntCache.key, m: {} }; }
     if (potCache.m[key]) { return potCache.m[key]; }
-    cfg.potion = { on: true, amt: p.amt, unit: p.unit, mode: 'below', belowPct: p.belowPct };
+    cfg.potion = { on: true, amt: amt, unit: 'hp', mode: 'below', belowPct: below };
     var res = C.simulateHunt(cfg);
     var out = { ok: !!(res && res.ok && res.survival && res.survival.potion), res: res };
     potCache.m[key] = out;
@@ -2444,11 +2480,11 @@
     if (run.why === 'avg' || run.why === 'nohp') { return ''; }
     if (!(p.belowPct >= 1 && p.belowPct <= 99)) { return '<p class="ds-hunt__survnote">자동 복용 체력 %를 적으면 1~4단을 한 번에 비교해 줘요.</p>'; }
     var rows = POTION_TIERS.map(function (x) {
-      var r = potionRun({ amt: x.hp, unit: 'hp', belowPct: p.belowPct });
+      var r = potionRun({ hp: x.hp, belowPct: p.belowPct });
       if (!r.ok) { return ''; }
       var q = r.res.survival, pt = q.potion, dur = Number(r.res.duration) || 1200, spent = pt.count * x.cost;
       var st = q.diedAt != null ? '<b class="ds-pot-bad">' + num(q.diedAt, 1) + '초 사망</b>' : durText(dur) + ' 생존';
-      return '<tr' + (p.tier === x.t ? ' class="is-on"' : '') + '><td>' + x.t + '단</td><td>' + st + '</td><td>' + pt.count + '회</td><td>' +
+      return '<tr' + (p.tier === x.t ? ' class="is-on"' : '') + '><td>' + x.t + '단<br><em>' + group(x.hp) + ' HP</em></td><td>' + st + '</td><td>' + pt.count + '회</td><td>' +
         group(spent) + (q.diedAt != null ? ' <em>(사망 전까지)</em>' : '') + '</td></tr>';
     }).join('');
     return '<p class="ds-hunt__hpcap">단계별 비교 <em>체력 ' + num(p.belowPct, 0) + '% 이하 자동 복용 · 쿨 20초 · 같은 조건</em></p>' +
@@ -2466,24 +2502,25 @@
     } else if (run.why === 'nohp') {
       html = '<p class="ds-hunt__survnote">내 최대 체력과 몹 1마리 피격 데미지를 먼저 적어 주세요.</p>';
     } else if (run.why === 'empty') {
-      html = '<p class="ds-hunt__survnote">물약 <b>한 번에 차는 양</b>과 <b>자동 복용 체력 %</b>를 적으면 그래프로 비교해 보여줘요. 물약은 체력이 그 % 이하일 때 마시고, 한 번 마시면 <b>20초 뒤</b>에 다시 마실 수 있게 계산해요(쿨 20초 고정). 아직 입력이 없어서 임의 값으로 그리지 않았어요.</p>';
+      var defE = potionTierOf(potionState());
+      html = '<p class="ds-hunt__survnote">' + (defE ? '' : '<b>물약 단계</b>를 고르고, ') + '<b>자동 복용 체력 %</b>를 적으면 그래프로 비교해 보여줘요. 물약은 체력이 그 % 이하일 때 마시고, 한 번 마시면 <b>20초 뒤</b>에 다시 마실 수 있게 계산해요(쿨 20초). ' + (defE ? '' : '단계를 고르면 클라 자료 고정값(회복량 · 가격)이 바로 적용됩니다. ') + '아직 입력이 없어서 임의 값으로 그리지 않았어요.</p>';
     } else if (!run.ok) {
       html = '<p class="ds-hunt__survnote">물약 비교를 계산하지 못했어요.</p>';
     } else {
       var base = huntCompute().res;
       var b = base.survival, q = run.res.survival, pt = q.potion;
       var dur = Number(run.res.duration) || 1200;
-      var nm = potionState().tier ? potionState().tier + '단' : '';
+      var potDef = potionTierOf(potionState());
       var lines = [];
       lines.push('<b>물약 없이</b>: ' + (b.diedAt != null ? '<b>' + num(b.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(b.hpMinPct, 1) + '%') + '.');
-      lines.push('<b>' + (nm ? esc(nm) + ' ' : '물약 ') + '사용</b>(한 번에 ' + (pt.unit === 'hp' ? group(pt.amt) + ' HP' : num(pt.amt, 1) + '%(' + group(pt.heal) + ' HP)') +
-        ' · 체력 ' + num(pt.belowPct, 0) + '% 이하 · 쿨 20초): ' +
+      lines.push('<b>' + esc(potDef ? potDef.name : '물약') + '</b>(한 번에 ' + group(pt.amt) + ' HP' +
+        ' · 체력 ' + num(pt.belowPct, 0) + '% 이하 · 쿨 ' + (potDef ? potDef.cd : 20) + '초): ' +
         (q.diedAt != null ? '<b>' + num(q.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(q.hpMinPct, 1) + '%') + '.');
       lines.push('마신 횟수 <b>' + pt.count + '회</b> · 실제로 찬 양 <b>' + group(pt.healed) + ' HP</b>' +
         (pt.waste > 0 ? ' · 꽉 차서 못 찬 양 ' + group(pt.waste) + ' HP' : '') +
         (pt.count > 0 && q.diedAt == null ? ' · 평균 ' + num(dur / pt.count, 0) + '초에 한 번' : '') + '.');
-      if (pt.count >= 0 && potionState().cost != null) {
-        var pc = potionState().cost, spent = pt.count * pc;
+      if (pt.count >= 0 && potDef) {
+        var pc = potDef.cost, spent = pt.count * pc;
         lines.push('<b>엽전</b> 복용 ' + pt.count + '회 × ' + group(pc) + ' = <b>' + group(spent) + ' 엽전</b> ' +
           (q.diedAt != null ? '(<b>' + num(q.diedAt, 1) + '초 사망 전까지</b>의 지출이에요. ' + durText(dur) + ' 비용이 아니에요)' : '(' + durText(dur) + ' 동안 쓴 양' + (spent > 0 ? ', 분당 약 ' + group(Math.round(spent / (dur / 60))) + ' 엽전' : '') + ')') + '.');
       }
@@ -2826,10 +2863,7 @@
       '    <span class="ds-field__label">전투 시간</span>',
       '    <div class="ds-segs">' + durBtns + '</div>',
       '  </div>',
-      '  <label class="ds-field">',
-      '    <span class="ds-field__label">전체 재사용 대기시간 감소 <b id="ds-cd-pct">' + num(S.cdReducePct, 0) + '%</b></span>',
-      '    <input type="range" min="0" max="50" step="1" value="' + S.cdReducePct + '" id="ds-cd-range">',
-      '  </label>',
+      /* v839 — 「전체 재사용 대기시간 감소」는 게임에 없는 스탯이라 슬라이더를 뺐습니다 */
       /* v814 — 무기·계열 도술 피해는 「2 스펙」으로 이동 (③ 도술 중복 칸 제거) */
       '  <div class="ds-field ds-debuff">',
       '    <span class="ds-field__label">디버프 조건 <em>파티원·다른 요소가 걸어 주는 것으로 보고 켜 둡니다</em></span>',
@@ -3493,10 +3527,11 @@
       }
       var ptb = t.closest('[data-potion-tier]');
       if (ptb) {
+        /* v839 — 클라 자료 고정값 1~4단 중 선택. 회복량·쿨타임·가격은 고른 단계의 값으로 자동 채움 (다시 누르면 선택 해제) */
         var pst3 = potionState(), tn = Number(ptb.getAttribute('data-potion-tier')), tt = null;
         for (var ti = 0; ti < POTION_TIERS.length; ti++) { if (POTION_TIERS[ti].t === tn) { tt = POTION_TIERS[ti]; } }
         if (tt) {
-          if (pst3.tier === tn) { pst3.tier = 0; }
+          if (pst3.tier === tn) { pst3.tier = 0; pst3.amt = null; pst3.unit = 'hp'; pst3.cost = null; }
           else { pst3.tier = tn; pst3.unit = 'hp'; pst3.amt = tt.hp; pst3.cost = tt.cost; }
           var ptr = document.getElementById('ds-potion');
           if (ptr) {
@@ -3505,21 +3540,6 @@
           }
           renderPotionRes(); save();
         }
-        return;
-      }
-      var pun = t.closest('[data-potion-unit]');
-      if (pun) {
-        var pst2 = potionState();
-        pst2.unit = pun.getAttribute('data-potion-unit') === 'hp' ? 'hp' : 'pct';
-        pst2.tier = 0;
-        var pbs = document.querySelectorAll('[data-potion-unit]');
-        for (var pbi = 0; pbi < pbs.length; pbi++) {
-          pbs[pbi].classList.toggle('is-on', pbs[pbi].getAttribute('data-potion-unit') === pst2.unit);
-        }
-        var amtEm = document.querySelector('[data-potion="amt"]');
-        if (amtEm && amtEm.parentNode && amtEm.parentNode.querySelector('em')) { amtEm.parentNode.querySelector('em').textContent = pst2.unit === 'hp' ? 'HP' : '최대 체력 %'; }
-        renderPotionRes();
-        save();
         return;
       }
       var hcn = t.closest('[data-hunt-counter]');
@@ -3724,13 +3744,12 @@
       /* 💊 물약 비교 입력 — 위 계산은 건드리지 않고 아래 그래프만 다시 그립니다 (v74) */
       var pk = t.getAttribute && t.getAttribute('data-potion');
       if (pk) {
+        /* v839 — 남은 입력 칸은 「자동 복용 체력 % 이하」 하나입니다 */
         var pst = potionState();
-        if (pk === 'name') { pst.name = String(t.value).slice(0, 14); }
-        else {
-          if (pk === 'amt') { pst.tier = 0; }
+        if (pk === 'belowPct') {
           var pv = Number(t.value);
-          if (String(t.value).trim() === '') { pst[pk] = null; }
-          else if (isFinite(pv) && pv >= 0) { pst[pk] = pv; }
+          if (String(t.value).trim() === '') { pst.belowPct = null; }
+          else if (isFinite(pv) && pv >= 0) { pst.belowPct = pv; }
         }
         if (potionTimer) { clearTimeout(potionTimer); }
         potionTimer = setTimeout(function () { potionTimer = null; renderPotionRes(); }, 250);
@@ -3755,15 +3774,6 @@
       if (t.id === 'ds-picker-q') {
         S.picker.q = t.value;
         renderPickerList();
-        return;
-      }
-      if (t.id === 'ds-cd-range') {
-        S.cdReducePct = Number(t.value);
-        var lab = document.getElementById('ds-cd-pct');
-        if (lab) { lab.textContent = num(S.cdReducePct, 0) + '%'; }
-        updateTuneSum();
-        S.opt = null;
-        recomputeSoon();
         return;
       }
       if (t.hasAttribute && t.hasAttribute('data-sdmg-all')) {

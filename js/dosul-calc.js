@@ -637,7 +637,9 @@
   /* 슬롯(도술 id 배열 8칸) → 시뮬레이션용 항목 */
   function buildEntries(config) {
     var entries = [];
-    var cdPct = Math.max(0, Math.min(60, config.cdReducePct || 0)) / 100;
+    /* v839 — 게임에 없는 스탯 「전체 재사용 대기시간 감소」: 옛 저장값·공유 조합의 cdReducePct 가 넘어와도 무시하고 0으로 고정.
+       쿨타임 감소는 개별 도술 돌파/초월(CoolTime → tr.cdSec)과 신식 효과(fx.cdPct)만 반영합니다. */
+    var cdPct = 0;
     var castMode = config.castMode === 'motion' ? 'motion' : 'delay';
     var scale = config.castScale > 0 ? config.castScale : 1;
     var chargeFull = config.chargeFull !== false;
@@ -942,7 +944,7 @@
     var cfg = {
       slots: config.slots || [],
       duration: config.duration || 60,
-      cdReducePct: config.cdReducePct || 0,
+      cdReducePct: 0, /* v839 — 전역 쿨감은 게임에 없는 스탯이라 항상 0 */
       castMode: config.castMode || 'delay',
       castScale: config.castScale || 1,
       chargeFull: config.chargeFull !== false,
@@ -2001,7 +2003,7 @@
     var cfg = {
       slots: c.slots || [],
       duration: clampNum(c.duration, 1, 1200, HD.duration || 180),
-      cdReducePct: c.cdReducePct || 0,
+      cdReducePct: 0, /* v839 — 전역 쿨감은 게임에 없는 스탯이라 항상 0 */
       castMode: c.castMode || 'delay',
       castScale: c.castScale || 1,
       chargeFull: c.chargeFull !== false,

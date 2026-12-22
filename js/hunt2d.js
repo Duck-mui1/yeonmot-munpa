@@ -18,6 +18,7 @@
   try { UI = global.YM_DOSUL_UI || null; } catch (e) { UI = null; }
 
   var TICK = 0.025;             /* 고정 tick (40Hz) */
+  var MAX_FRAME_DT = 0.25;      /* v839 — 프레임당 최대 인정 시간(초). 일반 폰 지연(0.05~0.25초)은 그대로 따라잡고, 탭 백그라운드 복귀 같은 극단적 지연만 자릅니다 */
   var EPS = 1e-7;
   var VIEW_M = 22;              /* 화면 가로 = 22m (사냥 구역 반지름 10m가 들어오게) */
   /* v809 — 시안(미니앱 도술 2D 미리보기)처럼 도술 이펙트가 또렷하고 크게 보이도록: 몹·캐릭터·격자 크기는 그대로 두고
@@ -225,7 +226,7 @@
       slots: (S && S.slots) || [], toggles: (S && S.toggles) || {}, enhance: (S && S.enhance) || {},
       trans: (S && S.trans) || {}, tr6: (S && S.tr6) || {}, chain: (S && S.chain) || {},
       allDosulDmgPct: num_((S && S.allDosulDmgPct), 0), styleDmgPct: (S && S.styleDmgPct) || {},
-      cdReducePct: num_((S && S.cdReducePct), 0), castOrder: (S && S.castOrder) || [],
+      cdReducePct: 0, /* v839 — 게임에 없는 스탯 「전체 재사용 대기시간 감소」: 옛 저장값(cdReducePct)이 있어도 0 고정 (개별 도술 초월 CoolTime·신식 효과만 반영) */ castOrder: (S && S.castOrder) || [],
       /* v814 — 속성 피해 증가 (인간·요마·요수·요물·원귀) + 이면 단계 4종 몹의 속성 */
       attrPct: { human: num_(h.attrHumanPct, 0), demonic: num_(h.attrDemonicPct, 0), bestial: num_(h.attrBestialPct, 0), aberrant: num_(h.attrAberrantPct, 0), spectral: num_(h.attrSpectralPct, 0) },
       stageAttrs: (function () {
@@ -382,7 +383,8 @@
       var gearPct = (set.allDosulDmgPct || 0) + (Number((S.styleDmgPct || {})[sk.st]) || 0);
       var gearMul = 1 + clamp(gearPct, -99, 500) / 100;
       var sinMul = (d.sin && activeSin[d.sin[0]]) ? d.sin[1] : 1;
-      var cd = Math.max(d.cd * 0.1, d.cd - (tr.cdSec || 0)) * (1 - clamp(set.cdReducePct, 0, 60) / 100) * (1 - (fx.cdPct || 0));
+      /* v839 — 전역 쿨감(set.cdReducePct)은 게임에 없는 스탯이라 곱하지 않습니다. 개별 도술 돌파/초월 감소(tr.cdSec)와 신식 효과(fx.cdPct)만 */
+      var cd = Math.max(d.cd * 0.1, d.cd - (tr.cdSec || 0)) * (1 - (fx.cdPct || 0));
       if (sk.k === 'ult') { cd = Math.max(0.5, cd - (fx.ultCd || 0)); }
       var mult = (1 + enhPct / 100) * trMulFactor * styleMul * gearMul * sinMul * (d.sp ? 1 : 1);
       var hg = (sixOn && d.hg6) ? d.hg6 : (d.hg || []);
@@ -502,7 +504,7 @@
   function settingsSig(set, built) {
     var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval, set.playerSpeed,
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
-      JSON.stringify(set.potion), set.allDosulDmgPct, set.cdReducePct, JSON.stringify(set.styleDmgPct),
+      JSON.stringify(set.potion), set.allDosulDmgPct, JSON.stringify(set.styleDmgPct),
       JSON.stringify(set.attrPct || {}), JSON.stringify(set.stageAttrs || null)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0) + ':' + JSON.stringify(e.conds || []) + ':' + (e.focusD || 0) + ':' + (e.ch ? (e.ch.uses || 1) + '/' + (e.ch.cool || 0) + '/' + (e.ch.window || 0) : 0) + ':' + (e.transStep || 0)); });
     parts.push(JSON.stringify(built.fx));
@@ -5459,16 +5461,26 @@
     ui.raf = global.requestAnimationFrame(loop);
     if (!host || !sim) { return; }
     if (!ui.lastTs) { ui.lastTs = ts; }
-    var dt = Math.min(0.12, Math.max(0, (ts - ui.lastTs) / 1000));
+    /* v839 — 1배속 = 현실 1초 속도 수정.
+       · 예전: dt 를 0.12초에서 자르고 ui.acc 가 0.10초를 넘으면 0으로 버려서, 폰에서 프레임이 0.1~0.2초로 밀리면
+         시간을 버려 시뮬 시계가 실제보다 느리게(약 0.8배속) 흘렀습니다.
+       · 이제: dt 상한을 0.25초로 두고(탭 백그라운드 복귀 같은 극단적 지연만 자름), 누적 시간(ui.acc)은 버리지 않고
+         다음 프레임으로 이어 갑니다. 일반 폰 프레임 지연(0.05~0.25초)에서 시뮬 시계·쿨타임이 현실 시간 1:1 로 흐릅니다.
+       · 배속(×2·×5·×10)은 같은 누적 시간에 ui.speed 를 곱해 그대로 동작하고, 한 프레임 스텝 수는
+         「한 프레임 최대 시간(0.25초) × 배속」을 처리할 만큼만 안전 상한을 둡니다. */
+    var dt = Math.min(MAX_FRAME_DT, Math.max(0, (ts - ui.lastTs) / 1000));
     ui.lastTs = ts;
     if (ui.running && !sim.finished) {
       sim.running = true;
       ui.acc += dt * ui.speed;
       var n = 0;
-      while (ui.acc >= TICK && n < 600 && !sim.finished) {
+      var maxSteps = Math.ceil((MAX_FRAME_DT * ui.speed) / TICK) + 2;
+      while (ui.acc >= TICK && n < maxSteps && !sim.finished) {
         stepSim(); ui.acc -= TICK; n += 1;
       }
-      if (ui.acc > TICK * 4) { ui.acc = 0; }
+      /* 스텝 상한에 걸려 남은 누적 시간은 버리지 않고 다음 프레임에 이어 처리합니다 (한 프레임 분량까지만 유지) */
+      var accMax = MAX_FRAME_DT * ui.speed;
+      if (ui.acc > accMax) { ui.acc = accMax; }
     }
     draw(); renderHud(); renderCdBar(ts);
     var now = ts / 1000;
