@@ -12,9 +12,9 @@ window.YM_HUNT_MAPBG = {
     commoncave3: { img: 'dkb_group_commoncave3', w: 1000, h: 965, a: 19.00, b: 3.63, c: 888.00 },
     /* 3장(쥐 굴·뱀 굴·초보 굴) — 오즈가 준 1024 기준 값을 각 그림 크기로 환산해 넣었습니다(v841).
        · 쥐 굴·뱀 굴 = 오즈 측정값 환산, 초보 굴 = 환산값보다 기존 추정값이 지형에 더 잘 들어가서 추정값 유지 */
-    dungeon_mouse: { img: 'dkb_dungeon_mouse', w: 905, h: 712, a: -200.62, b: 5.3027, c: 901.12 },
-    dungeon_snake: { img: 'dkb_dungeon_snake', w: 868, h: 928, a: -118.67, b: 4.7469, c: 1168.16 },
-    dungeon_beginner: { img: 'dkb_dungeon_beginner', w: 640, h: 880, a: -111.70, b: 3.63, c: 1005.70, fit: 'est' },
+    dungeon_mouse: { img: 'dkb_dungeon_mouse', w: 905, h: 712, a: -229, b: 5.99, c: 1140 },
+    dungeon_snake: { img: 'dkb_dungeon_snake', w: 868, h: 928, a: -216, b: 5.61, c: 1249 },
+    dungeon_beginner: { img: 'dkb_dungeon_beginner', w: 640, h: 880, a: -216, b: 4.38, c: 1111 },
   },
   pending: {
     'dkb_dungeon_beginner': [72],
