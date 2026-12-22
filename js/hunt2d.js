@@ -66,6 +66,16 @@
      · 결계 연출(보라 안개 + 금빛 원형 링 + 보라·흰색 삼지창) 수명 3.6초 (시전 시작 포함 약 4.6초)
      · 자가 받는 피해 -10% · 대상 받는 피해 +10% 지속 5.0초는 종전 그대로 */
   var BARRIER = { id: 1100051, gap: 0.75, vis: 3.6, staffH: 4.3 };
+  /* v881 — 1040070 돌풍 강격 6돌 후속타(「추가로 돌풍을 일으켜 17.88%의 피해를 6회 입힙니다」 = hg6 idx 4~9)
+     · 시전 완료(ct) 순간 1~4타(idx 0~3: 44.7%×3 + 134.1%×1)를 기존처럼 burst 로 넣고,
+       후속타 6타는 HURRICANE.gap 간격의 pending 틱 6개로 예약해 틱마다 onlyIdx=4+k 로 처리합니다.
+       → 매 틱 procHit 안 pickTargets 가 반경 3.6m(강압 유지 중 +2m) 안 「지금 살아 있는 몹」을 다시 골라 최대 10마리에게 적용
+         (죽어 빈자리가 생기면 다음 틱에 다른 몹이 그 자리를 채워 맞습니다 · 회전하는 칼날·공간 결계와 같은 구조).
+     · ★ 간격 0.46초는 미확인 잠정값입니다. 클라 .graph(행동트리) 자료가 아직 없어(추출 확인 중),
+       준형 님 인게임 도감 「돌풍 강격 6돌파 미리보기」 영상(1000014842-…de.mp4, 30fps·원본 15fps 중복프레임)에서
+       회오리 후속타 타격 섬광이 4.00 / 4.47 / 4.93 / 5.40 / 5.87 / 6.30초에 찍힌 것을 읽어 평균 (6.30−4.00)/5 ≈ 0.46초로 잡았습니다.
+       (타격 간격 자체는 영상에서 일관되게 0.43~0.47초 · 첫 후속타의 정확한 지연·틱 수는 클라 그래프로 재확인 필요) */
+  var HURRICANE = { id: 1040070, gap: 0.46, tail: 6 };   /* tail = 후속타 타수(hg6 마지막 17.88%×6) */
   /* v868 — 무대 경계: 자사 범위 밖으로 나갔다 돌아올 수 있게 「자사 범위 + 2m」까지 허용 (최소 기존 10m 구역) */
   function arenaR() {
     var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
@@ -1212,6 +1222,19 @@
     var pal = skillPal(id), col = pal[0], col2 = pal[1];
     /* v874 — 공간 결계(1100051): 1타(onlyIdx 0)에서 결계 연출(보라 안개 · 금빛 원형 링 · 보라·흰색 삼지창)을
        r×M 원에 3.6초 띄우고, 매 틱 피격 대상 위에 흰/보라 별빛·번개 스파크를 그립니다. */
+    /* v881 — 돌풍 강격(1040070) 6돌 후속타 틱(onlyIdx 4~9): 회오리 연출(spiral)은 burst 시점 visSkillHit 이 틱 구간 내내 유지하고,
+       여기서는 그 틱에 새로 고른 대상 위에 피격 표시만 닄니다 (과한 신규 연출 없음 · 회전하는 칼날 틱 표시와 같은 모양). */
+    if (id === HURRICANE.id) {
+      var hR = (e.aoe && e.aoe[0] === 'c') ? e.aoe[1] : 3;
+      for (var hti = 0; hti < targets.length; hti++) {
+        var mth = targets[hti];
+        vfxPush({ k: 'impact', x: mth.x, y: mth.y, lift: 0.62, r: 0.62, soft: true, t0: now, dur: 0.26, col: col, col2: col2 });
+        vfxPush({ k: 'tick', x: mth.x, y: mth.y, lift: 0.62, seed: (idx || 0) + hti, t0: now, dur: 0.18, col: col, col2: col2 });
+        fxBurst(now, mth.x, mth.y - 0.5, 'spark', col, 4);
+      }
+      if (targets.length) { vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: hR, thin: true, m: 1, t0: now, dur: 0.4, col: col, col2: col2 }); }
+      return;
+    }
     if (id === BARRIER.id) {
       var cB = e._barC || targets[0] || P;
       var bR = (e.aoe && e.aoe[0] === 'c') ? e.aoe[1] : 5;
@@ -1248,7 +1271,8 @@
     fxBurst(now + 0.02, tg.x, tg.y - 0.5, 'spark', col2, 4);
   }
 
-  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx, onlyMob, lastHit) {
+  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx, onlyMob, lastHit, idxLim) {
+    /* v881 — idxLim: 이 시전의 타수 중 앞 idxLim 타(idx 0..idxLim-1)만 적용(돌풍 강격 6돌 1~4타 burst). onlyIdx 와 함께 쓰지 않습니다. */
     var st = sim.set, T = sim.t, P = sim.player;
     var hg = isChain ? ((chIdx != null && e.ch && e.ch.hgList && e.ch.hgList[chIdx]) || (e.ch ? e.ch.hg : null)) : e.hg;
     if (!hg || !hg.length) { return; }
@@ -1291,9 +1315,10 @@
       /* v871 — 한 번에 연타가 터지는 도술(단일 procHit · onlyIdx == null)은 이 시전에서 고른 대상 목록을 그대로 유지 (중간에 죽어도 재탐색·빈자리 재선택 없음) */
       var totHit = 0;
       for (var _gi = 0; _gi < hg.length; _gi++) { totHit += hg[_gi][1] | 0; }
+      if (idxLim != null) { totHit = Math.min(totHit, idxLim); }
       if (totHit > 1) {
         if (!sim.tickLog) { sim.tickLog = []; }
-        sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'burst', id: srcId, hits: totHit, n: targets.length, ids: targets.map(function (x) { return x.id; }) });
+        sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'burst', id: srcId, hits: totHit, lim: idxLim != null ? idxLim : undefined, n: targets.length, ids: targets.map(function (x) { return x.id; }) });
         if (sim.tickLog.length > 800) { sim.tickLog.splice(0, sim.tickLog.length - 800); }
       }
     }
@@ -1337,6 +1362,7 @@
     var focMul = e.focusD ? (1 + (e.focusD / 100) * focusShape(e.id, targets.length)) : 1;
     var inst = 0;
     for (var ig = 0; ig < hg.length; ig++) { inst += hg[ig][1] | 0; }
+    if (idxLim != null) { inst = Math.min(inst, idxLim); }
     var kIdx = 0, didHit = false;
     for (var ti = 0; ti < targets.length; ti++) {
       var m = targets[ti];
@@ -1361,20 +1387,25 @@
       }
       /* v812 — 타수 인덱스(onlyIdx)는 대상마다 처음부터 셉니다(회전하는 칼날처럼 여러 대상을 매 틱 맞히는 도술) */
       kIdx = 0;
+      /* v881 — onlyIdx 가 2번째 이후 hg 묶음(예: 돌풍 강격 6돌 [[44.7,3],[134.1,1],[17.88,6]] 의 idx 4~9)을 가리킬 때도 닿도록,
+         바깥 hg 묶음 반복은 「그 타수를 실제로 넣었을 때(hitOnce)」 또는 대상이 죽었을 때만 멈춥니다. (종전에는 onlyIdx가 있으면
+         첫 묶음(gi=0)만 보고 빠져나가 idx 4~9 후속타가 피해를 넣지 못했습니다) */
+      var hitOnce = false;
       for (var gi = 0; gi < hg.length; gi++) {
         var coeff = hg[gi][0], cnt = hg[gi][1] | 0;
         for (var hi = 0; hi < cnt; hi++) {
           var curIdx = kIdx++;
           if (onlyIdx != null && curIdx !== onlyIdx) { continue; }
+          if (idxLim != null && curIdx >= idxLim) { continue; }
           if (!m.alive) { break; }
           var force = (src.id === 1010081 && T < sim.sin.forceCritUntil);
           var crit = force ? true : (roll() * 100 < critPctNow(T));
           var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * focMul * tm * (crit ? critMulOn(m) : 1);
           applyDamage(m, dmg, crit, rowKey, false);
-          didHit = true;
+          didHit = true; hitOnce = true;
           if (onlyIdx != null) { break; }
         }
-        if (!m.alive || onlyIdx != null) { break; }
+        if (!m.alive || (onlyIdx != null && hitOnce)) { break; }
       }
     }
     /* v823 — 신식 게이지 적중 획득: 절명 형상(시전 첫 적중 1) · 연타 격노(적중마다 1) */
@@ -1764,6 +1795,27 @@
       visCastStart(e, { x: ax, y: ay }, false);
       return;
     }
+    /* v881 — 돌풍 강격(1040070) 6돌: 시전 완료(ct)에 1~4타(idx 0~3) burst(lim=4) → HURRICANE.gap 간격으로
+       후속타 6타(idx 4~9)를 onlyIdx 로 예약. 후속타는 다음 시전을 막지 않습니다(공간 결계 후속타와 동일).
+       · snap(강압 +2m 포함)은 시전 스냅 그대로 매 틱 procHit 에 넘어가 범위 보정이 모든 틱에 붙습니다.
+       · 0~5돌은 이 분기를 타지 않아 기존 4타 burst 그대로입니다. */
+    if (e.id === HURRICANE.id && e.six && e.hasHit) {
+      var hurN = 0;
+      for (var hi0 = 0; hi0 < e.hg.length; hi0++) { hurN += e.hg[hi0][1] | 0; }
+      var hurTail = Math.min(HURRICANE.tail, Math.max(0, hurN - 1));
+      var hurBurst = hurN - hurTail;   /* idx 0~3 = 44.7%×3 + 134.1%×1 */
+      if (hurTail > 0 && hurBurst > 0) {
+        sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, lim: hurBurst });
+        for (var hk = 0; hk < hurTail; hk++) {
+          sim.pending.push({ at: T + ct + (hk + 1) * HURRICANE.gap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: hurBurst + hk, snap: snap });
+        }
+        sim.pending.push({ at: T + ct + 1e-4, fn: 'self', e: e, snap: snap });
+        sim.pending.push({ at: castEndT, fn: 'gaugeEnd', e: e, snap: snap });
+        sim.pending.sort(function (a, b) { return a.at - b.at; });
+        visCastStart(e, { x: ax, y: ay }, false);
+        return;
+      }
+    }
     /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
     if (e.seq && e.hasHit) {
       var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
@@ -1827,7 +1879,7 @@
     var T = sim.t, st = sim.set, P = sim.player;
     if (ev.fn === 'hit') {
       if (ev.e.id === 1010080 || (!ev.e.hasHit && !ev.e.ch)) { /* 버프/무피해 */ }
-      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null, ev.snap || null, null);
+      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null, ev.snap || null, null, null, false, ev.lim != null ? ev.lim : null);
     } else if (ev.fn === 'hitOne') {
       /* v832 — 돌진 경로 위 한 마리 타격(쌍검 가르기·재돌진). 마지막 타격에서 이동을 확정합니다. */
       procHit(ev.e, !!ev.isChain, ev.ax, ev.ay, ev.dx, ev.dy, null, ev.snap || null, ev.chIdx != null ? ev.chIdx : null, ev.m, !!ev.last);
@@ -3092,12 +3144,18 @@
       }
     } else if (form === 'spiral') {
       gap = fastGap(hc);
-      add(0, clamp(gap * hc + 0.5, 0.8, 1.4), { k: 'spiral', x: tx, y: ty, r: R || 3, m: 1 });
+      /* v881 — 돌풍 강격 6돌: 후속타 6타가 HURRICANE.gap 간격으로 이어지는 동안 회오리 연출이 계속 돌도록 수명을 틱 구간 끝(+0.55초 여운)까지 늘립니다.
+         burst(1~4타) 연출은 앞 4타 간격으로, 후속타 6타 피격 표시는 visSkillTick 이 매 틱 맡습니다. */
+      var hur6Vis = !!(e.id === HURRICANE.id && e.six);
+      var spVisDur = hur6Vis ? (HURRICANE.tail * HURRICANE.gap + 0.55) : clamp(gap * hc + 0.5, 0.8, 1.4);
+      add(0, spVisDur, { k: 'spiral', x: tx, y: ty, r: R || 3, m: 1 });
+      var spBurstN = hur6Vis ? Math.max(1, hc - HURRICANE.tail) : hc;
+      var spGap = hur6Vis ? fastGap(spBurstN) : gap;
       for (i = 0; i < Math.min(targets.length, 6); i++) {
-        add(0.05 + i * gap, 0.26, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.62, soft: true });
-        add(0.05 + i * gap, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R || 3, thin: true, m: 1 });
+        add(0.05 + i * spGap, 0.26, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.62, soft: true });
+        add(0.05 + i * spGap, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R || 3, thin: true, m: 1 });
       }
-      hitT = gap * Math.max(0, hc - 1);
+      hitT = hur6Vis ? 0.05 : gap * Math.max(0, hc - 1);
     } else if (form === 'chainlight') {
       add(-0.04, 0.3, { k: 'bolt', x: targets[0].x, y: targets[0].y });
       add(0.02, 0.3, { k: 'impact', x: targets[0].x, y: targets[0].y, lift: body, r: 0.62 });

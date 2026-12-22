@@ -168,6 +168,9 @@
      · 허수아비 3마리는 원 중앙에 모여 있고, 깃창은 원 중심에 꽂힙니다 · 판정 r=5m · 최대 6명
      · 타격 4회는 windup(시전 완료 0.62초) 순간 1타 → BARRIER.gap(0.75초) 간격 · 연출 수명 3.6초 */
   var BARRIER = { id: 1100051, gap: 0.75, vis: 3.6, cx: 2.15, cy: 2.45, staffH: 4.3 };
+  /* v881 — 1040070 돌풍 강격 6돌 후속타(17.88%×6 = hg6 마지막 6타): 1~4타 burst 뒤 HURRICANE.gap 간격으로 6타.
+     · 간격 0.46초는 미확인 잠정값 (클라 .graph 미확보 · 준형 님 인게임 도감 6돌 미리보기 영상의 타격 섬광 4.00/4.47/4.93/5.40/5.87/6.30초에서 측정 · hunt2d.js HURRICANE 과 같은 값) */
+  var HURRICANE = { id: 1040070, gap: 0.46, tail: 6 };
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeOut(t) { return 1 - Math.pow(1 - t, 2); }
@@ -912,19 +915,36 @@
     /* ---- 회오리(돌풍·응축하는 바람) ---- */
     else if (F === 'spiral') {
       var spR = g.shape === 'circle' ? g.r : 3;
-      gap = fastGap(hCount); spread = gap * Math.max(0, hCount - 1);
+      /* v881 — 돌풍 강격 6돌: 앞 4타(44.7%×3 + 134.1%×1)는 빠른 burst, 뒤 6타(17.88%×6)는 HURRICANE.gap 간격으로 떨어지고
+         회오리 연출이 마지막 후속타(+0.5초 여운)까지 이어집니다. 허수아비는 매 틱 범위 안 3마리 모두 맞게 표시합니다. */
+      var hur6 = !!(six && it.id === HURRICANE.id && hCount > HURRICANE.tail);
+      var hbN = hur6 ? hCount - HURRICANE.tail : hCount;
+      gap = fastGap(hbN); spread = gap * Math.max(0, hbN - 1);
       var spStart = windup * 0.5, spDur = clamp(spread + 0.7, 0.9, 1.6);
       /* v810 — 응축하는 바람(1130050): 설명 「1초 후 267.54%의 피해를 1회」 → 1초 뒤 타격 */
       if (it.id === 1130050) { spStart = Math.min(spStart, 0.2); spDur = 1.05; hit0 = 1.0; }
       else { hit0 = spStart + 0.2; }
+      var hurLast = hit0 + spread;
+      if (hur6) {
+        hurLast = hit0 + spread + HURRICANE.tail * HURRICANE.gap;
+        spDur = (hurLast - spStart) + 0.5;
+      }
       add(spStart, spDur, { kind: 'spiral', x: c0.x, y: c0.y, r: spR, color: color });
-      for (var pI = 0; pI < hCount; pI++) {
+      for (var pI = 0; pI < hbN; pI++) {
         var tP = hit0 + pI * gap;
         add(tP, 0.26, { kind: 'impact', x: targetsFor(pI).x, y: targetsFor(pI).y - 0.78, r: 0.62, color: color, soft: true });
         add(tP, 0.4, { kind: 'wardPulse', x: c0.x, y: c0.y, r: spR, color: color, thin: true });
         hits.push({ t: tP });
       }
-      totalDur = Math.max(spStart + spDur + 0.25, hit0 + 0.6);
+      if (hur6) {
+        for (var hI6 = 0; hI6 < HURRICANE.tail; hI6++) {
+          var tH6 = hit0 + spread + (hI6 + 1) * HURRICANE.gap;
+          for (var s6 = 0; s6 < scares.length; s6++) { if (!scares[s6].over) add(tH6, 0.26, { kind: 'impact', x: scares[s6].x, y: scares[s6].y - 0.78, r: 0.62, color: color, soft: true }); }
+          add(tH6, 0.4, { kind: 'wardPulse', x: c0.x, y: c0.y, r: spR, color: color, thin: true });
+          hits.push({ t: tH6 });
+        }
+      }
+      totalDur = Math.max(spStart + spDur + 0.25, hur6 ? hurLast + 0.6 : hit0 + 0.6);
     }
 
     /* ---- 연쇄 번개 ---- */

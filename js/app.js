@@ -5064,12 +5064,15 @@ var APP_BUILD_VER = 'v881';
     if (!D) { return null; }
     return (D.facAlt && D.facAlt[String(id)]) || D.fac || null;
   }
-  /* 강화 0 = 기본값, 1~100 = 기본값 × (1+계수), 소수 첫째 자리 버림 */
-  function dsdVal(base, kind, id, L) {
+  /* 강화 0 = 기본값, 1~100 = 기본값 × (1+계수), 소수 첫째 자리 버림
+     v881 — trPct: 돌파 누적 「모든 피해량 +N%」(fbdataskilltranscendparts trRow[3]). 게임 +N 툴팁처럼 기본 계수에 이 배수를 곱해
+     소수 첫째 자리 버림 (돌풍 강격 6돌: 44.7→52.7 · 134.1→158.2 · 17.88→21) */
+  function dsdVal(base, kind, id, L, trPct) {
     if (!kind) { return base; }
     var a = dsdFacArr(id, kind);
     var f = (a && L >= 1) ? (a[L - 1] || 0) : 0;
-    return Math.floor(base * (1 + f) * 10 + 1e-9) / 10;
+    var tm = 1 + (Number(trPct) || 0) / 100;
+    return Math.floor(base * (1 + f) * tm * 10 + 1e-9) / 10;
   }
   function dsdFmt(v) {
     var s = (Math.round(v * 10) / 10).toFixed(1);
@@ -5084,12 +5087,12 @@ var APP_BUILD_VER = 'v881';
     return d ? '(▲' + dsdFmt(d) + '%)' : '';
   }
 
-  function dsdDescHtml(rec, id, enh) {
+  function dsdDescHtml(rec, id, enh, trPct) {
     if (!rec || !rec.d) { return '도술 설명은 아직 확인하지 못했습니다.'; }
-    return dsdSegsHtml(rec.d, id, enh);
+    return dsdSegsHtml(rec.d, id, enh, trPct);
   }
 
-  function dsdSegsHtml(srcSegs, id, enh) {
+  function dsdSegsHtml(srcSegs, id, enh, trPct) {
     var L = CODEX.dosulLv || 0;
     var segs = srcSegs.map(function (s) { return s.slice(); });
     var out = '';
@@ -5098,7 +5101,7 @@ var APP_BUILD_VER = 'v881';
       if (seg[0] === 'n') {
         var base = Number(seg[1]);
         var kind = seg[2] || '';
-        var v = dsdVal(base, kind, id, L);
+        var v = dsdVal(base, kind, id, L, trPct);
         var pct = '';
         var nxt = segs[i + 1];
         if (nxt && nxt[0] === 't' && String(nxt[1]).charAt(0) === '%') {
@@ -5253,22 +5256,33 @@ var APP_BUILD_VER = 'v881';
     if (tab === 'info' && TR >= 6 && rec && rec.d6) {
       descRec = { d: rec.d6 };
     }
-    html += '<p class="dsd__desc">' + dsdDescHtml(descRec, id, tab === 'enh') + '</p>';
+    /* v881 — 돌파 누적 「모든 피해량 +N%」·재사용 대기시간 −N초를 정보 탭의 설명 숫자·대기시간에 반영(인게임 +6 툴팁과 같은 값).
+       · 0단계는 종전 그대로, 1단계 이상부터 trRow[3] 배수를 설명 숫자에 곱합니다(6돌 돌풍 강격 52.7%×3 · 158.2%×1 · 21%×6).
+       · 강화(증강) 탭은 강화 계수만 보여 주는 표라 여기서는 돌파 배수를 넣지 않습니다. */
+    var trPct = (tab === 'info' && TR >= 1 && trRow && trRow[3] !== null && trRow[3] !== undefined) ? (Number(trRow[3]) || 0) : 0;
+    var trCd = (TR >= 1 && trRow && trRow[4] !== null && trRow[4] !== undefined) ? (Number(trRow[4]) || 0) : 0;
+    html += '<p class="dsd__desc">' + dsdDescHtml(descRec, id, tab === 'enh', trPct) + '</p>';
     if (tab === 'info' && TR >= 1 && trRow) {
       var tl = [];
       if (trRow[3] !== null && trRow[3] !== undefined) { tl.push('모든 피해량 +' + dsdFmt(Number(trRow[3])) + '%'); }
       if (trRow[4] !== null && trRow[4] !== undefined) { tl.push('재사용 대기시간 −' + dsdFmt(Number(trRow[4])) + '초'); }
       if (trRow[1]) { tl.push(trRow[1]); }
-      if (TR >= 6 && rec && rec.bp) { tl.push(rec.bp); }
+      if (TR >= 6 && rec && rec.bp) {
+        /* v881 — 6돌 보너스 문구 속 계수도 같은 돌파 배수로 바꿔 설명과 어긋나지 않게(17.88% → 21%) */
+        var bpTxt = String(rec.bp).replace(/(\d+(?:\.\d+)?)\s*%/g, function (m, n) { return dsdFmt(Math.floor(Number(n) * (1 + trPct / 100) * 10 + 1e-9) / 10) + '%'; });
+        tl.push(bpTxt);
+      }
       if (tl.length) {
         html += '<p class="dsd-transnote">돌파 ' + TR + '단계 기준 · ' + esc(tl.join(' · ')) + '</p>';
       }
     }
     var tgtN = (t ? Number(t) : 1) + tgtBonus;
+    /* v881 — 재사용 대기시간도 돌파 누적 감소(−trCd초) 반영 (돌풍 강격 6돌: 11 − 0.99 = 10.01 → 10초) */
+    var cdShow = Math.max(0.1, (Number(cdv) || 0) - trCd);
     html += '<div class="dsd__facts">' +
       dsdFact(DSD_ICO.target, '대상', (!tgtN || tgtN === 1) ? '단일' : (tgtN + '명')) +
       dsdFact(DSD_ICO.cast, '시전 방식', pcv > 0 ? dsdFmt(pcv) + '초 시전' : '즉시 시전') +
-      dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(Number(cdv) || 0) + '초') +
+      dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(cdShow) + '초') +
       dsdFact(DSD_ICO.range, '사거리', dsdFmt(Number(rgv) || 0)) +
       '</div>';
     var ch = (DS.chain || {})[id] || null;
