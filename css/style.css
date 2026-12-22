@@ -5266,12 +5266,10 @@ body.is-locked { overflow: hidden; }
 .ds-picker__filters {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
-  overflow-x: auto;
   padding-bottom: 7px;
-  scrollbar-width: none;
 }
-.ds-picker__filters::-webkit-scrollbar { display: none; }
 .ds-fchip {
   flex: 0 0 auto;
   padding: 4px 9px;
@@ -8422,7 +8420,7 @@ body.is-pc-modal { overflow: hidden; }
 .gear-set { margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: rgba(30, 36, 54, 0.018); font-size: 13px; }
 .gear-set b { margin-right: 8px; }
 /* v646 — 장비 고르기 (아이콘 + 이름 가로 배치) */
-.gear-pick { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
+.gear-pick { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 2px 10px; }
 .gear-pick__item { flex: 0 0 auto; width: 78px; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 8px 6px; border-radius: 12px; border: 1px solid rgba(30, 36, 54, 0.08); background: rgba(30, 36, 54, 0.013); color: inherit; }
 .gear-pick__item.is-active { border-color: rgba(47, 122, 107, 0.5); background: rgba(47, 122, 107, 0.138); }
