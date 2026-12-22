@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v874';
+var APP_BUILD_VER = 'v875';
 
 (function () {
   'use strict';
@@ -5075,6 +5075,10 @@ var APP_BUILD_VER = 'v874';
     var s = (Math.round(v * 10) / 10).toFixed(1);
     return s.replace(/\.0$/, '');
   }
+  /* v874 — 강화 효과 표 전용 소수 2자리 표시. dsdFmt(1자리)는 다른 12곳이 함께 쓰므로 건드리지 않습니다. */
+  function dsdFmt2(v) {
+    return (Math.round(v * 100) / 100).toFixed(2);
+  }
   function dsdDelta(v, base) {
     var d = Math.round((v - base) * 10) / 10;
     return d ? '(▲' + dsdFmt(d) + '%)' : '';
@@ -5312,8 +5316,9 @@ var APP_BUILD_VER = 'v874';
     return html;
   }
 
-  /* v609 — 강화 효과(공격력 증가·주는 피해 증가) 확인값 표시.
-     규칙을 추정하지 않습니다. 확인점은 확정, 그 사이 레벨은 아래 확인점 값을 쓰고 「추정」으로 표시합니다. */
+  /* v874 — 강화 효과(공격력 증가·주는 피해 증가)를 클라 원본 계수로 표시합니다.
+     값 = 기준 15.00 × (1 + fbdataskillfactor f5[레벨]) · 소수 2자리. 1~100강 전 레벨 확정입니다.
+     신식 개방 강화 효과만 확인한 단계 확정이고 그 사이는 「추정」으로 표시합니다. */
   function dsdEnhEffHtml(id, L) {
     var EFF = (typeof window !== 'undefined' && window.YM_ENH_EFFECT) || null;
     var rec = (EFF && EFF.skills) ? EFF.skills[String(id)] : null;
@@ -5325,23 +5330,28 @@ var APP_BUILD_VER = 'v874';
       if (best === null) { return null; }
       return { v: map[best], exact: (map[lv] !== undefined), at: best };
     };
-    /* 1~50강은 계산기 규칙으로 확정, 51강 이상은 확인점만 확정하고 그 사이는 추정 */
-    var pickAtk = function (map, lv) {
-      if (lv <= 50 && typeof EFF.rule50 === 'function') { return { v: EFF.rule50(lv), exact: true, rule: true }; }
-      return pick(map, lv);
+    var base = (rec.base != null ? rec.base : ((EFF && EFF.base) || 15));
+    var f5 = rec.f5 || [];
+    var valAt = function (lv) {
+      if (!f5.length) { return null; }
+      if (lv <= 0) { return base; }
+      var i = Math.min(f5.length, Math.round(lv)) - 1;
+      var c = Number(f5[i]);
+      return isFinite(c) ? base * (1 + c) : null;
     };
-    var tag = function (o) {
+    var tag = function (v) {
+      return (v == null) ? '미확인' : dsdFmt2(v) + '%';
+    };
+    var tagPick = function (o) {
       if (!o) { return '미확인'; }
-      return dsdFmt(o.v) + '%' + (o.exact ? '' : ' <span class="dsd__sub">추정 · ' + o.at + '강 값</span>');
+      return dsdFmt2(o.v) + '%' + (o.exact ? '' : ' <span class="dsd__sub">추정 · ' + o.at + '강 값</span>');
     };
     var rows = [];
-    rows.push([{ raw: '공격력 증가' }, { raw: tag(pickAtk(rec.atk, L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
-    rows.push([{ raw: '주는 피해 증가' }, { raw: tag(pickAtk(rec.dmg, L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
-    if (rec.open) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tag(pick(rec.open, L)) }]); }
-    var ks = Object.keys(rec.atk).map(Number).sort(function (a, b) { return a - b; });
+    rows.push([{ raw: '공격력 증가' }, { raw: tag(valAt(L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
+    rows.push([{ raw: '주는 피해 증가' }, { raw: tag(valAt(L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
+    if (rec.open) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tagPick(pick(rec.open, L)) }]); }
     return '<div class="dsd__sec">강화 효과 <span class="dsd__sub">' + L + '강 기준</span></div>' +
-      '<p class="codex-modal__note">1~50강은 자사계산기 규칙으로 계산한 값입니다. 51강 이상은 확인한 단계만 확정이고 그 사이는 아래 확인점 값을 쓰며 「추정」으로 표시합니다. 확인한 강화 단계: ' +
-      ks.join('·') + '강. ' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
+      '<p class="codex-modal__note">' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
       gearTable(['효과', '값'], rows);
   }
 

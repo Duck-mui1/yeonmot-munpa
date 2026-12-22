@@ -3682,8 +3682,9 @@
   /* 용맹의 기운 — 10초 버프가 이번 전투에서 어떻게 돌았는지 */
   function valourFootHtml(r) {
     var v = r.valour;
-    var src = '헌신 ' + v.lv + '강 +' + num(v.atkRaw * 100, 1) + '%' +
-      (v.heart ? ' × 하트 +30% = +' + num(v.atk * 100, 1) + '%' : '');
+    /* v874 — 강화 51강 이상이 50강 값과 같게 보이지 않도록 소수 2자리로 표시합니다(내부 계산은 원본 계수 그대로). */
+    var src = '헌신 ' + v.lv + '강 +' + num(v.atkRaw * 100, 2) + '%' +
+      (v.heart ? ' × 하트 +30% = +' + num(v.atk * 100, 2) + '%' : '');
     return '<p class="ds-foot">용맹의 기운 — 이번 전투에서 <b>' + v.triggers + '회</b> 발동, 버프가 돌아간 시간 <b>' +
       num(v.activeSec, 1) + '초</b> · 버프 중 배수 <b>×' + num(v.mul, 3) + '</b>(' + src +
       (v.aura ? ' + 6돌파 주는 피해 +' + num(v.aura * 100, 2) + '%' : '') +
