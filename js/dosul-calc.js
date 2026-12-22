@@ -842,12 +842,13 @@
 
     /* ---------------------------------------------------------
        용맹의 기운(1120060) — 시전이 끝난 순간부터 10초 버프
-       v867 — 클라 원본 표 fbdataskillfactor.csv(1120060, Lv1~100)의 f5 · f6 열을 그대로 씁니다(근사식 제거).
+       v870 — 인게임 실측(+6 · 49강) 화면 기준으로 f6 매칭 오류를 정정: 공격력·주는 피해·신식 개방 강화 추가 피해가 모두 f5.
        · 공격력 증가(102110120 AttackPer 1500) = 15% × (1 + f5[Lv])  → Lv49 19.89% · Lv50 20.00% · Lv100 21.00%
-       · 6돌파 주는 피해 증가(120011300 DamageUp 1500) = 15% × (1 + f6[Lv]) → Lv49 23.78% · Lv50 24.00% · Lv100 25.80%
-       · 0강(Lv0)은 f 값 없음(0) → 공격력 +15%, 6돌 주는 피해 +15%.
-       · 헌신 신식 「하트 3개 → 이로운 효과 +30%」가 켜져 있으면 공격력 증가분에 ×1.3.
-       · 두 배수는 곱 — Lv49 1.198866 × 1.237755 = 1.48396×.
+       · 6돌파 주는 피해 증가(120011300 DamageUp 1500) = 15% × (1 + f5[Lv]) → Lv49 19.89% · Lv50 20.00% · Lv100 21.00% (f6 아님!)
+       · 헌신 신식 개방 강화(112005103 DamageUp 1000) = 10% × (1 + f5[Lv]) → Lv49 13.26% (하트 3개 소모 때)
+       · 0강(Lv0)은 f 값 없음(0) → 공격력 +15%, 6돌 주는 피해 +15%, 신식 개방 강화 +10%.
+       · 헌신 신식 「하트 3개 → 이로운 효과 +30%」가 켜져 있으면 공격력 증가분에 ×1.3 + 112005103 10%×(1+f5).
+       · 공격력 · 주는 피해 · 신식 개방 강화는 곱 — Lv49 (하트 X) 1.198866 × 1.198866 = 1.43728×.
        버프가 켜진 동안 시전한 **다른 모든 도술(궁극기 포함)과 평타**에 붙고,
        10초가 지나면 빠졌다가 다음 시전에 다시 켜집니다.
        --------------------------------------------------------- */
@@ -871,18 +872,20 @@
       var vAuraBase = (VALOUR.auraBase != null ? VALOUR.auraBase : 0.15);
       var vInfo = transInfo(VALOUR.id, transCfg[VALOUR.id], tr6Cfg);
       var vF5 = valourFactorAt(VALOUR.f5, vLv);
-      var vF6 = valourFactorAt(VALOUR.f6, vLv);
       var vAtkRaw = vAtkBase * (1 + vF5);
       var vHeart = (fx.heartBuff || 0) > 0;
       var vAtk = vAtkRaw * (1 + (fx.heartBuff || 0));
-      var vAura = vInfo.t6on ? vAuraBase * (1 + vF6) : 0;
+      /* v870 — 6돌파 주는 피해(120011300)도 f5 (인게임 49강 19.8%) */
+      var vAura = vInfo.t6on ? vAuraBase * (1 + vF5) : 0;
+      /* v870 — 헌신 신식 개방 강화 112005103 = 10% × (1 + f5) (하트 3개 소모 때 · 10초) */
+      var vHx = vHeart ? 0.10 * (1 + vF5) : 0;
       valour = {
         id: VALOUR.id,
         sec: VALOUR.sec > 0 ? VALOUR.sec : 10,
         atk: vAtk, atkRaw: vAtkRaw, lv: vLv, lvMax: vMaxLv, heart: vHeart,
-        aura: vAura, auraBase: vAuraBase, f5: vF5, f6: vF6,
+        aura: vAura, auraBase: vAuraBase, f5: vF5, f6: vF5, hx: vHx,
         step: vInfo.step, on6: vInfo.t6on,
-        mul: (1 + vAtk) * (1 + vAura)
+        mul: (1 + vAtk) * (1 + vAura) * (1 + vHx)
       };
     }
 
@@ -1824,7 +1827,7 @@
       valour: valour ? {
         id: valour.id, sec: valour.sec,
         atk: valour.atk, atkRaw: valour.atkRaw, lv: valour.lv, lvMax: valour.lvMax,
-        heart: valour.heart, aura: valour.aura, mul: valour.mul,
+        heart: valour.heart, aura: valour.aura, hx: valour.hx, mul: valour.mul,
         step: valour.step, on6: valour.on6,
         triggers: vTrig, activeSec: round(vTime, 1),
         buffedCasts: vCasts, autoSec: round(vIdle, 2)

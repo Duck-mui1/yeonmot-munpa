@@ -321,12 +321,21 @@
     1080060: [{ six: true, k: 'taken', pct: 50, sec: 4 }],
     1010080: [{ six: true, k: 'move', pct: 10, sec: 10, hide: true }]
   };
+  /* v870 — 용맹의 기운(1120060) 강화 Lv별 f5 계수 (fbdataskillfactor.csv 1120060 Lv1~100).
+     인게임 실측(49강): 공격력 증가 19.8% · 주는 피해 증가(120011300) 19.8% · 신식 개방 강화 적에게 주는 피해(112005103) 13.2%
+     → 셋 다 f5 (15%×f5, 15%×f5, 10%×f5). v867 의 f6 매칭은 오류였습니다. */
+  function valourF5At(lv) {
+    var vdef = (C && C.data && C.data.valour) || null;
+    var n = Math.max(0, Math.min(100, Math.round(Number(lv) || 0)));
+    if (!vdef || !vdef.f5) { return 0; }
+    return (n > 0 && vdef.f5[n - 1] != null) ? Number(vdef.f5[n - 1]) : 0;
+  }
   /* [신식 개방 활성화/강화 효과] hx — 헌신 계열(dosul-desc-data hx + fbdatabuffaffect/wardaffect 원값) */
   var HX_SACR = {
     1120080: { shieldPct: 20, shieldPctStrong: 40, takenStrong: 10, sec: 5 },   /* 112008001 20% · 112008003 40% · 112008002 -10% */
     1120040: { atkPct: 10, sec: 5 },                                           /* 112005101 AttackPer 1000 (불굴 지대 5초) */
     1120070: { atkPct: 10, sec: 10 },                                          /* 112005102 AttackPer 1000 (10초) */
-    1120060: { dmgPct: 10, sec: 10 },                                          /* 112005103 DamageUp 1000 */
+    1120060: { dmgPct: 10, sec: 10 },                                          /* 112005103 DamageUp 1000 × (1+f5) → v870 49강 13.2% */
     1120055: { movePct: 10, moveSec: 4, rangeMul: 1.5, durAdd: 2 }             /* 112005104 · 사거리 +50% · 지속 +2초 */
   };
   /* =========================================================
@@ -530,9 +539,10 @@
     };
     sim.ultEntry = null;
     for (var ue = 0; ue < built.entries.length; ue++) { if (built.entries[ue].isUlt) { sim.ultEntry = built.entries[ue]; break; } }
-    /* v867 — 용맹의 기운(1120060): fbdataskillfactor.csv(1120060, Lv1~100) f5/f6 표를 그대로 
-       · 공격력 = 15% × (1+f5[강화Lv]) · 6돌파 주는 피해 = 15% × (1+f6[강화Lv])  (10초 · 6돌파 이상에서만 120011300)
-       Lv49 19.89% × 23.78% = 1.48396× · Lv50 20% × 24% · Lv100 21% × 25.8% */
+    /* v870 — 용맹의 기운(1120060): fbdataskillfactor.csv(1120060, Lv1~100) f5 표를 씁니다.
+       인게임 실측 49강 화면: 공격력 증가 19.8% · 주는 피해 증가(120011300) 19.8% · 신식 개방 강화 적에게 주는 피해(112005103) 13.2%
+       → 6돌파 주는 피해도 f6(23.78%)이 아니라 f5(19.89%) — v867 의 f6 매칭 오류를 정정
+       Lv49 19.89% × 19.89% = 1.43728× · Lv50 20% × 20% · Lv100 21% × 21% */
     sim.sin.valourMul = 1;
     sim.sin.auraMul = 1;
     var ve = null;
@@ -540,17 +550,16 @@
     if (ve) {
       var vdef = (C && C.data && C.data.valour) || {};
       var vlv = Math.max(0, Math.min(100, Math.round(ve.enhLv || 0)));
-      var vf5 = (vlv > 0 && vdef.f5 && vdef.f5[vlv - 1] != null) ? Number(vdef.f5[vlv - 1]) : 0;
-      var vf6 = (vlv > 0 && vdef.f6 && vdef.f6[vlv - 1] != null) ? Number(vdef.f6[vlv - 1]) : 0;
+      var vf5 = valourF5At(vlv);
       var vAtkBase = (vdef.atk != null ? vdef.atk : 0.15);
       var vAuraBase = (vdef.auraBase != null ? vdef.auraBase : 0.15);
       var atkPct = vAtkBase * (1 + vf5);
-      var auraPct = ve.six ? vAuraBase * (1 + vf6) : 0;
+      var auraPct = ve.six ? vAuraBase * (1 + vf5) : 0;
       /* v823 — 하트 3개 「헌신 이로운 효과 +30%」는 용맹의 기운 시전 스냅(snap.heartMul)으로 적용 */
       sim.sin.valourMul = 1 + atkPct;
       sim.sin.valourBase = atkPct;
       sim.sin.auraMul = 1 + auraPct;
-      sim.valourInfo = { atkPct: atkPct, auraPct: auraPct, aura: auraPct * 100, six: ve.six, enh: ve.enhLv, f5: vf5, f6: vf6 };
+      sim.valourInfo = { atkPct: atkPct, auraPct: auraPct, aura: auraPct * 100, six: ve.six, enh: ve.enhLv, f5: vf5, f6: vf5 };
     }
     sim.entries.forEach(function (e) { sim.stats.rows[e.id] = { id: e.id, name: e.name, st: e.st, casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; });
     sim.stats.rows['basic'] = { id: 'basic', name: '기본 공격', st: '', casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 };
@@ -584,7 +593,11 @@
 
   function mobById(id) { for (var i = 0; i < sim.mobs.length; i++) { if (sim.mobs[i].id === id) { return sim.mobs[i]; } } return null; }
   function aliveMobs() { var a = []; for (var i = 0; i < sim.mobs.length; i++) { if (sim.mobs[i].alive) { a.push(sim.mobs[i]); } } return a; }
-  /* v868 — 자사 범위: 자동사냥 시작 지점(0,0)에서 autoRangeM 안에 있는 몹만 새 타겟·공격 대상 */
+  /* v870 — 자사 범위: 자동사냥 시작 지점(0,0)에서 autoRangeM 안은 「이동·복귀 범위」.
+     · 새 타겟을 잡고 걸어 다니는 범위는 autoRangeM 안으로 그대로 두되,
+     · 실제 타격 판정(pickTargets · 장판 tickZone)은 autoRangeM 을 보지 않고 도술 자체의 사거리·반경·최대 인원만 봅니다.
+       (v868 에서는 5m 밖 몹을 pickTargets 가 잘라 내 5m 안에서 쓴 광역 도술이 밖의 몹을 못 때렸습니다 — "메테오 범위가 저렇게 넓은데 왜 몹이 다 안 맞아?")
+     · 범위 안에 몹이 없을 때는 5m 밖으로 걸어 나가지 않되, 지금 선 자리에서 무기 기본 공격·도술 사거리 안에 닿는 몹은 제자리에서 공격합니다. */
   function mobInHuntRange(m) {
     var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
     return Math.hypot(m.x - HOME_X, m.y - HOME_Y) <= R + 1e-9;
@@ -598,11 +611,29 @@
     }
     return best;
   }
+  /* v870 — 제자리에서 닿는 사거리: 무기 기본 공격 사거리와 장착 도술 중 가장 긴 사거리 */
+  function standReach() {
+    var r = (sim && sim.set && sim.set.basicRange) || DEFAULT_BASIC_RANGE;
+    var E = (sim && sim.entries) || [];
+    for (var i = 0; i < E.length; i++) { if (E[i] && !E[i].heal && E[i].ar > r) { r = E[i].ar; } }
+    return r + 0.35;
+  }
+  /* v870 — 자사 범위 안에 몹이 없을 때: 플레이어가 지금 선 자리에서 사거리 안에 닿는 가장 가까운 몹(걸어 나가지 않고 제자리 공격용) */
+  function nearestReachableAlive() {
+    var P = sim.player, rr = standReach(), best = null, bd = 1e9;
+    for (var i = 0; i < sim.mobs.length; i++) {
+      var m = sim.mobs[i]; if (!m.alive) { continue; }
+      var d = Math.hypot(m.x - P.x, m.y - P.y);
+      if (d <= rr + 1e-9 && d < bd - 1e-9) { bd = d; best = m; }
+    }
+    return best;
+  }
   function ensureTarget() {
     var m = sim.targetId != null ? mobById(sim.targetId) : null;
     if (m && m.alive && mobInHuntRange(m)) { return m; }
-    /* v868 — 자사 범위 밖 몹은 새 공격 타겟으로 잡지 않음 */
+    /* v870 — 새 타겟은 자사 범위(autoRangeM) 안의 몹에서 고릅니다 (걸어 다니는 범위) */
     m = nearestAlive(sim.player.x, sim.player.y, (sim.set ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT));
+    if (!m) { m = nearestReachableAlive(); }
     sim.targetId = m ? m.id : null;
     return m;
   }
@@ -917,8 +948,12 @@
         /* 불굴·개전의 가호 [신식 개방 강화] 공격력 +10% */
         if (strong) { out.push({ k: 'dmg', pct: hx.atkPct, sec: hx.sec, name: '공격력 +10%', procKey: 'hx_atk' }); }
       } else if (id === 1120060) {
-        /* 용맹의 기운 [신식 개방 강화] 적에게 주는 피해 +10% (10초) */
-        if (strong) { out.push({ k: 'dmg', pct: hx.dmgPct, sec: hx.sec, name: '적에게 주는 피해 +10%', procKey: 'hx_dmg' }); }
+        /* 용맹의 기운 [신식 개방 강화] 112005103 DamageUp 1000 → 10% × (1 + f5[강화Lv]) (10초)
+           v870 — 인게임 실측 49강 13.2% (10% × 1.325773 = 13.2577%) */
+        if (strong) {
+          var hxPct = (hx.dmgPct || 10) * (1 + valourF5At(e.enhLv));
+          out.push({ k: 'dmg', pct: hxPct, sec: hx.sec, name: '적에게 주는 피해 +' + buffPct1(hxPct) + '%', procKey: 'hx_dmg' });
+        }
       } else if (id === 1120055) {
         /* 조화의 파동 [활성화] 지속 +2초 · [강화] 이동 속도 +10% (4초) · 사거리 +50% */
         if (sacSin) { snap.seqMul = 1 + (hx.durAdd || 0) / 2; }  /* 지속 2초 → 4초: 같은 간격으로 타격·회복 횟수 2배 */
@@ -1036,16 +1071,18 @@
     var i, m, d;
     if (!aoe) {
       var t = sim.targetId != null ? mobById(sim.targetId) : null;
-      if (!t || !t.alive || !mobInHuntRange(t)) { t = nearestAlive(cx, cy, (sim.set ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT)); }
+      /* v870 — 단일 도술의 실제 타격 판정에는 자사 범위(autoRangeM) 제한을 두지 않습니다 */
+      if (!t || !t.alive) { t = nearestAlive(cx, cy); }
       return t ? [t] : [];
     }
     if (aoe[0] === 'c') {
       /* v812 — 자기 중심 도술은 캐릭터(px,py) 반경, 그 외(GroundCenter·Target·GroundMove)는 지정 지점(cx,cy) 반경 */
+      /* v870 — 광역 도술은 자사 범위(autoRangeM)와 무관하게 도술 자체의 반경·최대 인원 안이면 전부 타격 */
       var rx, ry, off = aoe[4] || 0;
       if (selfCenter) { rx = sim.player.x + (dx || 0) * off; ry = sim.player.y + (dy || 0) * off; }
       else { rx = cx + (dx || 0) * off; ry = cy + (dy || 0) * off; }
       for (i = 0; i < sim.mobs.length; i++) {
-        m = sim.mobs[i]; if (!m.alive || !mobInHuntRange(m)) { continue; }
+        m = sim.mobs[i]; if (!m.alive) { continue; }
         d = Math.hypot(m.x - rx, m.y - ry);
         if (d <= aoe[1] + 0.35) { list.push({ m: m, d: d - (m.id === sim.targetId ? 0.001 : 0) }); }
       }
@@ -1053,7 +1090,7 @@
       var ox = sim.player.x + dx * (aoe[4] || 0), oy = sim.player.y + dy * (aoe[4] || 0);
       var halfL = (aoe[3] || 0) / 2, halfW = (aoe[2] || 0) / 2;
       for (i = 0; i < sim.mobs.length; i++) {
-        m = sim.mobs[i]; if (!m.alive || !mobInHuntRange(m)) { continue; }
+        m = sim.mobs[i]; if (!m.alive) { continue; }
         var rx2 = m.x - ox, ry2 = m.y - oy;
         var fwd = rx2 * dx + ry2 * dy, lat = -rx2 * dy + ry2 * dx;
         if (Math.abs(fwd) <= halfL + 0.35 && Math.abs(lat) <= halfW + 0.35) {
@@ -1769,7 +1806,7 @@
     visBasic(tgt);
   }
 
-  function movePlayerToward(tx, ty, step) {
+  function movePlayerToward(tx, ty, step, maxR) {
     var P = sim.player;
     var dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy) || 1;
     if (step <= 0) { return; }
@@ -1777,6 +1814,12 @@
     var nx = P.x + dx / d * s, ny = P.y + dy / d * s;
     var rr = Math.hypot(nx, ny), lim = arenaR() - 0.3;
     if (rr > lim) { nx = nx / rr * lim; ny = ny / rr * lim; }
+    /* v870 — 걸어 다니는 범위(maxR = autoRangeM): 범위 안에서 밖으로 나가는 이동만 경계에 붙입니다.
+       (범위 밖에서 시작하는 복귀 이동은 안쪽으로 들어오므로 그대로 둡니다) */
+    if (maxR != null) {
+      var cr = Math.hypot(P.x, P.y), nr = Math.hypot(nx, ny);
+      if (cr <= maxR + 1e-9 && nr > maxR) { nx = nx / nr * maxR; ny = ny / nr * maxR; }
+    }
     P.x = nx; P.y = ny;
   }
 
@@ -1833,12 +1876,13 @@
       if (T >= sim.nextBasic - EPS) { basicAttack(tgt); }
       return;
     }
-    /* 4) 이동 — 사거리 밖이면 이동속도대로 접근 */
+    /* 4) 이동 — 사거리 밖이면 이동속도대로 접근. v870 — 자사 범위 밖 몹(제자리 공격용)에게는 걸어 나가지 않습니다 */
     var goal = isFinite(need) ? need : st.basicRange;
     var step = playerSpeedNow(T) * TICK;
+    if (!mobInHuntRange(tgt)) { sim.moving = false; return; }
     if (dist > goal + 0.02) {
       var mv = Math.min(step, dist - goal);
-      movePlayerToward(tgt.x, tgt.y, mv);
+      movePlayerToward(tgt.x, tgt.y, mv, st.autoRangeM);
       sim.moving = true;
     } else { sim.moving = false; }
   }
@@ -2747,17 +2791,19 @@
       }
       hitT = travel + spread;
     } else if (form === 'meteor') {
+      /* v870 — 하늘의 심판(1070050) 메테오 원·폭발·그을음 반경을 실제 판정 반경 r × M 에 정확히 맞춥니다.
+         (v809 의 FX_ZOOM 1.5배를 타면 6돌 r=6m 가 9m 원으로 그려져 "범위가 저렇게 넓은데"로 보였습니다 · m:1 이면 MFX 대신 M 사용) */
       var warn = 0.5, fall = 0.22, gapM = hc > 1 ? 0.075 : 0;
       var lastHit = warn + fall + Math.max(0, hc - 1) * gapM;
-      add(0, lastHit + 0.02, { k: 'meteorWarn', x: tx, y: ty, r: R, n: hc, id: id });
+      add(0, lastHit + 0.02, { k: 'meteorWarn', x: tx, y: ty, r: R, n: hc, id: id, m: 1 });
       for (i = 0; i < hc; i++) {
         var launch = i * gapM, th = launch + warn + fall, mLast = (i === hc - 1);
         var moff = hc > 1 ? (i % 2 ? 0.34 : -0.34) * (i === 0 ? 0.4 : 1) : 0, moY = (i % 3 - 1) * 0.16;
         var mr = R * (hc > 1 ? (mLast ? 0.88 : 0.6) : 1);
         add(launch + warn, fall + 0.03, { k: 'meteorFall', x: tx + moff * 0.55, y: ty + moY, r: R, big: hc > 1 });
-        add(th, 0.66, { k: 'explosion', x: tx + moff, y: ty + moY, lift: 0.25, r: mr, sub: 'meteor', col2: '#ffb85c' });
-        add(th, 0.74, { k: 'groundRing', x: tx + moff, y: ty + moY, r: mr * 1.08 });
-        if (mLast) { add(th + 0.05, 1.05, { k: 'scorch', x: tx, y: ty, r: R }); addShake(th, hc > 1 ? 6 : 4); }
+        add(th, 0.66, { k: 'explosion', x: tx + moff, y: ty + moY, lift: 0.25, r: mr, sub: 'meteor', col2: '#ffb85c', m: 1 });
+        add(th, 0.74, { k: 'groundRing', x: tx + moff, y: ty + moY, r: mr * 1.08, m: 1 });
+        if (mLast) { add(th + 0.05, 1.05, { k: 'scorch', x: tx, y: ty, r: R, m: 1 }); addShake(th, hc > 1 ? 6 : 4); }
       }
       hitT = lastHit;
     } else if (form === 'skyfall') {
@@ -3342,7 +3388,8 @@
         var cx, cy, offR = aoe[4] || 0;
         if (cSelf) { cx = P.x + dx * offR; cy = P.y + dy * offR; }
         else { cx = ax + dx * offR; cy = ay + dy * offR; }
-        var R = (aoe[1] || 1.5) * MFX, X = PX(cx), Y = PY(cy);
+        /* v870 — 시전 중 「원 r=N m」 점선은 실제 판정 반경 r × M (FX_ZOOM 1.5배를 쓰지 않음) */
+        var R = (aoe[1] || 1.5) * M, X = PX(cx), Y = PY(cy);
         ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
         ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -now * 16;
         ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -3352,7 +3399,7 @@
         var wM = aoe[2] || 1, lM = aoe[3] || 1;
         var ang = Math.atan2(dy, dx), Xo = PX(ox), Yo = PY(oy);
         ctx.save(); ctx.translate(Xo, Yo); ctx.rotate(ang);
-        var Wp = lM * MFX, Hp = wM * MFX;
+        var Wp = lM * M, Hp = wM * M;
         ctx.fillStyle = rgba(col, 0.07); ctx.fillRect(-Wp / 2, -Hp / 2, Wp, Hp);
         ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -now * 16;
         ctx.strokeRect(-Wp / 2, -Hp / 2, Wp, Hp); ctx.setLineDash([]);
@@ -3363,7 +3410,7 @@
       /* v812 — 자기 중심 장판(산들 바람·불굴 등)은 캐릭터 자리에 범위 점선 */
       var wSelf = isSelfCentered(e.id);
       var wx0 = wSelf ? P.x : ax, wy0 = wSelf ? P.y : ay;
-      var Xw = PX(wx0), Yw = PY(wy0), Rw = (w[1] || 1.5) * MFX;
+      var Xw = PX(wx0), Yw = PY(wy0), Rw = (w[1] || 1.5) * M;
       ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.fill();
       ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -3985,7 +4032,7 @@
     ctx.restore();
   }
   function fxGroundRing(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, alpha = (1 - p) * 0.9;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), alpha = (1 - p) * 0.9;
     ctx.save();
     ctx.strokeStyle = rgba(f.col, alpha * 0.85); ctx.lineWidth = (3.2 * (1 - p) + 1) * FX_LW;
     ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.8 * easeOut(p)), 0, TAU); ctx.stroke();
@@ -4182,7 +4229,7 @@
     ctx.restore();
   }
   function fxExplosion(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * ((f.sub === 'meteor' || f.sub === 'big') ? 1 : 0.92);
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX) * ((f.sub === 'meteor' || f.sub === 'big') ? 1 : 0.92);
     var q = easeOut(p), alpha = 1 - p, col = f.col, i;
     ctx.save();
     if (p < 0.35) {
@@ -4215,7 +4262,8 @@
   }
   function fxMeteorWarn(f, p, T) {
     /* v810 보완 — 시안 drawMeteorWarn: 붉은 예고 장판 + 회전 점선 + 조여드는 조준 원 + 십자 조준선 + 도술 아이콘 원반 */
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, i;
+    /* v870 — 예고 원 반지름을 실제 판정 반경 r × M 으로 (m:1) */
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), i;
     var id = f.id || 1070050, pal = skillPal(id), col = pal[0], col2 = pal[1] || '#ffd27a';
     var pulse = 0.5 + 0.5 * Math.sin(T * 24);
     ctx.save();
@@ -4269,7 +4317,7 @@
   }
   function fxScorch(f, p) {
     /* v810 보완 — 시안 drawScorch: 어두운 그을음 + 갈라진 불씨 균열 */
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * 0.94, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX * 0.94), i;
     var a = (1 - p * p) * 0.62;
     ctx.save();
     var g = ctx.createRadialGradient(X, Y, 0, X, Y, R);
@@ -5174,6 +5222,119 @@
     ctx.restore();
   }
 
+  /* =========================================================
+     🏷️ v870 — 캔버스 오른쪽 위 「지금 켜져 있는 버프」 실시간 칩
+     · v869 버프도감의 실제 아이콘(assets/buff/*.webp)을 그대로 씁니다.
+     · 각 칩: 작은 아이콘 + 쉬운 말 라벨(예: 공격력 +19.8% · 적에게 주는 피해 +19.8% · 받는 피해 -10% · 보호막 · 이동 속도 +15%) + 남은 초(4.2s)
+     · 오른쪽 위에 세로로 쌓고(최대 6개) · 복귀 배지가 떠 있는 동안에는 그 아래에서 시작 · 활성 버프가 없으면 숨김
+     ========================================================= */
+  var BUFF_ICON_URL = './assets/buff/';
+  var buffImgCache = {};
+  function buffImg(file) {
+    if (!buffImgCache[file]) {
+      var im = new Image();
+      im.decoding = 'async';
+      im.src = BUFF_ICON_URL + file;
+      buffImgCache[file] = im;
+    }
+    return buffImgCache[file];
+  }
+  var MARK_BUFF_ICON = { '질풍': 'icon_buff_mark_swiftness.webp', '기세': 'icon_buff_mark_momentum.webp', '정밀': 'icon_buff_mark_focus.webp', '수호': 'icon_buff_mark_stance.webp' };
+  /* 소수 1자리 버림 표기 — 인게임 표기와 같게(19.886 → 19.8, 13.257 → 13.2) */
+  function buffPct1(v) { return String(Math.floor(Number(v) * 10 + 1e-6) / 10); }
+  function activeBuffs() {
+    if (!sim) { return []; }
+    var T = sim.t, out = [], byKey = {};
+    function push(o) {
+      if (!o || !(o.until > T + 0.02)) { return; }
+      var prev = byKey[o.key];
+      if (prev) { if (o.until > prev.until) { prev.until = o.until; prev.label = o.label; prev.icon = o.icon; } return; }
+      byKey[o.key] = o; out.push(o);
+    }
+    /* 1) 용맹의 기운 — 공격력 증가 / 6돌파 주는 피해 증가 (둘 다 f5 기준) */
+    if (sim.sin && T < sim.sin.valourUntil - EPS) {
+      push({ key: 'valour_atk', icon: 'icon_buff_sword_master.webp', label: '공격력 +' + buffPct1((sim.sin.valourMul - 1) * 100) + '%', until: sim.sin.valourUntil });
+      if (sim.sin.auraMul > 1 + 1e-9) {
+        push({ key: 'valour_aura', icon: 'icon_buff_sword_master.webp', label: '적에게 주는 피해 +' + buffPct1((sim.sin.auraMul - 1) * 100) + '%', until: sim.sin.auraUntil });
+      }
+    }
+    if (sim.sin && T < sim.sin.forceCritUntil - EPS) {
+      push({ key: 'forcecrit', icon: 'icon_buff_critical.webp', label: '확정 치명타', until: sim.sin.forceCritUntil });
+    }
+    /* 2) 도술 자가버프(공간 결계 받는 피해 감소 · 보호막 · 이동 속도 · 방어력 · 태세 표식 등) */
+    var fx = (sim.self && sim.self.fx) || [];
+    for (var i = 0; i < fx.length; i++) {
+      var f = fx[i]; if (!(f.until > T + EPS)) { continue; }
+      if (f.k === 'shield') { push({ key: 'shield', icon: 'icon_buff_shield.webp', label: '보호막', until: f.until }); }
+      else if (f.k === 'taken') { push({ key: 'taken', icon: 'icon_buff_shield_master.webp', label: '받는 피해 -' + buffPct1(f.pct) + '%', until: f.until }); }
+      else if (f.k === 'dmg') { push({ key: 'dmg', icon: 'icon_buff_sword_master.webp', label: '적에게 주는 피해 +' + buffPct1(f.pct) + '%', until: f.until }); }
+      else if (f.k === 'move') { push({ key: 'move', icon: 'icon_buff_movespeed.webp', label: '이동 속도 +' + buffPct1(f.pct) + '%', until: f.until }); }
+      else if (f.k === 'def') { push({ key: 'def', icon: 'icon_buff_defense.webp', label: '방어력 +' + buffPct1(f.pct) + '%', until: f.until }); }
+      else if (f.k === 'crit') { push({ key: 'crit', icon: 'icon_buff_mark_wind.webp', label: '치명타 적중 +' + num(f.flat, 0), until: f.until }); }
+      else if (f.k === 'immortal') { push({ key: 'immortal', icon: 'icon_buff_immortal.webp', label: '불사', until: f.until }); }
+      else if (f.k === 'mark') { push({ key: 'mark_' + f.name, icon: MARK_BUFF_ICON[f.name] || 'icon_buff_mark_stance.webp', label: String(f.name) + ' 표식', until: f.until }); }
+    }
+    /* 3) 신식 게이지로 켜지는 버프 */
+    var gs = sim.gs || {};
+    if (gs.will && T < gs.will.until - EPS) {
+      var wdc = (gPack('will') && gPack('will').def && gPack('will').def.guard) || {};
+      push({ key: 'will_taken', icon: 'icon_buff_will_fortitude.webp', label: '받는 피해 -' + buffPct1((wdc.takenReduce || 0.25) * 100) + '%', until: gs.will.until });
+      if (gs.will.shield > 0) { push({ key: 'will_shield', icon: 'icon_buff_shield.webp', label: '보호막', until: gs.will.until }); }
+    }
+    if (gs.dash && T < gs.dash.until - EPS) {
+      var ddc = (gPack('dash') && gPack('dash').def && gPack('dash').def.ultBuff) || {};
+      push({ key: 'dash_ult', icon: 'icon_buff_dash_ultimate.webp', label: '궁극기 피해 +' + buffPct1((ddc.pct || 0.5) * 100) + '%', until: gs.dash.until });
+    }
+    if (gs.cataclysm && catWindow(T)) {
+      var ovc = (gPack('cataclysm') && gPack('cataclysm').def && gPack('cataclysm').def.overflow) || {};
+      if (gOn(gs.cataclysm, ovc.dmgGate || 'dmg')) { push({ key: 'overflow_dmg', icon: 'icon_buff_cataclysm_overflow.webp', label: '적에게 주는 피해 +' + buffPct1((ovc.dmg || 0.2) * 100) + '%', until: gs.cataclysm.until }); }
+      push({ key: 'overflow_taken', icon: 'icon_buff_cataclysm_overflow.webp', label: '받는 피해 -' + buffPct1((ovc.takenReduce || 0.1) * 100) + '%', until: gs.cataclysm.until });
+    }
+    if (out.length > 6) { out = out.slice(0, 6); }
+    return out;
+  }
+  var buffHudBoxes = [];
+  function drawBuffHud() {
+    buffHudBoxes = [];
+    if (!sim || !ctx) { return; }
+    var list = activeBuffs();
+    if (!list.length) { return; }
+    var T = sim.t, h = 17, gap = 2.5, xR = cssW - 6, y = (sim.returning ? 32 : 6);
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      var rem = Math.max(0, b.until - T), secTxt = num(rem, 1) + 's';
+      ctx.font = '800 8.5px Pretendard,"Noto Sans KR",sans-serif';
+      var lw = ctx.measureText(b.label).width;
+      ctx.font = '700 7.5px Pretendard,"Noto Sans KR",sans-serif';
+      var sw = ctx.measureText(secTxt).width;
+      var w = Math.ceil(3 + 13 + 3 + lw + 4 + sw + 4);
+      var x = xR - w;
+      if (x < 4) { break; }
+      ctx.fillStyle = 'rgba(255,253,247,0.94)';
+      roundRectPath(x, y, w, h, 8.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(47,107,79,0.55)'; ctx.lineWidth = 1;
+      roundRectPath(x, y, w, h, 8.5); ctx.stroke();
+      var ix = x + 3, iy = y + 2, isz = 13;
+      var im = buffImg(b.icon);
+      if (im && im.complete && im.naturalWidth > 0) {
+        ctx.save(); roundRectPath(ix, iy, isz, isz, 3.5); ctx.clip(); ctx.drawImage(im, ix, iy, isz, isz); ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(47,107,79,0.65)'; roundRectPath(ix, iy, isz, isz, 3.5); ctx.fill();
+      }
+      ctx.font = '800 8.5px Pretendard,"Noto Sans KR",sans-serif';
+      ctx.fillStyle = '#1e2436'; ctx.textAlign = 'left';
+      ctx.fillText(b.label, ix + isz + 3, y + h / 2 + 0.4);
+      ctx.font = '700 7.5px Pretendard,"Noto Sans KR",sans-serif';
+      ctx.fillStyle = '#6b5a3c'; ctx.textAlign = 'right';
+      ctx.fillText(secTxt, x + w - 4, y + h / 2 + 0.4);
+      buffHudBoxes.push({ key: b.key, label: b.label, icon: b.icon, sec: secTxt, x: Math.round(x), y: y, w: w, h: h, right: Math.round(x + w) });
+      y += h + gap;
+    }
+    ctx.restore();
+  }
+
   function draw() {
     if (!ctx || !sim) { return; }
     var now = visNow();
@@ -5203,6 +5364,7 @@
     drawScaleBar();
     drawGaugeHud();
     drawReturnBadge();
+    drawBuffHud();
     for (var i = vfx.length - 1; i >= 0; i--) { if (now > vfx[i].t0 + vfx[i].dur + 0.08) { vfx.splice(i, 1); } }
     for (var j = floats.length - 1; j >= 0; j--) { if (now - floats[j].t0 > floats[j].dur) { floats.splice(j, 1); } }
   }
@@ -5428,8 +5590,8 @@
     var attrOn = [];
     Object.keys(set.attrPct || {}).forEach(function (k) { if (Number(set.attrPct[k]) > 0) { attrOn.push((attrLbl[k] || k) + ' +' + num(set.attrPct[k], 2) + '%'); } });
     lines.push('<p>평타 1타 <b>' + fmt((set.autoCoeff || BASE_COEFF) * set.coeffUnit) + '</b> <em>(공격력 × ' + num(set.autoCoeff || BASE_COEFF, 0) + '% × 0.1 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − 피해 감소 ' + num(set.dmgReducePct, 2) + '%) × (1 − 일반 요귀 피해 감소 ' + num(set.normalDmgReducePct || 0, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
-    lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + ' · 자사 범위 <b>' + set.autoRangeM + 'm</b>(시작 지점 0,0 기준 · 범위 밖 몹은 타겟 제외 · 넘어가면 복귀)</p>');
-    lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 2) + '%' + (sim.valourInfo.auraPct > 0 ? ' × 주는 피해 +' + num(sim.valourInfo.auraPct * 100, 2) + '%' : '') + '(10초)' : '') + '</p>');
+    lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + ' · 자사 범위 <b>' + set.autoRangeM + 'm</b>(시작 지점 0,0 기준 <b>이동·복귀 범위</b> · 범위 밖 몹은 새 타겟에서 제외 · 도술은 실제 사거리·반경대로 범위 밖 몹도 피격 · 넘어가면 복귀)</p>');
+    lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 공격력 +' + buffPct1(sim.valourInfo.atkPct * 100) + '%' + (sim.valourInfo.auraPct > 0 ? ' · 적에게 주는 피해 +' + buffPct1(sim.valourInfo.auraPct * 100) + '%' : '') + '(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */
     box.innerHTML = lines.join('');
   }
@@ -5613,9 +5775,10 @@
       var dotTxt = Object.keys(dotSet).map(function (n) { return n + ' ' + dotSet[n]; }).join('·') || '없음';
       note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율(1050070 황천의 부름 돌파 곱연산 포함) · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 게이지 12계열(검의 형상·격노·강타 영력·척결·화살촉·연속 조준·구슬·요기범람·강건·연쇄·눈물·하트·자물쇠와 그 조건부 피해·쿨·받는 피해·회복·보호막) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
         ' · 6돌 도술 ' + (sixList.length ? esc(sixList.join(', ')) : '없음') + ' · 6돌 조건부(요기범람 중 하늘의 심판 +50% · 속박 대상 묵영점정·용사비등 +20%) · 적을수록 증가(난타·요기 폭발 — 실제 맞은 인원 비례) · CC ' + ccTxt + '(몹 이동·공격 정지) · 수치 확인된 도트/받는 피해 증가 ' + dotTxt +
-        ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? num(sim.valourInfo.atkPct * 100, 2) : 0) + '%' + (sim.valourInfo && sim.valourInfo.auraPct > 0 ? ' × 주는 피해 +' + num(sim.valourInfo.auraPct * 100, 2) + '%' : '') + ' · 10초) · 헌신 회복·물약·자연 회복. ' +
-        '<b>v867 추가</b> — 용맹의 기운 강화별 f5/f6 표(fbdataskillfactor) · 공간 결계 받는 피해 -10%/대상 받는 피해 +10%(5초) · 환상술 6돌 적 받는 치명타 피해 +20%(10초) · 확정 자가버프(방패 밀기·충격파·내려찍기·강인한 의지·집중 사격·묵직한 주먹 이동 속도) · 확정 대상 디버프(꿰뚫는 저격·요혼격·일섬 받는 피해 증가) · 일반 요귀 피해 감소. ' +
-        '<b>v825 추가</b> — 태세 표식 조건부 자가버프(질풍·기세·정밀·수호 소모 → 보호막 15% · 공격력 10% 회복 · 주는 피해 +10% · 치명타 적중 +5 · 받는 피해 -10% · 방어력 +10%) · 방패 치기 초월 단계 방어력 +30~39% · 전투의 함성 6돌 받는 피해 -50% · 검은 그림자 이동 속도 +10% · 헌신 신식 개방 hx(가호의 등불 보호막 20/40%·받피 -10%, 용맹의 기운 ② 적에게 주는 피해 +10%, 불굴·개전의 가호 공격력 +10%, 조화의 파동 지속 +2초·이동 속도 +10%·사거리 +50%, 최후의 저항 불사 3/20초) · 정조준 상태이상 1종당 +15% · 연계 도술 자체 쿨(chain.cool)·연계 가능 시간(window). ' +
+        ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? buffPct1(sim.valourInfo.atkPct * 100) : 0) + '%' + (sim.valourInfo && sim.valourInfo.auraPct > 0 ? ' · 적에게 주는 피해 +' + buffPct1(sim.valourInfo.auraPct * 100) + '%' : '') + ' · 10초) · 헌신 회복·물약·자연 회복. ' +
+        '<b>v870 추가</b> — 용맹의 기운 6돌 주는 피해(120011300)를 f6 → f5로 정정(인게임 49강 19.8% · 공격력 19.8% · 신식 개방 강화 112005103 10%×(1+f5) 49강 13.2%) · 자사 범위(autoRangeM)는 이동·복귀 전용(도술 타격 판정은 실제 범위대로) · 하늘의 심판 메테오 원 반경 r×M 일치 · 캔버스 오른쪽 위 활성 버프 칩. ' +
+        '<b>v867 추가</b> — 용맹의 기운 강화별 f5 표(fbdataskillfactor) · 공간 결계 받는 피해 -10%/대상 받는 피해 +10%(5초) · 환상술 6돌 적 받는 치명타 피해 +20%(10초) · 확정 자가버프(방패 밀기·충격파·내려찍기·강인한 의지·집중 사격·묵직한 주먹 이동 속도) · 확정 대상 디버프(꿰뚫는 저격·요혼격·일섬 받는 피해 증가) · 일반 요귀 피해 감소. ' +
+        '<b>v825 추가</b> — 태세 표식 조건부 자가버프(질풍·기세·정밀·수호 소모 → 보호막 15% · 공격력 10% 회복 · 주는 피해 +10% · 치명타 적중 +5 · 받는 피해 -10% · 방어력 +10%) · 방패 치기 초월 단계 방어력 +30~39% · 전투의 함성 6돌 받는 피해 -50% · 검은 그림자 이동 속도 +10% · 헌신 신식 개방 hx(가호의 등불 보호막 20/40%·받피 -10%, 용맹의 기운 ② 적에게 주는 피해 +10%×(1+f5)·불굴·개전의 가호 공격력 +10%, 조화의 파동 지속 +2초·이동 속도 +10%·사거리 +50%, 최후의 저항 불사 3/20초) · 정조준 상태이상 1종당 +15% · 연계 도술 자체 쿨(chain.cool)·연계 가능 시간(window). ' +
         (st.shieldAbsorbed ? '보호막이 받은 피해 <b>' + fmt(st.shieldAbsorbed) + '</b>을 흡수했습니다. ' : '') +
         '<em>대상 버프 표식(HasTargetBuffMark) 조건부 3종(찌르기·반동 사격·휘둘러 내려치기)은 클라 마스크↔표식 대응이 확인되지 않아 미반영 · 수치가 공개되지 않은 버프·디버프(이동속도·화상 피해량·산들 바람 범위·생명의 축복 추가 회복량)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';
     }
@@ -5900,9 +6063,13 @@
   }
 
   global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim, simulateSummary: simulateSummary,
+    /* v870 — 검증용: 캔버스 오른쪽 위 활성 버프 칩(라벨·아이콘·남은 초)과 그려진 칸 위치 */
+    buffHud: function () { return { active: sim ? activeBuffs().map(function (b) { return { key: b.key, label: b.label, icon: b.icon, rem: Math.round((b.until - sim.t) * 100) / 100 }; }) : [], boxes: buffHudBoxes.slice() }; },
     /* v868 — 검증용: 화면 가로(m)·1m 픽셀 배율·자사 범위 */
     viewInfo: function () { return { viewM: viewM(), M: Math.round(M * 1000) / 1000, cssW: cssW, cssH: cssH, autoRangeM: (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT, home: { x: HOME_X, y: HOME_Y }, backM: HOME_BACK_M }; },
-    debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }), items: vfx.slice(-10).map(function (f) { return { k: f.k, x: Math.round(f.x * 100) / 100, y: Math.round(f.y * 100) / 100, follow: !!f.follow, dur: f.dur }; }) }; } };
+    debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }), items: vfx.slice(-10).map(function (f) { return { k: f.k, x: Math.round(f.x * 100) / 100, y: Math.round(f.y * 100) / 100, follow: !!f.follow, dur: f.dur, r: f.r != null ? f.r : null, m: f.m || 0, id: f.id || 0 }; }) }; },
+    /* v870 — 검증용: 지금 vfx 에 들어 있는 메테오 예고/폭발의 판정 반경(m)과 그려지는 픽셀 반경(M 배율) */
+    meteorFx: function () { return vfx.filter(function (f) { return f.k === 'meteorWarn' || f.k === 'meteorFall' || f.k === 'scorch' || (f.k === 'explosion' && f.sub === 'meteor'); }).map(function (f) { return { k: f.k, r: f.r, m: f.m ? 1 : 0, px: f.m ? f.r * M : (f.r || 0) * MFX, curM: Math.round(M * 100) / 100, curMFX: Math.round(MFX * 100) / 100 }; }); } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */
 })(window);
