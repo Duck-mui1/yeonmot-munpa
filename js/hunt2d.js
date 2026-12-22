@@ -5319,14 +5319,36 @@
         '<p class="h2d-rev__note">▶ 시작을 누르면 이 단계의 <b>시간당 수익(엽전·단)</b>과 <b>드랍템 목록·수량</b>이 시뮬레이션 처치 속도에 맞춰 나옵니다.</p>' +
         '<p class="h2d-rev__foot">가정 — 스팟 하나 혼자 · 1시간 상한 10,800마리 · 확률은 클라 가중치 ÷ 1억 · 4종 균등. 분당 처치 수는 2D 시뮬레이션 결과를 씁니다.</p></div>';
     }
+    /* v860 — 상단 핵심 요약: 엽전 슬림 1줄 바 + 그 단계에 실제로 드랍되는 핵심 품목(단 4종 + 곡옥·금옥석·전설 장비 도안·전설 장비 강화 비법서)만 컴팩트 2열
+       · 아이콘: 엽전 ./assets/mat/coin.webp, 단·핵심 4종은 드랍 타일과 같이 js/item-icons.js(YM_ITEM_ICON)
+       · 미드랍 품목은 —·흐림 없이 DOM에서 통째로 빼고, 칸 수가 홀수면 마지막 칸을 가로 전체로 펴 빈 칸을 남기지 않음 */
     var cells = [];
     if (rv.coin) {
-      cells.push('<div class="h2d-rev__cell h2d-rev__cell--coin"><span>엽전 (시간당)</span><b>' +
-        revMan(rv.coin.lo) + '~' + revMan(rv.coin.hi) + '</b><em>1마리 ' + fmt(rv.coin.unit[0]) + '~' + fmt(rv.coin.unit[1]) + ' 엽전</em></div>');
+      cells.push('<div class="h2d-rev__cell h2d-rev__cell--coin">' +
+        '<span class="h2d-rev__ico"><img src="./assets/mat/coin.webp" alt="" width="22" height="22" loading="lazy"></span>' +
+        '<span class="h2d-rev__cmeta"><b>엽전</b><em>시간당 · 1마리 ' + fmt(rv.coin.unit[0]) + '~' + fmt(rv.coin.unit[1]) + ' 엽전</em></span>' +
+        '<b class="h2d-rev__cval">' + revMan(rv.coin.lo) + '~' + revMan(rv.coin.hi) + '</b></div>');
     }
+    function coreCell(ico, name, perHour, p) {
+      return '<div class="h2d-rev__cell h2d-rev__cell--core">' +
+        '<span class="h2d-rev__ico">' + (ico ? '<img src="' + ico + '" alt="" width="22" height="22" loading="lazy">' : '') + '</span>' +
+        '<span class="h2d-rev__dname">' + esc(name) + '</span>' +
+        '<b class="h2d-rev__dval">' + revQty(perHour) + '<em>개/시간</em></b>' +
+        '<em class="h2d-rev__dpct">1마리 확률 ' + revPct(p) + '</em></div>';
+    }
+    var before = cells.length;
     rv.dan.forEach(function (d) {
-      cells.push('<div class="h2d-rev__cell"><span>' + esc(d.name) + ' (시간당)</span><b>' + revQty(d.perHour) + '</b><em>개 · 1마리 확률 ' + revPct(d.p) + '</em></div>');
+      if (!(d.p > 0)) { return; }   /* 이 단계에 없는 품목은 표시하지 않음 (준형 님 지시 12/22) */
+      var dIco = ICONS[String(d.id)] || ('./assets/drop/danessence_' + d.id + '.webp');
+      cells.push(coreCell(dIco, d.name, d.perHour, d.p));
     });
+    (rv.core || []).forEach(function (c) {
+      if (!c.drop || !(c.p > 0)) { return; }
+      cells.push(coreCell(ICONS[String(c.id)] || '', c.name, c.perHour, c.p));
+    });
+    if (cells.length > before && (cells.length - before) % 2 === 1) {
+      cells[cells.length - 1] = cells[cells.length - 1].replace('h2d-rev__cell h2d-rev__cell--core', 'h2d-rev__cell h2d-rev__cell--core h2d-rev__cell--wide');
+    }
     /* v808 — 드랍템은 가로 3열 타일(상위 9종 = 3×3), 나머지는 「나머지 N종 보기」로 접습니다 */
     var top = rv.items.slice(0, 9), rest = rv.items.slice(9);
     function tile(it) {

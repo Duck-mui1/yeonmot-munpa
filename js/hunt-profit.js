@@ -1417,6 +1417,38 @@
       }
     }
     var dan = DAN_ROWS.map(function (d) { return danMap[d.id] || { id: d.id, name: d.label, perHour: 0, p: 0, lo: 1, hi: 1 }; });
+    /* v860 — 2D 결과 「사냥터 수익」 상단 핵심 요약 4종 (준형 님 확정 12/22)
+       · 초승달 곡옥 = 일반(Field_GrowthMaterial_DawnJade · 110000061) + 거래(Field_GrowthMaterial_DawnJade_Trade · 110000060) 두 묶음 합산
+       · 금옥석 = Field_GrowthMaterial_GoldJade (110000051)
+       · 전설 장비 도안 = Field_CraftMaterial_Recipe_Legendary 묶음 전체(11종) 합산 — 한 마리당 묶음 확률 = 가중치 ÷ 1억
+       · 전설 장비 강화 비법서 = Field_GrowthMaterial_Equip_Legendary (110100041)
+       · 낮은 단계에 묶음 자체가 없으면 drop:false → 화면에서는 그 칸을 아예 그리지 않음 (준형 님 지시 12/22) */
+    var CORE_DEFS = [
+      { key: 'dawnjade', id: 110000061, name: '초승달 곡옥', groups: ['Field_GrowthMaterial_DawnJade', 'Field_GrowthMaterial_DawnJade_Trade'] },
+      { key: 'goldjade', id: 110000051, name: '금옥석', groups: ['Field_GrowthMaterial_GoldJade'] },
+      { key: 'recipe', id: 100000561, name: '전설 장비 도안', groups: ['Field_CraftMaterial_Recipe_Legendary'] },
+      { key: 'legendbook', id: 110100041, name: '전설 장비 강화 비법서', groups: ['Field_GrowthMaterial_Equip_Legendary'] }
+    ];
+    var gWeight = {};
+    for (var q = 0; q < st.g.length; q++) { gWeight[String(st.g[q][0])] = (st.g[q][1] || 0); }
+    var core = CORE_DEFS.map(function (c) {
+      var w = 0, has = false, qty = 1;
+      for (var z = 0; z < c.groups.length; z++) {
+        var gn = c.groups[z];
+        if (!Object.prototype.hasOwnProperty.call(gWeight, gn)) { continue; }
+        has = true;
+        w += gWeight[gn];
+        var cl = (DD.groupItems && DD.groupItems[gn]) || [];
+        if (cl.length) {
+          var it0 = cl[0];
+          var lo0 = it0[2] === null || it0[2] === undefined ? 1 : it0[2];
+          var hi0 = it0[3] === null || it0[3] === undefined ? lo0 : it0[3];
+          qty = (lo0 + hi0) / 2;   /* 한 번에 나오는 수량 lo~hi 평균 — 핵심 4종 묶음은 모두 1 */
+        }
+      }
+      var cp = has ? w / DROP_DEN : 0;
+      return { key: c.key, id: c.id, name: c.name, drop: has && w > 0, p: cp, perHour: perHour * cp * qty };
+    });
     /* 같은 이름이 id만 달리해 두 번 들어 있는 품목(날카로운 송곳니 등)은 큰 쪽 한 줄만 — 사냥터 수익 탭과 같게 */
     var byName = {};
     for (var r = 0; r < items.length; r++) {
@@ -1428,7 +1460,7 @@
     return {
       stage: st.s, zone: zoneName(st.s), power: stagePower(st.s), spots: st.spots || 0, mobs: st.mobs || [],
       perMin: pm, perHour: perHour, rawPerHour: rawHour, capped: rawHour > SPOT_CAP_PER_HOUR,
-      coin: coin, dan: dan, items: items
+      coin: coin, dan: dan, core: core, items: items
     };
   }
   if (typeof window !== 'undefined') {

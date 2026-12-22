@@ -10808,21 +10808,47 @@ body.is-trial #ds-dosul-group, body.is-trial-link #ds-dosul-group { display: non
 .h2d-rev__head em { font-style: normal; font-size: 9.5px; color: #5a6472; }
 .h2d-rev__note { margin: 0; font-size: 9.5px; line-height: 1.55; color: #35483c; word-break: keep-all; }
 .h2d-rev__note b { color: #1e2436; }
-.h2d-rev__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* v860 — 상단 핵심 요약: 엽전 슬림 1줄 바 + 그 단계에 드랍되는 핵심 품목 컴팩트 2열(최대 2×4, 아이콘 포함) */
+.h2d-rev__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .h2d-rev__cell {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, .78);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-areas: "ico name val" ". pct pct";
+  align-items: center;
+  column-gap: 5px;
+  padding: 4px 7px 4px 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .82);
   border: 1px solid rgba(47, 122, 107, .16);
   min-width: 0;
 }
-.h2d-rev__cell > span { font-size: 9px; color: var(--muted); }
-.h2d-rev__cell > b { font-size: 15px; font-weight: 800; color: #1e2436; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
-.h2d-rev__cell > em { font-style: normal; font-size: 9px; color: var(--muted); }
-.h2d-rev__cell--coin { border-color: rgba(200, 169, 106, .6); background: rgba(255, 250, 236, .95); }
+.h2d-rev__cell .h2d-rev__ico { grid-area: ico; margin-bottom: 0; width: 22px; height: 22px; border-radius: 6px; }
+.h2d-rev__cell .h2d-rev__ico img { width: 20px; height: 20px; }
+.h2d-rev__cell--coin {
+  grid-column: 1 / -1;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-areas: "ico meta val";
+  gap: 7px;
+  padding: 5px 9px 5px 6px;
+  border-color: rgba(200, 169, 106, .6);
+  background: rgba(255, 250, 236, .95);
+}
+.h2d-rev__cell--coin .h2d-rev__ico { width: 24px; height: 24px; background: rgba(200, 169, 106, .18); }
+.h2d-rev__cell--coin .h2d-rev__ico img { width: 22px; height: 22px; }
+.h2d-rev__cmeta { grid-area: meta; display: flex; flex-direction: column; min-width: 0; }
+.h2d-rev__cmeta > b { font-size: 10.5px; font-weight: 800; color: #1e2436; line-height: 1.25; }
+.h2d-rev__cmeta > em { font-style: normal; font-size: 8.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h2d-rev__cval { grid-area: val; font-size: 14px; font-weight: 800; color: #1e2436; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+.h2d-rev__dname {
+  grid-area: name;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 10px; font-weight: 800; color: #1e2436; line-height: 1.2;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.h2d-rev__dval { grid-area: val; font-size: 11.5px; font-weight: 800; color: #1e2436; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+.h2d-rev__dval > em { font-style: normal; font-size: 7.5px; font-weight: 700; color: var(--muted); margin-left: 1px; }
+.h2d-rev__dpct { grid-area: pct; font-style: normal; font-size: 8px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h2d-rev__cell--wide { grid-column: 1 / -1; }
 .h2d-rev__sub { margin: 2px 0 0; font-size: 10px; font-weight: 800; color: #35483c; }
 .h2d-rev__rows { display: flex; flex-direction: column; gap: 2px; }
 .h2d-rev__row {

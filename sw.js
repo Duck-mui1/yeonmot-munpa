@@ -325,8 +325,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 숫자 색: 치명타는 기존대로 굵은 주홍 + 밝은 외곽선, 일반은 밝은 도술색 + 어두운 외곽선(어두운 도술색은 밝은 보조색으로)
      · 도감 2D 허수아비 (js/dosul2d.js): 같은 도술(연계 단계) 숫자는 왼쪽 위 한 세로 열(24px 줄 간격, 최대 5줄), 다른 도술·연계 단계는 옆 열(56px) — 겹침 회피 부채꼴 배치를 해제
      · 계산식·타격 판정·연출 타이밍은 변경 없음
+   v860 (2026-12-22) — 2D 자사 시뮬레이션 「💰 사냥터 수익 · 드랍템」 상단 핵심 요약: 아이콘 포함 컴팩트 정리 (준형 님 요청)
+     · 엽전은 가로 전체 슬림 1줄 바(./assets/mat/coin.webp 아이콘 + 시간당 엽전 + 1마리 XX~XX 엽전)+ 바로 아래 핵심 8칸 2열×4행(빈 칸 없음, 아이콘 20~22px)
+     · 단 4종(정기단·영기단·천지단·조화단, 1040~1043) + 초승달 곡옥(일반 Field_GrowthMaterial_DawnJade 110000061 + 거래 Field_GrowthMaterial_DawnJade_Trade 110000060 두 묶음 합산)
+       + 금옥석(Field_GrowthMaterial_GoldJade 110000051) + 전설 장비 도안(Field_CraftMaterial_Recipe_Legendary 묶음 11종 전체 합산, 아이콘 100000561) + 전설 장비 강화 비법서(Field_GrowthMaterial_Equip_Legendary 110100041)
+     · 확률·기대 개수는 js/hunt-profit.js revenueFor 의 core(가중치 ÷ 1억 × 시간당 처치 수) — 1줄 계산·수식·확률·드랍템 3×3 타일·나머지 N종 보기는 그대로
+     · 낮은 단계에 없는 품목은 —·흐림 없이 DOM에서 통째로 빼고(그 단계에 실제로 나오는 핵심 품목만 표시), 칸 수가 홀수면 마지막 칸을 가로 전체로 펴 빈 칸 없음
 */
-var CACHE_NAME = 'yeonmot-munpa-v859';
+var CACHE_NAME = 'yeonmot-munpa-v860';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
