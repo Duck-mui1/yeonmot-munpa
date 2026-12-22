@@ -344,8 +344,6 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 2D 조작부에 1m 단위 슬라이더(자사 범위 5~30m · 기본 5m · ym.dosul.v1 hunt.autoRangeM · 복사/불러오기·계정 자동 저장 호환)
      · 자동사냥 시작 지점 (0,0) 기준 autoRangeM 밖 몹은 새 타겟·공격 대상에서 제외 · 플레이어가 범위를 벗어나면 타겟 해제 후 이동 속도대로 (0,0) 복귀(1.0m 안에서 완료) · 복귀 중 캔버스 상단 「복귀 중」 배지
      · 바닥 점선 원: 5m 기준 원(초록) + 고른 자사 범위 원(주황 · 라벨 N m) · VIEW_M 은 10m 이하는 기존 22 그대로, 넓은 범위는 원이 다 보이게 확장
- */
-   
    v869 (2026-12-22) — 도감 「버프도감」 추가 (준형 님 요청: 도감에 버프도감도 만들어줘 그러고 아이콘도 찾아서 달아야하고)
      · 도감 메인 카드 8번째 「버프도감」 (수채화 한지 톤 · 실제 버프 아이콘 icon_buff_sword_master)
      · 클라 원본 fbdatabuff 417행 중 이름 있는 380종 수록 (이름 없는 내부·더미 37행 제외) · js/codex-buff-data.js
@@ -381,8 +379,12 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · js/dosul-ui.js: 「헌신 회복 발동」 입력칸 max 99 → 100 · 입력 다듬기 상한 99 → 100
      · js/hunt2d.js · js/dosul-calc.js: healAtPct 정규화 상한 99 → 100 · 만피(100%)에서도 조건 충족(체력 % ≤ 기준)으로 쿨마다 자동 시전 · 저장(localStorage·dosul_settings)·불러오기에서 100 유지
      · 물약 자동 복용 기준(자동 복용 체력 %)은 회복 도술과 별개 설정이라 1~99 그대로
+   v877 (2026-12-22) — 옛 워커에 갇히던 문제 수정 (피씨에서 v340 고정 신고)
+     · 머리말 주석이 v869 항목 앞에서 일찍 닫혀 sw.js 전체가 문법 오류였습니다 — v869 이후 새 워커가 아예 설치되지 못해 기기가 옛 워커에 그대로 남았습니다. 주석을 바로잡았습니다.
+     · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
+     · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v876';
+var CACHE_NAME = 'yeonmot-munpa-v877';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -950,6 +952,11 @@ function cleanupStaleCaches() {
   }).catch(function () { return []; });
 }
 
+/* v877 — 설치가 한 파일 때문에 통째로 실패해 옛 워커에 갇히던 문제를 막습니다.
+   아래 핵심 파일은 반드시 받아야 하고(실패하면 다음 기회에 다시 설치),
+   나머지 아이콘·이미지·자료는 하나가 실패해도 설치를 계속합니다(그 파일은 그때그때 네트워크로 받음). */
+var REQUIRED_ASSETS = ['./', './index.html', './css/style.css', './js/app.js'];
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
@@ -958,13 +965,18 @@ self.addEventListener('install', function (event) {
       /* 코드·화면 파일은 브라우저 HTTP 캐시(GitHub Pages max-age 600초)를 건너뛰고 새로 받습니다.
          그렇지 않으면 배포 직전 10분 안에 접속한 기기가 새 캐시 이름에 옛 파일을 담아 버립니다(v90에서 확인).
          이미지는 이름이 바뀌지 않는 한 그대로라 기본 캐시를 씁니다. */
-      return Promise.all(CORE_ASSETS.map(function (u) {
+      var put = function (u) {
         var isMedia = /\.(webp|png|jpe?g|gif|svg|ico|woff2?)(\?|$)/i.test(u);
         return fetch(new Request(u, { cache: isMedia ? 'default' : 'reload' })).then(function (res) {
           if (!res || !res.ok) { throw new Error('install fetch failed: ' + u); }
           return cache.put(u, res);
         });
-      }));
+      };
+      var required = REQUIRED_ASSETS.map(function (u) { return put(u); });
+      var optional = CORE_ASSETS.filter(function (u) { return REQUIRED_ASSETS.indexOf(u) < 0; }).map(function (u) {
+        return put(u).catch(function () { return null; });   /* v877 — 하나 실패해도 설치 계속 */
+      });
+      return Promise.all(required.concat(optional));
       });
     }).then(function () {
       return self.skipWaiting();
@@ -1028,6 +1040,31 @@ self.addEventListener('fetch', function (event) {
     event.waitUntil(cleanupStaleCaches());
   }
 
+  /* v877 — 화면(index.html)은 네트워크 우선입니다.
+     옛 index.html이 캐시에 남아 새로고침해도 옛 화면에 갇히던 문제(v340 고정)를 막습니다.
+     온라인이면 항상 새 화면을 받고, 오프라인일 때만 캐시로 뜹니다. */
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).then(function (response) {
+        if (response && response.status === 200 && response.type === 'basic' && isActiveWorker()) {
+          var copy = response.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(request, copy);
+          });
+        }
+        return response;
+      }).catch(function () {
+        return caches.match(request, { ignoreSearch: true, cacheName: CACHE_NAME }).then(function (cached) {
+          if (cached) { return cached; }
+          return caches.match('./index.html', { cacheName: CACHE_NAME }).then(function (r) {
+            return r || caches.match('./', { cacheName: CACHE_NAME });
+          });
+        });
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request, { ignoreSearch: true, cacheName: CACHE_NAME }).then(function (cached) {
       if (cached) { return cached; }
@@ -1040,9 +1077,6 @@ self.addEventListener('fetch', function (event) {
         }
         return response;
       }).catch(function () {
-        if (request.mode === 'navigate') {
-          return caches.match('./index.html', { cacheName: CACHE_NAME });
-        }
         return caches.match('./', { cacheName: CACHE_NAME });
       });
     })
