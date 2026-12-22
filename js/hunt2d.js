@@ -2420,12 +2420,10 @@
     if (!VFX_ON || !sim) { return; }
     var now = visNow();
     var dm = visMob[m.id];
-    if (!dm) { dm = visMob[m.id] = { hitT: -9, kx: 0, ky: 0, kvx: 0, kvy: 0, spawnT: now, alive: true }; }
+    /* v872 — 몹 피격 시각 넉백 제거: kx·ky 는 0 으로 고정(그리기 오프셋 없음) · 피격 반짝임(hitT)만 유지 */
+    if (!dm) { dm = visMob[m.id] = { hitT: -9, kx: 0, ky: 0, spawnT: now, alive: true }; }
+    dm.kx = 0; dm.ky = 0;
     dm.hitT = now;
-    var P = sim.player;
-    var ddx = m.x - P.x, ddy = m.y - P.y, dl = Math.hypot(ddx, ddy) || 1;
-    var kbm = crit ? 4.0 : 2.4;
-    dm.kvx += (ddx / dl) * kbm; dm.kvy += (ddy / dl) * kbm;
     var stl = visFloatStyle(rowKey, crit);
     var key = String(rowKey);
     var f = { t0: now, dur: crit ? 1.0 : 0.85, v: dmg, crit: !!crit, dot: !!isDot, heal: false, col: stl.fill, stroke: stl.stroke, key: key };
@@ -3471,15 +3469,11 @@
 
   function drawMob(m, now, dt) {
     var vm = visMob[m.id];
-    if (!vm) { vm = visMob[m.id] = { hitT: -9, kx: 0, ky: 0, kvx: 0, kvy: 0, spawnT: now, alive: true }; }
-    if (!vm.alive) { vm.alive = true; vm.spawnT = now; vm.kx = 0; vm.ky = 0; vm.kvx = 0; vm.kvy = 0; }
-    if (dt > 0) {
-      vm.kvx += (-vm.kx * 95 - vm.kvx * 9.5) * dt; vm.kvy += (-vm.ky * 95 - vm.kvy * 9.5) * dt;
-      vm.kx += vm.kvx * dt; vm.ky += vm.kvy * dt;
-      if (Math.abs(vm.kx) < 0.001 && Math.abs(vm.kvx) < 0.02) { vm.kx = 0; vm.kvx = 0; }
-      if (Math.abs(vm.ky) < 0.001 && Math.abs(vm.kvy) < 0.02) { vm.ky = 0; vm.kvy = 0; }
-    }
-    var X = PX(m.x + vm.kx), Y = PY(m.y + vm.ky);
+    /* v872 — 시각 넉백 제거: kx·ky 고정 0 · 밀림 속도·용수철 물리 삭제 */
+    if (!vm) { vm = visMob[m.id] = { hitT: -9, kx: 0, ky: 0, spawnT: now, alive: true }; }
+    if (!vm.alive) { vm.alive = true; vm.spawnT = now; vm.kx = 0; vm.ky = 0; }
+    vm.kx = 0; vm.ky = 0;
+    var X = PX(m.x), Y = PY(m.y);
     var pic = mobPicture(m.type);
     var im = pic && pic.im ? pic.im : null;
     var H = 1.28 * M, Wd = H * (im ? (im.naturalWidth / im.naturalHeight) : 1);
@@ -3493,7 +3487,7 @@
     ctx.save();
     /* 그림자 */
     ctx.fillStyle = 'rgba(18,26,20,0.26)';
-    ctx.beginPath(); ctx.ellipse(PX(m.x + vm.kx), Y + 2, Math.max(7, Wd * 0.42), Math.max(2.4, Wd * 0.15), 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(PX(m.x), Y + 2, Math.max(7, Wd * 0.42), Math.max(2.4, Wd * 0.15), 0, 0, TAU); ctx.fill();
     /* 타겟 락온 — 붉은 회전 점선 고리 + 네 귀 눈금 */
     if (isT) {
       var tx = X, ty = Y - H * 0.45 - bob, tr = Math.max(Wd, H) * 0.62 + 4;
@@ -6115,7 +6109,13 @@
       for (var j = 0; j < vfx.length; j++) { var g = vfx[j]; if (keys[g.k] && !g.m && g.r) { un.push({ k: g.k, r: g.r, px: Math.round(g.r * MFX * 100) / 100 }); } }
       return { M: Math.round(M * 1000) / 1000, MFX: Math.round(MFX * 1000) / 1000, fx: out, zones: zs, decorativeFx: un };
     },
-    tickLog: function () { return sim ? (sim.tickLog || []).slice() : []; } };
+    tickLog: function () { return sim ? (sim.tickLog || []).slice() : []; },
+    /* v872 — 검증용: 몹 시각 넉백 오프셋(kx·ky)과 피격 반짝임 시각(hitT) — 넉백 제거 후 kx·ky 는 항상 0 */
+    mobVis: function () {
+      var out = [];
+      for (var k in visMob) { if (Object.prototype.hasOwnProperty.call(visMob, k)) { var v = visMob[k]; out.push({ id: Number(k), kx: v.kx || 0, ky: v.ky || 0, hitT: v.hitT, alive: !!v.alive }); } }
+      return { now: visNow(), mobs: out };
+    } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */
 })(window);
