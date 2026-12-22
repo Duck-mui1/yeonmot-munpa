@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v860';
+var APP_BUILD_VER = 'v861';
 
 (function () {
   'use strict';
@@ -2592,8 +2592,13 @@ var APP_BUILD_VER = 'v860';
     var n = String(it.n || '');
     if (!ic) { return esc(n); }
     var k = n.indexOf(' · ');
-    if (k < 0) { return ic + esc(n); }
-    return esc(n.slice(0, k + 3)) + ic + esc(n.slice(k + 3));
+    if (k >= 0) { return esc(n.slice(0, k + 3)) + ic + esc(n.slice(k + 3)); }
+    /* 12/22 준형님: 「연단술 요혼석 교환」처럼 구분 낱말이 앞에 붙은 줄은 그 낱말 뒤·이름 앞. */
+    var pre = ['연단술'];
+    for (var i = 0; i < pre.length; i++) {
+      if (n.indexOf(pre[i] + ' ') === 0) { return esc(pre[i] + ' ') + ic + esc(n.slice(pre[i].length + 1)); }
+    }
+    return ic + esc(n);
   }
   function homeworkHtml() {
     if (!HW_ON) { return ''; }
