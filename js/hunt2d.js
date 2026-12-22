@@ -52,6 +52,15 @@
      · 칼날 이펙트(fx_skill_trickery_spinningblade_atk) 지속 7000ms
      → 0.383초부터 0.475초 간격으로 14타, 칼날은 7.0초 동안 캐릭터를 따라 돕니다. */
   var BLADES = { id: 1100070, start: 0.383, gap: 0.475, dur: 7.0, r: 3, max: 7 };
+  /* v878 — 강압(버프 120001007) — 클라 원본
+       · fbdatabuff 120001007: 지속 15000ms(15초) · 중첩 1(Replace)
+         설명(소스: fbdatastringbuffs BuffDesc120001007): 「강타 도술의 원형 공격 반경과 직사각형 공격 폭이 2m 증가합니다」
+       · fbdatabuffaffect 120001008 NoConsumeMechanicGauge — 유지 중 강타 영력 소모 없음
+       · fbdatabuffaffect 120001009 MechanicGaugeClearOnRemove — 버프 종료 시 강타 영력 0으로 초기화
+       · fbdataskillstylemechanicaffect 9: smash_synergy_affect / UltimateSkillCast / Gauge 100 → BuffToSelf 120001007
+         + 14: SkillCoolTimeReduceRemainRatio 9990 all → 궁극기를 제외한 도술 재사용 대기시간 초기화
+       · 적용 대상 = 강타 도술 10종(1040010·11·12·13·20·30·40·50·60·70 · 궁극기 1040080 천벌 제외) */
+  var OPPRESS = { sec: 15, rangeAdd: 2 };
   /* v874 — 1100051 공간 결계: 실제 인게임(도감 프리뷰 · 이면 53단계 영상) 기준
      · 시전 완료(ct) 순간 깃창이 내려꽂히며 1타 → 약 0.75초 간격으로 2·3·4타 (총 2.25초 span)
      · 결계 연출(보라 안개 + 금빛 원형 링 + 보라·흰색 삼지창) 수명 3.6초 (시전 시작 포함 약 4.6초)
@@ -661,6 +670,7 @@
       if (k === 'cataclysm') { g[k].until = -99; g[k].active = false; g[k].resets = 0; }
       if (k === 'will') { g[k].until = -99; g[k].shield = 0; g[k].lastDmgGain = -99; }
       if (k === 'dash') { g[k].until = -99; }
+      if (k === 'smash') { g[k].oppressUntil = 0; g[k].oppressStarts = 0; }
       if (k === 'sacrifice') { g[k].buffUntil = -99; }
       if (k === 'control') { g[k].blueMax = 0; }
     }
@@ -1254,6 +1264,13 @@
     if (!isChain && aoe && aoe[0] === 'c' && snap && snap.rangeMul && snap.rangeMul !== 1) {
       aoe = aoe.slice(); aoe[1] = aoe[1] * snap.rangeMul;
     }
+    /* v878 — 강압(120001007): 유지 중 강타 도술 10종(궁극기 제외)의 원형 반경·직사각 폭 +2m.
+       판정(pickTargets)·피해 대상 수·적중 링(fxList)·연출(visSkillHit 의 area) 모두 이 aoe 를 그대로 씁니다. */
+    if (!isChain && aoe && snap && snap.oppress && e.st === 'smash' && !e.isUlt) {
+      aoe = aoe.slice();
+      if (aoe[0] === 'c') { aoe[1] = (aoe[1] || 0) + OPPRESS.rangeAdd; }
+      else if (aoe[0] === 'r') { aoe[2] = (aoe[2] || 0) + OPPRESS.rangeAdd; }
+    }
     /* v874 — 공간 결계: 클라 타겟 수(aoe[5]=6)와 도감 표기 「범위 6인」대로 최대 6명.
        (repeatCap(aoe[6]=5)이 6을 5로 덮지 않게 공간 결계만 repeatCap 없이 고릅니다) */
     var tRepeat = (srcId === BARRIER.id) ? 0 : (aoe && aoe[6] ? aoe[6] : 0);
@@ -1491,7 +1508,7 @@
 
   /* 시전 시작 시점 — 소모(화살촉·형상·눈물·하트·자물쇠·강압)와 이번 시전의 게이지 배율 스냅샷 */
   function gaugeCastStart(e, T) {
-    var snap = { gMul: 1, condOverflow: 1, aimMul: 1, halfCd: false, cdFlat: 0, blueChain: false, heartMul: 1, smashOppress: false };
+    var snap = { gMul: 1, condOverflow: 1, aimMul: 1, halfCd: false, cdFlat: 0, blueChain: false, heartMul: 1, smashOppress: false, oppress: false };
     var gs = sim.gs, pack = sim.gaugePack || {};
     if (!gs) { return snap; }
     var st = e.st, isUlt = e.isUlt;
@@ -1540,16 +1557,21 @@
       }
       ag.v = 0;
     }
-    /* 강타 — 영력 단계(33·66·100) → 피해 +3/7/10% · 영력 100에서 천벌은 강압(이번 시전 끝에 다른 도술 쿨 초기화) */
+    /* 강타 — 영력 단계(33·66·100) → 피해 +3/7/10% · 영력 100에서 천벌은 강압(15초) */
     if (pack.smash) {
       var mg = gs.smash, md = pack.smash.def;
       if (gOn(mg, md.gate || 'dmg')) {
         var mti = smashTier(mg.v);
         if (mti > 0 && md.tiers[mti - 1].dmg) { snap.gMul *= 1 + md.tiers[mti - 1].dmg; }
       }
+      /* v878 — 강압 발동: 15초 유지 · 유지 중 영력 소모 없음(NoConsumeMechanicGauge → 100 유지)
+         · 종료 시 영력 0(MechanicGaugeClearOnRemove · stepSim 에서 처리) */
       if (isUlt && md.ultReset && md.ultReset.on === 'ult' && gOn(mg, md.ultReset.gate || 'reset') && mg.v >= (md.max || 100) - EPS) {
-        snap.smashOppress = true; mg.v = 0;
+        snap.smashOppress = true;
+        mg.oppressUntil = T + OPPRESS.sec; mg.oppressStarts = (mg.oppressStarts || 0) + 1;
       }
+      /* 유지 중 강타 도술(궁극기 제외) 10종 — 원형 반경·직사각 폭 +2m */
+      if (!isUlt && st === 'smash' && mg.oppressUntil > T + EPS) { snap.oppress = true; }
     }
     /* 주술 — 구슬 단계의 궁극기 피해 +30/60/90% (다른 도술 쿨 감소는 시전 끝) */
     if (pack.hex && isUlt && st === 'hex') {
@@ -1981,6 +2003,12 @@
     if (gcombo && gPack('combo') && gcombo.v > 0 && T - gcombo.lastHitT > 3 + EPS) { gcombo.v = 0; }
     var gsn = gaugeOf('snipe');
     if (gsn && gPack('snipe') && gsn.aim > 0 && T >= gsn.aimUntil - EPS) { gsn.aim = 0; }
+    /* v878 — 강압(120001007) 15초 종료: MechanicGaugeClearOnRemove → 강타 영력 0으로 초기화 */
+    var gsm = gaugeOf('smash');
+    if (gsm && gsm.oppressUntil > 0 && T >= gsm.oppressUntil - EPS) {
+      gsm.oppressUntil = 0; gsm.v = 0;
+      sim.stats.smashOppressEnds = (sim.stats.smashOppressEnds || 0) + 1;
+    }
 
     /* 리스폰 */
     for (i = 0; i < sim.mobs.length; i++) {
@@ -5398,7 +5426,7 @@
     var g = sim.gs, T = sim.t, v, i;
     if (g.assassinate) { v = Math.min(g.assassinate.def.max || 5, Math.floor(g.assassinate.v + EPS)); return { key: 'assassinate', label: '검의 형상', val: v + '/' + (g.assassinate.def.max || 5), ratio: v / (g.assassinate.def.max || 5), extra: v >= (g.assassinate.def.max || 5) ? '궁극기 쿨 -6초' : '' }; }
     if (g.combo) { v = comboStacksNow(T); var cb = comboBonusNow(T); return { key: 'combo', label: '격노', val: v + '/50', ratio: v / 50, extra: cb > 0 ? '+' + num(cb * 100, 1) + '%' : '' }; }
-    if (g.smash) { v = Math.floor(g.smash.v + EPS); var st = smashTier(g.smash.v); return { key: 'smash', label: '강타 영력', val: v + '/100', ratio: v / 100, extra: st > 0 ? st + '단계' : '' }; }
+    if (g.smash) { v = Math.floor(g.smash.v + EPS); var st = smashTier(g.smash.v); var opOn = T < g.smash.oppressUntil - EPS; return { key: 'smash', label: '강타 영력', val: v + '/100', ratio: v / 100, extra: (st > 0 ? st + '단계' : '') + (opOn ? ((st > 0 ? ' · ' : '') + '강압 ' + num(g.smash.oppressUntil - T, 1) + '초') : '') }; }
     if (g.execution) { v = Math.floor(g.execution.v + EPS); var ls = execLiveStacks(T); return { key: 'execution', label: '척살 영력', val: v + '/100', ratio: v / 100, extra: ls > 0 ? '척결 ' + ls + '중첩' : '' }; }
     if (g.snipe) { var en = snipeEnergy(T), arr = Math.min(3, Math.floor(en / 100 + EPS)), am = aimStacksNow(T); return { key: 'snipe', label: '화살촉', val: arr + '/3', ratio: en / 300, extra: am > 0 ? '조준 ' + am + '중첩' : '영력 ' + Math.floor(en) + '/300' }; }
     if (g.hex) { v = Math.floor(hexVal(T)); var ti = hexTier(T); return { key: 'hex', label: '주술 구슬', val: v + '/100', ratio: v / 100, extra: ti > 0 ? ti + '단계' : '' }; }
@@ -5516,6 +5544,10 @@
       var ovc = (gPack('cataclysm') && gPack('cataclysm').def && gPack('cataclysm').def.overflow) || {};
       if (gOn(gs.cataclysm, ovc.dmgGate || 'dmg')) { push({ key: 'overflow_dmg', icon: 'icon_buff_cataclysm_overflow.webp', label: '적에게 주는 피해 +' + buffPct1((ovc.dmg || 0.2) * 100) + '%', until: gs.cataclysm.until }); }
       push({ key: 'overflow_taken', icon: 'icon_buff_cataclysm_overflow.webp', label: '받는 피해 -' + buffPct1((ovc.takenReduce || 0.1) * 100) + '%', until: gs.cataclysm.until });
+    }
+    /* v878 — 강압(120001007): 아이콘은 클라 fbdatabuff icon_buff_smash_oppression */
+    if (gs.smash && T < gs.smash.oppressUntil - EPS) {
+      push({ key: 'smash_oppress', icon: 'icon_buff_smash_oppression.webp', label: '강압 · 강타 범위 +2m', until: gs.smash.oppressUntil });
     }
     if (out.length > 6) { out = out.slice(0, 6); }
     return out;
@@ -6226,6 +6258,7 @@
       if (gk === 'assassinate') { gsum[gk].ultBuffed = g0.ultBuffed || 0; }
       if (gk === 'will') { gsum[gk].absorbed = st.shieldAbsorbed || 0; }
       if (gk === 'smash' || gk === 'dash' || gk === 'trickery' || gk === 'sacrifice') { gsum[gk].fired = g0.trig || 0; }
+      if (gk === 'smash') { gsum[gk].oppressStarts = g0.oppressStarts || 0; gsum[gk].oppressEnds = st.smashOppressEnds || 0; }
     }
     return {
       ok: true, duration: s.set.duration, kills: st.kills, kpm: sm.kpm, life: sm.life, kills1m: k1, kills3m: k3,

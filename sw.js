@@ -379,12 +379,16 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · js/dosul-ui.js: 「헌신 회복 발동」 입력칸 max 99 → 100 · 입력 다듬기 상한 99 → 100
      · js/hunt2d.js · js/dosul-calc.js: healAtPct 정규화 상한 99 → 100 · 만피(100%)에서도 조건 충족(체력 % ≤ 기준)으로 쿨마다 자동 시전 · 저장(localStorage·dosul_settings)·불러오기에서 100 유지
      · 물약 자동 복용 기준(자동 복용 체력 %)은 회복 도술과 별개 설정이라 1~99 그대로
+   v880 (2026-12-22) — 강타 강압(버프 120001007) 완전 반영 — 범위 +2m·영력 미소모·종료 시 영력 초기화
+     · js/hunt2d.js: 강타 영력 100에서 천벌(1040080) 시전 시 [강압] 15초 — 강타 도술 10종(1040010·11·12·13·20·30·40·50·60·70 · 궁극기 제외) 원형 반경·직사각 폭 +2m(판정·대상 수·FX 반경 동일) · 유지 중 영력 소모 없음(100 유지, NoConsumeMechanicGauge) → 종료 시 영력 0(MechanicGaugeClearOnRemove) · 궁극기 제외 도술 쿨 초기화 유지 · 오른쪽 위 활성 버프 칩에 「강압 · 강타 범위 +2m」(icon_buff_smash_oppression) 표시 · 좌하단 강타 영력 HUD 에 강압 남은 초 표시
+     · js/dosul-calc.js: 1D 레이드·자사 시뮬레이터도 같은 강압 규칙(발동 시 15초 유지·종료 시 영력 0)으로 통일 · 영력 100 유지 동안 3단계 피해 +10%가 이어짐
+     · js/dosul-data.js: 강타 신식 흐름·토글 문구를 클라 원문(15초 동안 강타 도술의 원형 공격 반경과 직사각 공격 폭이 2m 증가)으로 정정
    v877 (2026-12-22) — 옛 워커에 갇히던 문제 수정 (피씨에서 v340 고정 신고)
      · 머리말 주석이 v869 항목 앞에서 일찍 닫혀 sw.js 전체가 문법 오류였습니다 — v869 이후 새 워커가 아예 설치되지 못해 기기가 옛 워커에 그대로 남았습니다. 주석을 바로잡았습니다.
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v879';
+var CACHE_NAME = 'yeonmot-munpa-v880';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

@@ -1164,10 +1164,23 @@
       return {
         style: g.style, name: g.name, def: g.def, on: g.on || [],
         v: 0, lastT: 0, stacks: [], until: -Infinity,
+        /* v878 — 강압(120001007): 15초 유지 중 영력 미소모(100 유지) → 종료 시 영력 0 */
+        oppressUntil: -Infinity, oppressFrom: 0, oppressSec: 0, oppressStarts: 0,
         triggers: 0, cuts: 0, buffCasts: 0, ultBuffed: 0,
         maxStacks: 0, tierCasts: [0, 0, 0, 0, 0], windowSec: 0
       };
     });
+
+    /* v878 — 강압 종료(MechanicGaugeClearOnRemove): 버프가 끝나면 그 계열 영력을 0으로 초기화 */
+    function gOppressExpire(now) {
+      for (var q = 0; q < gauges.length; q++) {
+        var gq = gauges[q];
+        if (gq.oppressUntil > 0 && now >= gq.oppressUntil - EPS) {
+          gq.oppressSec += Math.max(0, Math.min(now, duration, gq.oppressUntil) - gq.oppressFrom);
+          gq.oppressUntil = -Infinity; gq.v = 0;
+        }
+      }
+    }
 
     function gOn(g, id) { return !!id && g.on.indexOf(id) >= 0; }
 
@@ -1242,6 +1255,7 @@
     function gaugeMul(now, cur) {
       var mul = 1;
       var k, g, d, ti, td, live;
+      gOppressExpire(now);
       for (k = 0; k < gauges.length; k++) {
         g = gauges[k]; d = g.def;
         if (d.stack && gOn(g, d.stack.gate)) {
@@ -1306,16 +1320,18 @@
     /* 시전이 끝난 뒤 게이지가 차고, 최대치 효과가 터집니다 */
     function gaugeAfterCast(cur, now, castLen, pickIdx) {
       var tEnd = now + castLen;
+      gOppressExpire(tEnd);
       for (var k = 0; k < gauges.length; k++) {
         var g = gauges[k];
         var d = g.def;
         if (cur.kind === 'ult') {
-          /* 강타 — 영력 100에서 천벌을 쓰면 [강압] */
+          /* 강타 — 영력 100에서 천벌을 쓰면 [강압] (v878: 15초 유지 중 영력 미소모 → 종료 시 영력 0) */
           if (d.ultReset && d.ultReset.on === 'ult' && gOn(g, d.ultReset.gate) && g.v >= d.max - EPS) {
             for (var a = 0; a < n; a++) {
               if (list[a].kind !== 'ult') { list[a].readyAt = tEnd; }
             }
-            g.v = 0; g.triggers += 1;
+            g.oppressUntil = tEnd + 15; g.oppressFrom = tEnd; g.oppressStarts += 1;
+            g.triggers += 1;
             segments.push({ t0: tEnd, t1: tEnd, kind: 'mark', name: g.name + ' 강압', style: g.style, color: styleColor(g.style) });
           }
           /* 절명 — 궁극기가 형상을 모두 소모합니다 (3개 미만이면 피해 증가 없음) */
@@ -1739,12 +1755,20 @@
     });
 
     /* 신식 게이지 발동 기록 — 계열별 영력·중첩이 어떻게 돌았는지 */
+    for (var goi = 0; goi < gauges.length; goi++) {
+      var ggo = gauges[goi];
+      if (ggo.oppressUntil > 0) {
+        ggo.oppressSec += Math.max(0, Math.min(duration, ggo.oppressUntil) - ggo.oppressFrom);
+        ggo.oppressUntil = -Infinity;
+      }
+    }
     var gaugeOut = gauges.map(function (g) {
       return {
         style: g.style, name: g.name, max: g.def.max,
         triggers: g.triggers, cuts: g.cuts, buffCasts: g.buffCasts,
         ultBuffed: g.ultBuffed, maxStacks: g.maxStacks,
-        tierCasts: g.tierCasts.slice(0, 3), windowSec: round(g.windowSec, 1)
+        tierCasts: g.tierCasts.slice(0, 3), windowSec: round(g.windowSec, 1),
+        oppressStarts: g.oppressStarts, oppressSec: round(g.oppressSec, 1)
       };
     });
     /* 저격은 시간 기반 게이지라 따로 담습니다 — 화면은 r.snipe 을 읽습니다 */
@@ -2201,9 +2225,20 @@
     }
     /* 신식 게이지 상태 — 쿨에 영향을 주는 부분만 씁니다(피해 배수는 avgMul 몫) */
     var gauges = (built.gauges || []).map(function (g) {
-      return { style: g.style, name: g.name, def: g.def, on: g.on || [], v: 0, lastT: 0, stacks: [] };
+      return { style: g.style, name: g.name, def: g.def, on: g.on || [], v: 0, lastT: 0, stacks: [],
+        oppressUntil: -Infinity, oppressFrom: 0, oppressSec: 0, oppressStarts: 0 };
     });
-    function gOn(g, id) { return !!id && g.on.indexOf(id) >= 0; }
+    var gOn = function (g, id) { return !!id && g.on.indexOf(id) >= 0; };
+    /* v878 — 강압 종료(MechanicGaugeClearOnRemove): 버프가 끝나면 그 계열 영력을 0으로 초기화 */
+    function hOppressExpire(now) {
+      for (var q = 0; q < gauges.length; q++) {
+        var gq = gauges[q];
+        if (gq.oppressUntil > 0 && now >= gq.oppressUntil - EPS) {
+          gq.oppressSec += Math.max(0, Math.min(now, duration, gq.oppressUntil) - gq.oppressFrom);
+          gq.oppressUntil = -Infinity; gq.v = 0;
+        }
+      }
+    }
     function gDecay(g, now) {
       var d = g.def.decayPerSec;
       if (!d) { return; }
@@ -2242,16 +2277,17 @@
     /* 시전이 끝난 시점(tEnd)에 차는 신식 영력·중첩과 그 최대치 효과 가운데 쿨에 닿는 것만 */
     function huntGaugeAfterCast(cur, tStart, len, pickIdx, killedNow) {
       var tEnd = tStart + len;
+      hOppressExpire(tEnd);
       for (var q = 0; q < gauges.length; q++) {
         var g = gauges[q];
         var d = g.def;
         if (cur.kind === 'ult') {
-          /* 강타 — 영력 100에서 천벌을 쓰면 [강압] : 다른 도술 쿨 초기화 */
+          /* 강타 — 영력 100에서 천벌을 쓰면 [강압] : 다른 도술 쿨 초기화 (v878: 15초 유지 중 영력 미소모 → 종료 시 영력 0) */
           if (d.ultReset && d.ultReset.on === 'ult' && gOn(g, d.ultReset.gate) && g.v >= d.max - EPS) {
             for (var a = 0; a < n; a++) {
               if (list[a].kind !== 'ult') { list[a].readyAt = tEnd; }
             }
-            g.v = 0;
+            g.oppressUntil = tEnd + 15; g.oppressFrom = tEnd; g.oppressStarts += 1;
             cdFx.gaugeCuts += 1;
           }
           /* 절명 — 궁극기가 형상을 모두 소모합니다 */
@@ -2990,6 +3026,14 @@
     for (i = 0; i < killLog.length; i++) {
       if (killLog[i].t <= 60 + EPS) { k1 += 1; }
       if (killLog[i].t <= 180 + EPS) { k3 += 1; }
+    }
+    for (var go2 = 0; go2 < gauges.length; go2++) {
+      var gg2 = gauges[go2];
+      if (gg2.oppressUntil > 0) {
+        gg2.oppressSec += Math.max(0, Math.min(duration, gg2.oppressUntil) - gg2.oppressFrom);
+        gg2.oppressUntil = -Infinity;
+      }
+      if (gg2.oppressStarts) { cdFx.oppress = { starts: gg2.oppressStarts, sec: round(gg2.oppressSec, 1) }; }
     }
 
     return {
