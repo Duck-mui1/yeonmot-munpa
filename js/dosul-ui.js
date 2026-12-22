@@ -14,6 +14,8 @@
 
   var SAVE_KEY = 'ym.dosul.v1';
   var SHARE_KEY = 'ym.dosul.shared.v1';
+  /* v865 — 「내 설정 복사 · 설정 불러오기」 문자열 앞에 붙는 짧은 식별자 */
+  var IO_PREFIX = 'YEONMOT-DOSUL-V1:';
   var el = {};
   var S = null;
   var API = { live: false, nickname: '', api: null };
@@ -342,22 +344,26 @@
     return base;
   }
 
+  /* v865 — 지금 계산기 상태 전체(ym.dosul.v1 저장 포맷). save() 와 「내 설정 복사」가 같은 모양을 씁니다 */
+  function exportState() {
+    /* 평타 1타 계수는 고정값만 저장합니다 — 옛 값이 다시 기록되지 않게 (v51) */
+    if (S.hunt) { S.hunt.autoCoeff = HUNT_AUTO_FIXED; }
+    return {
+      slots: S.slots, castOrder: S.castOrder,
+      duration: S.duration, cdReducePct: 0,
+      castMode: S.castMode, chargeFull: S.chargeFull, ultFirst: S.ultFirst,
+      autoInterval: S.autoInterval, autoCoeff: S.autoCoeff, gap: S.gap,
+      toggles: S.toggles, override: S.override,
+      enhance: S.enhance, trans: S.trans, tr6: S.tr6, chain: S.chain, mig: S.mig,
+      debuffOn: S.debuffOn, hunt: S.hunt,
+      mode: S.mode,
+      allDosulDmgPct: S.allDosulDmgPct, styleDmgPct: S.styleDmgPct, dmgIn: S.dmgIn
+    };
+  }
+
   function save() {
     try {
-      /* 평타 1타 계수는 고정값만 저장합니다 — 옛 값이 다시 기록되지 않게 (v51) */
-      if (S.hunt) { S.hunt.autoCoeff = HUNT_AUTO_FIXED; }
-      var out = {
-        slots: S.slots, castOrder: S.castOrder,
-        duration: S.duration, cdReducePct: 0,
-        castMode: S.castMode, chargeFull: S.chargeFull, ultFirst: S.ultFirst,
-        autoInterval: S.autoInterval, autoCoeff: S.autoCoeff, gap: S.gap,
-        toggles: S.toggles, override: S.override,
-        enhance: S.enhance, trans: S.trans, tr6: S.tr6, chain: S.chain, mig: S.mig,
-        debuffOn: S.debuffOn, hunt: S.hunt,
-        mode: S.mode,
-        allDosulDmgPct: S.allDosulDmgPct, styleDmgPct: S.styleDmgPct, dmgIn: S.dmgIn
-      };
-      global.localStorage.setItem(SAVE_KEY, JSON.stringify(out));
+      global.localStorage.setItem(SAVE_KEY, JSON.stringify(exportState()));
     } catch (e) { /* 저장은 선택 */ }
   }
 
@@ -558,6 +564,12 @@
       '<section class="ds-sec ds-sec--hunt" id="ds-hunt-spec-sec">',
       '  <div class="ds-sec__head"><span class="ds-sec__num" id="ds-hunt-spec-num">2</span><h3>스펙</h3><span class="ds-hint">내 캐릭터 스펙</span></div>',
       '  <p class="ds-sec__sub">게임 <b>상세 스펙 창</b> 수치만 적으면 <b>평타·치명타·몹 1방</b>까지 자동 계산됩니다.</p>',
+      /* v865 — 내 설정 복사 · 설정 불러오기 (폰↔PC · 공유용). 2 스펙 상단, 한지 톤 기존 버튼 스타일 그대로 */
+      '<div class="ds-io" id="ds-settings-io" role="group" aria-label="내 설정 복사 · 설정 불러오기">',
+      '  <button type="button" class="ds-io__btn ds-io__btn--copy" data-act="settings-copy">📋 내 설정 복사</button>',
+      '  <button type="button" class="ds-io__btn ds-io__btn--load" data-act="settings-import-open">📥 설정 불러오기</button>',
+      '  <p class="ds-io__status" id="ds-io-status" role="status" aria-live="polite"></p>',
+      '</div>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
 
@@ -606,6 +618,33 @@
       '  </div>',
       '</div>',
 
+      /* v865 — 설정 불러오기 창 · 클립보드 복사 실패 시 수동 복사 창 */
+      '<div class="ds-share ds-io-modal" id="ds-import" hidden>',
+      '  <div class="ds-share__panel" role="dialog" aria-modal="true" aria-labelledby="ds-import-title">',
+      '    <p class="ds-share__head" id="ds-import-title">📥 설정 불러오기</p>',
+      '    <p class="ds-share__note">「내 설정 복사」로 복사한 문자열을 붙여넣으면 <b>스펙 · 무기 · 사냥터 · 물약 · 도술 8칸 · 강화 · 돌파 · 신식 토글</b>이 한 번에 바뀝니다.</p>',
+      '    <label class="ds-share__field"><span>설정 문자열</span>',
+      '      <textarea id="ds-import-text" class="ds-io-text" rows="5" spellcheck="false" autocomplete="off" placeholder="여기에 붙여넣기"></textarea></label>',
+      '    <p class="ds-share__note ds-io-msg" id="ds-import-msg" role="status" aria-live="polite"></p>',
+      '    <div class="ds-share__acts">',
+      '      <button type="button" class="ds-btn" data-act="import-cancel">취소</button>',
+      '      <button type="button" class="ds-btn ds-btn--accent" data-act="import-apply">적용</button>',
+      '    </div>',
+      '  </div>',
+      '</div>',
+      '<div class="ds-share ds-io-modal" id="ds-export" hidden>',
+      '  <div class="ds-share__panel" role="dialog" aria-modal="true" aria-labelledby="ds-export-title">',
+      '    <p class="ds-share__head" id="ds-export-title">📋 내 설정 복사</p>',
+      '    <p class="ds-share__note" id="ds-export-note">클립보드에 바로 복사하지 못했어요. 아래 글을 길게 눌러 <b>전체 선택</b>한 뒤 복사해 주세요.</p>',
+      '    <label class="ds-share__field"><span>설정 문자열</span>',
+      '      <textarea id="ds-export-text" class="ds-io-text" rows="5" readonly spellcheck="false"></textarea></label>',
+      '    <div class="ds-share__acts">',
+      '      <button type="button" class="ds-btn" data-act="export-cancel">닫기</button>',
+      '      <button type="button" class="ds-btn ds-btn--accent" data-act="export-select">전체 선택</button>',
+      '    </div>',
+      '  </div>',
+      '</div>',
+
       '<section class="ds-picker" id="ds-picker" hidden>',
       '  <div class="ds-picker__head">',
       '    <strong id="ds-picker-title">1번 칸에 넣을 도술</strong>',
@@ -640,6 +679,12 @@
     el.shareMemo = $('#ds-share-memo');
     el.shareSum = $('#ds-share-sum');
     el.shareNote = $('#ds-share-note');
+    el.ioStatus = $('#ds-io-status');
+    el.importBox = $('#ds-import');
+    el.importText = $('#ds-import-text');
+    el.importMsg = $('#ds-import-msg');
+    el.exportBox = $('#ds-export');
+    el.exportText = $('#ds-export-text');
     el.picker = $('#ds-picker');
     el.pickerTitle = $('#ds-picker-title');
     el.pickerFilters = $('#ds-picker-filters');
@@ -1259,6 +1304,228 @@
 
   function closeShare() {
     if (el.shareBox) { el.shareBox.hidden = true; }
+  }
+
+  /* ---------------------------------------------------------
+     📋 내 설정 복사 · 📥 설정 불러오기 (v865)
+     · 2 스펙 상단의 두 버튼 — 스펙·무기·사냥터·물약·도술 8칸·강화·돌파·신식 토글을
+       ym.dosul.v1 저장 포맷 그대로 담아 폰↔PC · 다른 사람에게 옮깁니다.
+     · 불러오기는 JSON 파싱·형식 검증 뒤에만 적용하고, 잘못된 값이면 기존 설정을 그대로 둡니다.
+     --------------------------------------------------------- */
+  var IO_STATE_KEYS = ['slots', 'castOrder', 'duration', 'cdReducePct', 'castMode', 'chargeFull', 'ultFirst',
+    'autoInterval', 'autoCoeff', 'gap', 'toggles', 'override', 'enhance', 'trans', 'tr6', 'chain', 'mig',
+    'debuffOn', 'hunt', 'mode', 'allDosulDmgPct', 'styleDmgPct', 'dmgIn'];
+  var ioStatusTimer = null;
+
+  function isPlainObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+
+  function setIoStatus(msg, err) {
+    if (!el.ioStatus) { return; }
+    el.ioStatus.textContent = msg || '';
+    el.ioStatus.classList.toggle('is-err', !!err);
+    if (ioStatusTimer) { global.clearTimeout(ioStatusTimer); ioStatusTimer = null; }
+    if (msg && !err) {
+      ioStatusTimer = global.setTimeout(function () {
+        if (el.ioStatus && el.ioStatus.textContent === msg) { el.ioStatus.textContent = ''; }
+      }, 4000);
+    }
+  }
+
+  function buildExportText() {
+    var payload = {
+      app: 'yeonmot-dosul',
+      key: SAVE_KEY,
+      ver: global.APP_BUILD_VER || '',
+      savedAt: new Date().toISOString(),
+      state: exportState()
+    };
+    return IO_PREFIX + JSON.stringify(payload);
+  }
+
+  function legacyCopyText(text) {
+    var ok = false;
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) {}
+      ok = !!(document.execCommand && document.execCommand('copy'));
+      document.body.removeChild(ta);
+    } catch (e) { ok = false; }
+    return ok;
+  }
+
+  function copyDone(ok, text) {
+    if (ok) {
+      setIoStatus('✓ 내 설정을 복사했어요 (' + text.length + '자) — 다른 기기·오둥이에게 붙여넣기로 전달하세요');
+      if (el.onToast) { el.onToast('📋 내 설정을 복사했어요 — 다른 기기에 붙여넣기로 전달하세요'); }
+      return;
+    }
+    openExportModal(text);
+  }
+
+  function copySettings() {
+    if (!S) { return; }
+    save();   /* 화면의 지금 상태(신식 토글 기본값 포함)를 저장분에도 맞춥니다 */
+    var text = buildExportText();
+    try {
+      if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === 'function') {
+        var p = global.navigator.clipboard.writeText(text);
+        if (p && typeof p.then === 'function') {
+          p.then(function () { copyDone(true, text); }, function () { copyDone(legacyCopyText(text), text); });
+          return;
+        }
+      }
+    } catch (e) { /* 아래 수동 복사 창으로 */ }
+    copyDone(legacyCopyText(text), text);
+  }
+
+  function openExportModal(text) {
+    if (!el.exportBox) { return; }
+    if (el.picker && !el.picker.hidden) { closePicker(); }
+    if (el.importBox && !el.importBox.hidden) { closeImportModal(); }
+    if (el.exportText) { el.exportText.value = text || ''; }
+    el.exportBox.hidden = false;
+    if (el.exportText) {
+      global.setTimeout(function () {
+        try { el.exportText.focus(); el.exportText.select(); el.exportText.setSelectionRange(0, el.exportText.value.length); } catch (e) {}
+      }, 40);
+    }
+  }
+
+  function closeExportModal() { if (el.exportBox) { el.exportBox.hidden = true; } }
+
+  function openImportModal() {
+    if (hunt2dOpen) { setHunt2dOpen(false); }
+    if (!el.importBox) { return; }
+    if (el.picker && !el.picker.hidden) { closePicker(); }
+    if (el.exportBox && !el.exportBox.hidden) { closeExportModal(); }
+    el.importBox.hidden = false;
+    if (el.importMsg) { el.importMsg.textContent = ''; el.importMsg.classList.remove('is-err'); }
+    if (el.importText) {
+      el.importText.value = '';
+      global.setTimeout(function () { try { el.importText.focus(); } catch (e) {} }, 40);
+    }
+  }
+
+  function closeImportModal() { if (el.importBox) { el.importBox.hidden = true; } }
+
+  function importError(msg) {
+    if (el.importMsg) { el.importMsg.textContent = msg; el.importMsg.classList.add('is-err'); }
+    if (el.importText) { try { el.importText.focus(); } catch (e) {} }
+  }
+
+  /* 붙여넣은 문자열 → ym.dosul.v1 상태 객체. 잘못됐으면 { ok:false, error } */
+  function parseImportText(raw) {
+    var text = String(raw == null ? '' : raw).trim();
+    if (!text) { return { ok: false, error: '붙여넣은 내용이 비어 있어요. 「내 설정 복사」로 복사한 문자열을 붙여넣어 주세요.' }; }
+    if (text.indexOf(IO_PREFIX) === 0) {
+      text = text.slice(IO_PREFIX.length).trim();
+    } else {
+      var cut = text.lastIndexOf(IO_PREFIX);
+      if (cut >= 0) { text = text.slice(cut + IO_PREFIX.length).trim(); }
+    }
+    var obj;
+    try { obj = JSON.parse(text); } catch (e) {
+      return { ok: false, error: 'JSON 형식이 아니에요. 복사한 문자열을 빠짐없이 붙여넣었는지 확인해 주세요. (기존 설정은 그대로 두었어요)' };
+    }
+    if (!isPlainObj(obj)) {
+      return { ok: false, error: '연못 계산기 설정이 아니에요. 「내 설정 복사」로 복사한 문자열을 그대로 붙여넣어 주세요. (기존 설정은 그대로 두었어요)' };
+    }
+    var st = obj;
+    if (isPlainObj(obj.state) && (obj.key === SAVE_KEY || obj.app === 'yeonmot-dosul')) { st = obj.state; }
+    if (!isPlainObj(st) || !Array.isArray(st.slots)) {
+      return { ok: false, error: '연못 도술·자사계산기 설정(ym.dosul.v1) 형식이 아니에요. 「내 설정 복사」로 복사한 문자열을 그대로 붙여넣어 주세요. (기존 설정은 그대로 두었어요)' };
+    }
+    var known = 0;
+    for (var i = 0; i < IO_STATE_KEYS.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(st, IO_STATE_KEYS[i])) { known++; }
+    }
+    if (known < 3) {
+      return { ok: false, error: '연못 도술·자사계산기 설정(ym.dosul.v1) 형식이 아니에요. 「내 설정 복사」로 복사한 문자열을 그대로 붙여넣어 주세요. (기존 설정은 그대로 두었어요)' };
+    }
+    return { ok: true, state: sanitizeImportedState(st) };
+  }
+
+  /* 불러온 값 다듬기 — 모르는 키는 버리고, 도술 8칸·숫자·글자 칸을 저장 포맷에 맞춥니다 */
+  function sanitizeImportedState(st) {
+    var out = {};
+    for (var i = 0; i < IO_STATE_KEYS.length; i++) {
+      var k = IO_STATE_KEYS[i];
+      if (Object.prototype.hasOwnProperty.call(st, k) && st[k] != null) { out[k] = st[k]; }
+    }
+    var slots = [];
+    for (var s = 0; s < 8; s++) {
+      var raw = st.slots[s];
+      var id = (raw == null || raw === '') ? null : Number(raw);
+      slots.push(id && C.skillById(id) ? id : null);
+    }
+    out.slots = slots;
+    out.castOrder = Array.isArray(out.castOrder)
+      ? out.castOrder.map(function (v) { return Number(v) || null; }).filter(function (v) { return v && C.skillById(v); })
+      : [];
+    ['toggles', 'override', 'enhance', 'trans', 'tr6', 'chain', 'mig', 'debuffOn', 'hunt', 'dmgIn'].forEach(function (ok) {
+      if (out[ok] != null && !isPlainObj(out[ok])) { delete out[ok]; }
+    });
+    if (out.styleDmgPct != null && !isPlainObj(out.styleDmgPct)) { delete out.styleDmgPct; }
+    out.cdReducePct = 0;   /* v839 — 게임에 없는 스탯(전역 쿨감)은 불러와도 항상 0 */
+    var du = Number(out.duration); out.duration = (du > 0 ? du : 60);
+    var ai = Number(out.autoInterval); out.autoInterval = (ai > 0 ? ai : HUNT_AUTO_INTERVAL);
+    var ac = Number(out.autoCoeff); out.autoCoeff = (isFinite(ac) && ac >= 0 ? ac : 100);
+    var gp = Number(out.gap); out.gap = (isFinite(gp) && gp >= 0 ? gp : 0);
+    out.allDosulDmgPct = clampPct(out.allDosulDmgPct);
+    out.castMode = out.castMode === 'motion' ? 'motion' : 'delay';
+    out.chargeFull = out.chargeFull !== false;
+    out.ultFirst = out.ultFirst !== false;
+    out.mode = (out.mode === 'raid' || out.mode === 'kiman' || out.mode === 'hunt') ? out.mode : 'hunt';
+    return out;
+  }
+
+  /* 검증한 상태를 저장 포맷으로 localStorage 에 넣고, 기존 load()·save()·renderAll() 을 그대로 거쳐 적용합니다 */
+  function applyImportedState(st) {
+    var prevRaw = null;
+    try { prevRaw = global.localStorage.getItem(SAVE_KEY); } catch (e) { prevRaw = null; }
+    try {
+      global.localStorage.setItem(SAVE_KEY, JSON.stringify(st));
+      var next = load();
+      S = next;
+      S.cdReducePct = 0;
+      S.opt = null;
+      if (S.hunt) { S.hunt.autoCoeff = HUNT_AUTO_FIXED; }
+      huntCache.key = '';
+      save();
+    } catch (e) {
+      try {
+        if (prevRaw == null) { global.localStorage.removeItem(SAVE_KEY); }
+        else { global.localStorage.setItem(SAVE_KEY, prevRaw); }
+      } catch (e2) { /* 복구도 실패하면 그대로 */ }
+      return false;
+    }
+    var m = (S.mode === 'hunt' || S.mode === 'kiman') ? S.mode : 'raid';
+    viewMode = '';
+    setCalcMode(m);
+    renderAll();
+    recompute();
+    return true;
+  }
+
+  function applyImportFromText() {
+    var res = parseImportText(el.importText ? el.importText.value : '');
+    if (!res.ok) {
+      importError(res.error);
+      setIoStatus(res.error, true);
+      return;
+    }
+    if (!applyImportedState(res.state)) {
+      importError('설정을 적용하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    closeImportModal();
+    setIoStatus('✓ 설정을 불러왔어요 — 스펙·사냥터·도술 설정이 바뀌었습니다');
+    if (el.onToast) { el.onToast('📥 설정을 불러왔어요'); }
   }
 
   /* v66 — 자사계산기 조합 공유: 사냥터·자사 스펙까지 함께 저장 (config 는 jsonb 라 SQL 변경 없음) */
@@ -3453,6 +3720,9 @@
         setHunt2dOpen(false);
         return;
       }
+      /* v865 — 설정 불러오기·수동 복사 창: 바깥을 누르면 닫습니다 */
+      if (t.id === 'ds-import') { closeImportModal(); return; }
+      if (t.id === 'ds-export') { closeExportModal(); return; }
       /* v807 — 상단 고정 바·2D 드로어의 「🏹 2D」 토글: 고정 바 탭(결과로 이동)보다 먼저 처리합니다 */
       var tog2d = t.closest('[data-ds-2d-toggle]');
       if (tog2d) {
@@ -3637,6 +3907,22 @@
           closeShare();
         } else if (a === 'share-save') {
           saveShare();
+        } else if (a === 'settings-copy') {
+          copySettings();
+        } else if (a === 'settings-import-open') {
+          openImportModal();
+        } else if (a === 'import-cancel') {
+          closeImportModal();
+        } else if (a === 'import-apply') {
+          applyImportFromText();
+        } else if (a === 'export-cancel') {
+          closeExportModal();
+        } else if (a === 'export-select') {
+          if (el.exportText) {
+            el.exportText.focus();
+            el.exportText.select();
+            try { el.exportText.setSelectionRange(0, el.exportText.value.length); } catch (e) {}
+          }
         } else if (a === 'apply-opt') {
           if (S.opt && S.opt.ok && Array.isArray(S.opt.castOrder)) {
             /* 장착 8칸은 그대로 — 사용 순서만 바꿉니다 */
@@ -3974,6 +4260,8 @@
     global.addEventListener('keydown', function (e) {
       if (!opened || e.key !== 'Escape') { return; }
       if (el.shareBox && !el.shareBox.hidden) { closeShare(); return; }
+      if (el.importBox && !el.importBox.hidden) { closeImportModal(); return; }
+      if (el.exportBox && !el.exportBox.hidden) { closeExportModal(); return; }
       if (el.picker && !el.picker.hidden) { closePicker(); return; }
       if (hunt2dOpen) { setHunt2dOpen(false); }
     });
@@ -4037,6 +4325,8 @@
   function closeOtherOverlaysFor2d() {
     /* 한쪽을 열면 다른 쪽 오버레이는 자동으로 닫습니다 — 도술 고르기 · 공유 창 · 사냥터 수익의 몹 상세 · 펼쳐 둔 details */
     if (el.shareBox && !el.shareBox.hidden) { closeShare(); }
+    if (el.importBox && !el.importBox.hidden) { closeImportModal(); }
+    if (el.exportBox && !el.exportBox.hidden) { closeExportModal(); }
     if (el.picker && !el.picker.hidden) { closePicker(); }
     var mobs = document.querySelectorAll('.hp-mobm');
     for (var i = 0; i < mobs.length; i++) { if (mobs[i].parentNode) { mobs[i].parentNode.removeChild(mobs[i]); } }
@@ -4096,6 +4386,8 @@
     if (!CALC_MODES[mode]) { mode = 'raid'; }
     viewMode = mode;
     if (mode !== 'hunt' && hunt2dOpen) { hunt2dOpen = false; }
+    if (el.importBox && !el.importBox.hidden) { closeImportModal(); }
+    if (el.exportBox && !el.exportBox.hidden) { closeExportModal(); }
     if (mode !== 'raid' && mode !== 'hunt') {
       if (el.shareBox && !el.shareBox.hidden) { closeShare(); }
       if (el.picker && !el.picker.hidden) { closePicker(); }

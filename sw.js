@@ -331,8 +331,11 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
        + 금옥석(Field_GrowthMaterial_GoldJade 110000051) + 전설 장비 도안(Field_CraftMaterial_Recipe_Legendary 묶음 11종 전체 합산, 아이콘 100000561) + 전설 장비 강화 비법서(Field_GrowthMaterial_Equip_Legendary 110100041)
      · 확률·기대 개수는 js/hunt-profit.js revenueFor 의 core(가중치 ÷ 1억 × 시간당 처치 수) — 1줄 계산·수식·확률·드랍템 3×3 타일·나머지 N종 보기는 그대로
      · 낮은 단계에 없는 품목은 —·흐림 없이 DOM에서 통째로 빼고(그 단계에 실제로 나오는 핵심 품목만 표시), 칸 수가 홀수면 마지막 칸을 가로 전체로 펴 빈 칸 없음
+   v865 (2026-12-22) — 자사계산기 2 스펙 「📋 내 설정 복사 · 📥 설정 불러오기」 추가 (준형 님 요청)
+     · 2 스펙 상단 두 버튼 — 「내 설정 복사」는 지금 계산기 상태 전체(ym.dosul.v1 저장 포맷: 스펙·무기·사냥터 단계·물약·도술 8칸+궁극기·강화·돌파·신식 토글)를 YEONMOT-DOSUL-V1: 프리픽스 JSON으로 클립보드 복사(실패 시 수동 복사 창)
+     · 「설정 불러오기」는 붙여넣은 문자열을 JSON 파싱·형식 검증(잘못되면 기존 값 보존 + 안내)한 뒤 기존 load()·save()·renderAll()·2D sync 로 즉시 적용, cdReducePct 는 항상 0 무시
 */
-var CACHE_NAME = 'yeonmot-munpa-v864';
+var CACHE_NAME = 'yeonmot-munpa-v865';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
