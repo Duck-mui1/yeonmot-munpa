@@ -114,6 +114,15 @@
     return v.replace(/\.0+$/, '').replace(/(\.\d)0$/, '$1');
   }
   function mmss(t) { var s = Math.floor(t), m = Math.floor(s / 60); s = s % 60; return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+  /* v883 — 사망 시각 표기 통일: 60초 미만은 「56.2초 사망」 · 1시간 미만 「35분 34초 뒤 사망」 · 1시간 이상 「2시간 5분 뒤 사망」 */
+  function fmtDeath(sec) {
+    var v = Number(sec);
+    if (!isFinite(v) || v < 0) { return '–'; }
+    if (v < 60) { return num(v, 1) + '초 사망'; }
+    var h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60), s = Math.floor(v % 60);
+    if (h > 0) { return h + '시간' + (m > 0 ? ' ' + m + '분' : '') + ' 뒤 사망'; }
+    return m + '분 ' + s + '초 뒤 사망';
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function colorOf(st) { try { return (C && C.styleColor && C.styleColor(st)) || '#2f6b4f'; } catch (e) { return '#2f6b4f'; } }
   function styleName(st) { try { return (C && C.styleName && C.styleName(st)) || st; } catch (e) { return st; } }
@@ -133,7 +142,7 @@
 
   /* ---------- 화면 상태 ---------- */
   var host = null, cv = null, ctx = null, built = false;
-  var ui = { stage: 35, speed: 1, duration: 180, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, resultDone: false, sig: '' };
+  var ui = { stage: 35, speed: 1, duration: 28800, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, resultDone: false, sig: '', verdictKey: '' };
   var sim = null;
   var cssW = 350, cssH = 350, DPR = 1, M = 16, MFX = 24;
 
@@ -141,7 +150,7 @@
     try {
       var o = JSON.parse(global.localStorage.getItem(SAVE_KEY) || '{}');
       if (o && o.stage >= 1 && o.stage <= 112) { ui.stage = o.stage; }
-      if (o && [60, 180, 1200, 3600].indexOf(Number(o.duration)) >= 0) { ui.duration = Number(o.duration); }
+      if (o && [60, 180, 1200, 3600, 28800].indexOf(Number(o.duration)) >= 0) { ui.duration = Number(o.duration); }
       if (o && [1, 2, 5, 10].indexOf(Number(o.speed)) >= 0) { ui.speed = Number(o.speed); }
     } catch (e) {}
   }
@@ -514,9 +523,76 @@
   }
 
   /* ---------- 시뮬레이션 만들기 ---------- */
+  /* v883 — 시간별 체력 구간 폭: 판정 시간이 길면 구간을 키워 점 수를 줄입니다 (1시간까지 5초 · 8시간 60초 → 480점) */
+  function hpBucketSec(dur) {
+    var d = Number(dur) || 0;
+    return d <= 3600 ? 5 : (d <= 7200 ? 10 : (d <= 14400 ? 30 : 60));
+  }
+  function hpSeriesNew(set) {
+    if (!(set.maxHp > 0) || !(set.mobDmg > 0)) { return null; }   /* 몹 1방 피해가 없으면 체력이 변하지 않아 그래프·기울기 없음 (1D hpTrack 과 같은 기준) */
+    var sec = hpBucketSec(set.duration);
+    var n = Math.max(1, Math.ceil(set.duration / sec - 1e-9));
+    var mn = new Array(n), mx = new Array(n), en = new Array(n);
+    for (var i = 0; i < n; i++) { mn[i] = -1; mx[i] = -1; en[i] = -1; }
+    return { sec: sec, n: n, min: mn, max: mx, end: en, idx: -1, prev: set.maxHp };
+  }
+  function hpSeriesRec(s, T, hp) {
+    var hs = s && s.hpSeries; if (!hs) { return; }
+    var ix = Math.min(hs.n - 1, Math.max(0, Math.floor((T + 1e-9) / hs.sec)));
+    while (hs.idx < ix) {
+      hs.idx += 1;
+      if (hs.min[hs.idx] < 0) { hs.min[hs.idx] = hs.prev; hs.max[hs.idx] = hs.prev; hs.end[hs.idx] = hs.prev; }
+    }
+    if (hs.min[ix] < 0) { hs.min[ix] = hs.prev; hs.max[ix] = hs.prev; hs.end[ix] = hs.prev; }
+    if (hp < hs.min[ix]) { hs.min[ix] = hp; }
+    if (hp > hs.max[ix]) { hs.max[ix] = hp; }
+    hs.end[ix] = hp;
+    hs.prev = hp;
+  }
+  /* 1D simulateHunt 의 series.trend 와 같은 규칙 — 뒤쪽 절반의 1분 최저 체력 회귀, ±0.5%p/분 이내는 수평 */
+  function seriesTrend(series) {
+    if (!series || !series.sec) { return null; }
+    var perMinSlots = Math.floor(60 / series.sec);
+    if (perMinSlots < 1) { return null; }
+    var fullMin = Math.floor(series.n / perMinSlots);
+    if (fullMin < 6) { return null; }
+    var lows = [];
+    for (var mi = 0; mi < fullMin; mi++) {
+      var lo = 100;
+      for (var bi = mi * perMinSlots; bi < (mi + 1) * perMinSlots; bi++) { if (series.min[bi] < lo) { lo = series.min[bi]; } }
+      lows.push(lo);
+    }
+    var from = Math.floor(fullMin / 2);
+    var xs = [], ys = [];
+    for (var li = from; li < fullMin; li++) { xs.push(li + 1); ys.push(lows[li]); }
+    var mx = 0, my = 0, q;
+    for (q = 0; q < xs.length; q++) { mx += xs[q]; my += ys[q]; }
+    mx /= xs.length; my /= ys.length;
+    var sxy = 0, sxx = 0;
+    for (q = 0; q < xs.length; q++) { sxy += (xs[q] - mx) * (ys[q] - my); sxx += (xs[q] - mx) * (xs[q] - mx); }
+    var slope = sxx > 0 ? sxy / sxx : 0;
+    var lastLow = lows[fullMin - 1];
+    return {
+      fromMin: from + 1, toMin: fullMin, slopePerMin: Math.round(slope * 100) / 100, lastLow: lastLow,
+      kind: slope <= -0.5 ? 'down' : (slope >= 0.5 ? 'up' : 'flat'),
+      projMin: slope <= -0.5 ? Math.round(lastLow / -slope) : null
+    };
+  }
+  function hpSeriesOut(s) {
+    var hs = s && s.hpSeries; if (!hs) { return null; }
+    for (var i = 0; i < hs.n; i++) {
+      if (hs.min[i] < 0) { hs.min[i] = hs.prev; hs.max[i] = hs.prev; hs.end[i] = hs.prev; }
+    }
+    var maxHp = s.set.maxHp;
+    function pc(v) { return Math.round(Math.max(0, Math.min(100, (v / maxHp) * 100)) * 10) / 10; }
+    var series = { sec: hs.sec, n: hs.n, min: [], max: [], end: [], trend: null };
+    for (var k = 0; k < hs.n; k++) { series.min.push(pc(hs.min[k])); series.max.push(pc(hs.max[k])); series.end.push(pc(hs.end[k])); }
+    if (s.stats.diedAt == null) { series.trend = seriesTrend(series); }
+    return series;
+  }
   function stateDuration(S) {
     var d = Number(((S && S.hunt) || {}).duration);
-    if ([60, 180, 300, 600, 1200, 3600].indexOf(d) >= 0) { return d; }
+    if ([60, 180, 300, 600, 1200, 3600, 28800].indexOf(d) >= 0) { return d; }
     return ui.duration;
   }
   function buildSim(S) {
@@ -566,6 +642,7 @@
       }
     };
     sim.ultEntry = null;
+    sim.hpSeries = hpSeriesNew(set);   /* v883 — 시간별 체력 그래프용 구간 기록 (2D 시뮬레이션 단일 소스) */
     for (var ue = 0; ue < built.entries.length; ue++) { if (built.entries[ue].isUlt) { sim.ultEntry = built.entries[ue]; break; } }
     /* v870 — 용맹의 기운(1120060): fbdataskillfactor.csv(1120060, Lv1~100) f5 표를 씁니다.
        인게임 실측 49강 화면: 공격력 증가 19.8% · 주는 피해 증가(120011300) 19.8% · 신식 개방 강화 적에게 주는 피해(112005103) 13.2%
@@ -1165,6 +1242,7 @@
       m.alive = false; m.hp = 0;
       m.respawnAt = sim.t + sim.set.respawn;
       st.kills += 1; st.killTimes.push(sim.t); st.killLog.push({ t: sim.t, id: m.id });
+      if (st.killLog.length > 3000) { st.killLog.shift(); }   /* v883 — 8시간 대비 메모리 상한 (검증 로그용) */
       if (row) { row.kills += 1; }
       if (rowKey === 'basic') { st.autoKills += 1; }
       else if (rowKey === 'dot') { st.dotKills += 1; }
@@ -2144,10 +2222,12 @@
     if (st.maxHp > 0) {
       if (P.hp <= 0) {
         P.hp = 0;
+        hpSeriesRec(sim, T, 0);
         if (sim.stats.diedAt == null) { sim.stats.diedAt = T; }
         sim.finished = true; sim.running = false; ui.running = false;
         return;
       }
+      hpSeriesRec(sim, T, P.hp);
       var hpPct = (P.hp / P.maxHp) * 100;
       if (hpPct < sim.stats.hpMinPct) { sim.stats.hpMinPct = hpPct; sim.stats.hpMin = P.hp; }
     }
@@ -2157,13 +2237,33 @@
     if (T >= st.duration - EPS) { sim.finished = true; sim.running = false; ui.running = false; }
   }
 
-  function skipSim(seconds) {
-    if (!sim) { return; }
-    if (sim.finished) { return; }
+  var SKIP_SYNC_MAX = 9000;     /* 225초 이하 = 9,000스텝 이하는 지금처럼 즉시 처리 */
+  var SKIP_CHUNK = 25000;       /* v883 — 큰 스킵은 25,000스텝(약 10분)씩 조각내어 「계산 중… N%」를 보여 줍니다 */
+  var skipJob = null, skipJobToken = 0;
+  function skipStepsFor(seconds) {
     var steps;
     if (seconds === 'end' || seconds == null) { steps = Math.ceil((sim.set.duration - sim.t) / TICK) + 2; }
     else { steps = Math.ceil(Number(seconds) / TICK); }
-    steps = Math.min(steps, Math.ceil(sim.set.duration / TICK) + 2);
+    return Math.min(steps, Math.ceil(sim.set.duration / TICK) + 2);
+  }
+  function setH2dProg(text) {
+    var p = $('h2d-prog');
+    if (!p) { return; }
+    if (text) { p.hidden = false; p.textContent = text; }
+    else { p.hidden = true; p.textContent = ''; }
+  }
+  function cancelSkipJob() {
+    if (skipJob) {
+      skipJob = null; skipJobToken++; VFX_ON = true;
+      if (host) { host.classList.remove('is-skipping'); }
+      setH2dProg('');
+    }
+  }
+  /* 동기 API (기존 테스트·외부 호출용) — UI 버튼은 skipSimUi 를 탑니다 */
+  function skipSim(seconds) {
+    if (!sim) { return; }
+    if (sim.finished) { return; }
+    var steps = skipStepsFor(seconds);
     VFX_ON = false;
     for (var i = 0; i < steps; i++) {
       if (sim.finished) { break; }
@@ -2178,23 +2278,53 @@
     renderAll2d();
     renderCdBar();
   }
+  /* v883 — UI 스킵 버튼: 작은 스킵은 즉시, 큰 스킵(끝까지·8시간 등)은 조각내어 진행률을 보여 주며 같은 tick 으로 계산 */
+  function skipSimUi(seconds) {
+    if (!sim || sim.finished || skipJob) { return; }
+    var steps = skipStepsFor(seconds);
+    if (steps <= SKIP_SYNC_MAX) { skipSim(seconds); return; }
+    /* v883 — 조각내기 동안 실시간 루프가 같이 tick 을 밀지 않도록 멈춥니다 (결과가 동기 skip 과 같아야 함) */
+    sim.running = false; ui.running = false;
+    var s = sim, token = ++skipJobToken, doneSteps = 0;
+    skipJob = { token: token };
+    if (host) { host.classList.add('is-skipping'); }
+    VFX_ON = false;
+    setH2dProg('⏳ 계산 중… 0%');
+    function tick() {
+      if (token !== skipJobToken || sim !== s) { return; }
+      var n = 0;
+      while (n < SKIP_CHUNK && doneSteps < steps && !s.finished) { stepSim(); doneSteps++; n++; }
+      var pct = Math.min(100, Math.round(doneSteps / steps * 100));
+      setH2dProg('⏳ 계산 중… ' + pct + '%');
+      if (s.finished || doneSteps >= steps) {
+        skipJob = null; skipJobToken++; VFX_ON = true;
+        if (host) { host.classList.remove('is-skipping'); }
+        setH2dProg('');
+        vfxClear(); ui.acc = 0; ui.resultAt = -99; ui.resultDone = !!s.finished;
+        resetCdTrack(); renderAll2d(); renderCdBar();
+        return;
+      }
+      global.setTimeout(tick, 0);
+    }
+    global.setTimeout(tick, 0);
+  }
 
   /* ---------- 결과 요약 ---------- */
   function verdictOf(sim) {
     var st = sim.stats, set = sim.set;
     if (set.maxHp <= 0) { return { key: 'off', label: '생존 계산 안 함', mark: '⚪', detail: '내 최대 체력 미입력' }; }
-    if (st.diedAt != null) { return { key: 'danger', label: '위험', mark: '🔴', detail: num(st.diedAt, 1) + '초 사망' }; }
+    if (st.diedAt != null) { return { key: 'danger', label: '위험', mark: '🔴', detail: fmtDeath(st.diedAt) }; }
     var pct = st.hpMinPct != null ? st.hpMinPct : 100;
     if (pct < 35) { return { key: 'warn', label: '주의', mark: '🟡', detail: '최저 체력 ' + num(pct, 1) + '%' }; }
     return { key: 'safe', label: '여유', mark: '🟢', detail: num(set.duration, 0) + '초 생존 · 최저 ' + num(pct, 1) + '%' };
   }
-  function summaryOf(sim) {
+  function summaryOf(sim, vOverride) {
     var st = sim.stats, set = sim.set;
     var life = st.diedAt != null ? st.diedAt : sim.t;
     var mins = Math.max(life, 1e-6) / 60;
     var kpm = st.kills / mins;
     var totalDmg = st.autoDmg + st.skillDmg + st.dotDmg;
-    return { kills: st.kills, kpm: kpm, life: life, totalDmg: totalDmg, verdict: verdictOf(sim) };
+    return { kills: st.kills, kpm: kpm, life: life, totalDmg: totalDmg, verdict: vOverride || verdictOf(sim) };
   }
 
   /* ---------- 그리기 ---------- */
@@ -5825,13 +5955,19 @@
   function $(id) { return host ? host.querySelector('#' + id) : null; }
   function renderHud() {
     if (!sim) { return; }
-    var sm = summaryOf(sim), st = sim.stats, set = sim.set, P = sim.player;
+    var vdNow = verdictNow();
+    var vNow = (vdNow && vdNow.verdict) ? vdNow.verdict : null;
+    var sm = summaryOf(sim, vNow), st = sim.stats, set = sim.set, P = sim.player;
     var clock = $('h2d-clock'); if (clock) { clock.textContent = mmss(sim.t); }
     var kpm = $('h2d-kpm'); if (kpm) { kpm.textContent = num(sm.kpm, 1); }
     var kills = $('h2d-kills'); if (kills) { kills.textContent = String(st.kills); }
     var vs = $('h2d-verdict'), vc = $('h2d-verdictchip');
-    if (vs) { vs.textContent = sm.verdict.mark + ' ' + sm.verdict.label; }
-    if (vc) { vc.className = 'h2d-chip h2d-chip--v h2d-v--' + sm.verdict.key; }
+    var vPending = !vNow && vJob && ui.verdictKey === vJob.key;
+    if (vs) {
+      if (vPending) { vs.textContent = '⏳ 계산 중 ' + Math.round(vProg.pct || 0) + '%'; }
+      else { vs.textContent = sm.verdict.mark + ' ' + sm.verdict.label; }
+    }
+    if (vc) { vc.className = 'h2d-chip h2d-chip--v h2d-v--' + (vPending ? 'off' : sm.verdict.key); }
     var hpTxt = $('h2d-hptxt'), hpFill = $('h2d-hpfill');
     if (hpTxt && hpFill) {
       if (set.maxHp > 0) {
@@ -5851,7 +5987,7 @@
     }
     var live = $('h2d-live');
     if (live) {
-      var t = sim.finished ? (st.diedAt != null ? '🔴 ' + num(st.diedAt, 1) + '초에 사망해 멈췄습니다' : '🏁 ' + num(set.duration, 0) + '초 판정 끝') : (sim.returning ? '🏃 자사 범위 밖 — 시작 지점으로 복귀 중' + (ui.running ? ' (' + ui.speed + '배속)' : '') : (ui.running ? '⏱ ' + ui.speed + '배속 진행 중' : (sim.t > 0 ? '⏸ 멈춤 — 이어서 누르면 계속' : '▶ 시작을 누르면 자동사냥이 돌아갑니다')));
+      var t = sim.finished ? (st.diedAt != null ? '🔴 ' + fmtDeath(st.diedAt) + '해 멈췄습니다' : '🏁 ' + num(set.duration, 0) + '초 판정 끝') : (sim.returning ? '🏃 자사 범위 밖 — 시작 지점으로 복귀 중' + (ui.running ? ' (' + ui.speed + '배속)' : '') : (ui.running ? '⏱ ' + ui.speed + '배속 진행 중' : (sim.t > 0 ? '⏸ 멈춤 — 이어서 누르면 계속' : '▶ 시작을 누르면 자동사냥이 돌아갑니다')));
       live.textContent = t;
     }
   }
@@ -5890,6 +6026,12 @@
       var rm = (sim && sim.set && sim.set.autoRangeM != null) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
       if (rngEl && Number(rngEl.value) !== rm) { rngEl.value = String(rm); }
       if (rngVal) { rngVal.textContent = rm + 'm'; }
+    }
+    /* v883 — 8시간 선택 시 스킵 안내 한 줄 */
+    var hint = $('h2d-hint');
+    if (hint) {
+      if (ui.duration === 28800) { hint.hidden = false; hint.textContent = '⏱ 8시간은 ×1로 8시간 · ×10이어도 48분 걸려요 — 「끝까지」를 누르면 한 번에 계산합니다.'; }
+      else { hint.hidden = true; hint.textContent = ''; }
     }
   }
 
@@ -6022,7 +6164,13 @@
   function renderResult() {
     var box = $('h2d-res');
     if (!box || !sim) { return; }
-    var st = sim.stats, set = sim.set, sm = summaryOf(sim), v = sm.verdict;
+    var vdNow = verdictNow();
+    var vNow = (vdNow && vdNow.verdict) ? vdNow.verdict : null;
+    var st = sim.stats, set = sim.set, sm = summaryOf(sim, vNow), v = sm.verdict;
+    var vdSm = (vdNow && vdNow.summary) ? vdNow.summary : null;
+    var vdScen = (vdNow && vdNow.scenario && vdNow.scenario !== 'base') ? (vdNow.verdict.tier + '단 물약 포함') : '';
+    var lowPct = vdSm ? vdSm.lowestHpPct : st.hpMinPct;
+    var lowHp = vdSm ? vdSm.hpMin : st.hpMin;
     var total = sm.totalDmg || 1;
     var rows = [];
     for (var key in st.rows) {
@@ -6052,7 +6200,7 @@
       if (st.healCasts || st.healed) { surv.push('헌신 회복 <b>' + st.healCasts + '회</b> · <b>+' + fmt(st.healed) + ' HP</b>'); }
       if (st.regenTicks) { surv.push('자연 회복 <b>' + st.regenTicks + '회</b> · +' + fmt(st.regenTotal) + ' HP'); }
       if (st.potionCasts) { surv.push('물약 <b>' + st.potionCasts + '회</b> · +' + fmt(st.potionHealed) + ' HP'); }
-      if (st.diedAt != null) { surv.push('사망 <b>' + num(st.diedAt, 1) + '초</b>'); }
+      if (st.diedAt != null) { surv.push('사망 <b>' + fmtDeath(st.diedAt) + '</b>'); }
     }
     var pendingInfo = [];
     if (sim.t < set.duration && st.diedAt == null) { pendingInfo.push('진행 중 — 지금까지의 기록'); }
@@ -6067,10 +6215,11 @@
       '  <div class="h2d-v__grid">',
       '    <div class="h2d-v__cell h2d-v__cell--main"><span>분당 처치 수</span><b>' + num(sm.kpm, 1) + '</b><em>마리/분</em></div>',
       '    <div class="h2d-v__cell"><span>누적 처치</span><b>' + fmt(st.kills) + '</b><em>마리</em></div>',
-      '    <div class="h2d-v__cell"><span>최저 체력</span><b>' + (set.maxHp > 0 ? num(st.hpMinPct, 1) + '%' : '–') + '</b><em>' + (set.maxHp > 0 ? fmt(st.hpMin) + ' HP' : '미입력') + '</em></div>',
+      '    <div class="h2d-v__cell"><span>최저 체력</span><b>' + (set.maxHp > 0 ? num(lowPct, 1) + '%' : '–') + '</b><em>' + (set.maxHp > 0 ? fmt(lowHp) + ' HP' : '미입력') + (vdScen ? ' · ' + esc(vdScen) : '') + '</em></div>',
       '    <div class="h2d-v__cell"><span>총 피해</span><b>' + fmt(total) + '</b><em>' + (st.dotDmg ? '도트 ' + fmt(st.dotDmg) : 'HP') + '</em></div>',
       '  </div>',
       '  <p class="h2d-v__line">' + surv.join(' · ') + '</p>',
+      (vdScen ? '  <p class="h2d-v__line h2d-v__line--dim">버티기 판정·최저 체력은 <b>' + esc(vdScen) + '</b> 시뮬레이션 기준 — 지금 2D 무대는 현재 물약 설정 그대로예요.</p>' : ''),
       '  <p class="h2d-v__line h2d-v__line--dim">' + (pendingInfo.join(' ') || '같은 tick 로직이라 30초·1분·3분 스킵과 끝까지 스킵도 결과가 같습니다.') + '</p>',
       (gaugeSummaryHtml() ? '  <p class="h2d-v__line h2d-v__line--dim h2d-v__gauge">' + gaugeSummaryHtml() + '</p>' : ''),
       '</div>',
@@ -6164,11 +6313,12 @@
     host.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!t) { return; }
+      if (skipJob) { return; }   /* v883 — 큰 스킵 계산 중에는 입력을 잠시 막습니다 */
       var sp = t.getAttribute('data-speed');
       if (sp) { ui.speed = Number(sp) || 1; saveUi(); renderStatic(); return; }
       var du = t.getAttribute('data-dur');
       if (du) {
-        var duN = Number(du) || 180;
+        var duN = Number(du) || 28800;
         ui.duration = duN; saveUi();
         /* v811 — 판정 시간은 「계산 시간」과 같은 값 하나를 씁니다 (본문 1 사냥터·상단 바·2D 전부 같은 결과) */
         if (global.YM_DOSUL_UI && global.YM_DOSUL_UI.setHuntDuration) { global.YM_DOSUL_UI.setHuntDuration(duN); }
@@ -6178,7 +6328,7 @@
       if (sk) {
         ui.lastTs = 0;
         if (sim && sim.finished) { resetSim(); }
-        skipSim(sk === 'end' ? 'end' : Number(sk));
+        skipSimUi(sk === 'end' ? 'end' : Number(sk));
         return;
       }
       if (t.id === 'h2d-play') {
@@ -6227,9 +6377,10 @@
       '    <button type="button" data-speed="1" class="is-on">×1</button><button type="button" data-speed="2">×2</button><button type="button" data-speed="5">×5</button><button type="button" data-speed="10">×10</button>',
       '  </div></div>',
       '  <div class="h2d-seglab"><span>판정 시간</span><div class="h2d-seg" id="h2d-dur" role="group" aria-label="판정 시간">',
-      '    <button type="button" data-dur="60">1분</button><button type="button" data-dur="180" class="is-on">3분</button><button type="button" data-dur="1200">20분</button><button type="button" data-dur="3600">1시간</button>',
+      '    <button type="button" data-dur="60">1분</button><button type="button" data-dur="180">3분</button><button type="button" data-dur="1200">20분</button><button type="button" data-dur="3600">1시간</button><button type="button" data-dur="28800" class="is-on">8시간</button>',
       '  </div></div>',
       '</div>',
+      '<p class="h2d-hint" id="h2d-hint" hidden></p>',
       /* v868 — 한 줄: 왼쪽 스킵 · 오른쪽 자사 범위 슬라이더(자동사냥 시작 지점 0,0 기준 5~30m · 1m 단위 · 기본 5m) */
       '<div class="h2d-skiprow" id="h2d-skiprow">',
       '<div class="h2d-skip" id="h2d-skip" role="group" aria-label="시간 스킵"><span>⏩ 스킵</span>',
@@ -6244,6 +6395,7 @@
       '  <b class="h2d-range__val" id="h2d-rangeval">5m</b>',
       '</div>',
       '</div>',
+      '<p class="h2d-prog" id="h2d-prog" role="status" aria-live="polite" hidden></p>',
       '<div class="h2d-hud">',
       '  <div class="h2d-chip"><span>경과</span><b id="h2d-clock">00:00</b></div>',
       '  <div class="h2d-chip h2d-chip--k"><span>분당 처치</span><b id="h2d-kpm">0.0</b><em>마리/분</em></div>',
@@ -6272,20 +6424,35 @@
     return buildSim(getState());
   }
   /* v811 — 헤드리스 요약 계산: 화면 없이 현재 설정 그대로 끝까지(판정 시간까지) 같은 tick 로직으로 돌려
-     분당 처치 · 버티기 판정 · 최저 체력 · 사망 시각을 돌려줍니다 (2D 드로어의 스킵과 같은 로직·같은 숫자). */
-  function simulateSummary(opts) {
-    var S = (opts && opts.S) || getState();
-    if (!S) { return null; }
-    var nowFn = (global.performance && global.performance.now) ? function () { return global.performance.now(); } : function () { return Date.now(); };
-    var t0 = nowFn();
-    var keepSim = sim, keepVfx = VFX_ON, keepSig = ui.sig, keepRunning = ui.running;
-    var s = buildSim(S);
-    if (!s) { ui.sig = keepSig; return null; }
-    sim = s; VFX_ON = false; ui.running = false;
-    var steps = Math.ceil(s.set.duration / TICK) + 2;
-    for (var i = 0; i < steps && !s.finished; i++) { stepSim(); }
-    VFX_ON = keepVfx; sim = keepSim; ui.sig = keepSig; ui.running = keepRunning;
-    var sm = summaryOf(s), st = s.stats, v = sm.verdict;
+     분당 처치 · 버티기 판정 · 최저 체력 · 사망 시각을 돌려줍니다 (2D 드로어의 스킵과 같은 로직·같은 숫자).
+     v883 — 시간별 체력 series·trend + 물약 1~4단 비교 판정(🟢 여유 / 🟡 주의 / 🔴 위험)을 같은 2D 시뮬레이션으로 계산 */
+  var PZ_HP = { 1: 4100, 2: 10300, 3: 20500, 4: 40300 };   /* 클라 물약 1~4단 회복량 (dosul-ui POTION_TIERS 와 같은 값) */
+  function perfNow() { return (global.performance && global.performance.now) ? global.performance.now() : Date.now(); }
+  function potionBelowOf(S) {
+    var p = S && S.hunt && S.hunt.potion;
+    var b = p ? Number(p.belowPct) : 0;
+    return (b >= 1 && b <= 99) ? b : 50;   /* 자동 복용 % 미설정 시 50% 기준으로 가정 */
+  }
+  /* potion: 'off' | 1..4 | null(그대로) */
+  function stateWithPotion(S, potion) {
+    if (potion == null) { return S; }
+    var S2 = {}, k;
+    for (k in S) { if (Object.prototype.hasOwnProperty.call(S, k)) { S2[k] = S[k]; } }
+    S2.hunt = {};
+    var h = S.hunt || {};
+    for (k in h) { if (Object.prototype.hasOwnProperty.call(h, k)) { S2.hunt[k] = h[k]; } }
+    if (potion === 'off') { S2.hunt.potion = { tier: 0, belowPct: 0, amt: 0, unit: 'hp' }; }
+    else {
+      var t = Number(potion) || 0;
+      S2.hunt.potion = { tier: t, amt: PZ_HP[t] || 0, unit: 'hp', belowPct: potionBelowOf(S) };
+    }
+    return S2;
+  }
+  function simSummaryOf(s, ms) {
+    var st = s.stats;
+    var life = st.diedAt != null ? st.diedAt : s.set.duration;
+    var mins = Math.max(life, 1e-6) / 60;
+    var kpm = st.kills / mins;
     var k1 = 0, k3 = 0, kt = st.killTimes || [];
     for (var j = 0; j < kt.length; j++) { if (kt[j] <= 60.0001) { k1++; } if (kt[j] <= 180.0001) { k3++; } }
     var skills = {};
@@ -6318,28 +6485,270 @@
       if (gk === 'smash' || gk === 'dash' || gk === 'trickery' || gk === 'sacrifice') { gsum[gk].fired = g0.trig || 0; }
       if (gk === 'smash') { gsum[gk].oppressStarts = g0.oppressStarts || 0; gsum[gk].oppressEnds = st.smashOppressEnds || 0; }
     }
+    var series = hpSeriesOut(s);
     return {
-      ok: true, duration: s.set.duration, kills: st.kills, kpm: sm.kpm, life: sm.life, kills1m: k1, kills3m: k3,
+      ok: true, sig: s.sig, duration: s.set.duration, kills: st.kills, kpm: kpm, life: life, kills1m: k1, kills3m: k3,
       lowestHpPct: st.hpMinPct, hpMin: st.hpMin, deathSec: st.diedAt, maxHp: s.set.maxHp,
-      verdict: { key: v.key, label: v.label, mark: v.mark, detail: v.detail },
+      series: series, trend: series ? series.trend : null,
       healCasts: st.healCasts, healed: st.healed, potionCasts: st.potionCasts, potionHealed: st.potionHealed,
-      mobHits: st.mobHits, dmgTaken: st.dmgTaken, shieldAbsorbed: st.shieldAbsorbed || 0, skillStats: skills, gauges: gsum,
+      regenTicks: st.regenTicks, regenTotal: st.regenTotal, mobHits: st.mobHits, mobDodges: st.mobDodges || 0,
+      dmgTaken: st.dmgTaken, shieldAbsorbed: st.shieldAbsorbed || 0,
+      healAtPct: s.set.healAtPct, hpRegen: s.set.hpRegen, mobDmg: s.set.mobDmg, mobAtkInterval: s.set.mobAtkInterval,
+      aggroMode: s.set.aggroMode, dodgePct: s.set.dodgePct, takenReducePct: s.set.takenReducePct,
+      skillStats: skills, gauges: gsum,
       selfProc: st.selfProc || {}, condHeals: st.condHeals || 0, immortalProcs: st.immortalProcs || 0,
       chainSkips: st.chainSkips || 0, chainWaits: st.chainWaits || 0, statusMax: st.statusMax || 0, statusExtraCasts: st.statusExtraCasts || 0,
-      ms: Math.round((nowFn() - t0) * 10) / 10
+      ms: ms == null ? 0 : ms
     };
+  }
+  var sumCache = {}, sumCacheN = 0;
+  function sumCachePut(key, val) {
+    if (!key) { return; }
+    if (!sumCache[key]) { sumCacheN += 1; }
+    sumCache[key] = val;
+    if (sumCacheN > 32) {
+      var ks = Object.keys(sumCache);
+      for (var i = 0; i < ks.length - 16; i++) { delete sumCache[ks[i]]; sumCacheN -= 1; }
+    }
+  }
+  function summaryRun(S2) {   /* 동기 1회 실행 (캐시) */
+    var keepSim = sim, keepVfx = VFX_ON, keepSig = ui.sig, keepRunning = ui.running;
+    var t0 = perfNow();
+    var s = buildSim(S2);
+    ui.sig = keepSig;
+    if (!s) { return null; }
+    var key = s.sig;
+    if (sumCache[key]) { return sumCache[key]; }
+    sim = s; VFX_ON = false; ui.running = false;
+    var steps = Math.ceil(s.set.duration / TICK) + 2;
+    for (var i = 0; i < steps && !s.finished; i++) { stepSim(); }
+    VFX_ON = keepVfx; sim = keepSim; ui.running = keepRunning;
+    var out = simSummaryOf(s, Math.round((perfNow() - t0) * 10) / 10);
+    sumCachePut(key, out);
+    return out;
+  }
+  var jobToken2 = 0;
+  function summaryRunAsync(S2, phaseLabel, onProgress, done) {   /* 조각내기 1회 실행 */
+    var keepSig = ui.sig;
+    var s = buildSim(S2);
+    ui.sig = keepSig;
+    if (!s) { done(null); return; }
+    var key = s.sig;
+    if (sumCache[key]) { done(sumCache[key]); return; }
+    var steps = Math.ceil(s.set.duration / TICK) + 2, doneSteps = 0, n = 0;
+    var token = ++jobToken2;
+    var CHUNK = 25000;
+    function tick() {
+      if (token !== jobToken2) { return; }
+      var keepSim = sim, keepVfx = VFX_ON, keepRunning = ui.running;
+      sim = s; VFX_ON = false; ui.running = false;
+      var c = 0;
+      while (c < CHUNK && !s.finished && doneSteps < steps) { stepSim(); doneSteps++; c++; }
+      sim = keepSim; VFX_ON = keepVfx; ui.running = keepRunning;
+      if (onProgress) { onProgress(Math.min(100, Math.round(doneSteps / steps * 100))); }
+      if (s.finished || doneSteps >= steps) {
+        var out = simSummaryOf(s, 0);
+        sumCachePut(key, out);
+        done(out);
+        return;
+      }
+      global.setTimeout(tick, 0);
+    }
+    global.setTimeout(tick, 0);
+  }
+  function simulateSummary(opts) {   /* 기존 동기 API 유지 (테스트·외부 호출) — 단일 실행 요약 (판정 포함) */
+    var S = (opts && opts.S) || getState();
+    if (!S) { return null; }
+    var sm = summaryRun(stateWithPotion(S, opts && opts.potion != null ? opts.potion : null));
+    if (!sm) { return null; }
+    var out = {};
+    for (var k in sm) { if (Object.prototype.hasOwnProperty.call(sm, k)) { out[k] = sm[k]; } }
+    out.verdict = baseVerdict(sm);
+    return out;
+  }
+
+  /* ---------- v883 버티기 판정 (그래프 기울기 + 물약 1~4단) ---------- */
+  function baseVerdict(sm) {
+    if (!sm) { return null; }
+    if (!(sm.maxHp > 0)) { return { key: 'off', label: '생존 계산 안 함', mark: '⚪', detail: '내 최대 체력 미입력' }; }
+    if (sm.deathSec != null) { return { key: 'danger', label: '위험', mark: '🔴', detail: fmtDeath(sm.deathSec) }; }
+    var pct = sm.lowestHpPct != null ? sm.lowestHpPct : 100;
+    var tr = sm.trend;
+    if (tr) {
+      if (tr.kind === 'down') {
+        var d35 = tr.lastLow > 35 ? Math.round((tr.lastLow - 35) / (-tr.slopePerMin)) : 0;
+        return { key: 'danger', label: '위험', mark: '🔴',
+          detail: d35 > 0 ? ('체력 하락 중 · 약 ' + d35 + '분 뒤 35% 아래') : ('체력 하락 중 · 최저 ' + num(pct, 1) + '%') };
+      }
+      if (tr.kind === 'flat') { return { key: 'warn', label: '주의', mark: '🟡', detail: '수평 — 계속 켜 두면 뚫릴 수 있음' }; }
+      if (pct < 35) { return { key: 'warn', label: '주의', mark: '🟡', detail: '최저 체력 ' + num(pct, 1) + '% (35% 아래)' }; }
+      return { key: 'safe', label: '여유', mark: '🟢', detail: num(sm.duration, 0) + '초 생존 · 최저 ' + num(pct, 1) + '%' };
+    }
+    /* 기울기(6분 이상)를 낼 수 없는 짧은 판정 — 기존 최저 체력 기준 */
+    if (pct < 35) { return { key: 'warn', label: '주의', mark: '🟡', detail: '최저 체력 ' + num(pct, 1) + '%' }; }
+    return { key: 'safe', label: '여유', mark: '🟢', detail: num(sm.duration, 0) + '초 생존 · 최저 ' + num(pct, 1) + '%' };
+  }
+  function potionWorks(sm, base) {
+    if (!sm || sm.deathSec != null) { return false; }
+    if (!sm.trend) { return true; }   /* 짧은 판정(6분 미만): 죽지 않으면 버팀 */
+    if (sm.trend.kind === 'down') { return false; }
+    /* 물약 없이 이미 죽지 않고 살아 있는데 수평·최저 35% 아래라 주의인 경우:
+       물약으로 기울기가 상승(up)으로 바뀔 때만 「물약 사용 시」로 본다 (그냥 수평이면 수평 문구 그대로).
+       물약 없이 사망 또는 하강이면 물약의 상승·수평 모두 버팀으로 본다. */
+    var baseNeedsHelp = !base || base.deathSec != null || !base.trend || base.trend.kind === 'down';
+    if (baseNeedsHelp) { return true; }
+    /* 이미 살아 있다면 물약이 실제로 상태를 좋게 바꿀 때만 (기울기 상승 + 최저 35% 이상) */
+    return sm.trend.kind === 'up' && (sm.lowestHpPct != null ? sm.lowestHpPct : 100) >= 35;
+  }
+  function verdictView(base, tierSm, tierNo, pb) {
+    var vb = baseVerdict(base);
+    var v = { key: vb.key, label: vb.label, mark: vb.mark, detail: vb.detail, scenario: 'base', tier: 0, belowPct: pb };
+    var sm = base;
+    if (vb.key !== 'safe' && tierSm) {
+      var cheap = tierNo <= 2;
+      v.key = cheap ? 'warn' : 'danger';
+      v.label = cheap ? '주의' : '위험';
+      v.mark = cheap ? '🟡' : '🔴';
+      v.detail = cheap ? (tierNo + '단 물약 사용 시 생존') : '3단 이상 물약 필요 — 비용 부담';
+      v.tier = tierNo;
+      if (cheap) {
+        v.scenario = 'potion:' + tierNo;
+        sm = tierSm;   /* 🟡 은 물약을 포함한 시나리오를 그래프·최저 체력에 사용 */
+      }
+      /* 🔴 3·4단: 그래프는 물약 없음(위험한 모습) 그대로 보여 줍니다 */
+    }
+    var out = {};
+    for (var k in sm) { if (Object.prototype.hasOwnProperty.call(sm, k)) { out[k] = sm[k]; } }
+    out.summary = sm;
+    out.series = sm.series; out.trend = sm.trend;
+    out.baseSummary = base;
+    out.verdict = v;
+    out.scenario = v.scenario;
+    return out;
+  }
+  var vProg = { key: '', phase: '', pct: 0 };
+  function verdictRun(S, asyncMode, onProgress, done, token) {
+    var pb = potionBelowOf(S);
+    function alive() { return !asyncMode || token == null || token === vJobToken; }
+    function runOne(potion, phase, cb) {
+      var S2 = stateWithPotion(S, potion);
+      if (asyncMode) {
+        summaryRunAsync(S2, phase, function (p) { if (onProgress) { onProgress(phase, p); } }, function (r) {
+          if (!alive()) { return; }
+          cb(r);
+        });
+      } else {
+        cb(summaryRun(S2));
+      }
+    }
+    runOne('off', '기본', function (base) {
+      if (!alive()) { return; }
+      if (!base) { done(null); return; }
+      var vb = baseVerdict(base);
+      if (vb.key === 'safe' || !(base.maxHp > 0)) { done(verdictView(base, null, 0, pb)); return; }
+      var tiers = [1, 2, 3, 4], i = 0;
+      function next() {
+        if (!alive()) { return; }
+        if (i >= tiers.length) { done(verdictView(base, null, 0, pb)); return; }
+        var t = tiers[i++];
+        runOne(t, t + '단 물약', function (p) {
+          if (!alive()) { return; }
+          if (p && potionWorks(p, base)) { done(verdictView(base, p, t, pb)); return; }
+          next();
+        });
+      }
+      next();
+    });
+  }
+  var verdictCache = {};
+  function verdictCachePut(key, v) {
+    if (!key || !v) { return; }
+    verdictCache[key] = v;
+    var ks = Object.keys(verdictCache);
+    if (ks.length > 24) { for (var i = 0; i < ks.length - 12; i++) { delete verdictCache[ks[i]]; } }
+  }
+  function verdictKeyOf(S) {
+    if (!S) { return ''; }
+    var keep = ui.sig;
+    var s = buildSim(stateWithPotion(S, 'off'));
+    ui.sig = keep;
+    return (s ? s.sig : '') + '|pb:' + potionBelowOf(S);
+  }
+  function verdictSync(S) {
+    var key = verdictKeyOf(S);
+    if (verdictCache[key]) { return verdictCache[key]; }
+    var got = null;
+    verdictRun(S, false, null, function (v) { got = v; });
+    if (got) { verdictCachePut(key, got); }
+    return got;
+  }
+  var vJob = null, vJobToken = 0;
+  function startVerdictJob(S, key, onProgress, onDone) {
+    if (vJob && vJob.key === key) {
+      if (onProgress) { vJob.onProgress = onProgress; }
+      if (onDone) { vJob.onDone = onDone; }
+      return;
+    }
+    var job = { key: key, token: ++vJobToken, onProgress: onProgress || null, onDone: onDone || null };
+    vJob = job;
+    vProg = { key: key, phase: '기본', pct: 0 };
+    verdictRun(S, true, function (phase, pct) {
+      if (job.token !== vJobToken) { return; }
+      vProg = { key: key, phase: phase, pct: pct };
+      if (job.onProgress) { job.onProgress({ phase: phase, pct: pct }); }
+      if (!skipJob && host) { setH2dProg('⏳ ' + phase + ' 계산 중… ' + pct + '%'); }
+    }, function (v) {
+      if (job.token !== vJobToken) { return; }
+      vJob = null;
+      if (!skipJob && host) { setH2dProg(''); }
+      if (v) { verdictCachePut(key, v); }
+      try { if (job.onDone) { job.onDone(v); } } catch (eA) {}
+      try { if (host) { renderAll2d(); } } catch (eB) {}
+      try { if (global.YM_DOSUL_UI && global.YM_DOSUL_UI.refreshHunt2d) { global.YM_DOSUL_UI.refreshHunt2d(); } } catch (eC) {}
+    }, job.token);
+  }
+  /* 1D 페이지(huntSummaryNow)가 부르는 입구: 캐시 → 짧은 판정은 즉시 → 긴 판정은 조각내기(진행률 콜백) */
+  function summaryFor(S, opts) {
+    if (!S) { return null; }
+    var key = verdictKeyOf(S);
+    if (verdictCache[key]) { return verdictCache[key]; }
+    var dur = Number((S.hunt || {}).duration) || 0;
+    if (dur <= 1200) {
+      var v = verdictSync(S);
+      return v;
+    }
+    startVerdictJob(S, key, opts && opts.onProgress, opts && opts.onDone);
+    return null;
+  }
+  function verdictNow() {
+    if (!ui.verdictKey) { return null; }
+    if (verdictCache[ui.verdictKey]) { return verdictCache[ui.verdictKey]; }
+    var S = getState();
+    if (!S) { return null; }
+    var dur = Number((S.hunt || {}).duration) || 0;
+    if (dur > 1200) {
+      if (!(vJob && vJob.key === ui.verdictKey)) { summaryFor(S, null); }
+      return null;
+    }
+    return verdictSync(S);
   }
 
   function resetSim() {
+    cancelSkipJob();
     ui.acc = 0; ui.running = false; ui.resultAt = -99; ui.resultDone = false;
     vfxClear();
     sim = makeSim();
     if (sim) { sim.running = false; }
+    /* v883 — 판정 시간 표시를 실제 시뮬레이션 duration 과 맞춥니다 (저장된 1D 설정이 우선 · 새 기본 8시간) */
+    if (sim && sim.set && [60, 180, 300, 600, 1200, 3600, 28800].indexOf(Number(sim.set.duration)) >= 0) { ui.duration = Number(sim.set.duration); }
+    /* v883 — 지금 설정의 버티기 판정 캐시 키 (기본 = 물약 없음 + 자동 복용 %) — renderHud 가 프레임마다 다시 만들지 않게 여기서 한 번만 */
+    ui.verdictKey = verdictKeyOf(getState());
     /* v868 — 자사 범위(5~30m)가 바뀌면 화면 가로 viewM()·1m 픽셀 배율 M 도 새로 계산 */
     resizeCanvas();
     resetCdTrack();
     renderStatic(); renderSrc(); renderAll2d();
     renderCdBar();
+    verdictNow();   /* 짧은 판정은 즉시 캐시 · 긴 판정(1시간·8시간)은 조각내어 배경 계산 시작 */
   }
 
   var resizeTimer = null;
@@ -6380,7 +6789,8 @@
     else { resizeCanvas(); renderStatic(); }
   }
 
-  global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim, simulateSummary: simulateSummary,
+  global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim, skipUi: skipSimUi, simulateSummary: simulateSummary,
+    summaryFor: summaryFor, verdictNow: verdictNow, fmtDeath: fmtDeath,
     /* v870 — 검증용: 캔버스 오른쪽 위 활성 버프 칩(라벨·아이콘·남은 초)과 그려진 칸 위치 */
     buffHud: function () { return { active: sim ? activeBuffs().map(function (b) { return { key: b.key, label: b.label, icon: b.icon, rem: Math.round((b.until - sim.t) * 100) / 100 }; }) : [], boxes: buffHudBoxes.slice() }; },
     /* v868 — 검증용: 화면 가로(m)·1m 픽셀 배율·자사 범위 */

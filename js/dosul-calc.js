@@ -2023,7 +2023,7 @@
     var HD = HUNT.defaults || { killHits: 10, maxMobs: 13, respawnSec: 5, duration: 180 };
     var cfg = {
       slots: c.slots || [],
-      duration: clampNum(c.duration, 1, 1200, HD.duration || 180),
+      duration: clampNum(c.duration, 1, 28800, HD.duration || 180),   /* v883 — 계산 시간 8시간(28800초)까지 허용 */
       cdReducePct: 0, /* v839 — 전역 쿨감은 게임에 없는 스탯이라 항상 0 */
       castMode: c.castMode || 'delay',
       castScale: c.castScale || 1,
@@ -2412,7 +2412,8 @@
     var guard = 0;
     /* v73 — 시간별 체력 곡선: 구간(5초)마다 「그 구간의 최저·최고·끝 체력」을 따로 기록합니다.
        평균을 내지 않고 체력이 바뀌는 순간마다 갱신하므로 피격 직후의 순간 저점이 사라지지 않습니다. */
-    var SER_SEC = 5;
+    /* v883 — 판정 시간이 길면 구간을 키워 점 수를 줄입니다 (1시간까지 5초 · 8시간 60초 → 480구간 · 2D 그래프와 같은 규칙) */
+    var SER_SEC = duration <= 3600 ? 5 : (duration <= 7200 ? 10 : (duration <= 14400 ? 30 : 60));
     var serN = Math.max(1, Math.ceil(duration / SER_SEC - 1e-9));
     var serMin = [];
     var serMax = [];

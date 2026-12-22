@@ -209,7 +209,7 @@
            · critHit  치명타 적중 (기본 2,699 — 준형 님 상세 탭 값)
            · critRes  「직접 입력(비경)」에서 쓸 요귀 치명타 저항 (모르면 0)
            · critPct  계산된 확률 — 화면·결과 표기가 같은 값을 쓰도록 메모리에도 적어 둡니다 */
-        critHit: 0, critRes: 0, critPct: 0, critDmgPct: 0, duration: 1200,
+        critHit: 0, critRes: 0, critPct: 0, critDmgPct: 0, duration: 28800,   /* v883 — 처음 여는 기기 기본 판정 시간 8시간 */
         /* v761 — 「기본 공격 회피」를 받아 1 − 1.8×명중÷(명중+회피) 로 빗나감 확률을
            자동 계산하고, 그만큼 맞는 피해를 줄여 버티기에 적용합니다.
            · dodge     기본 공격 회피 — 모르면 빈칸(null). 2,408은 입력 칸 자리표시일 뿐 저장 기본값이 아닙니다 (v68)
@@ -2099,13 +2099,28 @@
        - 직접 입력: 체감 방 수에 치명타가 섞여 있으므로 50%·+20% 기준 대비 배수로 환산합니다.
      · 평타 속도는 인게임 실측 평균 0.6초(초당 1.7방)가 기본입니다 (v56).
      --------------------------------------------------------- */
-  var HUNT_DURS = [60, 180, 300, 600, 1200, 3600];
-  var HUNT_DUR_LABEL = { 60: '1분', 180: '3분', 300: '5분', 600: '10분', 1200: '20분', 3600: '1시간' };
+  var HUNT_DURS = [60, 180, 300, 600, 1200, 3600, 28800];
+  var HUNT_DUR_LABEL = { 60: '1분', 180: '3분', 300: '5분', 600: '10분', 1200: '20분', 3600: '1시간', 28800: '8시간' };
   /* 계산 시간 문구 — 60의 배수면 분, 3600은 시간 */
   function durText(sec) {
     var v = Number(sec) || 0;
     if (v >= 3600 && v % 3600 === 0) { return (v / 3600) + '시간'; }
     return (v >= 60 && v % 60 === 0) ? (v / 60) + '분' : num(v, 0) + '초';
+  }
+  /* v883 — 사망·경과 시각 표기 통일: 60초 미만 「56.2초」 · 1시간 미만 「35분 34초」 · 1시간 이상 「2시간 5분」 */
+  function fmtDur(sec) {
+    var v = Number(sec);
+    if (!isFinite(v) || v < 0) { return '–'; }
+    if (v < 60) { return num(v, 1) + '초'; }
+    var h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60), s = Math.floor(v % 60);
+    if (h > 0) { return h + '시간' + (m > 0 ? ' ' + m + '분' : ''); }
+    return m + '분 ' + s + '초';
+  }
+  function fmtDeath(sec) {
+    var v = Number(sec);
+    if (!isFinite(v) || v < 0) { return '–'; }
+    if (v < 60) { return num(v, 1) + '초 사망'; }
+    return fmtDur(v) + ' 뒤 사망';
   }
   var HUNT_Q = [
     { key: 'dungeon', name: '비경', mobs: 10, respawn: 5 },
@@ -2832,30 +2847,45 @@
   var lastHunt = null;   /* renderHuntOut 이 계산한 최근 결과 */
   /* v811 — 2D 시뮬레이터 헤드리스 요약 (분당 처치·버티기 판정을 2D 스킵 결과와 똑같이) */
   var hunt2dSum = null;
+  var h2Prog = { active: false, phase: '기본', pct: 0 };
+  /* v883 — 2D 시뮬레이션 단일 소스: 버티기 판정(기울기 + 물약 1~4단) + 시간별 체력 그래프 시리즈까지 한 번에.
+     1시간·8시간은 조각내어 배경 계산하고 진행률을 보여 줍니다 (돌아올 때까지 null → 화면은 「계산 중」). */
   function huntSummaryNow() {
     try {
-      if (global.YM_HUNT2D && global.YM_HUNT2D.simulateSummary && S && S.mode === 'hunt') {
-        return global.YM_HUNT2D.simulateSummary({ S: S });
+      if (global.YM_HUNT2D && global.YM_HUNT2D.summaryFor && S && S.mode === 'hunt') {
+        var got = global.YM_HUNT2D.summaryFor(S, {
+          onProgress: function (p) {
+            h2Prog.active = true; h2Prog.phase = p.phase || '기본'; h2Prog.pct = p.pct || 0;
+            var e1 = document.getElementById('ds-hunt-2dprog');
+            if (e1) { e1.innerHTML = '⏳ <b>2D 시뮬레이션 계산 중…</b> ' + Math.round(h2Prog.pct) + '% <em>(' + esc(h2Prog.phase) + ')</em>'; }
+            var e2 = document.getElementById('ds-sticky-state');
+            if (e2 && !hunt2dSum) { e2.innerHTML = '<b>⏳ 계산 중</b><em>' + Math.round(h2Prog.pct) + '%</em>'; }
+          }
+        });
+        if (got) { h2Prog.active = false; }
+        else if (S && S.mode === 'hunt') { h2Prog.active = true; }
+        return got || null;
       }
     } catch (e) { hunt2dSum = null; }
     return null;
   }
   function huntStatusSum(sum) {
     if (!sum || !sum.verdict) { return null; }
-    var k = sum.verdict.key;
+    var v = sum.verdict;
+    var k = v.key;
     if (k === 'off') { return null; }
     var lv = SURV_LV[k] || SURV_LV.safe;
-    return { key: k, lv: lv, detail: sum.verdict.detail, sum: sum };
+    return { key: k, lv: lv, detail: v.detail, sum: sum, verdict: v };
   }
 
-  /* 버티기 상태 — 색과 함께 보여 줄 말까지 정리 */
+  /* 버티기 상태 — 색과 함께 보여 줄 말까지 정리 (1D 대체 경로 · 2D 요약이 없을 때만) */
   function huntStatus(r) {
     var sv = r && r.survival;
     if (!sv) { return null; }
     var k = sv.status || sv.level || 'safe';
     var lv = SURV_LV[k] || SURV_LV.safe;
     var detail = '';
-    if (k === 'danger') { detail = num(sv.diedAt, 1) + '초 사망'; }
+    if (k === 'danger') { detail = fmtDeath(sv.diedAt); }
     else if (k === 'warn') { detail = '최저 체력 ' + num(sv.hpMinPct, 0) + '%'; }
     else { detail = durText(r.duration) + ' 생존'; }
     return { key: k, lv: lv, detail: detail, sv: sv };
@@ -2883,7 +2913,8 @@
     if (hunt) {
       var r = lastHunt;
       var sum = hunt2dSum;
-      var stt = sum ? huntStatusSum(sum) : (r ? huntStatus(r) : null);
+      var pending2d = !sum && h2Prog.active;
+      var stt = pending2d ? null : (sum ? huntStatusSum(sum) : (r ? huntStatus(r) : null));
       cls += ' ds-sticky--hunt' + (stt ? ' ' + stt.lv.cls : '');
       html = [
         '<div class="ds-sticky__main">',
@@ -2899,8 +2930,11 @@
         (stt
           ? '<span class="ds-sticky__state ' + stt.lv.cls + '" id="ds-sticky-state" data-sticky-jump="surv">' +
             '<i aria-hidden="true">' + stt.lv.mark + '</i><b>' + stt.lv.t + '</b><em>' + esc(stt.detail) + '</em></span>'
-          : '<span class="ds-sticky__state is-none" id="ds-sticky-state" data-sticky-jump="surv">' +
-            '<b>버티기</b><em>체력 입력 전</em></span>'),
+          : (pending2d
+            ? '<span class="ds-sticky__state ds-sticky__state--calc" id="ds-sticky-state" data-sticky-jump="surv">' +
+              '<b>⏳ 계산 중</b><em>' + Math.round(h2Prog.pct || 0) + '%</em></span>'
+            : '<span class="ds-sticky__state is-none" id="ds-sticky-state" data-sticky-jump="surv">' +
+              '<b>버티기</b><em>체력 입력 전</em></span>')),
         /* v807 — 상단 고정 바에서 2D 자사 시뮬레이션을 접고 펼칩니다 */
         '<button type="button" class="ds-sticky__2d' + (hunt2dOpen ? ' is-on' : '') + '" id="ds-sticky-2d" data-ds-2d-toggle="1" aria-controls="ds-hunt2d-sec" aria-expanded="' + (hunt2dOpen ? 'true' : 'false') + '">' +
           '<b>🏹 2D</b><em>' + (hunt2dOpen ? '접기 ▴' : '펼치기 ▾') + '</em></button>',
@@ -2927,9 +2961,12 @@
 
   /* v73 — 시간별 체력 그래프: 구간(5초)마다 최저~최고 체력 띠 + 최저 체력 선.
      평균을 내지 않아 피격 직후의 순간 저점이 그대로 보입니다. */
-  function hpChartHtml(sv, r) {
+  function hpChartHtml(sv, r, opts) {
     var se = sv && sv.series;
     if (!se || !se.n || !(sv.maxHp > 0)) { return ''; }
+    var o = opts || {};
+    var srcLbl = o.sourceLabel || '';
+    var scenLbl = o.scenarioLabel || '';
     var W = 320, H = 132, L = 26, R = 14, T = 8, B = 20;
     var pw = W - L - R, ph = H - T - B;
     var fullDur = Number(r.duration) || (se.n * se.sec);
@@ -2941,16 +2978,15 @@
     var g = [];
     var gy = [0, 25, 50, 75, 100];
     gy.forEach(function (p) {
-      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p).toFixed(1) + '" y2="' + Y(p).toFixed(1) + '" stroke="rgba(255,255,255,.10)" stroke-width="0.6"/>');
-      g.push('<text x="' + (L - 3) + '" y="' + (Y(p) + 2.5).toFixed(1) + '" text-anchor="end" font-size="7" fill="rgba(255,255,255,.55)">' + p + '%</text>');
+      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p).toFixed(1) + '" y2="' + Y(p).toFixed(1) + '" stroke="rgba(30,36,54,.10)" stroke-width="0.6"/>');
+      g.push('<text x="' + (L - 3) + '" y="' + (Y(p) + 2.5).toFixed(1) + '" text-anchor="end" font-size="7" fill="rgba(30,36,54,.55)">' + p + '%</text>');
     });
-    /* 몇 분마다 눈금 */
-    var stepMin = dur <= 300 ? 1 : (dur <= 600 ? 2 : 5);
+    /* 몇 분마다 눈금 — v883: 1시간·8시간처럼 길면 눈금 간격도 키워 라벨이 겹치지 않게 */
+    var stepMin = dur <= 300 ? 1 : (dur <= 600 ? 2 : (dur <= 1200 ? 5 : (dur <= 3600 ? 10 : (dur <= 14400 ? 30 : 60))));
     if (dur < 60) { stepMin = 1; }
     for (var tm = 0; tm <= dur / 60 + 1e-9; tm += stepMin) {
-      g.push('<text x="' + X(tm * 60).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.55)">' + tm + '분</text>');
+      g.push('<text x="' + X(tm * 60).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="rgba(30,36,54,.55)">' + tm + '분</text>');
     }
-    if (sv.diedAt != null) { g.push('<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" font-size="7" fill="rgba(255,255,255,.45)">(사망까지만 표시)</text>'); }
     /* 회복 기준선 · 주의 기준선 */
     if (sv.healAtPct > 0 && sv.healAtPct < 100) {
       g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(sv.healAtPct).toFixed(1) + '" y2="' + Y(sv.healAtPct).toFixed(1) + '" stroke="#7dd3fc" stroke-width="0.7" stroke-dasharray="3 2"/>');
@@ -2969,8 +3005,9 @@
     var line = '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#f472b6" stroke-width="1" stroke-linejoin="round"/>';
     var dead = '';
     if (sv.diedAt != null) {
-      dead = '<line x1="' + X(sv.diedAt).toFixed(1) + '" x2="' + X(sv.diedAt).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#ef4444" stroke-width="1.2"/>' +
-        '<text x="' + Math.min(W - R - 2, X(sv.diedAt) + 3).toFixed(1) + '" y="' + (T + 9) + '" font-size="8" fill="#fca5a5">' + num(sv.diedAt, 1) + '초 사망</text>';
+      var dxd = X(sv.diedAt), rightSide = dxd > L + pw * 0.55;
+      dead = '<line x1="' + dxd.toFixed(1) + '" x2="' + dxd.toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#ef4444" stroke-width="1.2"/>' +
+        '<text x="' + (rightSide ? Math.min(W - R, dxd - 3) : Math.max(L + 2, dxd + 3)).toFixed(1) + '" y="' + (T + 9) + '" text-anchor="' + (rightSide ? 'end' : 'start') + '" font-size="8" fill="#b42318">' + fmtDeath(sv.diedAt) + '</text>';
     }
     var svg = '<svg class="ds-hunt__hpsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="시간별 체력 그래프">' +
       g.join('') + bars.join('') + line + dead + '</svg>';
@@ -2978,17 +3015,18 @@
     var notes = [];
     notes.push('<b>관찰</b> 최저 체력 <b>' + num(minV, 1) + '%</b>(약 ' + num(minAt * se.sec / 60, 1) + '분 지점) · 끝 체력 <b>' + num(se.end[se.end.length - 1], 0) + '%</b>.');
     if (tr) {
-      var word = tr.kind === 'down' ? '서서히 내려가는 모양' : (tr.kind === 'up' ? '올라가는 모양' : '거의 평평한 모양');
-      notes.push('뒤쪽 절반(' + tr.fromMin + '~' + tr.toMin + '분)의 1분 최저 체력은 분당 <b>' + (tr.slopePerMin > 0 ? '+' : '') + num(tr.slopePerMin, 2) + '%p</b> 기울기 → <b>' + word + '</b>(앱 표시 기준: ±0.5%p/분 이내면 평평).');
+      var word = tr.kind === 'down' ? '서서히 내려가는 모양 — 🔴 위험' : (tr.kind === 'up' ? '올라가는 모양 — 기울기 기준 통과' : '거의 평평한 모양 — 🟡 주의');
+      notes.push('뒤쪽 절반(' + tr.fromMin + '~' + tr.toMin + '분)의 1분 최저 체력은 분당 <b>' + (tr.slopePerMin > 0 ? '+' : '') + num(tr.slopePerMin, 2) + '%p</b> 기울기 → <b>' + word + '</b>(기준: +0.5%p/분 이상 상승만 🟢 여유 · ±0.5%p/분 이내 수평은 주의 · 하강은 위험).');
       if (tr.kind === 'down' && tr.projMin) { notes.push('이 기울기가 그대로 이어진다는 가정의 단순 계산으로는 약 ' + tr.projMin + '분 뒤 0%예요(참고용).'); }
     } else if (sv.diedAt == null) {
-      notes.push('추세는 6분 이상 계산에서 표시합니다.');
+      notes.push('추세(기울기)는 6분 이상 판정에서 표시합니다.');
     }
     notes.push(sv.diedAt != null
       ? '<b>주의</b> 몹 반격 박자는 우리가 정한 가정이라 실제 게임과 다를 수 있어요.'
       : '<b>주의</b> 이 계산 구간(' + durText(fullDur) + ') 안의 모양이에요. 평평해 보여도 무한 생존의 증명은 아니고, 실제 게임에선 몹 반격 박자·회복 타이밍이 다를 수 있어요.');
+    var capEm = (srcLbl ? srcLbl + ' · ' : '') + (scenLbl ? scenLbl + ' · ' : '') + '띠 = ' + se.sec + '초 구간의 최저~최고 · 분홍 선 = 구간 최저 · 파란 점선 = 회복 시작선 · 노란 점선 = 35%' + (sv.diedAt != null ? ' · 빨간 선 = 사망 시각(가로축은 그 직후까지)' : '');
     return '<div class="ds-hunt__hpchart">' +
-      '<p class="ds-hunt__hpcap">시간별 체력 <em>띠 = 5초 구간의 최저~최고 · 분홍 선 = 구간 최저 · 파란 점선 = 회복 시작선 · 노란 점선 = 35%</em></p>' +
+      '<p class="ds-hunt__hpcap">시간별 체력 <em>' + esc(capEm) + '</em></p>' +
       svg + '<p class="ds-hunt__survnote">' + notes.join(' ') + '</p></div>';
   }
 
@@ -3091,12 +3129,12 @@
     var bw = pw * (sb.sec / axis);
     var g = [];
     [0, 25, 50, 75, 100].forEach(function (v) {
-      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(255,255,255,.10)" stroke-width="0.6"/>');
-      g.push('<text x="' + (L - 3) + '" y="' + (Y(v) + 2.5).toFixed(1) + '" text-anchor="end" font-size="7" fill="rgba(255,255,255,.55)">' + v + '%</text>');
+      g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="rgba(30,36,54,.10)" stroke-width="0.6"/>');
+      g.push('<text x="' + (L - 3) + '" y="' + (Y(v) + 2.5).toFixed(1) + '" text-anchor="end" font-size="7" fill="rgba(30,36,54,.55)">' + v + '%</text>');
     });
-    var stepMin = axis <= 300 ? 1 : (axis <= 600 ? 2 : 5);
+    var stepMin = axis <= 300 ? 1 : (axis <= 600 ? 2 : (axis <= 1200 ? 5 : (axis <= 3600 ? 10 : (axis <= 14400 ? 30 : 60))));
     for (var tm = 0; tm <= axis / 60 + 1e-9; tm += stepMin) {
-      g.push('<text x="' + X(tm * 60).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.55)">' + tm + '분</text>');
+      g.push('<text x="' + X(tm * 60).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="7" fill="rgba(30,36,54,.55)">' + tm + '분</text>');
     }
     g.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(Number(q.potion.belowPct)).toFixed(1) + '" y2="' + Y(Number(q.potion.belowPct)).toFixed(1) + '" stroke="#4ade80" stroke-width="0.7" stroke-dasharray="3 2"/>');
     function bars(se, fill) {
@@ -3141,7 +3179,7 @@
       var r = potionRun({ hp: x.hp, belowPct: p.belowPct });
       if (!r.ok) { return ''; }
       var q = r.res.survival, pt = q.potion, dur = Number(r.res.duration) || 1200, spent = pt.count * x.cost;
-      var st = q.diedAt != null ? '<b class="ds-pot-bad">' + num(q.diedAt, 1) + '초 사망</b>' : durText(dur) + ' 생존';
+      var st = q.diedAt != null ? '<b class="ds-pot-bad">' + fmtDeath(q.diedAt) + '</b>' : durText(dur) + ' 생존';
       return '<tr' + (p.tier === x.t ? ' class="is-on"' : '') + '><td>' + x.t + '단<br><em>' + group(x.hp) + ' HP</em></td><td>' + st + '</td><td>' + pt.count + '회</td><td>' +
         group(spent) + (q.diedAt != null ? ' <em>(사망 전까지)</em>' : '') + '</td></tr>';
     }).join('');
@@ -3170,22 +3208,22 @@
       var dur = Number(run.res.duration) || 1200;
       var potDef = potionTierOf(potionState());
       var lines = [];
-      lines.push('<b>물약 없이</b>: ' + (b.diedAt != null ? '<b>' + num(b.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(b.hpMinPct, 1) + '%') + '.');
+      lines.push('<b>물약 없이</b>: ' + (b.diedAt != null ? '<b>' + fmtDeath(b.diedAt) + '</b>' : durText(dur) + ' 생존 · 최저 ' + num(b.hpMinPct, 1) + '%') + '.');
       lines.push('<b>' + esc(potDef ? potDef.name : '물약') + '</b>(한 번에 ' + group(pt.amt) + ' HP' +
         ' · 체력 ' + num(pt.belowPct, 0) + '% 이하 · 쿨 ' + (potDef ? potDef.cd : 20) + '초): ' +
-        (q.diedAt != null ? '<b>' + num(q.diedAt, 1) + '초</b>에 사망' : durText(dur) + ' 생존 · 최저 ' + num(q.hpMinPct, 1) + '%') + '.');
+        (q.diedAt != null ? '<b>' + fmtDeath(q.diedAt) + '</b>' : durText(dur) + ' 생존 · 최저 ' + num(q.hpMinPct, 1) + '%') + '.');
       lines.push('마신 횟수 <b>' + pt.count + '회</b> · 실제로 찬 양 <b>' + group(pt.healed) + ' HP</b>' +
         (pt.waste > 0 ? ' · 꽉 차서 못 찬 양 ' + group(pt.waste) + ' HP' : '') +
         (pt.count > 0 && q.diedAt == null ? ' · 평균 ' + num(dur / pt.count, 0) + '초에 한 번' : '') + '.');
       if (pt.count >= 0 && potDef) {
         var pc = potDef.cost, spent = pt.count * pc;
         lines.push('<b>엽전</b> 복용 ' + pt.count + '회 × ' + group(pc) + ' = <b>' + group(spent) + ' 엽전</b> ' +
-          (q.diedAt != null ? '(<b>' + num(q.diedAt, 1) + '초 사망 전까지</b>의 지출이에요. ' + durText(dur) + ' 비용이 아니에요)' : '(' + durText(dur) + ' 동안 쓴 양' + (spent > 0 ? ', 분당 약 ' + group(Math.round(spent / (dur / 60))) + ' 엽전' : '') + ')') + '.');
+          (q.diedAt != null ? '(<b>' + fmtDur(q.diedAt) + ' 사망 전까지</b>의 지출이에요. ' + durText(dur) + ' 비용이 아니에요)' : '(' + durText(dur) + ' 동안 쓴 양' + (spent > 0 ? ', 분당 약 ' + group(Math.round(spent / (dur / 60))) + ' 엽전' : '') + ')') + '.');
       }
       if (q.series && q.series.trend) { lines.push('물약 사용 시 ' + potionTrendWord(q.series.trend) + '.'); }
       if (pt.count > 0 && q.diedAt == null && pt.count >= Math.floor(dur / 20) - 1) { lines.push('쿨 20초마다 거의 계속 마시고 있어서, 이 정도 회복량으로는 물약이 항상 필요한 상태예요.'); }
       lines.push('<b>주의</b> 헌신 회복·자연 회복은 그대로 같이 계산했고, 물약은 먹자마자 바로 차는 것으로 가정했어요(사용 지연·인벤토리 수량·공격 중 사용 제한은 없음). 몹 반격 박자도 우리가 정한 가정이라 실제 게임과 다를 수 있어요.');
-      html = '<p class="ds-hunt__hpcap">물약 비교 체력 그래프 <em>회색 = 물약 없이 · 초록 = 물약 사용(띠=5초 구간 최저~최고, 선=구간 최저) · 초록 점선 = 복용 체력 · 초록 ▲ = 마신 시점</em></p>' +
+      html = '<p class="ds-hunt__hpcap">물약 비교 체력 그래프 <em>회색 = 물약 없이 · 초록 = 물약 사용(띠=' + ((q.series && q.series.sec) || 5) + '초 구간 최저~최고, 선=구간 최저) · 초록 점선 = 복용 체력 · 초록 ▲ = 마신 시점</em></p>' +
         potChartHtml(b, q, dur) + '<p class="ds-hunt__survnote">' + lines.join(' ') + '</p>';
     }
     html += potionTierTable(run);
@@ -3208,6 +3246,89 @@
     try { cmp = C.huntCompare(cfg); } catch (e) { cmp = null; }
     huntCache = { key: key, res: res, cmp: cmp };
     return huntCache;
+  }
+
+  /* v883 — 버티기 카드 전체를 2D 시뮬레이션 요약 하나로 그립니다 (그래프·기울기·최저 체력·판정이 같은 소스).
+     🟢 여유 = 물약 없이도 기울기 상승(+) · 🟡 주의 = 1~2단 물약까지로 버팀(또는 수평) · 🔴 위험 = 3단 이상 필요 또는 물약으로도 못 버팀/사망 */
+  function surv2dBlock(sum) {
+    var v = sum.verdict || {};
+    var sm = sum.summary || sum;
+    var lv = SURV_LV[v.key] || SURV_LV.safe;
+    if (v.key === 'off') {
+      return '<div class="ds-hunt__surv">' +
+        '<p class="ds-hunt__survhead">버티기 <b class="ds-hunt__lv">⚪ 생존 계산 안 함</b></p>' +
+        '<p class="ds-hunt__survnote">내 최대 체력을 적으면 버티기 판정과 시간별 체력 그래프를 보여 줘요.</p></div>';
+    }
+    var pb = Number(v.belowPct) || 50;
+    var scen = (sum.scenario && sum.scenario !== 'base' && v.tier) ? (v.tier + '단 물약 포함') : '물약 없음 기준';
+    var tr = sum.trend || null;
+    var base = sum.baseSummary || null;
+    var dur = Number(sum.duration) || 0;
+    var lowPct = sm.lowestHpPct != null ? sm.lowestHpPct : 100;
+    var chart = hpChartHtml({ series: sum.series, maxHp: sum.maxHp, diedAt: sm.deathSec, healAtPct: sm.healAtPct }, { duration: dur }, { sourceLabel: '2D 시뮬레이션', scenarioLabel: scen });
+    var life = sm.deathSec != null ? sm.deathSec : dur;
+    var dps = life > 0 ? (Number(sm.dmgTaken) || 0) / life : 0;
+    function slopeTxt(t) { return (t.slopePerMin > 0 ? '+' : '') + num(t.slopePerMin, 2) + '%p/분'; }
+    var baseTxt = '';
+    if (base) {
+      if (base.deathSec != null) { baseTxt = '물약 없이 ' + fmtDeath(base.deathSec); }
+      else if (base.trend && base.trend.kind === 'down') { baseTxt = '물약 없이 기울기 ' + slopeTxt(base.trend) + ' 하강'; }
+      else if (base.trend && base.trend.kind === 'flat') { baseTxt = '물약 없이 기울기 수평(' + slopeTxt(base.trend) + ')'; }
+      else if (base.trend && base.trend.kind === 'up') { baseTxt = '물약 없이 기울기 ' + slopeTxt(base.trend) + ' 상승'; }
+      else { baseTxt = '물약 없이 최저 ' + num(base.lowestHpPct, 1) + '%'; }
+    }
+    var lines = [];
+    if (v.key === 'safe') {
+      if (tr) { lines.push('물약 없이도 체력 기울기가 <b>' + slopeTxt(tr) + ' 상승(+)</b>하고 최저 체력이 <b>' + num(lowPct, 1) + '%</b>라 계속 켜 둬도 괜찮아요. <b>🟢 여유</b>'); }
+      else { lines.push('6분 미만의 짧은 판정이라 기울기 대신 최저 체력 기준으로 봤어요 — <b>' + num(lowPct, 1) + '%</b>로 버팁니다. <b>🟢 여유</b>'); }
+    } else if (v.key === 'warn') {
+      if (v.tier) {
+        lines.push((baseTxt ? baseTxt + '. ' : '') + '<b>' + v.tier + '단 물약</b>(자동 복용 ' + pb + '% 이하 · 쿨 20초)을 쓰면 <b>' + durText(dur) + ' 생존</b>' + (tr ? '하며 기울기도 ' + (tr.kind === 'up' ? '상승' : '수평') + '(' + slopeTxt(tr) + ')' : '') + ' — <b>🟡 주의 · ' + v.tier + '단 물약 사용 시 생존</b>.');
+      } else if (tr && tr.kind === 'flat') {
+        lines.push('물약 없이도 끝까지 살지만 체력 기울기가 <b>수평(' + slopeTxt(tr) + ')</b>이라 계속 켜 두면 뚫릴 수 있어요 — <b>🟡 주의</b>. 1~4단 물약으로도 뚜렷한 상승으로 바뀌지 않았어요.');
+      } else {
+        lines.push('기울기는 상승(+)이지만 최저 체력이 <b>' + num(lowPct, 1) + '%</b>로 35% 아래까지 내려갔어요 — <b>🟡 주의</b>.');
+      }
+    } else {
+      if (v.tier && v.tier >= 3) {
+        lines.push('1~2단 물약으로는 부족하고 <b>3단 이상 물약</b>을 써야 버팀니다 — 3·4단은 비용 부담이 커 <b>🔴 위험</b>. (' + baseTxt + ')');
+      } else if (sm.deathSec != null) {
+        lines.push('물약 없이 <b>' + fmtDeath(sm.deathSec) + '</b> — 1~4단 물약으로도 버티지 못해요. <b>🔴 위험</b>');
+      } else if (tr && tr.kind === 'down') {
+        var d35 = tr.lastLow > 35 ? Math.round((tr.lastLow - 35) / (-tr.slopePerMin)) : 0;
+        lines.push('물약 없이 체력 기울기가 <b>' + slopeTxt(tr) + ' 하강</b>' + (d35 > 0 ? ' — 이 기울기면 약 <b>' + d35 + '분 뒤 35% 아래</b>' : ' — 이미 35% 아래') + '. 1~4단 물약으로도 기울기가 돌아서지 않았어요. <b>🔴 위험</b>');
+      } else {
+        lines.push('<b>🔴 위험</b> — ' + (baseTxt || '버티지 못합니다') + '.');
+      }
+    }
+    var survBits = [];
+    survBits.push('체력 <b>' + group(sum.maxHp) + '</b> · 최저 <b>' + num(lowPct, 1) + '%</b> (' + group(sm.hpMin || 0) + ')' + (sm.deathSec != null ? ' · 사망 <b>' + fmtDeath(sm.deathSec) + '</b>' : ''));
+    survBits.push('받은 반격 <b>' + group(sm.mobHits || 0) + '회</b> · 총 <b>' + group(sm.dmgTaken || 0) + ' HP</b>' + (sm.mobDodges ? ' · 회피로 빗나감 <b>' + group(sm.mobDodges) + '회</b>' : ''));
+    if (sm.healCasts || sm.healed) { survBits.push('헌신 회복 <b>' + sm.healCasts + '회</b> · <b>+' + group(sm.healed) + ' HP</b>'); }
+    if (sm.regenTicks) { survBits.push('자연 회복 <b>' + sm.regenTicks + '회</b> · +' + group(sm.regenTotal) + ' HP'); }
+    if (sm.potionCasts) { survBits.push('물약 <b>' + sm.potionCasts + '회</b> · +' + group(sm.potionHealed) + ' HP'); }
+    var cards = '<div class="ds-cards ds-hunt__cards">' +
+      '  <div class="ds-card"><span>받는 피해(초당)</span><strong>' + num(dps, 0) + '<small>HP/초</small></strong></div>' +
+      '  <div class="ds-card"><span>1분 동안 받는 피해</span><strong>' + num(dps * 60, 0) + '<small>HP</small></strong></div>' +
+      '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (sm.deathSec != null ? fmtDur(sm.deathSec) : durText(dur) + '+') + (sm.deathSec != null ? '<small>사망</small>' : '') + '</strong></div>' +
+      '  <div class="ds-card"><span>헌신 회복</span><strong>' + (sm.healCasts || 0) + '<small>회</small></strong></div>' +
+      (sm.regenTicks ? '  <div class="ds-card"><span>자연 회복 (5초마다)</span><strong>' + sm.regenTicks + '<small>회 · +' + group(sm.regenTotal) + ' HP</small></strong></div>' : '') +
+      (sm.potionCasts ? '  <div class="ds-card"><span>물약</span><strong>' + sm.potionCasts + '<small>회 · +' + group(sm.potionHealed) + ' HP</small></strong></div>' : '') +
+      '</div>';
+    return '<div class="ds-hunt__surv' + (lv ? ' ' + lv.cls : '') + '">' +
+      '<p class="ds-hunt__survhead">버티기 <em>2D 시뮬레이션 기준 · ' + (sm.aggroMode === 'aggro' ? '선공' : '비선공 · 때린 몹만') +
+      ' · 몹 1방 ' + num(sm.mobDmg, 0) + ' · ' + num(sm.mobAtkInterval, 1) + '초마다' +
+      (sm.dodgePct > 0 ? ' · 회피 빗나감 ' + critPct(sm.dodgePct) + '% 적용' : '') +
+      (sm.takenReducePct > 0 ? ' · 받는 피해 -' + num(sm.takenReducePct, 0) + '% 적용' : '') + '</em>' +
+      '<b class="ds-hunt__lv ' + lv.cls + '">' + lv.mark + ' ' + lv.t + '</b></p>' +
+      chart + cards +
+      '<p class="ds-hunt__survnote">' + lines.join(' ') + '</p>' +
+      '<p class="ds-hunt__survnote">' + survBits.join(' · ') + '.</p>' +
+      '<p class="ds-hunt__survnote ds-hunt__survnote--dim">버티기 기준 — 시간별 체력 그래프 <b>뒤쪽 절반의 1분 최저 체력 기울기</b>(±0.5%p/분 이내는 수평): ' +
+      '<b>물약 없이도 기울기 상승(+) → 🟢 여유 · 1~2단 물약까지로 버팀 → 🟡 주의 · 3단 이상 물약이 필요하거나 물약으로도 못 버팀/사망 → 🔴 위험</b>. ' +
+      '물약은 자동 복용 체력 ' + pb + '% 이하 · 쿨 20초 · 물약은 1~4단 모두 같은 조건으로 확인했어요. ' +
+      '기울기는 그래프와 같은 2D 시뮬레이션 데이터에서 계산합니다.</p>' +
+      '</div>';
   }
 
   function renderHuntOut() {
@@ -3292,16 +3413,30 @@
         '</div>';
     }).join('');
 
-    /* 버티기 — 받는 DPS · 버티는 시간 · 헌신 회복 · 안전도 */
+    /* 버티기 — v883: 2D 시뮬레이션 요약(summaryFor) 하나로 판정·그래프·최저 체력을 통일.
+       긴 판정(1시간·8시간)은 조각내어 계산 중 → 진행률 표시 → 끝나면 다시 그립니다. */
     var sv = r.survival;
-    var stt = hunt2dSum ? huntStatusSum(hunt2dSum) : huntStatus(r);
+    var stt = hunt2dSum ? huntStatusSum(hunt2dSum) : null;
     var lv = stt ? stt.lv : null;
     var survHtml = '';
-    var surv2dHtml = hunt2dSum ? ('<p class="ds-hunt__survsum">🏹 <b>2D 시뮬레이션 결과</b> — 분당 처치 <b>' + num(hunt2dSum.kpm, 1) + '마리/분</b> · 버티기 <b>' +
-      (stt ? stt.lv.mark + ' ' + stt.lv.t + (stt.detail ? ' (' + esc(stt.detail) + ')' : '') : '판정 없음') + '</b>' +
-      (hunt2dSum.maxHp > 0 ? ' · 최저 체력 <b>' + num(hunt2dSum.lowestHpPct, 1) + '%</b>' : '') +
-      (hunt2dSum.deathSec != null ? ' · 사망 <b>' + num(hunt2dSum.deathSec, 1) + '초</b>' : ' · ' + durText(hunt2dSum.duration) + ' 생존') + '</p>') : '';
-    if (sv) {
+    var pending2d = !hunt2dSum && h2Prog.active;
+    var surv2dHtml = '';
+    if (hunt2dSum && hunt2dSum.verdict && hunt2dSum.verdict.key !== 'off') {
+      var vv = hunt2dSum.verdict;
+      var vtier = (hunt2dSum.scenario && hunt2dSum.scenario !== 'base' && vv.tier) ? (vv.tier + '단 물약 포함') : '';
+      surv2dHtml = '<p class="ds-hunt__survsum">🏹 <b>2D 시뮬레이션 결과</b> — 분당 처치 <b>' + num(hunt2dSum.kpm, 1) + '마리/분</b> · 버티기 <b>' +
+        vv.mark + ' ' + vv.label + '</b>' + (vv.detail ? ' (' + esc(vv.detail) + ')' : '') + (vtier ? ' · ' + esc(vtier) : '') +
+        (hunt2dSum.maxHp > 0 ? ' · 최저 체력 <b>' + num(hunt2dSum.lowestHpPct, 1) + '%</b>' : '') +
+        (hunt2dSum.deathSec != null ? ' · 사망 <b>' + fmtDeath(hunt2dSum.deathSec) + '</b>' : ' · ' + durText(hunt2dSum.duration) + ' 생존') + '</p>';
+      survHtml = surv2dBlock(hunt2dSum);
+    } else if (hunt2dSum && hunt2dSum.verdict && hunt2dSum.verdict.key === 'off') {
+      survHtml = surv2dBlock(hunt2dSum);
+    } else if (pending2d) {
+      survHtml = '<div class="ds-hunt__surv ds-hunt__surv--calc">' +
+        '<p class="ds-hunt__calc2d" id="ds-hunt-2dprog">⏳ <b>2D 시뮬레이션 계산 중…</b> ' + Math.round(h2Prog.pct || 0) + '% <em>(' + esc(h2Prog.phase || '기본') + ')</em></p>' +
+        '<p class="ds-hunt__survnote ds-hunt__survnote--dim">2D 시뮬레이터로 버티기(체력 기울기·물약 1~4단)를 계산하고 있어요 — 끝나면 판정과 시간별 체력 그래프가 여기에 나옵니다.</p>' +
+        '</div>';
+    } else if (sv) {
       var line = [];
       if (sv.aggroMode === 'aggro') {
         line.push('몹 반격은 <b>선공</b> — 살아 있는 몹 ' + num(sv.avgAlive, 1) + '마리가 모두 때립니다.');
@@ -3313,61 +3448,33 @@
         ? '피해는 <b>평균 차감</b>(연속)으로 계산했습니다.'
         : '피해는 <b>개별 반격</b> — 몹이 처음 맞은 순간 1방, 이후 ' + num(sv.atkInterval, 1) + '초마다 1방(<b>우리가 정한 가정</b>, 게임 확정 규칙 아님) · 받은 반격 ' + num(sv.mobHitsTaken, 0) + '회.');
       if (sv.diedAt != null) {
-        line.push('체력이 <b>' + num(sv.diedAt, 1) + '초</b>에 바닥납니다' +
+        line.push('체력이 <b>' + fmtDeath(sv.diedAt) + '</b>' +
           (sv.healCasts ? ' (헌신 회복 ' + sv.healCasts + '회로는 부족)' : ' — 헌신 회복 도술을 넣거나 물약이 필요합니다') + '.');
       } else if (sv.maxHp > 0) {
-        /* 회복을 빼고 «받는 피해만» 있을 때 버티는 시간 — 헌신 회복·자연 회복은 아래 줄에서 더합니다 */
         var rawSec = sv.dps > 0 ? sv.maxHp / sv.dps : sv.life;
         line.push('체력 ' + group(sv.maxHp) + ' ÷ 초당 ' + num(sv.dps, 0) + ' = <b>' + num(rawSec, 0) + '초</b>' +
-          (sv.healCasts || sv.regenTicks ? ' 이상' : '') + ' 버팁니다' +
-          (stt && stt.key === 'safe' ? ' — 1분 사냥은 넉넉합니다.' : ' — 1분은 빠듯합니다.'));
+          (sv.healCasts || sv.regenTicks ? ' 이상' : '') + ' 버팁니다.');
       }
       if (sv.healCasts > 0) {
         line.push('헌신 회복 <b>' + sv.healCasts + '회</b> 발동(체력 ' + num(sv.healAtPct, 0) + '% 이하) · 총 <b>+' + group(sv.healed) + ' HP</b> 회복 · 초당 평균 <b>' + group(sv.regen) + ' HP</b>.');
-      } else if (sv.healAtPct != null) {
-        line.push('헌신 회복은 발동하지 않았습니다(체력이 ' + num(sv.healAtPct, 0) + '% 이하로 내려가지 않았거나 회복 도술이 없음).');
       }
-      /* 어떤 회복 도술이 몇 % · 몇 회로 들어갔는지 (v54) */
-      var healRows = sv.healRows || [];
-      healRows.forEach(function (p2) {
-        if (!p2.on) {
-          line.push('<b>' + esc(p2.name) + '</b> — 내 공격력이 비어 있어 회복량을 계산하지 않았습니다(위 <b>내 공격력</b>을 적어 주세요).');
-          return;
-        }
-        line.push('<b>' + esc(p2.name) + '(+' + p2.enh + '강)</b> ' +
-          (p2.ticks > 1
-            ? '1초마다 공격력 <b>' + num(p2.pct, 2) + '%</b> × ' + p2.ticks + '회 = 1회 시전 <b>+' + group(p2.perCast) + ' HP</b>'
-            : '즉시 공격력 <b>' + num(p2.pct, 2) + '%</b> = <b>+' + group(p2.perCast) + ' HP</b>') +
-          (p2.casts ? ' → <b>' + p2.casts + '회</b> 발동 · <b>+' + group(p2.healed) + ' HP</b> 회복' : ' → 이번에는 발동하지 않았습니다'));
-      });
       if (sv.hpRegen > 0) {
         line.push('체력 자연 회복 <b>' + num(sv.hpRegen, 0) + ' HP</b> × <b>' + num(sv.regenInterval, 0) + '초마다</b> → <b>' +
-          sv.regenTicks + '회</b> · 총 <b>+' + num(sv.regenTotal, 0) + ' HP</b>' +
-          (sv.regenTicks ? ' (초당 평균 <b>' + num(sv.regenNatural, 0) + ' HP</b>)' : '') + '.');
+          sv.regenTicks + '회</b> · 총 <b>+' + num(sv.regenTotal, 0) + ' HP</b>.');
       }
-      line.push(sv.sustain === true
-        ? '→ <b>무한 자사 가능</b> (회복이 받는 피해를 따라갑니다).'
-        : (sv.diedAt != null ? '→ <b>무한 자사 불가</b> — 초당 ' + num(sv.holdRegen, 0) + ' HP 이상 회복이 필요합니다.'
-          : (sv.sustain === false ? '→ 초당 <b>' + num(sv.holdRegen, 0) + ' HP</b> 회복이 있어야 계속 버팁니다.' : '')));
-      survHtml = '<div class="ds-hunt__surv' + (lv ? ' ' + lv.cls : '') + '">' +
-        '<p class="ds-hunt__survhead">버티기 <em>' + (sv.aggroMode === 'aggro' ? '선공 · 살아있는 몹 전부' : '비선공 · 때린 몹만') +
-        ' · 때리는 몹 평균 ' + num(sv.avgAggro, 1) + '마리 · 몹 1방 ' + num(sv.mobDmg, 0) + ' · ' + num(sv.atkInterval, 1) + '초마다' +
-        (sv.dodgePct > 0 ? ' · 회피 빗나감 ' + critPct(sv.dodgePct) + '% 적용' : '') +
-        (sv.takenReducePct > 0 ? ' · 받는 피해 -' + num(sv.takenReducePct, 0) + '% 적용' : '') + '</em>' +
-        (lv ? '<b class="ds-hunt__lv ' + lv.cls + '">' + lv.mark + ' ' + lv.t + '</b>' : '') + '</p>' +
-        hpChartHtml(sv, r) +
+      var lv1d = SURV_LV[sv.status || sv.level || 'safe'] || SURV_LV.safe;
+      survHtml = '<div class="ds-hunt__surv ' + lv1d.cls + '">' +
+        '<p class="ds-hunt__survhead">버티기 <em>1D 빠른 계산 · ' + (sv.aggroMode === 'aggro' ? '선공 · 살아있는 몹 전부' : '비선공 · 때린 몹만') +
+        ' · 때리는 몹 평균 ' + num(sv.avgAggro, 1) + '마리 · 몹 1방 ' + num(sv.mobDmg, 0) + ' · ' + num(sv.atkInterval, 1) + '초마다' + '</em>' +
+        '<b class="ds-hunt__lv ' + lv1d.cls + '">' + lv1d.mark + ' ' + lv1d.t + '</b></p>' +
+        hpChartHtml(sv, r, { sourceLabel: '1D 빠른 계산' }) +
         '<div class="ds-cards ds-hunt__cards">' +
         '  <div class="ds-card"><span>받는 피해(초당)</span><strong>' + num(sv.dps, 0) + '<small>HP/초</small></strong></div>' +
         '  <div class="ds-card"><span>1분 동안 받는 피해</span><strong>' + num(sv.dmg60, 0) + '<small>HP</small></strong></div>' +
-        '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (hunt2dSum ? (hunt2dSum.deathSec != null ? num(hunt2dSum.deathSec, 1) : (hunt2dSum.maxHp > 0 ? durText(hunt2dSum.duration) + '+' : '–')) : (sv.diedAt != null ? num(sv.diedAt, 1) : (sv.maxHp > 0 ? durText(r.duration) + '+' : '–'))) + '<small>' + ((hunt2dSum ? (hunt2dSum.maxHp > 0 && hunt2dSum.deathSec != null) : (sv.maxHp > 0 && sv.diedAt != null)) ? '초' : '') + '</small></strong></div>' +
+        '  <div class="ds-card ds-hunt__key"><span>버티는 시간</span><strong>' + (sv.diedAt != null ? fmtDur(sv.diedAt) + '<small>사망</small>' : (sv.maxHp > 0 ? durText(r.duration) + '+' : '–')) + '</strong></div>' +
         '  <div class="ds-card"><span>헌신 회복</span><strong>' + sv.healCasts + '<small>회</small></strong></div>' +
-        (sv.hpRegen > 0 ? '  <div class="ds-card"><span>자연 회복 (' + num(sv.regenInterval, 0) + '초마다)</span><strong>' + sv.regenTicks + '<small>회 · +' + num(sv.regenTotal, 0) + ' HP</small></strong></div>' : '') +
         '</div>' +
         '<p class="ds-hunt__survnote">' + line.join(' ') + '</p>' +
-        '<p class="ds-hunt__survnote ds-hunt__survnote--dim">헌신 회복은 인게임 실측대로 <b>내 공격력 × 강화 단계별 %</b>로 계산합니다 — ' +
-        '<b>생명의 축복</b> 30.9 + 0.5 × 강화% 즉시 · <b>생명의 흐름</b> (10.67 + 0.17 × 강화)% × 5초. ' +
-        '회복은 <b>최대 체력을 넘지 않으므로</b> 체력이 거의 찬 상태에서 쓴 회복은 일부만 들어갑니다. ' +
-        '하트 3개 「헌신 이로운 효과 +30%」·물약·보호막은 넣지 않았습니다' + (sv.takenReducePct > 0 ? ' (받는 피해 감소는 헌신 신식 개방 · 생명의 흐름 10%만 반영).' : '.') + '</p>' +
         '</div>';
     }
     if (surv2dHtml) { survHtml = surv2dHtml + survHtml; }
@@ -4153,6 +4260,8 @@
         var mk = CALC_MODES[mk0] ? mk0 : 'raid';
         if (viewMode !== mk) {
           setCalcMode(mk);
+          /* v883 — 자사계산기로 들어올 때 2D 요약(버티기 판정·시간별 체력)을 다시 계산해 그립니다 */
+          if (mk === 'hunt') { try { recompute(); } catch (eMode) {} }
           /* v51 — 모드가 바뀌면 결과 중간이 아니라 계산기 맨 위부터 보이게 합니다 */
           scrollDosulTop();
           global.setTimeout(scrollDosulTop, 60);
@@ -4242,6 +4351,8 @@
         }
         renderHuntOut();
         save();
+        /* v883 — 1D 계산 시간을 바꾸면 2D 판정 시간도 같은 값으로 맞춥니다 */
+        if (global.YM_HUNT2D && global.YM_HUNT2D.sync) { global.YM_HUNT2D.sync(); }
         return;
       }
       var preset = t.closest('[data-preset]');
@@ -4909,6 +5020,11 @@
       save();
       renderHuntGroundForm();
       recompute();
+    },
+    /* v883 — 2D 배경 계산(긴 판정)이 끝났을 때 다시 그리기 */
+    refreshHunt2d: function () {
+      if (S && S.mode === 'hunt' && el.hunt) { renderHuntOut(); }
+      else { renderSticky(); }
     },
     /* v868 — 자사 범위(5~30m · 1m 단위)를 바꿉니다. ym.dosul.v1(hunt.autoRangeM)에 저장 → 복사/불러오기·계정 자동 저장 그대로 호환 */
     setHuntAutoRangeM: function (m) {

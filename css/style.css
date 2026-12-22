@@ -6143,7 +6143,9 @@ body.is-locked { overflow: hidden; }
 
 .ds-hunt__dur { display: flex; align-items: center; gap: 9px; }
 .ds-hunt__durlabel { flex: none; font-size: 9.5px; color: var(--muted); }
-.ds-hunt__dur .ds-segs { flex: 1; }
+.ds-hunt__dur .ds-segs { flex: 1; gap: 4px; }
+/* v883 — 계산 시간 버튼이 7개(8시간 추가)라 390px 에서도 한 줄로 들어가게 글자를 줄이고 줄바꿈을 막습니다 */
+.ds-hunt__dur .ds-seg { white-space: nowrap; padding: 6px 2px; font-size: 10.5px; letter-spacing: -0.2px; }
 /* 자사계산기 — 몹 반격 방식 토글 (비선공/선공) */
 .ds-hunt__dur .ds-seg em { font-style: normal; font-size: 9px; font-weight: 500; opacity: .68; margin-left: 2px; }
 .ds-hunt__dur .ds-seg.is-on em { opacity: .85; }
@@ -6679,6 +6681,12 @@ body.is-locked { overflow: hidden; }
 .ds-hunt__hpchart { margin: 10px 0 4px; }
 .ds-hunt__hpcap { margin: 0 0 4px; font-size: 11px; font-weight: 700; }
 .ds-hunt__hpcap em { display: block; font-style: normal; font-size: 9px; font-weight: 500; opacity: .7; margin-top: 2px; }
+/* v883 — 2D 계산 중 진행률 · 수평/기준 대기 표시 */
+.ds-hunt__calc2d { margin: 0 0 4px; font-size: 12px; font-weight: 800; line-height: 1.45; color: #1a4b67; }
+.ds-hunt__calc2d em { font-style: normal; font-weight: 600; font-size: 10.5px; color: #35483c; }
+.ds-hunt__surv--calc { border-style: dashed; }
+.ds-sticky__state--calc { color: #1a4b67; background: rgba(26, 75, 103, 0.12); border: 1px solid rgba(26, 75, 103, 0.45); }
+.ds-sticky__state--calc em { color: #1a4b67; }
 .ds-hunt__hpsvg { display: block; width: 100%; height: auto; border-radius: 8px; background: rgba(30, 36, 54, 0.04); }
 
 /* v74 — 물약 비교 칸 */
@@ -10656,6 +10664,10 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 .h2d-cd.is-cast { transform: scale(1.06); z-index: 2; }
 .h2d-cd.is-cast .h2d-cd__disc { border-color: #7fe6d0; box-shadow: 0 0 0 2px rgba(127,230,208,.55), 0 0 10px rgba(127,230,208,.8); }
 .h2d-live { margin: 0; font-size: 10px; color: #35483c; text-align: center; }
+/* v883 — 8시간 선택 안내 · 큰 스킵 계산 중 진행률 */
+.h2d-hint { margin: 0; font-size: 9.5px; line-height: 1.45; color: #7a602a; word-break: keep-all; }
+.h2d-prog { margin: 0; font-size: 10.5px; font-weight: 800; line-height: 1.4; color: #1a4b67; text-align: center; }
+.h2d-prog[hidden], .h2d-hint[hidden] { display: none; }
 .h2d-src { padding: 7px 9px; border-radius: 11px; border: 1px dashed rgba(47,122,107,.28); background: rgba(255,255,255,.55); }
 .h2d-src p { margin: 0 0 4px; font-size: 10px; line-height: 1.55; color: #35483c; overflow-wrap: anywhere; }
 .h2d-src p:last-child { margin-bottom: 0; }
