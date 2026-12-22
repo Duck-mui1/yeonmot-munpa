@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v886';
+var APP_BUILD_VER = 'v887';
 
 (function () {
   'use strict';
@@ -5331,19 +5331,14 @@ var APP_BUILD_VER = 'v886';
 
   /* v874 — 강화 효과(공격력 증가·주는 피해 증가)를 클라 원본 계수로 표시합니다.
      값 = 기준 15.00 × (1 + fbdataskillfactor f5[레벨]) · 소수 2자리. 1~100강 전 레벨 확정입니다.
-     신식 개방 강화 효과만 확인한 단계 확정이고 그 사이는 「추정」으로 표시합니다. */
+     v887 (준형님 승인 12/23) — 신식 개방 강화 효과도 같은 f5 계수로 1~100강 전부 표시합니다.
+     값 = 기준 10.00 × (1 + f5[레벨]) · 소수 2자리. 0강 기준값은 화면 확인 전이라 「미확인」입니다. */
   function dsdEnhEffHtml(id, L) {
     var EFF = (typeof window !== 'undefined' && window.YM_ENH_EFFECT) || null;
     var rec = (EFF && EFF.skills) ? EFF.skills[String(id)] : null;
     if (!rec) { return ''; }
-    var pick = function (map, lv) {
-      var ks = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
-      var best = null;
-      for (var i = 0; i < ks.length; i++) { if (ks[i] <= lv) { best = ks[i]; } }
-      if (best === null) { return null; }
-      return { v: map[best], exact: (map[lv] !== undefined), at: best };
-    };
     var base = (rec.base != null ? rec.base : ((EFF && EFF.base) || 15));
+    var openBase = (rec.openBase != null ? rec.openBase : 10);
     var f5 = rec.f5 || [];
     var valAt = function (lv) {
       if (!f5.length) { return null; }
@@ -5352,17 +5347,19 @@ var APP_BUILD_VER = 'v886';
       var c = Number(f5[i]);
       return isFinite(c) ? base * (1 + c) : null;
     };
+    var openAt = function (lv) {
+      if (!f5.length || lv <= 0) { return null; }
+      var i = Math.min(f5.length, Math.round(lv)) - 1;
+      var c = Number(f5[i]);
+      return isFinite(c) ? openBase * (1 + c) : null;
+    };
     var tag = function (v) {
       return (v == null) ? '미확인' : dsdFmt2(v) + '%';
-    };
-    var tagPick = function (o) {
-      if (!o) { return '미확인'; }
-      return dsdFmt2(o.v) + '%' + (o.exact ? '' : ' <span class="dsd__sub">추정 · ' + o.at + '강 값</span>');
     };
     var rows = [];
     rows.push([{ raw: '공격력 증가' }, { raw: tag(valAt(L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
     rows.push([{ raw: '주는 피해 증가' }, { raw: tag(valAt(L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
-    if (rec.open) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tagPick(pick(rec.open, L)) }]); }
+    if (rec.open || rec.openBase != null) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tag(openAt(L)) }]); }
     return '<div class="dsd__sec">강화 효과 <span class="dsd__sub">' + L + '강 기준</span></div>' +
       '<p class="codex-modal__note">' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
       gearTable(['효과', '값'], rows);
