@@ -167,10 +167,12 @@
      · 캐릭터(0,0)는 원 왼쪽 아래 안쪽, 원 중심은 (+2.15, -2.45) — 캐릭터→중심 거리 3.26m (사거리 5.5 안)
      · 허수아비 3마리는 원 중앙에 모여 있고, 깃창은 원 중심에 꽂힙니다 · 판정 r=5m · 최대 6명
      · 타격 4회는 windup(시전 완료 0.62초) 순간 1타 → BARRIER.gap(0.75초) 간격 · 연출 수명 3.6초 */
-  var BARRIER = { id: 1100051, gap: 0.75, vis: 3.6, cx: 2.15, cy: 2.45, staffH: 4.3 };
+  /* v886 — 공간 결계: 오즈 126종 타격 시점 표 = 0 / 0.8 / 1.6 / 2.4초 (0.75초 → 0.8초 교정) */
+  var BARRIER = { id: 1100051, gap: 0.8, vis: 3.6, cx: 2.15, cy: 2.45, staffH: 4.3 };
   /* v881 — 1040070 돌풍 강격 6돌 후속타(17.88%×6 = hg6 마지막 6타): 1~4타 burst 뒤 HURRICANE.gap 간격으로 6타.
      · 간격 0.46초는 미확인 잠정값 (클라 .graph 미확보 · 준형 님 인게임 도감 6돌 미리보기 영상의 타격 섬광 4.00/4.47/4.93/5.40/5.87/6.30초에서 측정 · hunt2d.js HURRICANE 과 같은 값) */
-  var HURRICANE = { id: 1040070, gap: 0.46, tail: 6 };
+  /* v886 — 돌풍 강격: 오즈 126종 타격 시점 표(원본 .graph)로 후속타 간격 0.45초 확정(영상 잠정값 0.46 교정) · 정확한 시각은 데이터 tm/tm6 */
+  var HURRICANE = { id: 1040070, gap: 0.45, tail: 6 };
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeOut(t) { return 1 - Math.pow(1 - t, 2); }
@@ -1044,6 +1046,45 @@
       if (healEnd + 0.65 > totalDur) { totalDur = healEnd + 0.65; }
     }
     fx.forEach(function (f) { if (f.c2 == null) f.c2 = color2; });
+    /* v886 — 오즈 126종 타격 시점 표 반영: data.tm(돌파0) / .tm6(돌파6) 시각(ms)으로 hits[i].t 를 맞추고,
+       같은 시간축의 연출(fx)·회복(heals)도 구간별 선형 재매핑으로 함께 옮깁니다(피격 반짝임·숫자·연출 동기 유지).
+       장판(ward)은 별도 규칙(간격)으로 두고, 표가 없는 도술(이동 노드 뒤 미확인 등)은 기존 계산 그대로입니다. */
+    var tmOz = (six && it.tm6) ? it.tm6 : it.tm;
+    if (!tmOz && six && it.tm) { tmOz = it.tm; }
+    if (hasHit && F !== 'ward' && tmOz && tmOz.length === hits.length && hits.length > 0) {
+      var oldT = hits.map(function (h) { return h.t; });
+      var newT = tmOz.map(function (v) { return v / 1000; });
+      var anchors = [];
+      for (var ao = 0; ao < oldT.length; ao++) {
+        if (anchors.length && Math.abs(anchors[anchors.length - 1][0] - oldT[ao]) < 1e-6) { anchors[anchors.length - 1][1] = (anchors[anchors.length - 1][1] + newT[ao]) / 2; }
+        else { anchors.push([oldT[ao], newT[ao]]); }
+      }
+      var mapT = function (t) {
+        if (t <= anchors[0][0]) { return anchors[0][0] <= 1e-6 ? (t + anchors[0][1]) : (t * (anchors[0][1] / anchors[0][0])); }
+        for (var ak = 1; ak < anchors.length; ak++) {
+          if (t <= anchors[ak][0]) {
+            var o0 = anchors[ak - 1][0], o1 = anchors[ak][0], n0 = anchors[ak - 1][1], n1 = anchors[ak][1];
+            return (o1 - o0 > 1e-6) ? (n0 + (n1 - n0) * (t - o0) / (o1 - o0)) : n1;
+          }
+        }
+        return t + (newT[newT.length - 1] - oldT[oldT.length - 1]);
+      };
+      for (var hiO = 0; hiO < hits.length; hiO++) { hits[hiO].t = newT[hiO]; }
+      for (var fiO = 0; fiO < fx.length; fiO++) { fx[fiO].t = Math.max(0, mapT(fx[fiO].t)); }
+      for (var heO = 0; heO < heals.length; heO++) { heals[heO].t = Math.max(0, mapT(heals[heO].t)); }
+      if (buff) { buff.t0 = Math.max(0, mapT(buff.t0)); }
+      hit0 = newT[0];
+      var durO = newT[newT.length - 1] + 0.6;
+      for (var fdO = 0; fdO < fx.length; fdO++) { if (fx[fdO].t + fx[fdO].dur > durO) { durO = fx[fdO].t + fx[fdO].dur; } }
+      for (var hdO = 0; hdO < heals.length; hdO++) { if (heals[hdO].t + 0.3 > durO) { durO = heals[hdO].t + 0.3; } }
+      if (buff && buff.t0 + buff.dur > durO) { durO = buff.t0 + buff.dur; }
+      /* v886 — 돌풍 강격 6돌 회오리 연출은 마지막 후속타(+0.5초 여운)까지 이어지게 */
+      if (it.id === HURRICANE.id && six) {
+        for (var hsO = 0; hsO < fx.length; hsO++) { if (fx[hsO].kind === 'spiral') { var needO = newT[newT.length - 1] + 0.55 - fx[hsO].t; if (fx[hsO].dur < needO) fx[hsO].dur = needO; } }
+        durO = Math.max(durO, newT[newT.length - 1] + 0.55);
+      }
+      totalDur = durO;
+    }
     var finisherId = (it.id === 1100060);
     hits.forEach(function (h, hi) {
       h.k = hi;

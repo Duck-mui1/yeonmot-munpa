@@ -61,21 +61,20 @@
          + 14: SkillCoolTimeReduceRemainRatio 9990 all → 궁극기를 제외한 도술 재사용 대기시간 초기화
        · 적용 대상 = 강타 도술 10종(1040010·11·12·13·20·30·40·50·60·70 · 궁극기 1040080 천벌 제외) */
   var OPPRESS = { sec: 15, rangeAdd: 2 };
-  /* v874 — 1100051 공간 결계: 실제 인게임(도감 프리뷰 · 이면 53단계 영상) 기준
-     · 시전 완료(ct) 순간 깃창이 내려꽂히며 1타 → 약 0.75초 간격으로 2·3·4타 (총 2.25초 span)
-     · 결계 연출(보라 안개 + 금빛 원형 링 + 보라·흰색 삼지창) 수명 3.6초 (시전 시작 포함 약 4.6초)
-     · 자가 받는 피해 -10% · 대상 받는 피해 +10% 지속 5.0초는 종전 그대로 */
-  var BARRIER = { id: 1100051, gap: 0.75, vis: 3.6, staffH: 4.3 };
-  /* v881 — 1040070 돌풍 강격 6돌 후속타(「추가로 돌풍을 일으켜 17.88%의 피해를 6회 입힙니다」 = hg6 idx 4~9)
-     · 시전 완료(ct) 순간 1~4타(idx 0~3: 44.7%×3 + 134.1%×1)를 기존처럼 burst 로 넣고,
-       후속타 6타는 HURRICANE.gap 간격의 pending 틱 6개로 예약해 틱마다 onlyIdx=4+k 로 처리합니다.
-       → 매 틱 procHit 안 pickTargets 가 반경 3.6m(강압 유지 중 +2m) 안 「지금 살아 있는 몹」을 다시 골라 최대 10마리에게 적용
-         (죽어 빈자리가 생기면 다음 틱에 다른 몹이 그 자리를 채워 맞습니다 · 회전하는 칼날·공간 결계와 같은 구조).
-     · ★ 간격 0.46초는 미확인 잠정값입니다. 클라 .graph(행동트리) 자료가 아직 없어(추출 확인 중),
-       준형 님 인게임 도감 「돌풍 강격 6돌파 미리보기」 영상(1000014842-…de.mp4, 30fps·원본 15fps 중복프레임)에서
-       회오리 후속타 타격 섬광이 4.00 / 4.47 / 4.93 / 5.40 / 5.87 / 6.30초에 찍힌 것을 읽어 평균 (6.30−4.00)/5 ≈ 0.46초로 잡았습니다.
-       (타격 간격 자체는 영상에서 일관되게 0.43~0.47초 · 첫 후속타의 정확한 지연·틱 수는 클라 그래프로 재확인 필요) */
-  var HURRICANE = { id: 1040070, gap: 0.46, tail: 6 };   /* tail = 후속타 타수(hg6 마지막 17.88%×6) */
+  /* v874 — 1100051 공간 결계: 실제 인게임(도감 프리뷰 · 이면 53단계 영상) 기준 → v886 오즈 126종 타격 시점 표(원본 .graph)로 확정
+     · 시전 시작 기준 0 / 800 / 1600 / 2400ms (시전 시작 순간 1타[깃창 낙하 · 결계 생성] → 0.8초 간격 4타 · 62.89%×4)
+       (v874 「시전 완료(ct) 순간 1타 + 0.75초 간격」은 잠정값이었습니다 — 0.8초로 교정)
+     · 결계 연출(보라 안개 + 금빛 원형 링 + 보라·흰색 삼지창) 수명 3.6초
+     · 자가 받는 피해 -10% · 대상 받는 피해 +10% 지속 5.0초는 종전 그대로. 버프 2종(102620010·110005101)은 매 타격 직전 피해보다 먼저 부여(오즈 표 확인) */
+  var BARRIER = { id: 1100051, gap: 0.8, vis: 3.6, staffH: 4.3 };
+  /* v886 — 1040070 돌풍 강격: 오즈 126종 타격 시점 표(원본 .graph) 확정값
+     · 돌파0~5: 500 / 800 / 1100 / 1500ms (44.7%×3 + 134.1%×1 = hg idx 0~3)
+     · 돌파6~: 500 / 680 / 860 / 1140ms (44.7%×3 + 134.1%×1) → 이어서 1340 / 1790 / 2240 / 2690 / 3140 / 3590ms (17.88%×6 = hg6 idx 4~9)
+       → 후속타 간격 0.45초 (v881·v882 의 영상 측정 잠정값 0.46초를 그래프 원본으로 교정)
+     · 시각표는 hunt2d-data.js skills[1040070].tm / .tm6 에 들어 있고 startCast 의 시점 그룹 예약이 그대로 씁니다.
+       후속타 6타도 매 틱 procHit → pickTargets 로 「지금 살아 있는 몹」을 다시 골라 최대 10마리에게 적용(빈자리 충원 · v871/v882 원칙).
+     · HURRICANE 은 연출(회오리 수명·후속타 틱 표시)과 dosul2d 가 같은 간격을 쓸 수 있게 남겨 둔 상수입니다(간격 0.45초). */
+  var HURRICANE = { id: 1040070, gap: 0.45, tail: 6 };   /* tail = 후속타 타수(hg6 마지막 17.88%×6) */
   /* v868 — 무대 경계: 자사 범위 밖으로 나갔다 돌아올 수 있게 「자사 범위 + 2m」까지 허용 (최소 기존 10m 구역) */
   function arenaR() {
     var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
@@ -489,7 +488,9 @@
         seq: d.seq || (id === BLADES.id ? { gap: BLADES.gap, gap6: BLADES.gap, start: BLADES.start, dur: BLADES.dur, loose: true } : null), zt: d.zt || 0,
         readyAt: 0, chainOn: !(S.chain && S.chain[id] === false), hasHit: !!(hg && hg.length),
         aura: tr.aura || 0, focusD: tr.focusD || 0, conds: tr.conds || [], extraCond: tr.extraCond || 0, isUlt: sk.k === 'ult',
-        rawSelf: d.self || null, chainReadyAt: 0, chainSkips: 0
+        rawSelf: d.self || null, chainReadyAt: 0, chainSkips: 0,
+        /* v886 — 오즈 도술 126종 타격 시점 표: tm(돌파0 기본) · tm6(돌파6) = 타수 idx 순서의 타격 시각(ms, 시전 시작 기준) · wt(장판) = [설치ms, 간격ms] */
+        tm: d.tm || null, tm6: d.tm6 || null, wt: d.wt || null
       };
       /* 연계 도술 — 바로 이어서 (v823: ch[5]=uses · ch[6]=회차별 계수 hg 목록. 1090070 2식 3회 · 1130090 2식 2회) */
       if (d.ch && d.ch[0]) {
@@ -1349,8 +1350,12 @@
     fxBurst(now + 0.02, tg.x, tg.y - 0.5, 'spark', col2, 4);
   }
 
-  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx, onlyMob, lastHit, idxLim) {
+  function procHit(e, isChain, ax, ay, dx, dy, onlyIdx, snap, chIdx, onlyMob, lastHit, idxLim, idxList) {
     /* v881 — idxLim: 이 시전의 타수 중 앞 idxLim 타(idx 0..idxLim-1)만 적용(돌풍 강격 6돌 1~4타 burst). onlyIdx 와 함께 쓰지 않습니다. */
+    /* v886 — idxList: 오즈 타격 시점 표로 시각이 나뉜 다타 도술의 「그 시각에 터지는 타수 묶음」(예: 일필휘지 idx 0,1 @220ms).
+       onlyIdx(단일 타수 틱)와 같은 틱형 처리(매 묶음 pickTargets 재선택 · 빈자리 충원)지만 묶음 안 여러 타를 한 번에 넣습니다. */
+    var tickMode = (onlyIdx != null || idxList != null);
+    var idxPrimary = (idxList != null) ? (idxList.indexOf(0) >= 0) : (onlyIdx === 0);
     var st = sim.set, T = sim.t, P = sim.player;
     var hg = isChain ? ((chIdx != null && e.ch && e.ch.hgList && e.ch.hgList[chIdx]) || (e.ch ? e.ch.hg : null)) : e.hg;
     if (!hg || !hg.length) { return; }
@@ -1382,14 +1387,14 @@
     /* v871 — 다회 틱(회전하는 칼날 등 seq, onlyIdx != null)은 매 틱 pickTargets 로 「지금 살아 있는 몹(m.hp > 0)」을
        반경 안에서 최대 aoe[5]마리까지 다시 고릅니다 (죽어 빈자리가 생기면 그 틱에 바로 다음 몹이 들어옴).
        단일 시전 안에서 연타가 한꺼번에 터지는 도술(onlyIdx == null)은 이 틱 목록을 쓰지 않으므로 기존처럼 그 시전의 대상 목록 유지. */
-    if (onlyIdx != null) {
+    if (tickMode) {
       if (!sim.tickLog) { sim.tickLog = []; }
-      sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'seq', id: srcId, idx: onlyIdx, max: aoe ? (aoe[5] || 99) : 99, n: targets.length, ids: targets.map(function (x) { return x.id; }) });
+      sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'seq', id: srcId, idx: onlyIdx != null ? onlyIdx : idxList[0], idxs: (idxList && idxList.length > 1) ? idxList.slice() : undefined, max: aoe ? (aoe[5] || 99) : 99, n: targets.length, ids: targets.map(function (x) { return x.id; }) });
       if (sim.tickLog.length > 800) { sim.tickLog.splice(0, sim.tickLog.length - 800); }
     }
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets, snap); return; }
-    if (onlyIdx == null && !onlyMob && hg && hg.length) {
+    if (!tickMode && !onlyMob && hg && hg.length) {
       /* v871 — 한 번에 연타가 터지는 도술(단일 procHit · onlyIdx == null)은 이 시전에서 고른 대상 목록을 그대로 유지 (중간에 죽어도 재탐색·빈자리 재선택 없음) */
       var totHit = 0;
       for (var _gi = 0; _gi < hg.length; _gi++) { totHit += hg[_gi][1] | 0; }
@@ -1415,11 +1420,12 @@
       dashEnd = clampArena(ax, ay); reloc = dashEnd;
     }
     if (onlyMob) { visSkillTick(e, isChain, targets, 0); }
-    else if (onlyIdx == null) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd); }
-    else { visSkillTick(e, isChain, targets, onlyIdx); }
+    else if (!tickMode) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd); }
+    else if (idxList && idxPrimary && srcId !== BARRIER.id) { visSkillHit(e, isChain, hg, aoe, targets, ax, ay, dx, dy, dashEnd); }
+    else { visSkillTick(e, isChain, targets, onlyIdx != null ? onlyIdx : idxList[0]); }
     var rowKey = src.id || e.id;
     if (!sim.stats.rows[rowKey]) { sim.stats.rows[rowKey] = { id: rowKey, name: src.name || skillName(rowKey) || '연계', st: e.st, casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; }
-    if (!isChain && (onlyIdx == null || onlyIdx === 0)) { sim.stats.rows[e.id].casts += 1; }
+    if (!isChain && (!tickMode || idxPrimary)) { sim.stats.rows[e.id].casts += 1; }
     /* v832 — 쌍검 가르기(1090030)·재돌진(1090031): 돌진 경로 위 적을 가까운 순서대로 한 마리씩 때리고,
        위치 이동은 마지막 타격이 끝난 뒤에 확정합니다. (준형님 지시 순서 = 돌진 → 관통 피해 → 이동) */
     if ((srcId === 1090030 || srcId === 1090031) && onlyIdx == null && !onlyMob && targets.length > 1) {
@@ -1441,13 +1447,14 @@
     var inst = 0;
     for (var ig = 0; ig < hg.length; ig++) { inst += hg[ig][1] | 0; }
     if (idxLim != null) { inst = Math.min(inst, idxLim); }
+    if (idxList != null) { inst = idxList.length; }
     var kIdx = 0, didHit = false;
     for (var ti = 0; ti < targets.length; ti++) {
       var m = targets[ti];
       if (!m.alive) { continue; }
       /* v874 — 공간 결계는 매 틱 대상에게 디버프(받는 피해 +10% 5초 · 허상)를 새로 겁니다.
          1타 시점에 걸리므로 1타부터 ×1.10 이 반영되고, 뒤늦게 원 안으로 들어온 몹도 맞는 첫 타부터 취약해집니다. */
-      if (!onlyIdx || srcId === BARRIER.id) {
+      if (!onlyIdx || srcId === BARRIER.id || (idxList && idxPrimary)) {
         applyDebuffs(isChain ? e.ch : e, m);
         /* v823 — 제압 강화 궁극기(자물쇠 1+): 푸른 사슬 (속박 2초 · 받는 피해 증가 중첩) */
         if (snap && snap.blueChain && e.isUlt && e.st === 'control') { applyBlueChain(m, T); }
@@ -1474,6 +1481,7 @@
         for (var hi = 0; hi < cnt; hi++) {
           var curIdx = kIdx++;
           if (onlyIdx != null && curIdx !== onlyIdx) { continue; }
+          if (idxList != null && idxList.indexOf(curIdx) < 0) { continue; }
           if (idxLim != null && curIdx >= idxLim) { continue; }
           if (!m.alive) { break; }
           var force = (src.id === 1010081 && T < sim.sin.forceCritUntil);
@@ -1491,7 +1499,7 @@
       if (!isChain && !e.isUlt && snap && gPack('assassinate') && !snap.gotShape) { snap.gotShape = true; assassinateGain(T); }
       if (gPack('combo')) { comboGain(T, onlyIdx != null ? 1 : inst); }
     }
-    if (onlyIdx == null) {
+    if (!tickMode || (idxList && idxPrimary)) {
       var hcx = (selfC && aoe && aoe[0] === 'c') ? (P.x + (dx || 0) * (aoe[4] || 0)) : ax;
       var hcy = (selfC && aoe && aoe[0] === 'c') ? (P.y + (dy || 0) * (aoe[4] || 0)) : ay;
       sim.fxList.push({ k: 'hit', x: hcx, y: hcy, r: aoe ? (aoe[0] === 'c' ? aoe[1] : Math.max(aoe[2], aoe[3]) / 2) : 0.6, t: T, color: colorOf(e.st) });
@@ -1509,6 +1517,8 @@
     var perCoeff = sum / totalHits;
     var ticks = totalHits;
     var interval = dur / ticks;
+    /* v886 — 오즈 표 장판 틱 간격(intervalMs)이 있으면 그 간격을 씁니다(없으면 종전 지속/타수 나눔). 첫 틱 시점은 미확인 → 기존 방식 유지 */
+    if (e.wt && e.wt.length === 2 && e.wt[1] > 0) { interval = e.wt[1] / 1000; }
     sim.stats.rows[e.id].casts += 1;
     var maxT = e.aoe && e.aoe[5] ? e.aoe[5] : 99;
     /* v812 — 자기 중심 장판(1120010~40 생명의 흐름·산들 바람·생명의 축복·불굴, 1070042 서리의 잔향)은 캐릭터 자리에 생성 */
@@ -1856,16 +1866,19 @@
     }
     var chct = chainUses ? Math.max(0.0001, e.ch.ct || 0.1) : 0;
     var castEndT = T + ct;
-    /* v874 — 공간 결계(1100051): 시전 완료(ct) 순간 1타(깃창 낙하 · 결계 생성) → BARRIER.gap(0.75초) 간격으로
-       나머지 타격. each 타격은 onlyIdx 로 처리되어 매 틱 pickTargets 로 「지금 살아 있는 몹」을 다시 고릅니다
+    /* v886 — 공간 결계(1100051): 오즈 126종 타격 시점 표(원본 .graph) = 시전 시작 기준 0 / 800 / 1600 / 2400ms (BARRIER.gap 0.8초 · 62.89%×4).
+       각 타격은 onlyIdx 로 처리되어 매 틱 pickTargets 로 「지금 살아 있는 몹」을 다시 고릅니다
        (죽은 몹 빈자리는 r=5m 원 안의 살아 있는 몹으로 충원 · 최대 6명). 후속 타격은 시전(ct)을 막지 않습니다.
-       자가버프(self)는 1타와 같은 시각(안정 정렬이라 hit 뒤 self) · 지속 5.0초 그대로. */
+       버프 2종은 매 타격 직전 피해보다 먼저 부여(오즈 표 확인 · procHit 안에서 매 틱 applyDebuffs).
+       자가버프(self)는 기존과 같이 시전 완료(ct)에 적용 · 지속 5.0초 그대로. */
     if (e.id === BARRIER.id && e.hasHit) {
       var barN = 0;
       for (var bi = 0; bi < e.hg.length; bi++) { barN += e.hg[bi][1] | 0; }
       e._barC = { x: ax, y: ay };
+      var barTm = (e.tm && e.tm.length === barN) ? e.tm : null;
       for (var bt = 0; bt < barN; bt++) {
-        sim.pending.push({ at: T + ct + bt * BARRIER.gap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: bt, snap: snap });
+        var barAt = barTm ? (barTm[bt] / 1000) : (bt * BARRIER.gap);
+        sim.pending.push({ at: T + barAt, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: bt, snap: snap });
       }
       sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
       sim.pending.push({ at: castEndT, fn: 'gaugeEnd', e: e, snap: snap });
@@ -1873,27 +1886,12 @@
       visCastStart(e, { x: ax, y: ay }, false);
       return;
     }
-    /* v881 — 돌풍 강격(1040070) 6돌: 시전 완료(ct)에 1~4타(idx 0~3) burst(lim=4) → HURRICANE.gap 간격으로
-       후속타 6타(idx 4~9)를 onlyIdx 로 예약. 후속타는 다음 시전을 막지 않습니다(공간 결계 후속타와 동일).
-       · snap(강압 +2m 포함)은 시전 스냅 그대로 매 틱 procHit 에 넘어가 범위 보정이 모든 틱에 붙습니다.
-       · 0~5돌은 이 분기를 타지 않아 기존 4타 burst 그대로입니다. */
-    if (e.id === HURRICANE.id && e.six && e.hasHit) {
-      var hurN = 0;
-      for (var hi0 = 0; hi0 < e.hg.length; hi0++) { hurN += e.hg[hi0][1] | 0; }
-      var hurTail = Math.min(HURRICANE.tail, Math.max(0, hurN - 1));
-      var hurBurst = hurN - hurTail;   /* idx 0~3 = 44.7%×3 + 134.1%×1 */
-      if (hurTail > 0 && hurBurst > 0) {
-        sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, lim: hurBurst });
-        for (var hk = 0; hk < hurTail; hk++) {
-          sim.pending.push({ at: T + ct + (hk + 1) * HURRICANE.gap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: hurBurst + hk, snap: snap });
-        }
-        sim.pending.push({ at: T + ct + 1e-4, fn: 'self', e: e, snap: snap });
-        sim.pending.push({ at: castEndT, fn: 'gaugeEnd', e: e, snap: snap });
-        sim.pending.sort(function (a, b) { return a.at - b.at; });
-        visCastStart(e, { x: ax, y: ay }, false);
-        return;
-      }
-    }
+    /* v886 — 돌풍 강격(1040070) 6돌 전용 분기(v881·v882 의 burst lim=4 + 후속타 onlyIdx 틱)는
+       아래 공통 「시점 그룹(idxList)」 예약으로 옮겨졌습니다:
+       data.tm6 = 500/680/860/1140/1340/1790/2240/2690/3140/3590ms · data.tm = 500/800/1100/1500ms.
+       첫 그룹(idx 0 포함)은 visSkillHit(회오리 연출), 후속 그룹은 visSkillTick(피격 표시)이 맡고
+       매 틱 pickTargets 로 빈자리를 충원합니다. */
+
     /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
     if (e.seq && e.hasHit) {
       var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
@@ -1936,9 +1934,41 @@
       visCastStart(e, { x: ax, y: ay }, false);
       return;
     }
-    sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap });
-    /* 자가버프 적용은 타격( hit ) 뒤 같은 시각 — 안정 정렬이라 push 순서( hit → self )가 지켜집니다 */
-    sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
+    /* v886 — 오즈 126종 타격 시점 표: data.tm(돌파0) / .tm6(돌파6) = 타수 idx 순서의 타격 시각(ms, 시전 시작 기준).
+       · 시각이 모두 같으면 종전과 같은 단일 hit(burst) 를 그 시각에 한 번만 예약합니다(시각만 ct → 표 시각으로 교정).
+       · 시각이 나뉜 도술은 같은 시각의 타수 묶음(idxList)마다 hit 를 하나씩 예약 → procHit 이 매 묶음마다 pickTargets 로
+         「지금 살아 있는 몹」을 다시 골라 넣습니다(틱형 빈자리 충원 v871/v882 원칙 유지). 첫 묶음(idx 0 포함)은 visSkillHit.
+       · 표가 없는 도술(이동 노드 뒤 미확인 등)은 종전처럼 시전 완료(ct) 순간 burst 로 떨어집니다. */
+    var hTot886 = 0;
+    for (var hgi886 = 0; hgi886 < e.hg.length; hgi886++) { hTot886 += e.hg[hgi886][1] | 0; }
+    var tmArr886 = (e.six && e.tm6) ? e.tm6 : e.tm;
+    if (!tmArr886 && e.six && e.tm) { tmArr886 = e.tm; }
+    /* v886 — 장판(ward) 도술: 오즈 표의 장판 설치 시각 wt[0](ms)에 장판을 만들고(createZone), 틱 간격은 wt[1](ms)을 씁니다.
+       첫 틱 시점(설치 즉시 vs 간격 뒤)은 오즈 표로 확정되지 않아(주의점 ①) 기존 방식(min(간격, 0.25초) 뒤)을 그대로 둡니다. */
+    if (e.w && e.wt && e.wt.length === 2) {
+      sim.pending.push({ at: T + e.wt[0] / 1000, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap });
+      sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
+    } else if (tmArr886 && hTot886 > 0 && tmArr886.length === hTot886) {
+      var grps886 = [];
+      for (var tmi886 = 0; tmi886 < tmArr886.length; tmi886++) {
+        var tmv886 = tmArr886[tmi886];
+        if (grps886.length && Math.abs(grps886[grps886.length - 1].t - tmv886) < 0.5) { grps886[grps886.length - 1].idx.push(tmi886); }
+        else { grps886.push({ t: tmv886, idx: [tmi886] }); }
+      }
+      for (var ghi886 = 0; ghi886 < grps886.length; ghi886++) {
+        var gh886 = grps886[ghi886];
+        if (gh886.idx.length === hTot886) {
+          sim.pending.push({ at: T + gh886.t / 1000, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap });
+        } else {
+          sim.pending.push({ at: T + gh886.t / 1000, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, idxList: gh886.idx });
+        }
+      }
+      sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
+    } else {
+      sim.pending.push({ at: T + ct, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap });
+      /* 자가버프 적용은 타격( hit ) 뒤 같은 시각 — 안정 정렬이라 push 순서( hit → self )가 지켜집니다 */
+      sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
+    }
     if (chainUses) {
       for (var cs2 = 0; cs2 < chainUses; cs2++) {
         sim.pending.push({ at: T + ct + chDelay + chct * (cs2 + 1), fn: 'chain', e: e, ax: ax, ay: ay, dx: dx, dy: dy, snap: snap, chIdx: cs2 });
@@ -1957,7 +1987,7 @@
     var T = sim.t, st = sim.set, P = sim.player;
     if (ev.fn === 'hit') {
       if (ev.e.id === 1010080 || (!ev.e.hasHit && !ev.e.ch)) { /* 버프/무피해 */ }
-      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null, ev.snap || null, null, null, false, ev.lim != null ? ev.lim : null);
+      procHit(ev.e, false, ev.ax, ev.ay, ev.dx, ev.dy, ev.idx != null ? ev.idx : null, ev.snap || null, null, null, false, ev.lim != null ? ev.lim : null, ev.idxList || null);
     } else if (ev.fn === 'hitOne') {
       /* v832 — 돌진 경로 위 한 마리 타격(쌍검 가르기·재돌진). 마지막 타격에서 이동을 확정합니다. */
       procHit(ev.e, !!ev.isChain, ev.ax, ev.ay, ev.dx, ev.dy, null, ev.snap || null, ev.chIdx != null ? ev.chIdx : null, ev.m, !!ev.last);
