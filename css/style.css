@@ -8271,7 +8271,7 @@ body.pb-fs-open { overflow: hidden; }
 .hw__ic { flex: 0 0 auto; border-radius: 5px; }
 /* 게임 메뉴 아이콘(밝은 회백색 글리프)은 흰 카드에서 거의 보이지 않아 어둡게 눌러 씁니다. */
 .hw__ic--glyph { filter: brightness(0.28); }
-.hw__ic2 { margin-left: 2px; border-radius: 5px; }
+.hw__ic2 { margin-right: 4px; vertical-align: -3px; border-radius: 4px; }
 /* v752 (준형님 12/20 16:49): 홈 숙제 칸은 퍼센트 세 개가 들어가야 해서 두 줄까지 접히게 둡니다. */
 #home-body .myhome__act-v[data-mh-sum="hw"] { white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: 11px; letter-spacing: -.01em; line-height: 1.3; }
 
