@@ -1087,6 +1087,14 @@
      애니메이션 상태 & 프레임
      ====================================================================== */
   var parts = [], floats = [], dynFx = [];
+  /* v837 — 대미지 숫자 도술별 세로 열: 같은 도술(·연계 단계)은 한 세로 줄, 다른 도술은 옆 열 */
+  var FCOL_MAX = 5;       /* 한 열에 세로로 쌓이는 최대 줄 수 */
+  var FCOL_ROW_H = 24;    /* 같은 열 숫자 줄 간격(px) — 겹침 0 */
+  var FCOL_GAP = 56;      /* 서로 다른 도술 열 간격(px) */
+  var FCOL_TOP = 36;      /* 맨 위 줄 중심 y (상단 타수·누적 pill 아래, 범위 라벨·장판 타이머와 안 겹치는 왼쪽 위 영역) */
+  var FCOL_X0 = 46;       /* 첫 열 중심 x — 왼쪽 위부터 왼→오로 옆 열을 붙입니다 */
+  var FCOL_HW = 28;       /* 열이 캔버스 좌우 끝에서 잘리지 않게 둘 반폭(px) */
+  var floatCols = [];     /* [{ key, slot, nextRow, items:[float] }] — 지금 열려 있는 도술 열 */
 
   function startCast() {
     var it = BY[state.id];
@@ -1127,7 +1135,7 @@
       parts: [], floats: [], dyn: [], selfStatus: [], shakeT: -9, shakeAmp: 0,
       chain: seq.length > 1 ? seq.map(function (sit) { return { id: sit.id, it: sit }; }) : null
     };
-    parts = cast.parts; floats = cast.floats; dynFx = cast.dyn;
+    parts = cast.parts; floats = cast.floats; dynFx = cast.dyn; floatCols = [];
     updateHud(true);
     renderChainRail(cast);
   }
@@ -1210,14 +1218,86 @@
     ctx.restore();
     return w;
   }
+  /* v837 — 도술 열 좌표·관리: 열은 왼쪽 위에서 왼→오(0, +1, +2…)로 옆 열을 붙이고,
+     같은 열 안 줄은 아래(row 0)에서 위(row 4)로 24px 간격 — 흩어짐·겹침 없이 세로 한 줄 */
+  function fcolX(slot) {
+    var lim = FCOL_HW + 2;
+    return clamp(FCOL_X0 + slot * FCOL_GAP, lim, Math.max(lim, cssW - lim));
+  }
+  function fcolY(row) { return FCOL_TOP + (FCOL_MAX - 1 - row) * FCOL_ROW_H; }
+  function fcolPrune(T) {
+    for (var i = floatCols.length - 1; i >= 0; i--) {
+      var c = floatCols[i], live = 0;
+      for (var k = c.items.length - 1; k >= 0; k--) {
+        if (T > c.items[k].t0 + c.items[k].dur) { c.items.splice(k, 1); }
+        else { live += 1; }
+      }
+      if (!live) { floatCols.splice(i, 1); }   /* 숫자가 모두 사라진 열은 해제 → 다음 도술이 자리를 재사용 */
+    }
+  }
+  function fcolFor(key, T) {
+    fcolPrune(T);
+    var i, c;
+    for (i = 0; i < floatCols.length; i++) { if (floatCols[i].key === key) { return floatCols[i]; } }
+    var used = {}, maxSlot = Math.max(0, Math.floor((cssW - FCOL_HW - 2 - FCOL_X0) / FCOL_GAP));
+    for (i = 0; i < floatCols.length; i++) { used[floatCols[i].slot] = 1; }
+    for (var s = 0; s <= maxSlot; s++) {
+      if (!used[s]) {
+        c = { key: key, slot: s, nextRow: 0, items: [] };
+        floatCols.push(c);
+        return c;
+      }
+    }
+    return null;
+  }
+  function hexBright2(h) {
+    var s = String(h || '#000000').replace('#', '');
+    if (s.length === 3) { s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2]; }
+    var n = parseInt(s, 16);
+    if (!isFinite(n)) { return 0; }
+    return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  }
+  /* 일반 피해 숫자 색 — 도술 고유색이 밝으면 그대로, 어두우면 보조 하이라이트로 (어두운 외곽선과 대비) */
+  function fcolFill(color, color2) {
+    if (hexBright2(color) >= 0.5) { return color; }
+    if (hexBright2(color2) >= 0.5) { return color2; }
+    return '#eaf4ff';
+  }
   function spawnFloat(T, ax, ay, txt, color, size, opts) {
     opts = opts || {};
-    var tw = measureFloat(txt, size);
-    var wpx = tw + 7, hpx = size + 6;
     for (var i = cast.floats.length - 1; i >= 0; i--) {
       var ff = cast.floats[i];
       if (T > ff.t0 + ff.dur) cast.floats.splice(i, 1);
     }
+    if (opts.key != null) {
+      /* v837 — 도술 열: 같은 도술은 한 세로 줄에 차곡차곡, 다른 도술·연계 단계는 옆 열 */
+      var key = String(opts.key);
+      var cc = fcolFor(key, T);
+      if (cc) {
+        var row = cc.nextRow;
+        cc.nextRow = (cc.nextRow + 1) % FCOL_MAX;
+        for (var k = cc.items.length - 1; k >= 0; k--) {
+          if (cc.items[k].row === row) {
+            /* 열이 가득 차 같은 줄을 다시 쓰면 그 줄의 오래된 숫자는 치우고 새 숫자를 넣습니다 */
+            var oi = cast.floats.indexOf(cc.items[k]);
+            if (oi >= 0) { cast.floats.splice(oi, 1); }
+            cc.items.splice(k, 1);
+          }
+        }
+        for (var e2 = 0; e2 < cc.items.length; e2++) { cc.items[e2].critLabel = false; }
+        var made = {
+          slot: cc.slot, row: row, key: key, px: fcolX(cc.slot), py: fcolY(row),
+          text: txt, color: color, size: size, crit: !!opts.crit, critLabel: !!opts.crit,
+          t0: opts.t0 != null ? opts.t0 : T, dur: opts.dur || 1.05, rise: 2, stroke: opts.stroke || null
+        };
+        cc.items.push(made);
+        cast.floats.push(made);
+        return;
+      }
+      /* 활성 열 자리가 없을 때만 아래 기존 배치로 */
+    }
+    var tw = measureFloat(txt, size);
+    var wpx = tw + 7, hpx = size + 6;
     var areaTop = 96; // 상단 범위 라벨 pill 아래부터
     var minX = wpx / 2 + 3, maxX = cssW - wpx / 2 - 3, minY = areaTop + hpx * 0.5, maxY = cssH - 44;
     var reserved = (cast._reserved && T <= (cast._reservedUntil || 0)) ? cast._reserved : [];
@@ -1324,8 +1404,12 @@
       var fsize = baseFs + (big ? 4.2 : (pct != null && pct >= 100 ? (baseFs >= 12 ? 1.4 : 0.6) : 0));
       var ax = wx(sc.x + (sc.px || 0) + (sc.kx || 0));
       var ay = wy(sc.y + (sc.py || 0) + (sc.ky || 0) - 1.55) - (big ? 6 : 0);
-      spawnFloat(T + (j % 3) * 0.012, ax, ay, txt, (h && h.finisher) ? '#a8320f' : (p.crit ? '#a8431a' : '#6a1f1f'), fsize,
-        { crit: p.crit, dur: 1.15, rise: 10 + (big ? 8 : 0) });
+      /* v837 — 도술별 세로 열(it.id): 같은 도술 숫자는 한 줄, 연계 단계가 다르면 옆 열 */
+      var numCrit = !!(h && h.finisher) || p.crit;
+      var numCol = (h && h.finisher) ? '#a8320f' : (p.crit ? '#a8431a' : fcolFill(p.color, p.color2));
+      spawnFloat(T + (j % 3) * 0.012, ax, ay, txt, numCol, fsize,
+        { crit: p.crit, dur: 1.15, rise: 10 + (big ? 8 : 0), key: it.id,
+          stroke: numCrit ? 'rgba(255,244,214,0.98)' : 'rgba(22,26,38,0.86)' });
       // 타격 섬광·파편 (도술 색)
       var colC = p.color;
       if (p.F === 'ink') burstInk(sc.x + (sc.px || 0), sc.y + (sc.py || 0) - 0.8, 8, colC);
@@ -3568,19 +3652,29 @@
       if (e < 0 || e > f.dur) continue;
       var p = e / f.dur;
       var a = p < 0.1 ? p / 0.1 : (p > 0.72 ? (1 - p) / 0.28 : 1);
-      var X = f.px != null ? f.px : (wx(f.x) + (f.ox || 0));
-      var Y = Math.max(68 + f.size * 0.5, (f.py != null ? f.py : (wy(f.y) + (f.oy || 0))) - easeOut(p) * (f.rise == null ? 12 : f.rise));
-      // v3: 타수별 슬롯에서 살짝 튀어오르는 팝
-      var pop = p < 0.16 ? 0.72 + (p / 0.16) * 0.42 : 1.14 - Math.min(1, (p - 0.16) / 0.18) * 0.14;
+      var isCol = f.slot != null;
+      var X, Y;
+      if (isCol) {
+        /* v837 — 도술 열: 같은 x에서 세로 한 줄로만 올라갑니다 */
+        X = fcolX(f.slot);
+        Y = fcolY(f.row) - easeOut(p) * (f.rise == null ? 2 : f.rise);
+      } else {
+        X = f.px != null ? f.px : (wx(f.x) + (f.ox || 0));
+        Y = Math.max(68 + f.size * 0.5, (f.py != null ? f.py : (wy(f.y) + (f.oy || 0))) - easeOut(p) * (f.rise == null ? 12 : f.rise));
+      }
+      // v3: 타수별 슬롯에서 살짝 튀어오르는 팝 (열 안에서는 윗줄과 겹치지 않게 작게)
+      var pop = isCol
+        ? (p < 0.16 ? 0.86 + (p / 0.16) * 0.18 : 1.04 - Math.min(1, (p - 0.16) / 0.18) * 0.04)
+        : (p < 0.16 ? 0.72 + (p / 0.16) * 0.42 : 1.14 - Math.min(1, (p - 0.16) / 0.18) * 0.14);
       ctx.save();
       ctx.globalAlpha = clamp(a, 0, 1);
       ctx.translate(X, Y); ctx.scale(pop, pop);
       ctx.font = '800 ' + f.size + 'px Pretendard, "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(4, f.size * 0.36); ctx.strokeStyle = f.stroke || 'rgba(255,253,245,0.96)';
+      ctx.lineWidth = isCol && !f.crit ? Math.max(2.4, f.size * 0.28) : Math.max(4, f.size * 0.36); ctx.strokeStyle = f.stroke || 'rgba(255,253,245,0.96)';
       ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.color; ctx.fillText(f.text, 0, 0);
-      if (f.crit) {
+      if (f.critLabel || (f.crit && !isCol)) {
         ctx.font = '800 9px Pretendard, sans-serif'; ctx.fillStyle = '#b6541a';
         ctx.fillText('확정 치명', 0, -f.size * 0.85);
       }
@@ -3772,7 +3866,7 @@
     if (roObj) { try { roObj.disconnect(); } catch (e) {} roObj = null; }
     if (onWinResize) { try { window.removeEventListener('resize', onWinResize); } catch (e) {} onWinResize = null; }
     mounted = false;
-    cast = null; parts = []; floats = []; dynFx = [];
+    cast = null; parts = []; floats = []; dynFx = []; floatCols = [];
     hudEls = { hit: null, max: null, dmg: null };
     railEl = null; hostEl = null; cv = null; ctx = null; cvWrap = null;
     cssW = 0; cssH = 0;
@@ -3802,7 +3896,7 @@
     state.six = !!(opt.six && it.has6);
     state.chain = opt.chain !== false;
     state.pull = opt.pull !== false;
-    cast = null; parts = []; floats = []; dynFx = [];
+    cast = null; parts = []; floats = []; dynFx = []; floatCols = [];
     updateHud(true);
     loadChar();
     root.classList.remove('is-done');

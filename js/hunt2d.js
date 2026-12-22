@@ -1984,6 +1984,13 @@
   var MON_INDEX = null;
   var stageCache = { key: '', srcs: [], names: [] };
   var VFX_ON = true, vfx = [], floats = [], visMob = {};
+  /* v837 — 대미지 숫자 도술별 세로 열 배치: 같은 도술(skillKey)은 한 세로 줄, 다른 도술은 옆 열 */
+  var VIS_FCOL_MAX = 6;      /* 한 열에 세로로 쌓이는 최대 줄 수 (넘으면 오래된 줄부터 교체) */
+  var VIS_FCOL_ROW_H = 16;   /* 같은 열 숫자 줄 간격(px) — 겹침 0 */
+  var VIS_FCOL_GAP = 56;     /* 서로 다른 도술 열 간격(px) */
+  var VIS_FCOL_TOP = 20;     /* 맨 위 줄 중심 y(px) */
+  var VIS_FCOL_HW = 24;      /* 열이 캔버스 좌우 끝에서 잘리지 않게 둘 반폭(px) */
+  var floatCols = [];        /* [{ key, slot, nextRow, items:[float] }] — 지금 열려 있는 도술 열 */
   var visP = { face: 1, cast: null, hurtT: -9, lastX: 0, lastY: 0, shootT: -9, lastNow: 0, dashAnim: null, twinHold: null };
   /* v834 — 쌍검 가르기(1090030)·연계 재돌진(1090031) 연출 타이밍(초, 각 시전 시작 기준) — 실제 인게임 영상 0.1초 프레임 시트 순서
      ① 쌍검 발도 0.00~0.08 ② 관통 돌진·하얀 잔상 0.08~0.18 ③ 직선 사선 검기 섬광·피격 섬광·푸른 실루엣 0.18~0.28
@@ -2148,7 +2155,7 @@
 
   /* ---------- 시각 이벤트 ---------- */
   function vfxClear() {
-    vfx.length = 0; floats.length = 0; visMob = {}; FX_PARTS.length = 0; FX_BURSTS.length = 0;
+    vfx.length = 0; floats.length = 0; floatCols.length = 0; visMob = {}; FX_PARTS.length = 0; FX_BURSTS.length = 0;
     visP.cast = null; visP.hurtT = -9; visP.shootT = -9; visP.lastNow = 0;
     visP.dashAnim = null; visP.twinHold = null;
     shake.t = -9; shake.amp = 0;
@@ -2159,7 +2166,59 @@
   }
   function addShake(at, amp) { shake.t = visNow() + at; shake.amp = Math.max(shake.amp, amp); }
 
-  /* 피해 숫자 — 같은 자리 근처에서 최근에 뜬 숫자와 겹치지 않게 슬롯을 잡아 부채꼴로 퍼뜨림 */
+  /* v837 — 도술 열 좌표: 열은 캔버스 가운데 기준 좌우 균형(0, -1, +1, -2, +2…)으로 놓고,
+     같은 열 안의 줄은 아래(row 0)에서 위(row 5)로 16px 간격 — 숫자가 겹치지 않습니다. */
+  function visFloatColX(slot) {
+    var lim = VIS_FCOL_HW + 2;
+    return clamp(cssW / 2 + slot * VIS_FCOL_GAP, lim, Math.max(lim, cssW - lim));
+  }
+  function visFloatColY(row) { return VIS_FCOL_TOP + (VIS_FCOL_MAX - 1 - row) * VIS_FCOL_ROW_H; }
+  function visFloatColPrune(now) {
+    for (var i = floatCols.length - 1; i >= 0; i--) {
+      var c = floatCols[i], live = 0;
+      for (var k = c.items.length - 1; k >= 0; k--) {
+        if (now - c.items[k].t0 > c.items[k].dur) { c.items.splice(k, 1); }
+        else { live += 1; }
+      }
+      if (!live) { floatCols.splice(i, 1); }   /* 숫자가 모두 사라진 열은 해제 → 다음 도술이 자리를 재사용 */
+    }
+  }
+  function visFloatColFor(key, now) {
+    visFloatColPrune(now);
+    var i, c;
+    for (i = 0; i < floatCols.length; i++) { if (floatCols[i].key === key) { return floatCols[i]; } }
+    var used = {}, maxAbs = Math.max(0, Math.floor((cssW / 2 - VIS_FCOL_HW - 2) / VIS_FCOL_GAP));
+    for (i = 0; i < floatCols.length; i++) { used[floatCols[i].slot] = 1; }
+    var order = [0, -1, 1, -2, 2, -3, 3];
+    for (i = 0; i < order.length; i++) {
+      var s = order[i];
+      if (Math.abs(s) <= maxAbs && !used[s]) {
+        c = { key: key, slot: s, nextRow: 0, items: [] };
+        floatCols.push(c);
+        return c;
+      }
+    }
+    return null;
+  }
+  function hexBright(h) {
+    var c = hexToRgb(h);
+    return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+  }
+  /* 숫자 색 — 치명타는 기존대로 굵은 주홍 + 밝은 외곽선, 일반은 선명한 도술색(어두우면 밝은 보조색) + 어두운 외곽선 */
+  function visFloatStyle(rowKey, crit) {
+    if (crit) { return { fill: '#c0391e', stroke: 'rgba(255,244,214,0.98)' }; }
+    var fill;
+    if (rowKey === 'basic') { fill = '#c8932d'; }
+    else if (rowKey === 'dot') { fill = '#c97a45'; }
+    else {
+      var pal = skillPal(rowKey);
+      fill = pal[0];
+      if (hexBright(fill) < 0.5) { fill = pal[1] || '#eaf4ff'; }
+      if (hexBright(fill) < 0.5) { fill = '#eaf4ff'; }
+    }
+    return { fill: fill, stroke: 'rgba(22,26,38,0.86)' };
+  }
+  /* 피해 숫자 — v837: 몹 자리에서 제각각 튀지 않고, 도술(skillKey)마다 한 세로 열에 차곡차곡 쌓습니다 */
   function visDamage(m, dmg, crit, rowKey, isDot) {
     if (!VFX_ON || !sim) { return; }
     var now = visNow();
@@ -2170,11 +2229,28 @@
     var ddx = m.x - P.x, ddy = m.y - P.y, dl = Math.hypot(ddx, ddy) || 1;
     var kbm = crit ? 4.0 : 2.4;
     dm.kvx += (ddx / dl) * kbm; dm.kvy += (ddy / dl) * kbm;
-    var col, stroke;
-    if (rowKey === 'basic') { col = crit ? '#c0391e' : '#9a7220'; }
-    else if (rowKey === 'dot') { col = '#8a5a3a'; }
-    else { col = crit ? '#c0391e' : skillPal(rowKey)[0]; }
-    floats.push({ t0: now, dur: crit ? 1.0 : 0.85, wx: m.x, wy: m.y, v: dmg, crit: !!crit, dot: !!isDot, heal: false, col: col });
+    var stl = visFloatStyle(rowKey, crit);
+    var key = String(rowKey);
+    var f = { t0: now, dur: crit ? 1.0 : 0.85, v: dmg, crit: !!crit, dot: !!isDot, heal: false, col: stl.fill, stroke: stl.stroke, key: key };
+    var c = visFloatColFor(key, now);
+    if (c) {
+      var row = c.nextRow;
+      c.nextRow = (c.nextRow + 1) % VIS_FCOL_MAX;
+      for (var k = c.items.length - 1; k >= 0; k--) {
+        if (c.items[k].row === row) {
+          /* 열이 가득 차 같은 줄을 다시 쓰면 그 줄의 오래된 숫자는 치우고 새 숫자를 넣습니다 */
+          var oi = floats.indexOf(c.items[k]);
+          if (oi >= 0) { floats.splice(oi, 1); }
+          c.items.splice(k, 1);
+        }
+      }
+      f.slot = c.slot; f.row = row;
+      c.items.push(f);
+    } else {
+      /* 열 자리가 없을 때만(드묾) 몹 자리 기준 기존 배치 */
+      f.wx = m.x; f.wy = m.y;
+    }
+    floats.push(f);
     if (floats.length > 72) { floats.splice(0, floats.length - 72); }
   }
   /* v811 — 귀환 시 대상이 없어도 복귀 폭발 연출 */
@@ -4827,7 +4903,7 @@
     if (txt.length >= 8) { size *= 0.74; } else if (txt.length >= 7) { size *= 0.8; } else if (txt.length >= 6) { size *= 0.88; }
     return size;
   }
-  /* 피해 숫자 — 화면 픽셀 기준 지그재그 슬롯: 이미 떠 있는 숫자와 겹치지 않는 자리를 찾아 배치 */
+  /* 피해 숫자 — v837: 도술 열(slot·row) 숫자는 같은 x에서 세로 한 줄로, 회복 숫자(heal)는 기존처럼 플레이어 곁에서 작게 */
   function drawFloats(now) {
     ctx.save();
     var live = [];
@@ -4838,7 +4914,10 @@
       var txt = floatText(f), size = floatSize(f);
       ctx.font = '800 ' + size.toFixed(1) + 'px Pretendard,"Noto Sans KR",sans-serif';
       var wpx = ctx.measureText(txt).width + 8, hpx = size + 5;
-      if (!f.placed) {
+      var isCol = f.slot != null;
+      if (isCol) {
+        f._x = visFloatColX(f.slot); f._y = visFloatColY(f.row); f._w = wpx; f._h = hpx;
+      } else if (!f.placed) {
         var ax = clamp(PX(f.wx), wpx / 2 + 3, Math.max(wpx / 2 + 3, cssW - wpx / 2 - 3));
         var ay = clamp(PY(f.wy) - 1.08 * M, hpx / 2 + 22, cssH - 34);
         var stepX = wpx + 2, stepY = hpx + 2;
@@ -4861,19 +4940,21 @@
         if (!best) { best = { x: ax, y: ay }; }
         f._x = best.x; f._y = best.y; f._w = wpx; f._h = hpx; f.placed = true;
       }
-      live.push({ x: f._x, y: f._y, w: f._w, h: f._h });
+      if (!isCol) { live.push({ x: f._x, y: f._y, w: f._w, h: f._h }); }
       var p = e / f.dur;
       var a = p < 0.1 ? p / 0.1 : (p > 0.72 ? (1 - p) / 0.28 : 1);
-      var pop = p < 0.16 ? 0.72 + (p / 0.16) * 0.42 : 1.14 - Math.min(1, (p - 0.16) / 0.18) * 0.14;
-      var drawX = f._x + Math.sin(p * 3 + f.wx * 2) * 1.6;
-      var drawY = f._y - easeOut(p) * 17;
+      var pop = isCol
+        ? (p < 0.16 ? 0.86 + (p / 0.16) * 0.18 : 1.04 - Math.min(1, (p - 0.16) / 0.18) * 0.04)
+        : (p < 0.16 ? 0.72 + (p / 0.16) * 0.42 : 1.14 - Math.min(1, (p - 0.16) / 0.18) * 0.14);
+      var drawX = isCol ? f._x : (f._x + Math.sin(p * 3 + f.wx * 2) * 1.6);
+      var drawY = isCol ? f._y : (f._y - easeOut(p) * 17);
       ctx.save();
       ctx.globalAlpha = clamp(a, 0, 1);
       ctx.translate(drawX, drawY); ctx.scale(pop, pop);
       ctx.font = '800 ' + size.toFixed(1) + 'px Pretendard,"Noto Sans KR",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(3, size * (f.crit ? 0.42 : 0.36));
-      ctx.strokeStyle = f.crit ? 'rgba(255,244,214,0.98)' : 'rgba(255,253,245,0.96)';
+      ctx.lineWidth = isCol && !f.crit ? Math.max(2.2, size * 0.28) : Math.max(3, size * (f.crit ? 0.42 : 0.36));
+      ctx.strokeStyle = f.stroke || (f.crit ? 'rgba(255,244,214,0.98)' : 'rgba(255,253,245,0.96)');
       ctx.strokeText(txt, 0, 0);
       ctx.fillStyle = f.col; ctx.fillText(txt, 0, 0);
       ctx.restore();
