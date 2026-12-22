@@ -23,6 +23,8 @@
     { n: '비경 · 일반 비경', g: '일반 비경 참여하기', ic: './assets/mat/hw/hw_time_dungeon.png', glyph: 1 },
     { n: '비경 · 이벤트 비경', g: '이벤트 비경 참여하기', ic: './assets/mat/hw/hw_event.png', glyph: 1 },
     { n: '환영 비무', k: '비경 · 환영 비무', g: '환영 비무 참여하기', ic: './assets/mat/hw/hw_battlecontents.png', glyph: 1 },
+    /* 12/22 준형님: 줄은 남기고 안의 16종 목록만 뺍니다. */
+    { n: '일일 임무', g: '일일 임무 마치기', ic: './assets/mat/hw/hw_quest.png', glyph: 1 },
     /* 12/20 준형님 직접 지시: 불가살이 아이콘은 앱에 이미 있는 불가살이(요물) 그림을 씁니다. */
     { n: '불가살이 레이드', g: '불가살이 레이드 참여하기', ic: './assets/mon/raid_undying_thumb.webp' },
     /* 12/20 준형님 직접 지시: 협력 수련 추가. 아이콘은 게임 문파 화면의 「협력 수련」 버튼 그림을 잘라 씁니다. */
@@ -40,6 +42,8 @@
     { n: '연단술 요혼석 교환', k: '연단술·요혼석·정제된', g: '연단술에서 요혼석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_02.png' },
     { n: '연단술 금옥석 교환', k: '연단술·금옥석·정제된', g: '연단술에서 금옥석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_02.png' },
     { n: '연단술 초승달곡옥 교환', k: '연단술·초승달곡옥·무결한', g: '연단술에서 초승달곡옥 교환하기', ic: './assets/yeondan-shop/alchemy_ston_03.png' },
+    /* 12/22 준형님: 줄은 남기고 안의 16종 목록만 뺍니다. */
+    { n: '주간 임무', g: '주간 임무 마치기', ic: './assets/mat/hw/hw_quest.png', glyph: 1 },
     { n: '전래동화 비경', g: '전래동화 비경 참여하기', ic: './assets/mat/hw/hw_fairytale.png', glyph: 1 },
     { n: '상점 구매 · 마을상점 천요석 10개', g: '마을상점에서 천요석 10개 사기', ic: './assets/mat/coin.webp' },
     { n: '상점 구매 · 원격상점 천요석 10개 (10만)', g: '원격상점에서 천요석 10개 사기 · 10만', ic: './assets/mat/coin.webp' },
