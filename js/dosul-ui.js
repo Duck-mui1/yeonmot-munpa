@@ -904,17 +904,17 @@
     return out;
   }
 
-  /* 6돌파 옵션 줄의 상태 문구 — k:'aura' 는 「버프가 돌아가는 동안 전체」에 붙는 효과 */
-  function sixOptStateText(o) {
-    if (o.k === 'aura') {
-      return o.on ? '켜짐 · 10초 동안 모든 도술·평타' : '끄면 +' + num(o.d, 0) + '% 없음';
-    }
-    if (o.on) { return o.when ? '켜짐 · 그 상태일 때만' : '켜짐 · 계산 반영'; }
-    return '켜면 +' + num(o.d, 0) + '%';
+  /* 6돌파 옵션 줄의 배지 — v864: 계산 옵션은 6돌파 이상이면 체크 없이 항상 자동 적용.
+     시뮬레이터(1D·2D)가 맞은 인원·상태(요기범람·속박)·10초 구간을 스스로 판정합니다. */
+  function sixOptAutoText(o) {
+    if (o.id === 'one') { return '자동 적용 · 인원 자동 판정'; }
+    if (o.when === 'overflow' || o.when === 'bind') { return '자동 적용 · 상태 자동 판정'; }
+    if (o.k === 'aura') { return '자동 적용 · 10초 구간'; }
+    return '자동 적용';
   }
 
   /* 6돌파 옵션 카드 — 특별 도술만. 6돌파 미만이면 미리보기(잠김)로 보여 줍니다.
-     · 계산 반영: 고정 피해(d6) + 켜 둔 상황 옵션(extra)
+     · 계산 반영: 고정 피해(d6) + 켜 둔 상황 옵션(extra) — 옵션 줄은 체크박스 없이 자동 적용
      · 표시만: 대상 수·침묵·이속처럼 딜로 환산할 수 없는 효과 */
   function sixBlockHtml(sk, t) {
     if (!t || !t.has6) {
@@ -929,9 +929,8 @@
     }
     t.opts.forEach(function (o) {
       if (o.calc) {
-        rows += '<li class="ds-six__li is-opt"><label><input type="checkbox" data-tr6="' + sk.id + ':' + esc(o.id) + '"' +
-          (o.on ? ' checked' : '') + '><span>' + esc(o.t) + '</span></label>' +
-          '<em>' + sixOptStateText(o) + '</em>' +
+        rows += '<li class="ds-six__li is-opt is-auto"><span>' + esc(o.t) + '</span>' +
+          '<em>' + sixOptAutoText(o) + '</em>' +
           (o.n ? '<i>' + esc(o.n) + '</i>' : '') + '</li>';
       } else {
         rows += '<li class="ds-six__li is-text"><span>' + esc(o.t) + '</span><em>표시만</em></li>';
@@ -980,7 +979,7 @@
   }
 
   /* v822 컴팩트 — 2열 그리드 타일: 이름·단계 배지 / 슬라이더 / 0~6돌 칩 / 반영값·6돌 미리보기.
-     6돌파 옵션이 열린 특별 도술은 타일을 가로 전체로 펼쳐 체크박스 줄을 읽기 좋게 둡니다. */
+     6돌파 옵션이 열린 특별 도술은 타일을 가로 전체로 펼쳐 6돌 옵션 줄을 읽기 좋게 둡니다. */
   function transRow(sk, label) {
     var st = C.styleOf(sk.st);
     var step = Math.max(0, Math.round(Number(S.trans[sk.id]) || 0));
@@ -3929,36 +3928,7 @@
       }
       var tr6 = t.getAttribute && t.getAttribute('data-tr6');
       if (tr6) {
-        var sep = tr6.indexOf(':');
-        var sid = tr6.slice(0, sep);
-        var oid = tr6.slice(sep + 1);
-        var arr6 = S.tr6[sid] || [];
-        if (t.checked) {
-          if (arr6.indexOf(oid) < 0) { arr6.push(oid); }
-        } else {
-          arr6 = arr6.filter(function (x) { return x !== oid; });
-        }
-        S.tr6[sid] = arr6;
-        S.opt = null;
-        /* 카드를 다시 그리지 않고 이 줄만 고칩니다 — 방금 누른 체크박스가 그대로 남도록 */
-        var oDmg = 0;
-        var oWhen = '';
-        var oKind = '';
-        C.sixOptions(Number(sid)).forEach(function (o) {
-          if (o.id === oid) { oDmg = o.d || 0; oWhen = o.when || ''; oKind = o.k || ''; }
-        });
-        var li = t.closest ? t.closest('.ds-six__li') : null;
-        if (li) {
-          var em = li.querySelector('em');
-          if (em) { em.textContent = sixOptStateText({ k: oKind, d: oDmg, when: oWhen, on: t.checked }); }
-        }
-        var rowEl = t.closest ? t.closest('.ds-trans') : null;
-        if (rowEl) {
-          var rid = Number(rowEl.getAttribute('data-trans-row'));
-          var rMeta = rowEl.querySelector('.ds-trans__meta');
-          if (rMeta) { rMeta.textContent = transMetaText(rid, C.transInfo(rid, S.trans[rid], S.tr6)); }
-        }
-        recompute();
+        /* v864 — 6돌파 옵션은 체크박스 없이 항상 자동 적용. 옛 화면·캐시에서 들어온 클릭은 무시합니다 */
         return;
       }
       var tg = t.getAttribute && t.getAttribute('data-toggle');

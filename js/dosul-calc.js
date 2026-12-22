@@ -443,7 +443,9 @@
   function enhanceSelectableMax() { return enhanceVerifiedMax(); }
 
   /* 도술 돌파 정보 — 없으면(null) 계산에 넣지 않고 화면에서 안내합니다
-     opts : 6돌파 옵션 중 켜 둔 것의 id 배열 (상황별 추가 피해) */
+     · v864 — 6돌파 옵션(o.calc)은 6돌파 이상(on6)이면 체크 없이 항상 자동 적용됩니다.
+       시뮬레이터가 맞은 인원(focusD)·요기범람/속박(conds)·용맹의 기운 10초(aura)를
+       스스로 판정하므로, 옛 저장값(S.tr6)에 남은 체크 목록(opts)은 계산에 쓰지 않습니다. */
   function transInfo(id, step, opts) {
     var key = String(id);
     var has = Object.prototype.hasOwnProperty.call(TRANS, key);
@@ -452,12 +454,6 @@
     if (!base) { n = 0; }
     var t6 = TRANS6[key] || null;
     var on6 = !!(t6 && n >= 6);
-    /* opts[key] 가 아예 없으면 사용자가 이 도술의 6돌파 옵션 줄을 한 번도 건드리지
-       않은 것입니다 — def:true 옵션(용맹의 기운 「자신과 아군이 주는 피해 +20%(10초)」)은
-       그때만 기본 켜짐으로 보고, 한 번이라도 건드리면(arr6) 그 값을 그대로 따릅니다. */
-    var rawOpts = (opts && Object.prototype.hasOwnProperty.call(opts, key)) ? opts[key] : undefined;
-    var touched = Array.isArray(rawOpts);
-    var onList = touched ? rawOpts : [];
     var extra = 0;
     /* when 이 있는 옵션(하늘의 심판 「요기범람 상태일 때 +50%」·묵영정정·용사비등 「속박 대상 +20%」)은
        늘 붙지 않고, 그 상태가 살아 있는 시전에만 더합니다 */
@@ -471,9 +467,10 @@
        환산해야 하므로 focusD 로 따로 넘겨 줍니다. */
     var focusD = 0;
     var list = (t6 && t6.o ? t6.o : []).map(function (o) {
-      var isOn = !!(o.id && on6 && (onList.indexOf(o.id) >= 0 || (o.def && !touched)));
       var calc = o.k !== 'text' && (o.d || 0) > 0;
-      if (isOn && calc) {
+      /* v864 — 계산 옵션은 6돌파 이상이면 모두 자동 켜짐(수동 체크 없음). 표시만 항목은 종전처럼 꺼 둠 */
+      var isOn = !!(calc && on6);
+      if (isOn) {
         if (o.k === 'aura') { aura += o.d; }
         else if (o.when) { extraCond += o.d; conds.push({ when: o.when, d: o.d }); }
         else { extra += o.d; if (o.id === 'one') { focusD += o.d; } }

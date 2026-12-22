@@ -332,7 +332,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 확률·기대 개수는 js/hunt-profit.js revenueFor 의 core(가중치 ÷ 1억 × 시간당 처치 수) — 1줄 계산·수식·확률·드랍템 3×3 타일·나머지 N종 보기는 그대로
      · 낮은 단계에 없는 품목은 —·흐림 없이 DOM에서 통째로 빼고(그 단계에 실제로 나오는 핵심 품목만 표시), 칸 수가 홀수면 마지막 칸을 가로 전체로 펴 빈 칸 없음
 */
-var CACHE_NAME = 'yeonmot-munpa-v863';
+var CACHE_NAME = 'yeonmot-munpa-v864';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
