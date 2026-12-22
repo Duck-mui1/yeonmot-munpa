@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v844';
+var APP_BUILD_VER = 'v845';
 
 (function () {
   'use strict';
@@ -1729,8 +1729,7 @@ var APP_BUILD_VER = 'v844';
       return n ? ('새 소식 ' + fmtNum(n) + '개') : '공지 없음';
     }
     if (kind === 'hw') {
-      /* v843 (준형님 12/22): 일일임무·주간임무를 통틀어 「숙제 완료/미완료」만 한 줄로 보여 줍니다.
-         16종 목록을 펼치지 않고, 두 묶음의 체크 수만 셉니다. */
+      /* v845 (준형님 12/22): 홈 숙제 칸은 일일+주간 합산 퍼센트 한 줄입니다. */
       var D2 = hwData();
       var st = hwLoad();
       var total2 = 0, doneCnt = 0;
@@ -1740,7 +1739,8 @@ var APP_BUILD_VER = 'v844';
         total2 += list2.length;
         doneCnt += list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
       });
-      return (total2 && doneCnt >= total2) ? '숙제 완료' : ('숙제 미완료 ' + doneCnt + '/' + total2);
+      /* v845 (준형님 12/22): 홈은 퍼센트 한 줄 — 일일+주간을 합쳐서 계산합니다(매칭서버 제외). */
+      return '숙제 ' + (total2 ? Math.round(doneCnt / total2 * 100) : 0) + '%';
     }
     if (kind === 'mg') {
       if (!isLive()) { return '품앗이 보기'; }
@@ -2490,7 +2490,7 @@ var APP_BUILD_VER = 'v844';
     var nk = (typeof myNick === 'function') ? myNick() : '';
     return HW_STORE + (nk ? '.' + nk : '');
   }
-  var HWS = { seg: 'daily', open: {} };
+  var HWS = { seg: 'daily', open: {}, expanded: hwOpenLoad() };
   function hwData() {
     return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [], server: [] };
   }
@@ -2584,6 +2584,18 @@ var APP_BUILD_VER = 'v844';
   function hwSave(st) {
     try { window.localStorage.setItem(hwStoreKey(), JSON.stringify(st)); } catch (e) { /* 무시 */ }
   }
+  /* v845 (준형님 12/22): 숙제 목록은 기본으로 접힘 — 통틀어 완료 여부 한 줄만 보이고 눌러서 펼칩니다.
+     펼침/접힘은 사람마다 기억합니다. */
+  function hwOpenKey() {
+    var nk = (typeof myNick === 'function') ? myNick() : '';
+    return 'ym.hw.open.v1' + (nk ? '.' + nk : '');
+  }
+  function hwOpenLoad() {
+    try { return window.localStorage.getItem(hwOpenKey()) === '1'; } catch (e) { return false; }
+  }
+  function hwOpenSave(on) {
+    try { window.localStorage.setItem(hwOpenKey(), on ? '1' : '0'); } catch (e) { /* 무시 */ }
+  }
   function homeworkHtml() {
     if (!HW_ON) { return ''; }
     var D = hwData();
@@ -2594,9 +2606,27 @@ var APP_BUILD_VER = 'v844';
     var count = list.filter(function (x) { return done[hwItemKey(x)]; }).length;
     /* v735: 탭 이름 「숙제」와 같은 제목을 피하고, 구분별 제목으로 바꿈 · 하위탭 숫자는 제목 옆 완료 수만 남김 */
     var hwTitle = seg === 'weekly' ? '이번 주 숙제' : (seg === 'server' ? '매칭서버 숙제' : '오늘의 숙제');
+    /* v845: 접힌 상태면 일일+주간을 통틀어 완료 여부 한 줄만 보여 줍니다. */
+    if (!HWS.expanded) {
+      var allTotal = ((D.daily || []).length) + ((D.weekly || []).length);
+      var allDone = 0;
+      [['daily'], ['weekly']].forEach(function (r) {
+        var l2 = D[r[0]] || [];
+        var d2 = (st[r[0]] && st[r[0]].done) || {};
+        allDone += l2.filter(function (x) { return d2[hwItemKey(x)]; }).length;
+      });
+      var doneTxt = (allTotal && allDone >= allTotal) ? '숙제 완료' : ('숙제 미완료 ' + allDone + '/' + allTotal);
+      return '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
+        '<div class="section__head"><h3 class="section__title" id="hw-title">숙제</h3>' +
+        '<span class="section__hadd"><span class="section__more">일일 ' + ((D.daily || []).length) + ' · 주간 ' + ((D.weekly || []).length) + '</span></span></div>' +
+        '<button type="button" class="hw__row hw__row--sum" data-hw-toggle="1" aria-expanded="false">' +
+        '<span class="hw__name">' + esc(doneTxt) + '</span>' +
+        '<span class="hw__sub">눌러서 일일·주간 목록 펼치기</span></button></section>';
+    }
     var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
       '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
-      '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
+      '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span>' +
+      '<button type="button" class="hw__toggle" data-hw-toggle="0" aria-expanded="true">접기</button></span></div>' +
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
       /* v736 (준형님 12/19 11:12): 세 구분 버튼 모두 「이름 + 개수」로 같은 표기를 씁니다. */
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
@@ -2666,6 +2696,14 @@ var APP_BUILD_VER = 'v844';
           HWS.open[name] = !HWS.open[name];
           hwRerender();
         }
+      });
+    });
+    $$('[data-hw-toggle]', root).forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) { ev.stopPropagation(); }
+        HWS.expanded = btn.getAttribute('data-hw-toggle') === '1';
+        hwOpenSave(HWS.expanded);
+        hwRerender();
       });
     });
     $$('[data-hw-seg]', root).forEach(function (btn) {
