@@ -20,7 +20,14 @@
   var TICK = 0.025;             /* 고정 tick (40Hz) */
   var MAX_FRAME_DT = 0.25;      /* v839 — 프레임당 최대 인정 시간(초). 일반 폰 지연(0.05~0.25초)은 그대로 따라잡고, 탭 백그라운드 복귀 같은 극단적 지연만 자릅니다 */
   var EPS = 1e-7;
-  var VIEW_M = 22;              /* 화면 가로 = 22m (사냥 구역 반지름 10m가 들어오게) */
+  var VIEW_M = 22;              /* 화면 가로 최소 22m — v868: 자사 범위가 10m보다 넓으면 viewM() 이 그 원이 다 보이게 넓힙니다 (10m 이하는 22 그대로) */
+  /* v868 — 자동사냥 시작 지점 · 자사 범위(5~30m · 1m 단위 · 기본 5m) · 복귀 완료 기준
+     "자동사냥은 자신이 자동사냥 시작 구간에서 5~30m 범위까지 공격하도록 구간을 정할 수 있어 거기 범위 넘어가면 처음 자동사냥 시작한 곳으로 걸어가" */
+  var HOME_X = 0, HOME_Y = 0;
+  var AUTO_RANGE_DEFAULT = 5;
+  var AUTO_RANGE_MIN = 5;
+  var AUTO_RANGE_MAX = 30;
+  var HOME_BACK_M = 1.0;        /* 시작 지점 1.0m 안에 들어오면 복귀 완료 */
   /* v809 — 시안(미니앱 도술 2D 미리보기)처럼 도술 이펙트가 또렷하고 크게 보이도록: 몹·캐릭터·격자 크기는 그대로 두고
      도술 이펙트의 반지름·선 두께·파티클만 키웁니다. */
   var FX_ZOOM = 1.5;            /* 이펙트 크기 배율 (M 배율에 곱함) */
@@ -45,9 +52,14 @@
      · 칼날 이펙트(fx_skill_trickery_spinningblade_atk) 지속 7000ms
      → 0.383초부터 0.475초 간격으로 14타, 칼날은 7.0초 동안 캐릭터를 따라 돕니다. */
   var BLADES = { id: 1100070, start: 0.383, gap: 0.475, dur: 7.0, r: 3, max: 7 };
+  /* v868 — 무대 경계: 자사 범위 밖으로 나갔다 돌아올 수 있게 「자사 범위 + 2m」까지 허용 (최소 기존 10m 구역) */
+  function arenaR() {
+    var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
+    return Math.max(ZONE_R, R + 2.0);
+  }
   function clampArena(x, y) {
-    var r = Math.hypot(x, y);
-    if (r > ZONE_R - 0.3) { x = x / r * (ZONE_R - 0.3); y = y / r * (ZONE_R - 0.3); }
+    var lim = arenaR() - 0.3, r = Math.hypot(x, y);
+    if (r > lim) { x = x / r * lim; y = y / r * lim; }
     return { x: x, y: y };
   }
   var BASE_COEFF = 60;          /* v827 — 기본 공격 계수 60% (오즈 확인식 · 12-22 실측 3,093) */
@@ -208,6 +220,8 @@
       stage: st[0], mobHp: st[1], mobAtk: st[2], mobDef: def, mobHit: st[4], mobCritRes: st[5], mobSpeed: num_(st[6], 300) / 100,
       spawnCount: st[7], areaCount: st[8], zoneR: st[9], names: st[10],
       respawn: clamp(num_(h.respawnSec, 5) || 5, 0.5, 120),
+      /* v868 — 자사 범위(자동사냥 시작 지점 0,0 기준 5~30m · 1m 단위 · 기본 5m) */
+      autoRangeM: Math.max(AUTO_RANGE_MIN, Math.min(AUTO_RANGE_MAX, Math.round(num_(h.autoRangeM, AUTO_RANGE_DEFAULT)))),
       myAtk: myAtk, myAutoDmg: myAutoDmg, coeffUnit: coeffUnit, autoCoeff: baseCoeff, weapon: weaponKey,
       critHit: critHit, critPct: critPct, critDmgPct: critDmgPct, critMult: Math.max(1.1, 1 + critDmgPct / 100),
       /* v813 — 일반 요괴 피해 증가는 myAutoDmg(평타 1타)에 이미 들어가므로 피해 계산에는 다시 곱하지 않습니다 */
@@ -501,6 +515,8 @@
       pending: [], zones: [], hots: [], nextBasic: 0, nextRegen: 5, potionReadyAt: 0,
       sin: { seq: 0, valourUntil: 0, auraUntil: 0, forceCritUntil: 0, valourMul: 1, auraMul: 1, valourBase: 0 },
       finished: false, running: false, moving: false,
+      /* v868 — 자사 범위 이탈 → 시작 지점(0,0) 복귀 상태 · 검증용 복귀 기록 */
+      returning: false, returningSince: 0, rangeLog: [],
       fxList: [],
       stats: {
         kills: 0, killTimes: [], killLog: [], autoHits: 0, autoCrits: 0, autoDmg: 0, autoKills: 0,
@@ -509,7 +525,7 @@
         regenTicks: 0, regenTotal: 0, mobHits: 0, mobDodges: 0, dmgTaken: 0, shieldAbsorbed: 0,
         hpMin: set.maxHp > 0 ? set.maxHp : 0, hpMinPct: set.maxHp > 0 ? 100 : null,
         diedAt: null, alcove: set.maxHp <= 0, hpAt: {},
-        selfProc: {}, chainSkips: 0, chainWaits: 0, immortalProcs: 0, condHeals: 0, statusMax: 0, statusExtraCasts: 0
+        selfProc: {}, chainSkips: 0, chainWaits: 0, immortalProcs: 0, condHeals: 0, statusMax: 0, statusExtraCasts: 0, returns: 0
       }
     };
     sim.ultEntry = null;
@@ -546,6 +562,7 @@
 
   function settingsSig(set, built) {
     var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval, set.playerSpeed,
+      set.autoRangeM,
       set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct, set.normalDmgReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, JSON.stringify(set.styleDmgPct),
       JSON.stringify(set.attrPct || {}), JSON.stringify(set.stageAttrs || null)];
@@ -567,15 +584,25 @@
 
   function mobById(id) { for (var i = 0; i < sim.mobs.length; i++) { if (sim.mobs[i].id === id) { return sim.mobs[i]; } } return null; }
   function aliveMobs() { var a = []; for (var i = 0; i < sim.mobs.length; i++) { if (sim.mobs[i].alive) { a.push(sim.mobs[i]); } } return a; }
-  function nearestAlive(px, py) {
+  /* v868 — 자사 범위: 자동사냥 시작 지점(0,0)에서 autoRangeM 안에 있는 몹만 새 타겟·공격 대상 */
+  function mobInHuntRange(m) {
+    var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
+    return Math.hypot(m.x - HOME_X, m.y - HOME_Y) <= R + 1e-9;
+  }
+  function nearestAlive(px, py, maxHomeR) {
     var best = null, bd = 1e9;
-    for (var i = 0; i < sim.mobs.length; i++) { var m = sim.mobs[i]; if (!m.alive) { continue; } var d = Math.hypot(m.x - px, m.y - py); if (d < bd - 1e-9) { bd = d; best = m; } }
+    for (var i = 0; i < sim.mobs.length; i++) {
+      var m = sim.mobs[i]; if (!m.alive) { continue; }
+      if (maxHomeR != null && Math.hypot(m.x - HOME_X, m.y - HOME_Y) > maxHomeR + 1e-9) { continue; }
+      var d = Math.hypot(m.x - px, m.y - py); if (d < bd - 1e-9) { bd = d; best = m; }
+    }
     return best;
   }
   function ensureTarget() {
     var m = sim.targetId != null ? mobById(sim.targetId) : null;
-    if (m && m.alive) { return m; }
-    m = nearestAlive(sim.player.x, sim.player.y);
+    if (m && m.alive && mobInHuntRange(m)) { return m; }
+    /* v868 — 자사 범위 밖 몹은 새 공격 타겟으로 잡지 않음 */
+    m = nearestAlive(sim.player.x, sim.player.y, (sim.set ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT));
     sim.targetId = m ? m.id : null;
     return m;
   }
@@ -1009,7 +1036,7 @@
     var i, m, d;
     if (!aoe) {
       var t = sim.targetId != null ? mobById(sim.targetId) : null;
-      if (!t || !t.alive) { t = nearestAlive(cx, cy); }
+      if (!t || !t.alive || !mobInHuntRange(t)) { t = nearestAlive(cx, cy, (sim.set ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT)); }
       return t ? [t] : [];
     }
     if (aoe[0] === 'c') {
@@ -1018,7 +1045,7 @@
       if (selfCenter) { rx = sim.player.x + (dx || 0) * off; ry = sim.player.y + (dy || 0) * off; }
       else { rx = cx + (dx || 0) * off; ry = cy + (dy || 0) * off; }
       for (i = 0; i < sim.mobs.length; i++) {
-        m = sim.mobs[i]; if (!m.alive) { continue; }
+        m = sim.mobs[i]; if (!m.alive || !mobInHuntRange(m)) { continue; }
         d = Math.hypot(m.x - rx, m.y - ry);
         if (d <= aoe[1] + 0.35) { list.push({ m: m, d: d - (m.id === sim.targetId ? 0.001 : 0) }); }
       }
@@ -1026,7 +1053,7 @@
       var ox = sim.player.x + dx * (aoe[4] || 0), oy = sim.player.y + dy * (aoe[4] || 0);
       var halfL = (aoe[3] || 0) / 2, halfW = (aoe[2] || 0) / 2;
       for (i = 0; i < sim.mobs.length; i++) {
-        m = sim.mobs[i]; if (!m.alive) { continue; }
+        m = sim.mobs[i]; if (!m.alive || !mobInHuntRange(m)) { continue; }
         var rx2 = m.x - ox, ry2 = m.y - oy;
         var fwd = rx2 * dx + ry2 * dy, lat = -rx2 * dy + ry2 * dx;
         if (Math.abs(fwd) <= halfL + 0.35 && Math.abs(lat) <= halfW + 0.35) {
@@ -1748,14 +1775,36 @@
     if (step <= 0) { return; }
     var s = Math.min(step, d);
     var nx = P.x + dx / d * s, ny = P.y + dy / d * s;
-    var rr = Math.hypot(nx, ny);
-    if (rr > ZONE_R - 0.3) { nx = nx / rr * (ZONE_R - 0.3); ny = ny / rr * (ZONE_R - 0.3); }
+    var rr = Math.hypot(nx, ny), lim = arenaR() - 0.3;
+    if (rr > lim) { nx = nx / rr * lim; ny = ny / rr * lim; }
     P.x = nx; P.y = ny;
   }
 
   function autoAct() {
     var T = sim.t, st = sim.set, P = sim.player;
     if (st.maxHp > 0 && P.hp <= 0) { return; }
+    /* v868 — 자사 범위 이탈 → 현재 타겟 해제 후 자동사냥 시작 지점(0,0)으로 이동 속도대로 걸어 복귀
+       "거기 범위 넘어가면 처음 자동사냥 시작한 곳으로 걸어가" — 이속 버프(playerSpeedNow) 반영 · 1.0m 안에 들면 복귀 완료 후 다시 사냥 */
+    var rHome = Math.hypot(P.x - HOME_X, P.y - HOME_Y);
+    if (!sim.returning && rHome > st.autoRangeM + 1e-9) {
+      sim.returning = true; sim.returningSince = T; sim.targetId = null; sim.castEntry = null;
+      sim.rangeLog.push({ t: Math.round(T * 1000) / 1000, ev: 'leave', x: Math.round(P.x * 100) / 100, y: Math.round(P.y * 100) / 100, dist: Math.round(rHome * 100) / 100, range: st.autoRangeM });
+      if (sim.rangeLog.length > 80) { sim.rangeLog.shift(); }
+    }
+    if (sim.returning) {
+      sim.targetId = null;
+      if (rHome <= HOME_BACK_M + 1e-9) {
+        P.x = HOME_X; P.y = HOME_Y;
+        sim.returning = false; sim.moving = false;
+        sim.stats.returns += 1;
+        sim.rangeLog.push({ t: Math.round(T * 1000) / 1000, ev: 'home', x: P.x, y: P.y, sec: Math.round((T - sim.returningSince) * 1000) / 1000, returns: sim.stats.returns });
+        if (sim.rangeLog.length > 80) { sim.rangeLog.shift(); }
+      } else {
+        movePlayerToward(HOME_X, HOME_Y, playerSpeedNow(T) * TICK);
+        sim.moving = true;
+        return;
+      }
+    }
     if (T < sim.castingUntil - EPS) { sim.moving = false; return; }
     var tgt = ensureTarget();
     if (!tgt) { sim.moving = false; return; }
@@ -1950,6 +1999,11 @@
   }
 
   /* ---------- 그리기 ---------- */
+  /* v868 — 화면 가로(m): 자사 범위 원이 다 들어오게 · 10m 이하(기본 5m)는 기존 22m 그대로 */
+  function viewM() {
+    var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
+    return Math.max(VIEW_M, R * 2 + 2);
+  }
   function resizeCanvas() {
     if (!cv) { return; }
     var r = cv.getBoundingClientRect();
@@ -1957,7 +2011,7 @@
     cssW = r.width; cssH = r.height || r.width;
     DPR = Math.min(global.devicePixelRatio || 1, 3);
     cv.width = Math.round(cssW * DPR); cv.height = Math.round(cssH * DPR);
-    M = cssW / VIEW_M;
+    M = cssW / viewM();
     MFX = M * FX_ZOOM;
   }
   function PX(x) { return cssW / 2 + x * M; }
@@ -2954,23 +3008,41 @@
     }
   }
   function drawGridRings(now) {
-    var W = cssW, H = cssH, i;
+    var W = cssW, H = cssH, i, k;
+    var half = Math.ceil(viewM() / 2) + 1;
     ctx.lineWidth = 1;
-    for (i = -11; i <= 11; i++) {
-      var major = (i % 5 === 0);
+    for (k = -half; k <= half; k++) {
+      var major = (k % 5 === 0);
       ctx.strokeStyle = major ? 'rgba(31,59,44,0.16)' : 'rgba(31,59,44,0.07)';
-      ctx.beginPath(); ctx.moveTo(Math.round(PX(i)) + 0.5, 0); ctx.lineTo(Math.round(PX(i)) + 0.5, H); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, Math.round(PY(i)) + 0.5); ctx.lineTo(W, Math.round(PY(i)) + 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(Math.round(PX(k)) + 0.5, 0); ctx.lineTo(Math.round(PX(k)) + 0.5, H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, Math.round(PY(k)) + 0.5); ctx.lineTo(W, Math.round(PY(k)) + 0.5); ctx.stroke();
     }
+    /* v868 — 바닥 원: 5m 기준 원(초록 점선) + 고른 자사 범위 원(주황 점선 · 라벨 N m)
+       · 자사 범위가 5m이면 두 원이 같은 자리라 주황 원 하나로 표시
+       · 반지름은 모두 자동사냥 시작 지점(0,0) 기준 */
+    var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
     ctx.save();
-    ctx.setLineDash([7, 4]); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(47,107,79,0.62)';
-    ctx.beginPath(); ctx.arc(PX(0), PY(0), 5 * M, 0, TAU); ctx.stroke();
-    ctx.setLineDash([10, 6]); ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(190,118,52,0.78)';
-    ctx.beginPath(); ctx.arc(PX(0), PY(0), ZONE_R * M, 0, TAU); ctx.stroke();
+    if (R > 5) {
+      ctx.setLineDash([7, 4]); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(47,107,79,0.62)';
+      ctx.beginPath(); ctx.arc(PX(0), PY(0), 5 * M, 0, TAU); ctx.stroke();
+    }
+    ctx.setLineDash([10, 6]); ctx.lineWidth = 1.8; ctx.strokeStyle = R > 5 ? 'rgba(190,118,52,0.78)' : 'rgba(47,107,79,0.78)';
+    ctx.beginPath(); ctx.arc(PX(0), PY(0), R * M, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
     ctx.font = '800 9px Pretendard,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(47,107,79,0.85)'; ctx.fillText('5m', PX(0) + 5 * M * 0.72 + 2, PY(0) - 5 * M * 0.72);
-    ctx.fillStyle = 'rgba(176,104,38,0.9)'; ctx.fillText('10m', PX(0) + 10 * M * 0.72 + 2, PY(0) - 10 * M * 0.72);
+    if (R > 5) {
+      ctx.fillStyle = 'rgba(47,107,79,0.85)'; ctx.fillText('5m', PX(0) + 5 * M * 0.72 + 2, PY(0) - 5 * M * 0.72);
+    }
+    ctx.fillStyle = R > 5 ? 'rgba(176,104,38,0.95)' : 'rgba(47,107,79,0.95)';
+    ctx.fillText(R + 'm', PX(0) + R * M * 0.72 + 2, PY(0) - R * M * 0.72);
+    /* 시작 지점 표시 — 캐릭터가 시작 지점에서 떠나 있을 때만 작은 점과 「시작」 */
+    var PP = sim ? sim.player : null;
+    if (PP && Math.hypot(PP.x - HOME_X, PP.y - HOME_Y) > 0.6) {
+      ctx.fillStyle = 'rgba(176,104,38,0.95)';
+      ctx.beginPath(); ctx.arc(PX(HOME_X), PY(HOME_Y), 3.2, 0, TAU); ctx.fill();
+      ctx.font = '800 8px Pretendard,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('시작', PX(HOME_X) + 5, PY(HOME_Y) + 9);
+    }
     ctx.restore();
   }
 
@@ -5087,6 +5159,21 @@
     ctx.restore();
   }
 
+  /* v868 — 자사 범위를 벗어나 시작 지점으로 복귀하는 동안 캔버스 천장 가운데 작은 배지 (정상 사냥 중에는 숨김) */
+  function drawReturnBadge() {
+    if (!sim || !sim.returning) { return; }
+    var txt = '🏃 복귀 중 · 시작 지점으로';
+    ctx.save();
+    ctx.font = '800 10px Pretendard,"Noto Sans KR",sans-serif';
+    var tw = ctx.measureText(txt).width;
+    var w = Math.min(cssW - 16, tw + 22), h = 21, x = (cssW - w) / 2, y = 8;
+    ctx.fillStyle = 'rgba(255,250,236,0.96)'; roundRectPath(x, y, w, h, 10.5); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,118,52,0.9)'; ctx.lineWidth = 1.2; roundRectPath(x, y, w, h, 10.5); ctx.stroke();
+    ctx.fillStyle = '#8a4f16'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, cssW / 2, y + h / 2 + 0.5);
+    ctx.restore();
+  }
+
   function draw() {
     if (!ctx || !sim) { return; }
     var now = visNow();
@@ -5115,6 +5202,7 @@
     ctx.restore();
     drawScaleBar();
     drawGaugeHud();
+    drawReturnBadge();
     for (var i = vfx.length - 1; i >= 0; i--) { if (now > vfx[i].t0 + vfx[i].dur + 0.08) { vfx.splice(i, 1); } }
     for (var j = floats.length - 1; j >= 0; j--) { if (now - floats[j].t0 > floats[j].dur) { floats.splice(j, 1); } }
   }
@@ -5284,7 +5372,7 @@
     }
     var live = $('h2d-live');
     if (live) {
-      var t = sim.finished ? (st.diedAt != null ? '🔴 ' + num(st.diedAt, 1) + '초에 사망해 멈췄습니다' : '🏁 ' + num(set.duration, 0) + '초 판정 끝') : (ui.running ? '⏱ ' + ui.speed + '배속 진행 중' : (sim.t > 0 ? '⏸ 멈춤 — 이어서 누르면 계속' : '▶ 시작을 누르면 자동사냥이 돌아갑니다'));
+      var t = sim.finished ? (st.diedAt != null ? '🔴 ' + num(st.diedAt, 1) + '초에 사망해 멈췄습니다' : '🏁 ' + num(set.duration, 0) + '초 판정 끝') : (sim.returning ? '🏃 자사 범위 밖 — 시작 지점으로 복귀 중' + (ui.running ? ' (' + ui.speed + '배속)' : '') : (ui.running ? '⏱ ' + ui.speed + '배속 진행 중' : (sim.t > 0 ? '⏸ 멈춤 — 이어서 누르면 계속' : '▶ 시작을 누르면 자동사냥이 돌아갑니다')));
       live.textContent = t;
     }
   }
@@ -5317,6 +5405,13 @@
       var sb = spBox.querySelectorAll('button');
       for (var k2 = 0; k2 < sb.length; k2++) { sb[k2].classList.toggle('is-on', Number(sb[k2].getAttribute('data-speed')) === ui.speed); }
     }
+    /* v868 — 자사 범위 슬라이더 현재 값(5~30m) 동기화 */
+    var rngEl = $('h2d-range'), rngVal = $('h2d-rangeval');
+    if (rngEl || rngVal) {
+      var rm = (sim && sim.set && sim.set.autoRangeM != null) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
+      if (rngEl && Number(rngEl.value) !== rm) { rngEl.value = String(rm); }
+      if (rngVal) { rngVal.textContent = rm + 'm'; }
+    }
   }
 
   function renderSrc() {
@@ -5333,7 +5428,7 @@
     var attrOn = [];
     Object.keys(set.attrPct || {}).forEach(function (k) { if (Number(set.attrPct[k]) > 0) { attrOn.push((attrLbl[k] || k) + ' +' + num(set.attrPct[k], 2) + '%'); } });
     lines.push('<p>평타 1타 <b>' + fmt((set.autoCoeff || BASE_COEFF) * set.coeffUnit) + '</b> <em>(공격력 × ' + num(set.autoCoeff || BASE_COEFF, 0) + '% × 0.1 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − 피해 감소 ' + num(set.dmgReducePct, 2) + '%) × (1 − 일반 요귀 피해 감소 ' + num(set.normalDmgReducePct || 0, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
-    lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
+    lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + ' · 자사 범위 <b>' + set.autoRangeM + 'm</b>(시작 지점 0,0 기준 · 범위 밖 몹은 타겟 제외 · 넘어가면 복귀)</p>');
     lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 2) + '%' + (sim.valourInfo.auraPct > 0 ? ' × 주는 피해 +' + num(sim.valourInfo.auraPct * 100, 2) + '%' : '') + '(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */
     box.innerHTML = lines.join('');
@@ -5613,6 +5708,24 @@
       }
       if (t.id === 'h2d-reset') { resetSim(); renderAll2d(); return; }
     });
+    /* v868 — 자사 범위 슬라이더(5~30m · 1m 단위): 끄는 동안 값 표시는 즉시, 저장은 잠깐 묶어(80ms) 계산기에 반영 */
+    host.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || t.id !== 'h2d-range') { return; }
+      var v = clamp(Math.round(Number(t.value) || AUTO_RANGE_DEFAULT), AUTO_RANGE_MIN, AUTO_RANGE_MAX);
+      var rval = $('h2d-rangeval'); if (rval) { rval.textContent = v + 'm'; }
+      if (ui.rangeTimer) { global.clearTimeout(ui.rangeTimer); }
+      ui.rangeTimer = global.setTimeout(function () {
+        ui.rangeTimer = 0;
+        var UIx = global.YM_DOSUL_UI;
+        if (UIx && UIx.setHuntAutoRangeM) { UIx.setHuntAutoRangeM(v); }
+        else {
+          var st0 = getState();
+          if (st0 && st0.hunt) { st0.hunt.autoRangeM = v; }
+          resetSim();
+        }
+      }, 80);
+    });
     /* v808 — 이면 단계 선택 드롭다운(#h2d-stage)과 특별도술 6돌 체크박스는 뺐습니다.
        단계는 본문 「1 사냥터」의 사냥터 선택이 정하고(selectedStage), 6돌은 「3 도술」의 돌파 S.trans 를 그대로 읽습니다. */
   }
@@ -5637,8 +5750,19 @@
       '    <button type="button" data-dur="60">1분</button><button type="button" data-dur="180" class="is-on">3분</button><button type="button" data-dur="1200">20분</button><button type="button" data-dur="3600">1시간</button>',
       '  </div></div>',
       '</div>',
+      /* v868 — 한 줄: 왼쪽 스킵 · 오른쪽 자사 범위 슬라이더(자동사냥 시작 지점 0,0 기준 5~30m · 1m 단위 · 기본 5m) */
+      '<div class="h2d-skiprow" id="h2d-skiprow">',
       '<div class="h2d-skip" id="h2d-skip" role="group" aria-label="시간 스킵"><span>⏩ 스킵</span>',
       '  <button type="button" data-skip="30">30초</button><button type="button" data-skip="60">1분</button><button type="button" data-skip="180">3분</button><button type="button" data-skip="end">끝까지</button>',
+      '</div>',
+      '<div class="h2d-range" id="h2d-rangebox">',
+      '  <span class="h2d-range__lab">자사 범위</span>',
+      '  <div class="h2d-range__mid">',
+      '    <input type="range" id="h2d-range" min="5" max="30" step="1" value="5" aria-label="자사 범위 (시작 지점 기준 5~30미터)">',
+      '    <div class="h2d-range__ends"><span>5m</span><span>30m</span></div>',
+      '  </div>',
+      '  <b class="h2d-range__val" id="h2d-rangeval">5m</b>',
+      '</div>',
       '</div>',
       '<div class="h2d-hud">',
       '  <div class="h2d-chip"><span>경과</span><b id="h2d-clock">00:00</b></div>',
@@ -5730,6 +5854,8 @@
     vfxClear();
     sim = makeSim();
     if (sim) { sim.running = false; }
+    /* v868 — 자사 범위(5~30m)가 바뀌면 화면 가로 viewM()·1m 픽셀 배율 M 도 새로 계산 */
+    resizeCanvas();
     resetCdTrack();
     renderStatic(); renderSrc(); renderAll2d();
     renderCdBar();
@@ -5774,6 +5900,8 @@
   }
 
   global.YM_HUNT2D = { mount: mount, sync: sync, reset: resetSim, state: function () { return sim; }, skip: skipSim, simulateSummary: simulateSummary,
+    /* v868 — 검증용: 화면 가로(m)·1m 픽셀 배율·자사 범위 */
+    viewInfo: function () { return { viewM: viewM(), M: Math.round(M * 1000) / 1000, cssW: cssW, cssH: cssH, autoRangeM: (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT, home: { x: HOME_X, y: HOME_Y }, backM: HOME_BACK_M }; },
     debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }), items: vfx.slice(-10).map(function (f) { return { k: f.k, x: Math.round(f.x * 100) / 100, y: Math.round(f.y * 100) / 100, follow: !!f.follow, dur: f.dur }; }) }; } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */

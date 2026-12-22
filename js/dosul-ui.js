@@ -11,6 +11,17 @@
   /* 🏹 평타 1타 계수 — v827부터 60% (12-22 오즈 확인식: 공격력 × 0.6 × 0.1 × (1+일반 요괴 피해 증가)).
      (cd 0.6초 = 기본 공격 속도). 기기에 다른 값이 남아 있어도 읽을 때도 계산할 때도 이 값을 씁니다. */
   var HUNT_AUTO_FIXED = 60;
+  /* v868 — 자동사냥 범위(자사 범위): 자동사냥 시작 지점(0,0) 기준 5~30m · 1m 단위 · 기본 5m (준형 님 지시)
+     "자동사냥은 자신이 자동사냥 시작 구간에서 5~30m 범위까지 공격하도록 구간을 정할 수 있어 거기 범위 넘어가면 처음 자동사냥 시작한 곳으로 걸어가" */
+  var HUNT_AUTO_RANGE_DEFAULT = 5;
+  var HUNT_AUTO_RANGE_MIN = 5;
+  var HUNT_AUTO_RANGE_MAX = 30;
+  function huntAutoRangeM(v) {
+    var n = Number(v);
+    if (!isFinite(n)) { return HUNT_AUTO_RANGE_DEFAULT; }
+    n = Math.round(n);
+    return Math.max(HUNT_AUTO_RANGE_MIN, Math.min(HUNT_AUTO_RANGE_MAX, n));
+  }
 
   var SAVE_KEY = 'ym.dosul.v1';
   var SHARE_KEY = 'ym.dosul.shared.v1';
@@ -231,7 +242,9 @@
         /* 평타 속도(초마다 1방) — 385K 영상 실측 평균 0.6초 (v56) */
         autoInterval: 0.6,
         /* 몹 체력 넣는 방식 — v811부터 「이면 사냥터 1~112단계」만 사용 (이면 고정) */
-        hpMode: 'ground', groundId: 'abyss:35'
+        hpMode: 'ground', groundId: 'abyss:35',
+        /* v868 — 자사 범위(자동사냥 시작 지점 0,0 기준 5~30m · 1m 단위 · 기본 5m). 2D 무대의 슬라이더가 이 값을 고칩니다 */
+        autoRangeM: HUNT_AUTO_RANGE_DEFAULT
       },
       /* 디버프 — 파티가 걸어 주는 것으로 보는 보조 토글 */
       debuffOn: {},
@@ -284,6 +297,8 @@
           base.hunt[hk] = Number(base.hunt[hk]) >= 0 ? Number(base.hunt[hk]) : hd[hk];
         }
       }
+      /* v868 — 자사 범위: 옛 저장분에 없으면 기본 5m · 저장값은 5~30m 1m 단위로 다듬습니다 */
+      base.hunt.autoRangeM = huntAutoRangeM(base.hunt.autoRangeM);
       /* v811 — 1 사냥터는 「이면 1~112단계」만 사용: 옛 직접 입력(hits)·일반 사냥터 저장분은 이면으로 안전 폴백 */
       base.hunt.hpMode = 'ground';
       base.hunt.groundId = huntAbyssSafeId(rawGroundId);
@@ -4892,6 +4907,16 @@
       save();
       renderHuntGroundForm();
       recompute();
+    },
+    /* v868 — 자사 범위(5~30m · 1m 단위)를 바꿉니다. ym.dosul.v1(hunt.autoRangeM)에 저장 → 복사/불러오기·계정 자동 저장 그대로 호환 */
+    setHuntAutoRangeM: function (m) {
+      if (!S || !S.hunt) { return; }
+      var n = huntAutoRangeM(m);
+      if (Number(S.hunt.autoRangeM) === n) { return n; }
+      S.hunt.autoRangeM = n;
+      huntCache.key = '';
+      recompute();
+      return n;
     },
     reset: function () {
       S = defaults();

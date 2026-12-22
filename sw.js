@@ -340,8 +340,12 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 새 브라우저에서 로그인하면 계정 값을 즉시 불러오고, 이 기기에 더 최신 변경이 있으면 그 값을 계정에 올림 · 기기에 남은 다른 계정 설정은 지워 섞임 방지 · 로그아웃 전에 남은 저장을 보내고 계정 표시를 뗌
      · 2 스펙 버튼 아래 「☁ 계정에 자동 저장됨」 상태 한 줄 추가 · SQL 마이그레이션 전(PGRST202)에는 오류 없이 「이 기기에만 저장 중」으로 안내하고 localStorage로 계속 동작
      · DB: supabase/migration-dosul-settings.sql (private.dosul_settings · public.dosul_settings_get · public.dosul_settings_set)
-*/
-var CACHE_NAME = 'yeonmot-munpa-v867';
+   v868 (2026-12-22) — 2D 자사 시뮬레이션 「자사 범위」 5~30m · 범위 밖 복귀 (준형 님 지시: 자동사냥 시작 구간에서 5~30m 까지 공격, 범위 넘어가면 시작한 곳으로 걸어감)
+     · 2D 조작부에 1m 단위 슬라이더(자사 범위 5~30m · 기본 5m · ym.dosul.v1 hunt.autoRangeM · 복사/불러오기·계정 자동 저장 호환)
+     · 자동사냥 시작 지점 (0,0) 기준 autoRangeM 밖 몹은 새 타겟·공격 대상에서 제외 · 플레이어가 범위를 벗어나면 타겟 해제 후 이동 속도대로 (0,0) 복귀(1.0m 안에서 완료) · 복귀 중 캔버스 상단 「복귀 중」 배지
+     · 바닥 점선 원: 5m 기준 원(초록) + 고른 자사 범위 원(주황 · 라벨 N m) · VIEW_M 은 10m 이하는 기존 22 그대로, 넓은 범위는 원이 다 보이게 확장
+ */
+var CACHE_NAME = 'yeonmot-munpa-v868';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
