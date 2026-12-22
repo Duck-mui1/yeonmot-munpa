@@ -371,8 +371,11 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · visDamage(): 몹 피격 시 밀려나는 시각 속도 kvx·kvy 누적 제거 · kx·ky 는 항상 0 고정
      · drawMob(): 용수철 물리(kvx·kvy)와 kx·ky 그리기 오프셋 제거 — 몹은 판정 위치(m.x·m.y) 그대로 그림
      · 피격 섬광(dm.hitT · 0.14초 밝은 합성) 그대로 유지 · 검증용 YM_HUNT2D.mobVis() 추가 (kx·ky·hitT)
+   v873 (2026-12-22) — 공간 결계 결계 장판 5초 + 도술도감 2D 허수아비 시각 넉백 제거
+     · js/hunt2d.js: 공간 결계(1100051) 결계 그림 지속 시간 7.0초 → 5.0초 (실제 자가버프·대상 디버프 5초에 맞춤 · 결계 그림 자체 유지)
+     · js/dosul2d.js: 허수아비 피격 시각 넉백(kx·ky·kvx·kvy) 완전 제거 — kx·ky 항상 0 고정 · 용수철 물리 삭제 · 그리기·피해 숫자 좌표에서 kx·ky 오프셋 제거 · 피격 반짝임(flash·shake) 유지 · 검증용 YM_DOSUL2D.scareVis() 추가
  */
-var CACHE_NAME = 'yeonmot-munpa-v872';
+var CACHE_NAME = 'yeonmot-munpa-v873';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

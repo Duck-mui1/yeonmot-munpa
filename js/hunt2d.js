@@ -2904,8 +2904,8 @@
       add(0, 0.72, { k: 'roar', x: caster.x, y: caster.y, r: area ? R : 3, m: 1 });
       add(0, 0.6, { k: 'groundRing', x: caster.x, y: caster.y, r: area ? R : 3, m: 1 });
     } else if (form === 'barrier') {
-      /* v810 보완 — 공간 결계: 시안처럼 7초 결계 장판(육각 결계 돔·회전 룬·아이콘 원반) 유지 */
-      add(0, 7.0, { k: 'barrier', x: tx, y: ty, lift: 0.3, r: R, id: id, m: 1 });
+      /* v873 — 공간 결계: 실제 자가버프·대상 디버프 지속 시간 5초에 맞춰 결계 장판(육각 결계 돔·회전 룬·아이콘 원반)도 5.0초 유지 */
+      add(0, 5.0, { k: 'barrier', x: tx, y: ty, lift: 0.3, r: R, id: id, m: 1 });
       add(0.1, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R, m: 1 });
     } else if (form === 'blades') {
       /* v812 — 회전하는 칼날: 타겟 발밑이 아니라 캐릭터를 중심으로 돌며 따라다니는 칼날 (7.0초) */

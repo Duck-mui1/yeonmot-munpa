@@ -331,11 +331,11 @@
     var scares = opt.scares ? opt.scares : scaresFor(it, g);
     var cap = g.max || 99;
     if (reuse) {
-      scares.forEach(function (sc, i) { sc.i = i; sc.over = i >= cap; sc.hitAt = -99; sc.flash = 0; sc.shake = 0; sc.hitN = 0; });
+      scares.forEach(function (sc, i) { sc.i = i; sc.over = i >= cap; sc.hitAt = -99; sc.flash = 0; sc.shake = 0; sc.hitN = 0; sc.kx = 0; sc.ky = 0; });
     } else {
       scares.forEach(function (sc, i) {
         sc.i = i; sc.over = i >= cap; sc.hitAt = -99; sc.flash = 0; sc.shake = 0; sc.hitN = 0;
-        sc.numIdx = 0; sc.statuses = []; sc.kx = 0; sc.ky = 0; sc.kvx = 0; sc.kvy = 0; sc.px = 0; sc.py = 0; sc.pullU = 0;
+        sc.numIdx = 0; sc.statuses = []; sc.kx = 0; sc.ky = 0; sc.px = 0; sc.py = 0; sc.pullU = 0;
       });
     }
 
@@ -1382,16 +1382,8 @@
     p.scares.forEach(function (sc) {
       if (sc.over) return;
       sc.hitAt = T; sc.flash = 1; sc.shake = 1; sc.hitN++;
-      // 넉백 — 도술 방향으로 밀려났다가 스프링처럼 되돌아옴 (v3: 클라 그래프 Knockback 거리 반영)
-      var dd = Math.hypot(sc.x, sc.y) || 1;
-      var ux = sc.x / dd, uy = sc.y / dd;
-      if (p.beh && p.beh.kb) {
-        var kd = (p.beh.kb.dist || 1) * 9.8;
-        sc.kvx += ux * kd; sc.kvy += uy * kd;
-      } else {
-        var kstr = (p.pat === 'single' || p.pat === 'lunge' || p.pat === 'cross') ? 1.0 : (p.pat === 'flurry' ? 0.42 : 0.72);
-        sc.kvx += ux * kstr * 5.4; sc.kvy += uy * kstr * 5.4;
-      }
+      /* v873 — 허수아비 피격 시각 넉백 제거: kx·ky 는 0 으로 고정(그리기 오프셋 없음) · 피격 반짝임(flash)·흔들림(shake)만 유지 */
+      sc.kx = 0; sc.ky = 0;
       // 피해 숫자 — 화면 픽셀 기준 부채꼴·지그재그 슬롯(겹침 방지)
       var j = sc.numIdx++;
       var txt = pct == null ? '미확인' : fmt(pct * 10);
@@ -1402,8 +1394,8 @@
       var baseFs = Math.min(14.5, Math.max(11.5, V.s * 0.5));
       if (totalFl > 30) baseFs = 9.6; else if (totalFl > 20) baseFs = 10.8; else if (totalFl > 12) baseFs = 11.8;
       var fsize = baseFs + (big ? 4.2 : (pct != null && pct >= 100 ? (baseFs >= 12 ? 1.4 : 0.6) : 0));
-      var ax = wx(sc.x + (sc.px || 0) + (sc.kx || 0));
-      var ay = wy(sc.y + (sc.py || 0) + (sc.ky || 0) - 1.55) - (big ? 6 : 0);
+      var ax = wx(sc.x + (sc.px || 0));
+      var ay = wy(sc.y + (sc.py || 0) - 1.55) - (big ? 6 : 0);
       /* v837 — 도술별 세로 열(it.id): 같은 도술 숫자는 한 줄, 연계 단계가 다르면 옆 열 */
       var numCrit = !!(h && h.finisher) || p.crit;
       var numCol = (h && h.finisher) ? '#a8320f' : (p.crit ? '#a8431a' : fcolFill(p.color, p.color2));
@@ -1665,22 +1657,18 @@
     list.forEach(function (sc) {
       sc.flash = Math.max(0, sc.flash - 0.045);
       sc.shake = Math.max(0, sc.shake - 0.04);
-      // 넉백 스프링 물리
-      if (sc.kx == null) { sc.kx = 0; sc.ky = 0; sc.kvx = 0; sc.kvy = 0; }
-      sc.kvx += (-sc.kx * 95 - sc.kvx * 9.5) * frameDt;
-      sc.kvy += (-sc.ky * 95 - sc.kvy * 9.5) * frameDt;
-      sc.kx += sc.kvx * frameDt; sc.ky += sc.kvy * frameDt;
-      if (Math.abs(sc.kx) < 0.0005 && Math.abs(sc.kvx) < 0.01) { sc.kx = 0; sc.kvx = 0; }
-      if (Math.abs(sc.ky) < 0.0005 && Math.abs(sc.kvy) < 0.01) { sc.ky = 0; sc.kvy = 0; }
+      /* v873 — 시각 넉백 제거: kx·ky 고정 0 · 밀림 속도·용수철 물리 삭제 */
+      if (sc.kx == null) { sc.kx = 0; sc.ky = 0; }
+      sc.kx = 0; sc.ky = 0;
       drawScarecrow(sc, p, T);
     });
   }
 
   function drawScarecrow(sc, p, T) {
-    var X = wx(sc.x + (sc.px || 0) + (sc.kx || 0)), Y = wy(sc.y + (sc.py || 0) + (sc.ky || 0));
+    var X = wx(sc.x + (sc.px || 0)), Y = wy(sc.y + (sc.py || 0));
     var k = V.s, H = Math.max(32, 1.52 * k);
     var shake = Math.sin(T * 62) * sc.shake * Math.min(5, k * 0.14);
-    var tilt = Math.sin(T * 58) * sc.shake * 0.09 + (sc.kx || 0) * 0.55;
+    var tilt = Math.sin(T * 58) * sc.shake * 0.09;
     ctx.save();
     // 그림자 (원래 위치에 남음)
     ctx.fillStyle = 'rgba(30,36,54,0.13)';
@@ -3953,6 +3941,16 @@
           range: cast.plan.g } : null,
         cssW: cssW, cssH: cssH, V: { s: V.s, ox: V.ox, oy: V.oy }
       };
+    },
+    /* v873 — 검증용: 허수아비 시각 넉백 오프셋(kx·ky)과 피격 반짝임(flash·hitAt) — 넉백 제거 후 kx·ky 는 항상 0 */
+    scareVis: function () {
+      var out = [];
+      var scs = (cast && cast.plan && cast.plan.scares) ? cast.plan.scares : [];
+      for (var i = 0; i < scs.length; i++) {
+        var v = scs[i];
+        out.push({ i: i, kx: v.kx || 0, ky: v.ky || 0, flash: v.flash || 0, hitAt: v.hitAt == null ? -99 : v.hitAt, shake: v.shake || 0, over: !!v.over });
+      }
+      return { now: cast ? (perf() - cast.T0) : 0, scares: out };
     }
   };
 })();
