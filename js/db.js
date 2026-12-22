@@ -1049,6 +1049,17 @@
       });
     },
 
+    /* --- 💾 계산기 「내 스펙·도술 설정」 계정 자동 저장 (v866) ---
+     *  마이그레이션(supabase/migration-dosul-settings.sql) 전에는 PGRST202(404) 가 올라옵니다.
+     *  화면은 그때 이 기기(localStorage)에만 저장하고 조용히 「이 기기에만 저장」으로 안내합니다.
+     */
+    dosulSettingsGet: function () {
+      return withToken(function (t) { return rpc('dosul_settings_get', { p_token: t }); });
+    },
+    dosulSettingsSet: function (state) {
+      return withToken(function (t) { return rpc('dosul_settings_set', { p_token: t, p_state: state || {} }); });
+    },
+
     /* --- 🔗 외부 체험 링크(게스트) ---
      *  게스트는 로그인 토큰이 없습니다. verify · submitScore · ranking 은 링크 토큰만으로 부르고,
      *  서버가 그 토큰의 기간·회수·허용 게임을 다시 확인합니다.

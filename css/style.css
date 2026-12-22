@@ -11259,6 +11259,14 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 }
 .ds-io__status:empty { display: none; }
 .ds-io__status.is-err { color: #b03a4f; }
+/* v866 — 계정 자동 저장 상태 한 줄 (2 스펙 상단 버튼 아래) */
+.ds-sync {
+  grid-column: 1 / -1; margin: -2px 0 0; padding: 0 2px;
+  font-size: 9.5px; line-height: 1.5; color: #55716b; word-break: keep-all;
+}
+.ds-sync:empty { display: none; }
+.ds-sync.is-ok { color: #2f7a6b; }
+.ds-sync.is-err { color: #b03a4f; }
 .ds-io-text {
   width: 100%; min-height: 96px; resize: vertical; padding: 9px 10px;
   border-radius: 10px; border: 1px solid rgba(47, 122, 107, 0.216);

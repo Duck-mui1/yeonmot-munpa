@@ -334,8 +334,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
    v865 (2026-12-22) — 자사계산기 2 스펙 「📋 내 설정 복사 · 📥 설정 불러오기」 추가 (준형 님 요청)
      · 2 스펙 상단 두 버튼 — 「내 설정 복사」는 지금 계산기 상태 전체(ym.dosul.v1 저장 포맷: 스펙·무기·사냥터 단계·물약·도술 8칸+궁극기·강화·돌파·신식 토글)를 YEONMOT-DOSUL-V1: 프리픽스 JSON으로 클립보드 복사(실패 시 수동 복사 창)
      · 「설정 불러오기」는 붙여넣은 문자열을 JSON 파싱·형식 검증(잘못되면 기존 값 보존 + 안내)한 뒤 기존 load()·save()·renderAll()·2D sync 로 즉시 적용, cdReducePct 는 항상 0 무시
+   v866 (2026-12-22) — 계산기 「내 스펙·도술 설정」 계정별 자동 저장 (준형 님 요청: "자기 스펙 도술은 db에 자동저장될수잇도록해줘" · "다른브라우져에서 로그인해도 적어놓은거 안벗어나게")
+     · 로그인한 문파원 계정의 Supabase private.dosul_settings 1줄(ym.dosul.v1 전체 포맷)에 자동 저장·자동 불러오기
+     · 전송량 절약: 계산기 탭 첫 진입/로그인 직후 1회만 내 1줄 조회(dosul_settings_get) · 변경은 2초 디바운스 + 내용 해시가 실제로 바뀐 경우에만 1회 저장(dosul_settings_set)
+     · 새 브라우저에서 로그인하면 계정 값을 즉시 불러오고, 이 기기에 더 최신 변경이 있으면 그 값을 계정에 올림 · 기기에 남은 다른 계정 설정은 지워 섞임 방지 · 로그아웃 전에 남은 저장을 보내고 계정 표시를 뗌
+     · 2 스펙 버튼 아래 「☁ 계정에 자동 저장됨」 상태 한 줄 추가 · SQL 마이그레이션 전(PGRST202)에는 오류 없이 「이 기기에만 저장 중」으로 안내하고 localStorage로 계속 동작
+     · DB: supabase/migration-dosul-settings.sql (private.dosul_settings · public.dosul_settings_get · public.dosul_settings_set)
 */
-var CACHE_NAME = 'yeonmot-munpa-v865';
+var CACHE_NAME = 'yeonmot-munpa-v866';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

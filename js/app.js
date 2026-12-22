@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v865';
+var APP_BUILD_VER = 'v866';
 
 (function () {
   'use strict';
@@ -1495,7 +1495,15 @@ var APP_BUILD_VER = 'v865';
     };
 
     if (wasLive) {
-      DB.logout().then(finish, finish);
+      /* v866 — 로그아웃 전에 계산기 설정의 남은 자동 저장을 한 번에 보내고 계정 표시를 떼어 둡니다 */
+      var flushCalc = null;
+      try {
+        if (window.YM_DOSUL_UI && typeof window.YM_DOSUL_UI.detachAccount === 'function') {
+          flushCalc = window.YM_DOSUL_UI.detachAccount();
+        }
+      } catch (e) { flushCalc = null; }
+      Promise.resolve(flushCalc).then(function () { return DB.logout(); }, function () { return DB.logout(); })
+        .then(finish, finish);
     } else {
       finish();
     }
@@ -1554,6 +1562,8 @@ var APP_BUILD_VER = 'v865';
     D.mount({
       live: isLive(),
       nickname: isLive() ? myNick() : '',
+      /* v866 — 계정별 스펙·도술 설정 자동 저장은 문파원 id 로 한 사람 것을 구분합니다 */
+      memberId: isLive() ? myId() : null,
       api: isLive() ? {
         list: function () {
           /* v575: 공유 조합은 5분 캐시 — 계산기 탭을 오갈 때마다 다시 받지 않습니다 */
@@ -1573,7 +1583,9 @@ var APP_BUILD_VER = 'v865';
         remove: function (id) {
           S.dosulBuildsAt = 0;
           return DB.deleteDosulBuild(id);
-        }
+        },
+        settingsGet: function () { return DB.dosulSettingsGet(); },
+        settingsSet: function (state) { return DB.dosulSettingsSet(state); }
       } : null,
       toast: toast
     });

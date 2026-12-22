@@ -18,7 +18,21 @@
   var IO_PREFIX = 'YEONMOT-DOSUL-V1:';
   var el = {};
   var S = null;
-  var API = { live: false, nickname: '', api: null };
+  var API = { live: false, nickname: '', memberId: null, api: null };
+  /* v866 — 내 스펙·도술 설정을 계정(Supabase dosul_settings)에 자동 저장합니다.
+     · 계산기 탭에 처음 들어왔을 때(또는 로그인 직후) 1번만 내 1줄을 조회합니다.
+     · 바뀐 값은 2초 디바운스 뒤, 실제로 내용이 달라졌을 때만 1번 보냅니다(전송량 절약).
+     · 이 기기의 저장칸이 다른 계정 것이면 지우고 계정 값을 불러와 섞이지 않게 합니다. */
+  var SYNC_META_KEY = 'ym.dosul.sync.v1';
+  var SYNC_DEBOUNCE_MS = 2000;
+  var SYNC_MAX_CHARS = 16000;
+  var sync = {
+    memberId: null, loadedFor: null, status: 'off', syncedHash: null,
+    pending: false, inflight: null, timer: null, unavailable: false,
+    lastError: '', bound: false
+  };
+  var suppressLocalSync = false;   /* 계정 값을 화면에 적용하거나 계정을 바꿔 초기화할 때 저장 신호를 보내지 않습니다 */
+  var syncHadLocalOnOpen = false;  /* 처음 열었을 때 이 기기에 이미 저장된 설정이 있었는지 (예전 localStorage 이관용) */
   var SH = { status: 'idle', items: [], message: '', armed: '', expanded: false };
   var opened = false;
   var bound = false;
@@ -361,10 +375,366 @@
     };
   }
 
-  function save() {
+  function save(opts) {
+    var json = null;
     try {
-      global.localStorage.setItem(SAVE_KEY, JSON.stringify(exportState()));
+      json = JSON.stringify(exportState());
+      global.localStorage.setItem(SAVE_KEY, json);
     } catch (e) { /* 저장은 선택 */ }
+    if (json == null) { return; }
+    if (suppressLocalSync) { return; }
+    if (opts && (opts.init || opts.remote)) { return; }   /* 처음 열기 · 계정에서 불러온 값은 저장 신호가 아님 */
+    syncOnLocalEdit(json);
+  }
+
+  /* ---------------------------------------------------------
+     ☁ 계정 자동 저장 (v866)
+     --------------------------------------------------------- */
+  function syncHash(s) {
+    var h = 2166136261;
+    var t = String(s || '');
+    for (var i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return h.toString(36);
+  }
+
+  function readSyncMeta() {
+    try {
+      var raw = global.localStorage.getItem(SYNC_META_KEY);
+      if (!raw) { return null; }
+      var m = JSON.parse(raw);
+      return (m && typeof m === 'object' && !Array.isArray(m)) ? m : null;
+    } catch (e) { return null; }
+  }
+
+  function writeSyncMeta(m) {
+    try {
+      if (m) { global.localStorage.setItem(SYNC_META_KEY, JSON.stringify(m)); }
+      else { global.localStorage.removeItem(SYNC_META_KEY); }
+    } catch (e) { /* 저장 못 해도 이번 화면은 계속 */ }
+  }
+
+  function isSyncRpcMissing(err) {
+    if (!err) { return false; }
+    return err.code === 'PGRST202' || err.status === 404;
+  }
+
+  function renderSyncStatus() {
+    if (!el.syncStatus) { return; }
+    var st = sync.status;
+    var text = '';
+    if (st === 'loading') { text = '☁ 계정에 저장된 내 설정을 불러오는 중…'; }
+    else if (st === 'pending') { text = '☁ 바뀐 설정을 계정에 저장할 준비 중…'; }
+    else if (st === 'saving') { text = '☁ 계정에 저장하는 중…'; }
+    else if (st === 'synced') { text = '☁ 계정에 자동 저장됨 — 다른 브라우저에서 로그인해도 그대로 불러와요'; }
+    else if (st === 'local') { text = '이 기기에만 저장 중 — 계정 자동 저장은 서버 준비가 되면 켜져요'; }
+    else if (st === 'error') { text = '⚠ 계정에 저장하지 못했어요 — 설정은 이 기기에 남아 있어요'; }
+    el.syncStatus.textContent = text;
+    el.syncStatus.classList.toggle('is-ok', st === 'synced');
+    el.syncStatus.classList.toggle('is-err', st === 'error');
+  }
+
+  function cancelSyncTimer() {
+    if (sync.timer) { global.clearTimeout(sync.timer); sync.timer = null; }
+  }
+
+  function scheduleSyncUpload(M, delay) {
+    cancelSyncTimer();
+    var wait = (delay == null) ? SYNC_DEBOUNCE_MS : delay;
+    sync.timer = global.setTimeout(function () {
+      sync.timer = null;
+      flushSyncUpload(M);
+    }, wait);
+  }
+
+  function flushSyncUpload(M) {
+    cancelSyncTimer();
+    if (!API.live || !API.api || typeof API.api.settingsSet !== 'function') { return Promise.resolve(); }
+    if (sync.unavailable) { return Promise.resolve(); }
+    if (String(API.memberId || '') !== String(M) || String(sync.memberId || '') !== String(M)) { return Promise.resolve(); }
+    if (sync.inflight) { return sync.inflight; }
+    var json = '';
+    try { json = JSON.stringify(exportState()); } catch (e) { return Promise.resolve(); }
+    var h = syncHash(json);
+    if (h === sync.syncedHash) {
+      sync.pending = false;
+      sync.status = 'synced';
+      renderSyncStatus();
+      return Promise.resolve();
+    }
+    if (json.length > SYNC_MAX_CHARS) {
+      sync.pending = false;
+      sync.status = 'error';
+      sync.lastError = 'too_large';
+      renderSyncStatus();
+      return Promise.resolve();
+    }
+    var sentHash = h;
+    var sentState = JSON.parse(json);
+    sync.status = 'saving';
+    renderSyncStatus();
+    var p = Promise.resolve().then(function () {
+      return API.api.settingsSet(sentState);
+    }).then(function (res) {
+      sync.inflight = null;
+      if (String(sync.memberId || '') !== String(M)) { return; }
+      sync.syncedHash = sentHash;
+      var nowJson = '';
+      try { nowJson = JSON.stringify(exportState()); } catch (e2) { nowJson = ''; }
+      var nowHash = syncHash(nowJson);
+      var updatedMs = (res && res.updated_at) ? (Date.parse(res.updated_at) || Date.now()) : Date.now();
+      var meta = readSyncMeta() || {};
+      if (String(meta.memberId || '') !== String(M)) { meta = { memberId: M }; }
+      meta.memberId = M;
+      meta.syncedHash = sentHash;
+      if (nowHash === sentHash) {
+        meta.updatedAt = updatedMs;
+        meta.hash = sentHash;
+        meta.dirty = false;
+        meta.syncedAt = Date.now();
+        sync.pending = false;
+        sync.status = 'synced';
+      } else {
+        /* 저장하는 사이에 또 바뀜 — 이어서 한 번 더 (디바운스) */
+        meta.updatedAt = Date.now();
+        meta.hash = nowHash;
+        meta.dirty = true;
+        sync.pending = true;
+        sync.status = 'pending';
+        scheduleSyncUpload(M);
+      }
+      writeSyncMeta(meta);
+      renderSyncStatus();
+    }, function (err) {
+      sync.inflight = null;
+      if (String(sync.memberId || '') !== String(M)) { return; }
+      if (isSyncRpcMissing(err)) {
+        sync.unavailable = true;
+        sync.pending = false;
+        sync.status = 'local';
+      } else {
+        sync.status = 'error';
+        sync.lastError = (err && err.message) || '';
+        sync.pending = true;
+      }
+      renderSyncStatus();
+    });
+    sync.inflight = p;
+    return p;
+  }
+
+  /* 계산기 값이 바뀌었을 때 — 이 기기에 저장하고, 로그인 상태면 디바운스 뒤 계정에도 저장 */
+  function syncOnLocalEdit(json) {
+    if (!API.live || !API.memberId || !API.api || typeof API.api.settingsSet !== 'function') { return; }
+    if (sync.unavailable) { return; }
+    var M = String(API.memberId);
+    if (!sync.memberId) { sync.memberId = M; }
+    if (String(sync.memberId) !== M) { return; }
+    var h = syncHash(json);
+    var changed = (h !== sync.syncedHash);
+    var meta = readSyncMeta() || {};
+    meta.memberId = M;
+    meta.updatedAt = Date.now();
+    meta.hash = h;
+    meta.dirty = changed;
+    if (meta.syncedHash == null) { meta.syncedHash = sync.syncedHash || ''; }
+    writeSyncMeta(meta);
+    if (sync.status === 'loading') { return; }   /* 계정 값을 읽는 중 — 응답이 오면 최신 비교로 처리 */
+    if (!changed) {
+      cancelSyncTimer();
+      sync.pending = false;
+      sync.status = 'synced';
+      renderSyncStatus();
+      return;
+    }
+    sync.pending = true;
+    sync.status = 'pending';
+    renderSyncStatus();
+    scheduleSyncUpload(M);
+  }
+
+  /* 계정에서 불러온 값(또는 계정이 바뀌어 비운 초기값)을 저장 신호 없이 화면에 적용 */
+  function applyStateSilently(st) {
+    var prev = suppressLocalSync;
+    suppressLocalSync = true;
+    try {
+      if (st) { global.localStorage.setItem(SAVE_KEY, JSON.stringify(st)); }
+      else { global.localStorage.removeItem(SAVE_KEY); }
+      var next = load();
+      S = next;
+      S.cdReducePct = 0;
+      S.opt = null;
+      if (S.hunt) { S.hunt.autoCoeff = HUNT_AUTO_FIXED; }
+      huntCache.key = '';
+      save();
+      var m = (S.mode === 'hunt' || S.mode === 'kiman') ? S.mode : 'raid';
+      viewMode = '';
+      setCalcMode(m);
+      renderAll();
+      recompute();
+    } catch (e) {
+      /* 적용 실패 — 화면은 그대로 둡니다 */
+    } finally {
+      suppressLocalSync = prev;
+    }
+  }
+
+  function onDbLoaded(M, res) {
+    var dbExists = !!(res && res.exists && res.state && typeof res.state === 'object' && !Array.isArray(res.state));
+    var dbMs = dbExists ? (Date.parse(res.updated_at) || 0) : 0;
+    var meta = readSyncMeta();
+    var metaOwn = !!(meta && String(meta.memberId || '') === M);
+    var localRaw = null;
+    try { localRaw = global.localStorage.getItem(SAVE_KEY); } catch (e) { localRaw = null; }
+    var localMs = metaOwn ? (Number(meta.updatedAt) || 0) : 0;
+
+    if (!dbExists) {
+      /* 이 계정에는 아직 저장된 값이 없습니다.
+         · 이 계정 것으로 표시된 기기 저장값이 있거나
+         · v866 전부터 이 기기에 남아 있던 설정이 있으면 (예전 localStorage 이관)
+         → 이 계정의 첫 값으로 올립니다. 새 브라우저의 기본값은 올리지 않습니다. */
+      var legacyLocal = !!(syncHadLocalOnOpen && !(meta && meta.memberId && String(meta.memberId) !== M));
+      if (localRaw && (metaOwn || legacyLocal)) {
+        var curHash = syncHash(localRaw);
+        writeSyncMeta({ memberId: M, updatedAt: Date.now(), hash: curHash, syncedHash: '', dirty: true });
+        sync.syncedHash = '';
+        sync.pending = true;
+        sync.status = 'pending';
+        renderSyncStatus();
+        flushSyncUpload(M);   /* 첫 이관 — 바로 1번 저장 */
+      } else {
+        var defJson = JSON.stringify(exportState());
+        var defHash = syncHash(defJson);
+        writeSyncMeta({ memberId: M, updatedAt: 0, hash: defHash, syncedHash: defHash, dirty: false, syncedAt: Date.now() });
+        sync.syncedHash = defHash;
+        sync.pending = false;
+        sync.status = 'synced';
+        renderSyncStatus();
+      }
+      return;
+    }
+
+    /* 이 기기에 저장된 값이 계정 값보다 최근(또는 아직 못 올린 변경)이면 기기 값이 이깁니다 */
+    if (metaOwn && (meta.dirty === true || localMs > dbMs + 1000)) {
+      sync.syncedHash = (meta && meta.syncedHash) || '';
+      sync.pending = true;
+      sync.status = 'pending';
+      renderSyncStatus();
+      scheduleSyncUpload(M, 0);
+      return;
+    }
+
+    /* 계정 값이 최신(또는 처음 보는 브라우저 · 예전 로컬 값) → 계정 값을 화면에 바로 적용 */
+    var st = null;
+    try { st = sanitizeImportedState(res.state); } catch (e) { st = null; }
+    if (!st) {
+      sync.status = 'error';
+      sync.lastError = 'bad_state';
+      renderSyncStatus();
+      return;
+    }
+    applyStateSilently(st);
+    var appliedJson = null;
+    try { appliedJson = global.localStorage.getItem(SAVE_KEY); } catch (e) { appliedJson = null; }
+    var appliedHash = syncHash(appliedJson || JSON.stringify(exportState()));
+    sync.syncedHash = appliedHash;
+    sync.pending = false;
+    sync.status = 'synced';
+    writeSyncMeta({ memberId: M, updatedAt: dbMs || Date.now(), hash: appliedHash, syncedHash: appliedHash, dirty: false, syncedAt: Date.now() });
+    renderSyncStatus();
+  }
+
+  function startSyncForMember(M) {
+    var key = String(M);
+    if (sync.loadedFor === key) {
+      /* 이번 화면에서는 이미 1번 불러왔습니다 — 다시 조회하지 않고, 못 보낸 저장만 이어서 보냅니다 */
+      if (sync.pending && !sync.inflight && !sync.unavailable && String(sync.memberId) === key) {
+        scheduleSyncUpload(key);
+      }
+      renderSyncStatus();
+      return;
+    }
+    cancelSyncTimer();
+    sync.loadedFor = key;
+    sync.memberId = key;
+    sync.unavailable = false;
+    sync.lastError = '';
+
+    var meta = readSyncMeta();
+    if (meta && meta.memberId && String(meta.memberId) !== key) {
+      /* 이 브라우저에 남은 설정이 다른 계정 것 — 이 계정에 섞지 않도록 지우고 기본값에서 시작 */
+      syncHadLocalOnOpen = false;
+      writeSyncMeta(null);
+      sync.syncedHash = null;
+      applyStateSilently(null);
+    }
+
+    sync.status = 'loading';
+    sync.pending = false;
+    renderSyncStatus();
+    var getter = (API.api && API.api.settingsGet);
+    if (typeof getter !== 'function') {
+      sync.status = 'local';
+      renderSyncStatus();
+      return;
+    }
+    Promise.resolve().then(function () { return getter(); }).then(function (res) {
+      if (String(sync.memberId || '') !== key) { return; }
+      onDbLoaded(key, res);
+    }, function (err) {
+      if (String(sync.memberId || '') !== key) { return; }
+      if (isSyncRpcMissing(err)) {
+        sync.unavailable = true;
+        sync.status = 'local';
+      } else {
+        sync.status = 'error';
+        sync.lastError = (err && err.message) || '';
+      }
+      renderSyncStatus();
+    });
+  }
+
+  function syncBindGlobal() {
+    if (sync.bound) { return; }
+    sync.bound = true;
+    var flushIfPending = function () {
+      if (sync.pending && sync.memberId && !sync.inflight && !sync.unavailable) {
+        flushSyncUpload(sync.memberId);
+      }
+    };
+    if (document && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') { flushIfPending(); }
+      });
+    }
+    if (global.addEventListener) {
+      global.addEventListener('pagehide', flushIfPending);
+    }
+  }
+
+  /* 로그아웃 전에 남은 저장을 한 번에 보내고 계정 표시를 뗍니다 — 다음 계정에 섞이지 않게 */
+  function detachAccount() {
+    var M = sync.memberId;
+    var done = function () {
+      cancelSyncTimer();
+      sync.memberId = null;
+      sync.loadedFor = null;
+      sync.inflight = null;
+      sync.pending = false;
+      sync.status = 'off';
+      sync.unavailable = false;
+      suppressLocalSync = false;
+      S = null;
+      if (el.syncStatus) { el.syncStatus.textContent = ''; el.syncStatus.classList.remove('is-ok', 'is-err'); }
+    };
+    if (!M || !sync.pending || sync.unavailable) { done(); return Promise.resolve(); }
+    var p = flushSyncUpload(M);
+    return Promise.race([
+      Promise.resolve(p).then(done, done),
+      new Promise(function (resolve) { global.setTimeout(function () { done(); resolve(); }, 2500); })
+    ]);
   }
 
   /* 기본값: 신식이 활성되면 그 계열 신식 효과 토글을 자동으로 켭니다
@@ -569,6 +939,7 @@
       '  <button type="button" class="ds-io__btn ds-io__btn--copy" data-act="settings-copy">📋 내 설정 복사</button>',
       '  <button type="button" class="ds-io__btn ds-io__btn--load" data-act="settings-import-open">📥 설정 불러오기</button>',
       '  <p class="ds-io__status" id="ds-io-status" role="status" aria-live="polite"></p>',
+      '  <p class="ds-sync" id="ds-sync-status" role="status" aria-live="polite"></p>',
       '</div>',
       '  <div class="ds-hunt" id="ds-hunt"></div>',
       '</section>',
@@ -680,6 +1051,7 @@
     el.shareSum = $('#ds-share-sum');
     el.shareNote = $('#ds-share-note');
     el.ioStatus = $('#ds-io-status');
+    el.syncStatus = $('#ds-sync-status');
     el.importBox = $('#ds-import');
     el.importText = $('#ds-import-text');
     el.importMsg = $('#ds-import-msg');
@@ -4445,18 +4817,35 @@
   function open(options) {
     grabDom();
     if (!el.root || !el.body) { return; }
-    if (!S) { S = load(); save(); }
+    var opts = options || {};
+    if (!S) {
+      try { syncHadLocalOnOpen = !!global.localStorage.getItem(SAVE_KEY); } catch (e) { syncHadLocalOnOpen = false; }
+      S = load();
+      save({ init: true });
+    }
     if (!el.body.dataset.built) {
       buildShell();
       el.body.dataset.built = '1';
     }
     bind();
-    var opts = options || {};
     API.live = !!opts.live;
     API.api = opts.api || null;
     API.nickname = opts.nickname || '';
+    API.memberId = opts.memberId ? String(opts.memberId) : null;
     if (opts.toast) { el.onToast = opts.toast; }
     opened = true;
+    syncBindGlobal();
+    if (API.live && API.memberId && API.api && typeof API.api.settingsGet === 'function') {
+      startSyncForMember(API.memberId);
+    } else {
+      /* 체험·비로그인 — 계정 자동 저장 없이 이 기기에만 */
+      cancelSyncTimer();
+      sync.memberId = null;
+      sync.loadedFor = null;
+      sync.pending = false;
+      sync.status = 'off';
+      renderSyncStatus();
+    }
     renderAll();
     /* 탭을 열 때마다 공유 목록을 새로 읽습니다 (문파원이 방금 올린 조합도 바로 보이도록) */
     loadShared();
@@ -4474,6 +4863,12 @@
     open: open,
     mount: open,
     close: close,
+    detachAccount: detachAccount,
+    syncStatus: function () {
+      return { status: sync.status, memberId: sync.memberId, loadedFor: sync.loadedFor, pending: !!sync.pending,
+        unavailable: !!sync.unavailable, syncedHash: sync.syncedHash, error: sync.lastError || '' };
+    },
+    syncNow: function () { return sync.memberId ? flushSyncUpload(sync.memberId) : Promise.resolve(); },
     isOpen: function () { return !!opened; },
     state: function () { return S; },
     mode: function () { return viewMode; },
