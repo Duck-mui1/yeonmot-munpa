@@ -22,6 +22,13 @@
     return null;
   }
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  /* v884 (준형님 12/22): 단계 옆에 그 단계 권장 전투력 — 사냥터 칸과 같은 표(도감 지역 140xxx 행 power)를 그대로 씁니다. */
+  function abyssPower(step) {
+    var Z = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
+    var id = '140' + ('00' + step).slice(-3);
+    for (var i = 0; i < Z.length; i++) { if (String(Z[i].id) === id) { return Number(Z[i].power) || 0; } }
+    return 0;
+  }
 
   /* 회피율 — 몹 정확도와 내 회피 */
   function dodgeRate(mobHit, myDodge) {
@@ -40,7 +47,7 @@
   function stageBar() {
     var out = '<div class="dc-stage"><button type="button" class="hp-mstage__nav" data-dc-nav="-1"' +
       (state.stage <= 1 ? ' disabled' : '') + '>‹</button>' +
-      '<b class="hp-mstage__cur">' + state.stage + '단계</b>' +
+      '<b class="hp-mstage__cur">' + state.stage + '단계 · 전투력 ' + (abyssPower(state.stage) ? num(abyssPower(state.stage)) : '미확인') + '</b>' +
       '<button type="button" class="hp-mstage__nav" data-dc-nav="1"' +
       (state.stage >= 112 ? ' disabled' : '') + '>›</button>' +
       '<label class="hp-jump"><span>단계 직접 입력</span>' +
