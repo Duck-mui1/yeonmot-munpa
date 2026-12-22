@@ -326,7 +326,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 도감 2D 허수아비 (js/dosul2d.js): 같은 도술(연계 단계) 숫자는 왼쪽 위 한 세로 열(24px 줄 간격, 최대 5줄), 다른 도술·연계 단계는 옆 열(56px) — 겹침 회피 부채꼴 배치를 해제
      · 계산식·타격 판정·연출 타이밍은 변경 없음
 */
-var CACHE_NAME = 'yeonmot-munpa-v843';
+var CACHE_NAME = 'yeonmot-munpa-v844';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -357,7 +357,7 @@ var CORE_ASSETS = [
   './assets/gear/Necklace_Legendary.webp',
   './assets/gear/Ring_Legendary.webp',
   './js/data.js',
-  './js/homework-data.js',
+  './js/homework-data.js?v=844',
   './js/shop-items-data.js',
   './js/art.js',
   './js/db.js',
