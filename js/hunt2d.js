@@ -1855,7 +1855,9 @@
     ui.acc = 0;
     ui.resultAt = -99;
     ui.resultDone = !!sim.finished;
+    resetCdTrack();
     renderAll2d();
+    renderCdBar();
   }
 
   /* ---------- 결과 요약 ---------- */
@@ -5046,6 +5048,141 @@
     for (var j = floats.length - 1; j >= 0; j--) { if (now - floats[j].t0 > floats[j].dur) { floats.splice(j, 1); } }
   }
 
+  /* =======================================================================
+     🕒 v838 — 2D 무대 바로 아래 「장착 도술 한 줄 실시간 쿨타임 바」
+     · 읽기 전용 표시입니다. 계산식·타격 판정·연출 타이밍은 건드리지 않고
+       sim.entries(사용 순서 그대로 · 최대 8개)의 e.readyAt - sim.t 만 읽습니다.
+     · 쿨타임 중: 아이콘 위 어두운 덮개(남은 비율만큼 아래→위) + 0.1초 단위 흰 숫자
+     · 준비 완료: 밝은 아이콘 그대로, 숫자 없음 · 시전 중: 청록 테두리 + 살짝 확대
+     · 프레임마다 직전 표시값과 비교해
+         초기화: 남은 쿨이 0.05초 이하로 뚝 떨어짐(자연 경과 초과분 > 0.25초) → 금색 플래시 링 + 「초기화」
+         급감:   자연 경과(dt)보다 0.25초 넘게 더 줄어듦 → 하늘빛 펄스 + 「-N.Ns」
+     ======================================================================= */
+  var cdUi = { sig: '', sim: null, slots: [], prevCd: {}, prevT: 0, maxCd: {} };
+
+  function cdIconInfo(e) {
+    var ico = global.YM_DOSUL_ICONS;
+    var id = Number(e.id);
+    var has = !!(ico && ico.has && ico.has(id));
+    var src = has ? ico.src(id) : '';
+    var fb = String(e.name || '').replace(/\s+/g, '').slice(0, 2) || String(id).slice(-2);
+    return { has: has, src: src, fb: fb };
+  }
+  function cdSigOf(entries) {
+    return (entries || []).map(function (e) { return e.id + (e.isUlt ? 'u' : '') + (e.heal ? 'h' : ''); }).join(',');
+  }
+  function buildCdBar() {
+    var bar = $('h2d-cdbar');
+    if (!bar || !sim) { return; }
+    var E = sim.entries || [];
+    cdUi.sig = cdSigOf(E); cdUi.sim = sim;
+    cdUi.prevCd = {}; cdUi.maxCd = {}; cdUi.prevT = sim.t; cdUi.slots = [];
+    bar.innerHTML = '';
+    if (!E.length) { bar.classList.add('is-empty'); return; }
+    bar.classList.remove('is-empty');
+    bar.style.setProperty('--h2d-cd-n', String(E.length));
+    E.forEach(function (e) {
+      var inf = cdIconInfo(e);
+      var el = document.createElement('div');
+      el.className = 'h2d-cd' + (e.isUlt ? ' h2d-cd--ult' : '') + (inf.has ? '' : ' is-noimg');
+      el.setAttribute('data-skill-id', String(e.id));
+      el.setAttribute('role', 'listitem');
+      el.setAttribute('title', e.name + (e.isUlt ? ' · 궁극기' : '') + ' · 쿨 ' + num(e.cd, 1) + '초');
+      el.innerHTML =
+        (e.isUlt ? '<i class="h2d-cd__hex" aria-hidden="true"></i>' : '') +
+        '<span class="h2d-cd__disc">' +
+          (inf.has ? '<img class="h2d-cd__img" src="' + esc(inf.src) + '" alt="" draggable="false" decoding="async">' : '') +
+          '<span class="h2d-cd__fb" aria-hidden="true">' + esc(inf.fb) + '</span>' +
+          '<i class="h2d-cd__veil" aria-hidden="true"></i>' +
+        '</span>' +
+        '<b class="h2d-cd__num" aria-hidden="true"></b>' +
+        '<i class="h2d-cd__ring" aria-hidden="true"></i>' +
+        '<span class="h2d-cd__badge" aria-hidden="true"></span>';
+      bar.appendChild(el);
+      var img = el.querySelector('.h2d-cd__img');
+      if (img) { img.addEventListener('error', function () { el.classList.add('is-noimg'); }); }
+      cdUi.slots.push({
+        id: e.id, entry: e, el: el, disc: el.querySelector('.h2d-cd__disc'),
+        veil: el.querySelector('.h2d-cd__veil'), numEl: el.querySelector('.h2d-cd__num'),
+        ring: el.querySelector('.h2d-cd__ring'), badge: el.querySelector('.h2d-cd__badge'),
+        cls: '', txt: '', veilH: '', badgeTxt: '', flashUntil: 0, flashDur: 1, flashKind: '', flashBadge: ''
+      });
+    });
+  }
+  function resetCdTrack() {
+    cdUi.prevCd = {}; cdUi.maxCd = {}; cdUi.prevT = (sim && sim.t) || 0;
+    for (var i = 0; i < cdUi.slots.length; i++) { cdUi.slots[i].flashUntil = 0; }
+  }
+  function renderCdBar(nowMs) {
+    if (!sim || !host) { return; }
+    var bar = $('h2d-cdbar'); if (!bar) { return; }
+    var E = sim.entries || [];
+    if (cdUi.sim !== sim || cdSigOf(E) !== cdUi.sig || bar.childNodes.length !== E.length) { buildCdBar(); }
+    if (!cdUi.slots.length) { return; }
+    var now = (nowMs != null) ? nowMs : ((global.performance && global.performance.now) ? global.performance.now() : Date.now());
+    var T = sim.t;
+    var dtSim = T - cdUi.prevT;
+    if (dtSim < -1e-6) { cdUi.prevCd = {}; cdUi.maxCd = {}; dtSim = 0; }
+    /* 스킵처럼 크게 건너뛴 프레임은 감소·초기화 판정에서 뺍니다(표시값만 즉시 맞춤) */
+    var track = dtSim >= -1e-6 && dtSim <= 3.0;
+    if (!track) { cdUi.prevCd = {}; }
+    var castingOn = !!(sim.castEntry && T < sim.castingUntil - EPS && !sim.finished);
+    for (var i = 0; i < cdUi.slots.length; i++) {
+      var s = cdUi.slots[i], e = s.entry;
+      var rem = Math.max(0, (e.readyAt || 0) - T);
+      var cool = rem > 0.05;
+      /* 쿨이 시작된 순간의 남은 양을 기억해 어두운 덮개 높이 비율(남은 비율)로 씁니다 */
+      var pk = cdUi.maxCd[s.id] || 0;
+      if (pk <= 0.05 || rem > pk + 0.2) { pk = rem; }
+      if (rem > pk) { pk = rem; }
+      if (rem <= 0.05) { pk = 0; }
+      cdUi.maxCd[s.id] = pk;
+      if (track && cdUi.prevCd[s.id] != null) {
+        var prev = cdUi.prevCd[s.id];
+        var drop = (prev - rem) - dtSim;
+        if (drop > 0.25) {
+          if (rem <= 0.05) {
+            s.flashKind = 'reset'; s.flashBadge = '초기화'; s.flashDur = 750; s.flashUntil = now + 750;
+          } else {
+            s.flashKind = 'cut'; s.flashBadge = '-' + drop.toFixed(1) + 's'; s.flashDur = 650; s.flashUntil = now + 650;
+          }
+        }
+      }
+      cdUi.prevCd[s.id] = rem;
+      var fl = s.flashUntil > now;
+      var casting = castingOn && sim.castEntry === e;
+      var cls = (cool ? 'C' : 'R') + (casting ? 'c' : '') + (fl ? (s.flashKind === 'reset' ? 'X' : 'D') : '');
+      if (s.cls !== cls) {
+        s.el.classList.toggle('is-cool', cool);
+        s.el.classList.toggle('is-ready', !cool);
+        s.el.classList.toggle('is-cast', casting);
+        s.el.classList.toggle('is-flash', fl);
+        s.el.classList.toggle('is-reset', fl && s.flashKind === 'reset');
+        s.el.classList.toggle('is-cut', fl && s.flashKind === 'cut');
+        s.cls = cls;
+      }
+      var txt = cool ? rem.toFixed(1) : '';
+      if (s.txt !== txt) {
+        s.txt = txt; s.numEl.textContent = txt;
+        s.numEl.classList.toggle('is-on', !!txt);
+        s.numEl.classList.toggle('is-sm', txt.length > 4);
+        s.el.setAttribute('aria-label', e.name + (cool ? ' 쿨 ' + txt + '초' : ' 준비 완료'));
+      }
+      var vh = cool ? (clamp(rem / Math.max(pk, 0.05), 0, 1) * 100).toFixed(1) + '%' : '0%';
+      if (s.veilH !== vh) { s.veilH = vh; s.veil.style.height = vh; }
+      if (fl) {
+        var p = clamp(1 - (s.flashUntil - now) / s.flashDur, 0, 1);
+        s.ring.style.opacity = (Math.max(0, 1 - p) * 0.95).toFixed(2);
+        s.ring.style.transform = 'scale(' + (1 + 0.42 * p).toFixed(3) + ')';
+        if (s.badgeTxt !== s.flashBadge) { s.badgeTxt = s.flashBadge; s.badge.textContent = s.flashBadge; }
+      } else if (s.ring.style.opacity !== '0') {
+        s.ring.style.opacity = '0'; s.ring.style.transform = 'scale(1)';
+        s.badgeTxt = ''; s.badge.textContent = '';
+      }
+    }
+    cdUi.prevT = T;
+  }
+
   /* ---------- HUD ---------- */
   function $(id) { return host ? host.querySelector('#' + id) : null; }
   function renderHud() {
@@ -5333,7 +5470,7 @@
       }
       if (ui.acc > TICK * 4) { ui.acc = 0; }
     }
-    draw(); renderHud();
+    draw(); renderHud(); renderCdBar(ts);
     var now = ts / 1000;
     /* v807 — 끝난 뒤에는 결과를 한 번만 다시 그립니다 (매 프레임 innerHTML 재생성 → 「나머지 보기」 details 가 닫히던 문제) */
     if (sim.finished) {
@@ -5407,6 +5544,7 @@
       '</div>',
       '<div class="h2d-hprow"><div class="h2d-hpbar"><i id="h2d-hpfill"></i></div><span id="h2d-hptxt">–</span></div>',
       '<canvas id="h2d-cv" class="h2d-cv" aria-label="2D 자사 시뮬레이터 무대"></canvas>',
+      '<div class="h2d-cdbar" id="h2d-cdbar" role="list" aria-label="장착 도술 한 줄 쿨타임"></div>',
       '<p class="h2d-live" id="h2d-live"></p>',
       '<div class="h2d-res" id="h2d-res"></div>',
       '<details class="h2d-more" id="h2d-more">',
@@ -5488,7 +5626,9 @@
     vfxClear();
     sim = makeSim();
     if (sim) { sim.running = false; }
+    resetCdTrack();
     renderStatic(); renderSrc(); renderAll2d();
+    renderCdBar();
   }
 
   var resizeTimer = null;
