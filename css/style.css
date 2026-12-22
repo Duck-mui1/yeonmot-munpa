@@ -11350,3 +11350,29 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 .bf-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 9px; border-radius: 9px; background: #fcfbf7; border: 1px solid var(--v688-line, rgba(30,36,54,.09)); }
 .bf-link__name { font-size: 12px; font-weight: 700; color: #1e2436; }
 .bf-link__cond { font-size: 10px; font-weight: 600; color: #7a602a; padding: 2px 6px; border-radius: 999px; background: rgba(233, 212, 168, .45); }
+
+/* ---------- v881 — 넓은 화면(피씨·태블릿): 가운데 좁은 띠 대신 화면 폭을 쓴다 ----------
+   폰(619px 이하)은 이 블록 밖이라 지금 모습 그대로입니다. */
+@media (min-width: 620px) {
+  .shell { max-width: min(1100px, calc(100vw - 52px)); }
+  .screen { padding: 22px 26px 34px; }
+  .screen__inner { width: 100%; max-width: 1000px; margin: 0 auto; }
+  .tabbar { width: 100%; max-width: 1000px; margin: 0 auto; }
+
+  /* 글줄이 너무 길어져 읽기 나빠지지 않게 */
+  .ds-lead p, .screen__sub, .home-brief p, .ds-head__sub { max-width: 76ch; }
+
+  /* 홈: 방 사진과 옆 카드가 따로 놀며 빈 칸만 커지지 않게 */
+  #home-body .myhome__row { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; }
+  #home-body .myhome__side { justify-content: stretch; }
+  #home-body .myhome__side > * { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; }
+  #home-body .myhome__roombtn { max-height: 330px; overflow: hidden; }
+  #home-body .myhome__img { height: 330px; object-fit: cover; }
+
+  /* 긴 목록은 넓은 폭에서 두 칸으로 — 한 줄이 지나치게 길어지지 않게 */
+  .section--about p { max-width: 76ch; }
+}
+
+@media (min-width: 900px) {
+  .member-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+}
