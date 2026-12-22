@@ -1091,7 +1091,7 @@
   var FCOL_MAX = 5;       /* 한 열에 세로로 쌓이는 최대 줄 수 */
   var FCOL_ROW_H = 24;    /* 같은 열 숫자 줄 간격(px) — 겹침 0 */
   var FCOL_GAP = 56;      /* 서로 다른 도술 열 간격(px) */
-  var FCOL_TOP = 36;      /* 맨 위 줄 중심 y (상단 타수·누적 pill 아래, 범위 라벨·장판 타이머와 안 겹치는 왼쪽 위 영역) */
+  var FCOL_TOP = 100;     /* 맨 위 줄 중심 y — 왼쪽 열 영역: 상단 타수·누적 pill·범위 라벨·장판 타이머와 안 겹치는 자리 */
   var FCOL_X0 = 46;       /* 첫 열 중심 x — 왼쪽 위부터 왼→오로 옆 열을 붙입니다 */
   var FCOL_HW = 28;       /* 열이 캔버스 좌우 끝에서 잘리지 않게 둘 반폭(px) */
   var floatCols = [];     /* [{ key, slot, nextRow, items:[float] }] — 지금 열려 있는 도술 열 */
