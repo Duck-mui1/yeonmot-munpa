@@ -341,7 +341,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 2 스펙 버튼 아래 「☁ 계정에 자동 저장됨」 상태 한 줄 추가 · SQL 마이그레이션 전(PGRST202)에는 오류 없이 「이 기기에만 저장 중」으로 안내하고 localStorage로 계속 동작
      · DB: supabase/migration-dosul-settings.sql (private.dosul_settings · public.dosul_settings_get · public.dosul_settings_set)
 */
-var CACHE_NAME = 'yeonmot-munpa-v866';
+var CACHE_NAME = 'yeonmot-munpa-v867';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

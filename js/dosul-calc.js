@@ -346,11 +346,14 @@
      · 51단계 몹 공격력 11,122 · 내 방어력 39,779 · 피해 감소 0.86%
        → 2,409.3 × 1.15 = 2,770.7 → 버림 2,770 (51단계 영상 실측 -2,770과 일치 · v810의 2,409는 1.15 계수 전 값)
      · 2D 시뮬레이터 바닥 몹 공격력에 ×1.15가 붙는 것과 같은 계수입니다. */
-  function huntMobDmgAuto(mobAtk, myDef, reducePct) {
-    var a = Number(mobAtk) || 0, d = Number(myDef) || 0, r = Number(reducePct) || 0;
+  function huntMobDmgAuto(mobAtk, myDef, reducePct, normalReducePct) {
+    var a = Number(mobAtk) || 0, d = Number(myDef) || 0, r = Number(reducePct) || 0, nr = Number(normalReducePct) || 0;
     if (!(a > 0) || !(d > 0)) { return 0; }
     r = Math.max(0, Math.min(100, r));
-    var v = a * (a / (a + d)) * (1 - r / 100) * 1.15;
+    nr = Math.max(0, Math.min(100, nr));
+    /* v867 — 「일반 요귀 피해 감소 %」(AttributeNormalDamageDown · DescNormalDamageDown 「일반 요귀에게 받는 피해를 감소시킵니다」)
+       를 피해 감소% 와 곱연산으로 적용 — 합산 여부는 서버 공식 미확인. */
+    var v = a * (a / (a + d)) * (1 - r / 100) * (1 - nr / 100) * 1.15;
     return Math.max(1, Math.floor(v + 1e-9));
   }
 
@@ -839,18 +842,22 @@
 
     /* ---------------------------------------------------------
        용맹의 기운(1120060) — 시전이 끝난 순간부터 10초 버프
-       · 기본 : 그 10초 동안 내가 주는 피해 ×1.15 (공격력 +15%)
-         헌신 계열 **강화 레벨**에 따라 0강 +15% → 50강 +20% 로 오릅니다
-         단 6돌파(돌파 6 이상)이면 아래 vT6 강화별 값(0~1강 +15% → 50강 +20%, 49강 +19.8%; 준형 님 화면 11점 기준, 점 사이는 추정)
-       · 헌신 신식 「하트 3개 → 이로운 효과 +30%」가 켜져 있으면
-         그 값에 ×1.3 (0강 0.195 · 50강 0.26)
-       · 6돌파 [돌파 효과] 「자신과 아군이 주는 피해 +20%(10초)」는
-         trans6 의 k:'aura' 옵션이라 같은 10초 구간에 ×1.20 으로 따로 곱합니다
-       두 배수는 곱이라 6돌파 + 하트면 ×1.26 × 1.20 = ×1.512 입니다(6돌파는 강화별 값이라 50강일 때 공격력 +20%).
+       v867 — 클라 원본 표 fbdataskillfactor.csv(1120060, Lv1~100)의 f5 · f6 열을 그대로 씁니다(근사식 제거).
+       · 공격력 증가(102110120 AttackPer 1500) = 15% × (1 + f5[Lv])  → Lv49 19.89% · Lv50 20.00% · Lv100 21.00%
+       · 6돌파 주는 피해 증가(120011300 DamageUp 1500) = 15% × (1 + f6[Lv]) → Lv49 23.78% · Lv50 24.00% · Lv100 25.80%
+       · 0강(Lv0)은 f 값 없음(0) → 공격력 +15%, 6돌 주는 피해 +15%.
+       · 헌신 신식 「하트 3개 → 이로운 효과 +30%」가 켜져 있으면 공격력 증가분에 ×1.3.
+       · 두 배수는 곱 — Lv49 1.198866 × 1.237755 = 1.48396×.
        버프가 켜진 동안 시전한 **다른 모든 도술(궁극기 포함)과 평타**에 붙고,
        10초가 지나면 빠졌다가 다음 시전에 다시 켜집니다.
        --------------------------------------------------------- */
-    var VALOUR = DATA.valour || { id: 1120060, sec: 10, atk: 0.15 };
+    var VALOUR = DATA.valour || { id: 1120060, sec: 10, atk: 0.15, auraBase: 0.15 };
+    function valourFactorAt(arr, lv) {
+      if (!arr || !arr.length) { return 0; }
+      var n = Math.round(Number(lv) || 0);
+      if (n <= 0) { return 0; }
+      return Number(arr[Math.min(arr.length, n) - 1]) || 0;
+    }
     var valour = null;
     var hasValour = false;
     for (i = 0; i < entries.length; i++) {
@@ -859,31 +866,21 @@
     if (!hasValour && ultEntry && ultEntry.id === VALOUR.id) { hasValour = true; }
     if (hasValour) {
       var vMaxLv = enhanceMax();
-      var vAnchor = Math.min(enhanceVerifiedMax(), 50);   /* 50강 확인값 기준 고정 — verified를 100으로 열어도 50강 +20%가 내려가지 않게 */
       var vLv = clamp(Math.round(Number(enh['sacrifice']) || 0), 0, vMaxLv);
-      var vLvCalc = Math.min(vLv, vAnchor);
       var vAtkBase = (VALOUR.atk != null ? VALOUR.atk : 0.15);
-      var vAtkTop = (VALOUR.atk50 != null ? VALOUR.atk50 : 0.20);
+      var vAuraBase = (VALOUR.auraBase != null ? VALOUR.auraBase : 0.15);
       var vInfo = transInfo(VALOUR.id, transCfg[VALOUR.id], tr6Cfg);
-      /* 공격력 버프: 6돌파는 아래 vT6(강화별 가설 곡선), 6돌파 미만은 0강 +15% → 50강 +20% 직선 보간 */
-      var vT6 = null;
-      /* 6돌파 값(강화별) — 준형 님 화면 11점(0·1·2·3·9·10·39·40·41·49·50강 = 15.0·15.0·15.1·15.2·15.8·15.8·18.7·18.8·19.0·19.8·20.0)에
-         모두 맞는 규칙(추정): 2강부터 강화마다 +0.1%p, 단 10강은 +0(그대로), 41강과 50강은 +0.2%p.
-         확인한 점 사이(11~38강, 42~48강)는 +0.1씩이라고 가정한 값이라 미확인 */
-      if (vInfo.t6on) {
-        var vq = vLvCalc;   /* 51강 이상은 확인된 50강 값으로 계산(미확인 표시는 화면에서) */
-        vT6 = vq <= 1 ? 0.15 : 0.15 + 0.001 * (vq - 1) - (vq >= 10 ? 0.001 : 0) + (vq >= 41 ? 0.001 : 0) + (vq >= 50 ? 0.001 : 0);
-      }
-      var vAtkRaw = vInfo.t6on ? (vT6 != null ? vT6 : vAtkTop) : vAtkBase + (vAtkTop - vAtkBase) * (vAnchor > 0 ? vLvCalc / vAnchor : 0);
+      var vF5 = valourFactorAt(VALOUR.f5, vLv);
+      var vF6 = valourFactorAt(VALOUR.f6, vLv);
+      var vAtkRaw = vAtkBase * (1 + vF5);
       var vHeart = (fx.heartBuff || 0) > 0;
       var vAtk = vAtkRaw * (1 + (fx.heartBuff || 0));
-      var vAura = (vInfo.aura || 0) / 100;
-      if (vT6 != null && vAura > 0) { vAura = vT6; }   /* 6돌파 주는 피해도 같은 값(+39강 화면에서 공격력과 같음) — 다른 강화는 추정 */
+      var vAura = vInfo.t6on ? vAuraBase * (1 + vF6) : 0;
       valour = {
         id: VALOUR.id,
         sec: VALOUR.sec > 0 ? VALOUR.sec : 10,
         atk: vAtk, atkRaw: vAtkRaw, lv: vLv, lvMax: vMaxLv, heart: vHeart,
-        aura: vAura,
+        aura: vAura, auraBase: vAuraBase, f5: vF5, f6: vF6,
         step: vInfo.step, on6: vInfo.t6on,
         mul: (1 + vAtk) * (1 + vAura)
       };

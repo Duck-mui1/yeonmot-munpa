@@ -209,6 +209,8 @@
         maxHp: 160000, mobDmg: 0, mobAtkInterval: 2, healAtPct: 70,
         /* v810 — 몹 1방 피해 자동 계산용: 내 방어력 · 피해 감소(%) */
         myDef: 0, dmgReducePct: 0,
+        /* v867 — 「일반 요귀 피해 감소 %」 (AttributeNormalDamageDown) — 피해 감소%와 곱연산으로 몹 1방에 적용 · 기본 0 */
+        normalDmgReducePct: 0,
         /* v813 — 게임 상세 스펙 창 값: 피해 증가 % · 관통률 % · 이동 속도 증가 % */
         dmgUpPct: 0, penPct: 0, moveSpeedPct: 0,
         /* v814 — 게임 상세 스펙 창 「공격」 탭의 속성 피해 증가 % (클라 몹 속성: 인간·요마·요수·요물·원귀) */
@@ -1910,7 +1912,7 @@
       killHits: h.killHits, maxMobs: h.maxMobs, respawnSec: h.respawnSec,
       critHit: h.critHit, critRes: h.critRes, critPct: h.critPct, critDmgPct: h.critDmgPct,
       dodge: h.dodge, dodgeAcc: h.dodgeAcc, dodgePct: h.dodgePct,
-      autoCoeff: h.autoCoeff, maxHp: h.maxHp, mobDmg: h.mobDmg, myDef: h.myDef, dmgReducePct: h.dmgReducePct,
+      autoCoeff: h.autoCoeff, maxHp: h.maxHp, mobDmg: h.mobDmg, myDef: h.myDef, dmgReducePct: h.dmgReducePct, normalDmgReducePct: h.normalDmgReducePct,
       mobAtkInterval: h.mobAtkInterval, healAtPct: h.healAtPct, aggroMode: h.aggroMode, counterMode: h.counterMode,
       myAtk: h.myAtk, myAutoDmg: h.myAutoDmg, hpRegen: h.hpRegen,
       normalMobDmgPct: h.normalMobDmgPct, autoInterval: h.autoInterval,
@@ -2429,10 +2431,12 @@
     var atk = abyss && g.atk ? Number(g.atk) : 0;
     var myDef = Number(h.myDef) || 0;
     var red = Math.max(0, Math.min(100, Number(h.dmgReducePct) || 0));
-    var auto = (groundMode && abyss && atk > 0 && myDef > 0 && C.huntMobDmgAuto) ? C.huntMobDmgAuto(atk, myDef, red) : 0;
+    /* v867 — 일반 요귀 피해 감소 % (AttributeNormalDamageDown) — 피해 감소와 곱연산, 합산 여부는 서버 공식 미확인 */
+    var normalRed = Math.max(0, Math.min(100, Number(h.normalDmgReducePct) || 0));
+    var auto = (groundMode && abyss && atk > 0 && myDef > 0 && C.huntMobDmgAuto) ? C.huntMobDmgAuto(atk, myDef, red, normalRed) : 0;
     /* v811 — 「몹 1마리 피격 데미지」 직접 입력 칸 제거: 항상 자동 계산 */
     return {
-      groundMode: groundMode, ground: g, abyss: abyss, atk: atk, myDef: myDef, reduce: red,
+      groundMode: groundMode, ground: g, abyss: abyss, atk: atk, myDef: myDef, reduce: red, normalReduce: normalRed,
       auto: auto, direct: 0, used: auto,
       mode: auto > 0 ? 'auto' : 'none'
     };
@@ -2440,9 +2444,9 @@
 
   function huntMobDmgLineHtml(h) {
     var m = huntMobDmgInfo(h);
-    var formula = '몹 공격력 <b>' + group(m.atk) + '</b> × ' + group(m.atk) + ' ÷ (' + group(m.atk) + ' + 방어 <b>' + group(m.myDef) + '</b>) × (1 − <b>' + num(m.reduce, 2) + '%</b>) × 1.15 = <b>' + group(m.auto) + '</b>';
+    var formula = '몹 공격력 <b>' + group(m.atk) + '</b> × ' + group(m.atk) + ' ÷ (' + group(m.atk) + ' + 방어 <b>' + group(m.myDef) + '</b>) × (1 − 피해 감소 <b>' + num(m.reduce, 2) + '%</b>) × (1 − 일반 요귀 피해 감소 <b>' + num(m.normalReduce, 2) + '%</b>) × 1.15 = <b>' + group(m.auto) + '</b>';
     if (m.mode === 'auto') {
-      return '<b>몹 1방 피해 자동 계산</b> — ' + formula + ' <em>· 실측식(×1.15)</em>';
+      return '<b>몹 1방 피해 자동 계산</b> — ' + formula + ' <em>· 실측식(×1.15) · 피해 감소와 곱연산 적용 · 합산 여부는 서버 공식 미확인</em>';
     }
     if (m.groundMode && m.abyss && m.atk > 0) {
       return '이면 ' + esc(m.ground.abyss) + '단계 · 몹 공격력 <b>' + group(m.atk) + '</b> — 2 스펙의 <b>내 방어력</b>을 적으면 몹 1방 피해를 자동으로 계산합니다.';
@@ -2762,6 +2766,7 @@
       '<div class="ds-hunt__grid">',
       f('방어력', 'myDef', specNumVal(h.myDef, 0), '39,779', { int: true, step: 1 }),
       f('피해 감소', 'dmgReducePct', specNumVal(h.dmgReducePct, 2), '0.86', { unit: '%', step: 0.01, max: 100 }),
+      f('일반 요귀 피해 감소', 'normalDmgReducePct', specNumVal(h.normalDmgReducePct, 2), '0', { unit: '%', step: 0.01, max: 100 }),
       f('기본 공격 회피', 'dodge', (h.dodge === null || h.dodge === undefined || h.dodge === '' ? '' : specNumVal(h.dodge, 0)), '3,225', { int: true, step: 1, max: 1000000 }),
       '</div>',
       '<p class="ds-hunt__ghead">유틸 · 생존</p>',
@@ -3596,7 +3601,7 @@
       (r.snipe ? '<b>저격 신식</b>은 전투가 시작되면 저격 영력이 <b>1초에 25</b>(4초마다 화살촉 1개 · 최대 300 = 화살촉 3개)씩 차오르고, 저격 계열 일반 도술은 화살촉 1개를 써서 그 시전 피해 <b>+45%</b>, 궁극기(정조준)는 모은 화살촉을 모두 써서 1개당 <b>+25%</b>(최대 3개 +75%)입니다. 화살촉을 쓸 때마다 <b>연속 조준</b>이 1중첩(최대 5 · 10초 갱신) 쌓여 중첩당 모든 피해(평타 포함) +5%가 붙습니다. 적 처치·귀보 영력은 넣지 않습니다. ' : '') +
       (r.dmgBuff ? '<b>파멸 요기범람</b>은 궁극기를 뺀 도술 <b>' + r.dmgBuff.every + '회마다</b>(영력 200) 발동해 <b>' + r.dmgBuff.sec + '초 동안</b> 피해 +' + num(r.dmgBuff.buff * 100, 0) + '%가 붙습니다. ' +
         '<b>지속 중에도 영력은 200까지 차지만 다시 터지지 않고</b>(영력 200에서 대기), <b>30초가 끝나는 순간</b> 영력 200이면 그때 다시 발동(피해 +% 갱신 · 궁극기를 뺀 도술 쿨 초기화)합니다. ' : '') +
-      (r.valour ? '<b>용맹의 기운</b>은 시전이 끝난 순간부터 <b>' + r.valour.sec + '초 동안</b> 내가 주는 피해(도술·평타)를 ×' + num(r.valour.mul, 3) + '로 올리고, 10초가 지나면 빠집니다 — 공격력 버프는 <b>헌신 0강 +15% → 50강 +20%</b>(강화 레벨에 비례, <b>6돌파는 강화별 값: 0~1강 +15% → 50강 +20%, 49강 +19.8%</b> · 준형 님 화면 11점 기준, 점 사이는 추정)이고, 사용 순서에서 앞쪽에 두면 뒤에 쓰는 도술이 버프를 실게 됩니다. ' : '') +
+      (r.valour ? '<b>용맹의 기운</b>은 시전이 끝난 순간부터 <b>' + r.valour.sec + '초 동안</b> 내가 주는 피해(도술·평타)를 ×' + num(r.valour.mul, 3) + '로 올리고, 10초가 지나면 빠집니다 — 공격력 버프는 <b>15% × (1 + f5)</b>, 6돌파 주는 피해는 <b>15% × (1 + f6)</b>로, 클라 원본 표 fbdataskillfactor.csv(1120060)의 강화 Lv1~100 값을 그대로 씁니다(49강 19.89% × 23.78% = 1.4840× · 50강 20.00% × 24.00% · 100강 21.00% × 25.80%)이고, 사용 순서에서 앞쪽에 두면 뒤에 쓰는 도술이 버프를 실게 됩니다. ' : '') +
       '평타 1회 시간·계수는 저장된 설정값으로 계산합니다.</p>' +
       (r.dmgBuff ? '<p class="ds-foot">요기범람 — 이번 전투에서 <b>' + r.dmgBuff.triggers + '회</b> 발동, 버프가 돌아간 시간 <b>' +
         num(r.dmgBuff.activeSec, 1) + '초</b> · +' + num(r.dmgBuff.buff * 100, 0) + '% 적용 시전 <b>' + r.dmgBuff.buffedCasts + '회</b>.</p>' : '') +
@@ -3666,7 +3671,7 @@
       (v.heart ? ' × 하트 +30% = +' + num(v.atk * 100, 1) + '%' : '');
     return '<p class="ds-foot">용맹의 기운 — 이번 전투에서 <b>' + v.triggers + '회</b> 발동, 버프가 돌아간 시간 <b>' +
       num(v.activeSec, 1) + '초</b> · 버프 중 배수 <b>×' + num(v.mul, 3) + '</b>(' + src +
-      (v.aura ? ' + 6돌파 주는 피해 +' + num(v.aura * 100, 0) + '%' : '') +
+      (v.aura ? ' + 6돌파 주는 피해 +' + num(v.aura * 100, 2) + '%' : '') +
       ')가 붙은 시전 <b>' + v.buffedCasts + '회</b>' +
       (v.autoSec > 0 ? ' · 그 구간 평타 <b>' + num(v.autoSec, 1) + '초</b>' : '') + '.</p>';
   }

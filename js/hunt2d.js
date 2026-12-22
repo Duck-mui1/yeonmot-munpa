@@ -148,8 +148,10 @@
     var mobDmgInput = 0;   /* v811 — 「몹 1마리 피격 데미지」 직접 입력 제거 */
     var abyssGround = (h.hpMode === 'ground' && typeof h.groundId === 'string' && h.groundId.indexOf('abyss:') === 0);
     var myDef = num_(h.myDef, 0), dmgReducePct = clamp(num_(h.dmgReducePct, 0), 0, 100);
+    /* v867 — 「일반 요귀 피해 감소 %」(AttributeNormalDamageDown) — 피해 감소% 와 곱연산으로 몹 1방에 적용 */
+    var normalDmgReducePct = clamp(num_(h.normalDmgReducePct, 0), 0, 100);
     var mobDmgAuto = (abyssGround && myDef > 0 && st[2] > 0)
-      ? ((C && C.huntMobDmgAuto) ? C.huntMobDmgAuto(st[2], myDef, dmgReducePct) : Math.max(1, Math.floor(st[2] * (st[2] / (st[2] + myDef)) * (1 - dmgReducePct / 100) * 1.15)))
+      ? ((C && C.huntMobDmgAuto) ? C.huntMobDmgAuto(st[2], myDef, dmgReducePct, normalDmgReducePct) : Math.max(1, Math.floor(st[2] * (st[2] / (st[2] + myDef)) * (1 - dmgReducePct / 100) * (1 - normalDmgReducePct / 100) * 1.15)))
       : 0;
     var mobDmg = mobDmgInput > 0 ? mobDmgInput : mobDmgAuto;
     /* v810 — 헌신 신식 개방 강화: 생명의 흐름(1120010) 장착 + 헌신 신식 개방(헌신 3개) → 받는 피해 10% 감소 */
@@ -214,7 +216,7 @@
       maxHp: maxHp, hpRegen: Math.max(0, num_(h.hpRegen, 0)),
       healAtPct: clamp(num_(h.healAtPct, 70), 0, 99),
       mobDmg: mobDmg, mobDmgInput: mobDmgInput, mobDmgAuto: mobDmgAuto, mobDmgDerived: mobDmgAuto,
-      myDef: myDef, dmgReducePct: dmgReducePct, takenReducePct: takenReducePct,
+      myDef: myDef, dmgReducePct: dmgReducePct, normalDmgReducePct: normalDmgReducePct, takenReducePct: takenReducePct,
       mobAtkInterval: clamp(num_(h.mobAtkInterval, 2) || 2, 0.2, 30),
       aggroMode: (st[0] >= ABYSS_AGGRO_FROM || h.aggroMode === 'aggro') ? 'aggro' : 'passive',
       counterMode: h.counterMode === 'avg' ? 'avg' : 'discrete',
@@ -312,6 +314,40 @@
     1120070: { atkPct: 10, sec: 10 },                                          /* 112005102 AttackPer 1000 (10초) */
     1120060: { dmgPct: 10, sec: 10 },                                          /* 112005103 DamageUp 1000 */
     1120055: { movePct: 10, moveSec: 4, rangeMul: 1.5, durAdd: 2 }             /* 112005104 · 사거리 +50% · 지속 +2초 */
+  };
+  /* =========================================================
+     ⚙️ v867 — 클라 원본(fbdatabuffaffect · 스킬 그래프 Branch 조건)으로 확정된 버프·디버프
+     ---------------------------------------------------------
+     조건은 스킬 그래프를 따라 Branch 조건을 읽었고, 아래는 모두 조건 없음(ctx NONE)이거나 표시한 돌파 조건입니다.
+       · 1100051 공간 결계 110005101 DamageDown 1000 → 받는 피해 -10% (5초, 자신·아군)
+                           102620010 DamageDown -1000 → 대상 받는 피해 +10% (5초)
+       · 1080040 방패 내려찍기 102610010 DamageDown 1500 → 받는 피해 -15% (5초)
+       · 1080050 강인한 의지 105910050 ApplyShield Attack 3500 + DamageDown 2000 → 보호막 35% · 받는 피해 -20% (10초)
+       · 1080020 방패 밀기 105910020 ApplyShield Attack 7000 → 보호막 70% (5초)
+       · 1080030 방패 충격파 105910030 ApplyShield Attack 3500 → 보호막 35% (5초, 자신과 아군)
+       · 1020030·1030030·1030031 102010030 MoveSpeedRateUp 1500 → 이동 속도 +15% (5초)
+       · 1020070 꿰뚫는 저격 102620020 DamageDown -1000 → 대상 받는 피해 +10% (5초) — 양쪽 분기 모두에 있음
+       · 1070041 요혼격 102620020 → 대상 받는 피해 +10% (5초)
+       · 1090050 일섬 102620060 DamageDown -2000 → 대상 받는 피해 +20% (5초) — HasOverTranscendStep 6 (6돌파만)
+       · 1100060 환상술 120002129 CriticalDamageDown -2000 → 적이 받는 치명타 피해 +20% (10초) — 6돌파만
+     f5/f6으로 수치가 커지는 효과(1080010·1080040·1080020 등)는 어느 버프에 붙는지가 클라 표에 적혀 있지 않아
+     기준값(1배)만 넣고 강화 스케일은 미확인으로 둡니다 — scratch/buff_audit_v867.md 참조. */
+  var SELF_FX = {
+    1020030: [{ k: 'move', pct: 15, sec: 5, b: 102010030 }],
+    1030030: [{ k: 'move', pct: 15, sec: 5, b: 102010030 }],
+    1030031: [{ k: 'move', pct: 15, sec: 5, b: 102010030 }],
+    1080020: [{ k: 'shield', pct: 70, sec: 5, b: 105910020 }],
+    1080030: [{ k: 'shield', pct: 35, sec: 5, b: 105910030 }],
+    1080040: [{ k: 'taken', pct: 15, sec: 5, b: 102610010 }],
+    1080050: [{ k: 'shield', pct: 35, sec: 10, b: 105910050 }, { k: 'taken', pct: 20, sec: 10, b: 105910050 }],
+    1100051: [{ k: 'taken', pct: 10, sec: 5, b: 110005101 }]
+  };
+  var TARGET_FX = {
+    1020070: { vuln: 10, sec: 5, b: 102620020 },
+    1070041: { vuln: 10, sec: 5, b: 102620020 },
+    1100051: { vuln: 10, sec: 5, b: 102620010 },
+    1090050: { vuln: 20, sec: 5, six: true, b: 102620060 },
+    1100060: { critVuln: 20, sec: 10, six: true, b: 120002129 }
   };
 
   function syncFx(S, activeSin) {
@@ -478,20 +514,27 @@
     };
     sim.ultEntry = null;
     for (var ue = 0; ue < built.entries.length; ue++) { if (built.entries[ue].isUlt) { sim.ultEntry = built.entries[ue]; break; } }
-    /* 용맹의 기운(1120060) — 공격력 +15%(0강)~+20%(50강), 10초 · 6돌 aura */
+    /* v867 — 용맹의 기운(1120060): fbdataskillfactor.csv(1120060, Lv1~100) f5/f6 표를 그대로 
+       · 공격력 = 15% × (1+f5[강화Lv]) · 6돌파 주는 피해 = 15% × (1+f6[강화Lv])  (10초 · 6돌파 이상에서만 120011300)
+       Lv49 19.89% × 23.78% = 1.48396× · Lv50 20% × 24% · Lv100 21% × 25.8% */
     sim.sin.valourMul = 1;
     sim.sin.auraMul = 1;
     var ve = null;
     for (var k = 0; k < built.entries.length; k++) { if (built.entries[k].id === 1120060) { ve = built.entries[k]; } }
     if (ve) {
-      var lv = Math.min(50, ve.enhLv || 0);
-      var atkPct = 0.15 + (0.20 - 0.15) * (lv / 50);
-      if (ve.six) { atkPct = 0.15 + 0.001 * (lv - 1) - (lv >= 10 ? 0.001 : 0) + (lv >= 41 ? 0.001 : 0) + (lv >= 50 ? 0.001 : 0); }
+      var vdef = (C && C.data && C.data.valour) || {};
+      var vlv = Math.max(0, Math.min(100, Math.round(ve.enhLv || 0)));
+      var vf5 = (vlv > 0 && vdef.f5 && vdef.f5[vlv - 1] != null) ? Number(vdef.f5[vlv - 1]) : 0;
+      var vf6 = (vlv > 0 && vdef.f6 && vdef.f6[vlv - 1] != null) ? Number(vdef.f6[vlv - 1]) : 0;
+      var vAtkBase = (vdef.atk != null ? vdef.atk : 0.15);
+      var vAuraBase = (vdef.auraBase != null ? vdef.auraBase : 0.15);
+      var atkPct = vAtkBase * (1 + vf5);
+      var auraPct = ve.six ? vAuraBase * (1 + vf6) : 0;
       /* v823 — 하트 3개 「헌신 이로운 효과 +30%」는 용맹의 기운 시전 스냅(snap.heartMul)으로 적용 */
       sim.sin.valourMul = 1 + atkPct;
       sim.sin.valourBase = atkPct;
-      sim.sin.auraMul = 1 + ((ve.aura || 0) / 100 || (ve.six ? atkPct : 0));
-      sim.valourInfo = { atkPct: atkPct, aura: ve.aura || 0, six: ve.six, enh: ve.enhLv };
+      sim.sin.auraMul = 1 + auraPct;
+      sim.valourInfo = { atkPct: atkPct, auraPct: auraPct, aura: auraPct * 100, six: ve.six, enh: ve.enhLv, f5: vf5, f6: vf6 };
     }
     sim.entries.forEach(function (e) { sim.stats.rows[e.id] = { id: e.id, name: e.name, st: e.st, casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; });
     sim.stats.rows['basic'] = { id: 'basic', name: '기본 공격', st: '', casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 };
@@ -503,7 +546,7 @@
 
   function settingsSig(set, built) {
     var parts = [selectedStage(), set.duration, set.myAtk, set.myAutoDmg, set.critPct, set.critDmgPct, set.normalPct, set.autoInterval, set.playerSpeed,
-      set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct,
+      set.maxHp, set.hpRegen, set.healAtPct, set.mobDmg, set.mobDmgAuto, set.mobAtkInterval, set.aggroMode, set.counterMode, set.dodgePct, set.takenReducePct, set.normalDmgReducePct,
       JSON.stringify(set.potion), set.allDosulDmgPct, JSON.stringify(set.styleDmgPct),
       JSON.stringify(set.attrPct || {}), JSON.stringify(set.stageAttrs || null)];
     built.entries.forEach(function (e) { parts.push(e.id + ':' + e.mult.toFixed(4) + ':' + e.cd.toFixed(2) + ':' + (e.six ? 1 : 0) + ':' + (e.chainOn ? 1 : 0) + ':' + JSON.stringify(e.conds || []) + ':' + (e.focusD || 0) + ':' + (e.ch ? (e.ch.uses || 1) + '/' + (e.ch.cool || 0) + '/' + (e.ch.window || 0) : 0) + ':' + (e.transStep || 0)); });
@@ -719,6 +762,12 @@
     if (m.blueUntil && T < m.blueUntil && m.blueStacks > 0) { pct += 2 * m.blueStacks; }
     return pct > 0 ? 1 + pct / 100 : 1;
   }
+  /* v867 — 적이 받는 치명타 피해 증가(120002129 · CriticalDamageDown -2000) → 치명타 배율 +20%p (10초) */
+  function critMulOn(m) {
+    var base = sim.set.critMult;
+    if (m && m.critVulnUntil && sim.t < m.critVulnUntil - EPS) { base += (m.critVulnPct || 0) / 100; }
+    return base;
+  }
 
   /* =========================================================
      ⚙️ v825 — 자가 버프(태세 표식 · 조건부 자가버프 · 신식 개방 hx)
@@ -772,8 +821,8 @@
     var st = sim.set, dp = defUpPctNow(T == null ? sim.t : T);
     if (!(dp > 0) || !(st.myDef > 0) || !(st.mobAtk > 0) || !(st.mobDmg > 0)) { return st.mobDmg; }
     var nd = st.myDef * (1 + dp / 100);
-    try { if (C && C.huntMobDmgAuto) { return C.huntMobDmgAuto(st.mobAtk, nd, st.dmgReducePct || 0); } } catch (e) {}
-    return Math.max(1, Math.floor(st.mobAtk * (st.mobAtk / (st.mobAtk + nd)) * (1 - (st.dmgReducePct || 0) / 100) * 1.15));
+    try { if (C && C.huntMobDmgAuto) { return C.huntMobDmgAuto(st.mobAtk, nd, st.dmgReducePct || 0, st.normalDmgReducePct || 0); } } catch (e) {}
+    return Math.max(1, Math.floor(st.mobAtk * (st.mobAtk / (st.mobAtk + nd)) * (1 - (st.dmgReducePct || 0) / 100) * (1 - (st.normalDmgReducePct || 0) / 100) * 1.15));
   }
   function playerSpeedNow(T) { return sim.set.playerSpeed * (1 + selfSum('move', 'pct', T) / 100); }
   /* 정조준(1020080) 「상태이상 1종당 +15%」 — 1D dosul-data db.types [bleed,burn,shock,weaken] 와 같은 4종을 셉니다.
@@ -799,6 +848,15 @@
     if (!snap || !e) { return; }
     var st = sim.set, id = e.id, i, out = [];
     var strong = !!(snap.heartMul && snap.heartMul > 1);   /* 120001205 = 헌신 하트 3개 소모(신식 개방 강화) */
+    /* v867 — 클라 원값 확정 자가버프(공간 결계 -10% · 방패 내려찍기 -15% · 강인한 의지 등) */
+    var sf = SELF_FX[id];
+    if (sf) {
+      for (i = 0; i < sf.length; i++) {
+        var sx = sf[i];
+        if (sx.k === 'shield') { out.push({ k: 'shield', amt: (st.myAtk || 0) * (sx.pct / 100), sec: sx.sec, procKey: 'cf_shield' }); }
+        else { out.push({ k: sx.k, pct: sx.pct, sec: sx.sec, procKey: 'cf_' + sx.k }); }
+      }
+    }
     var cs = COND_SELF[id];
     if (cs) {
       for (i = 0; i < cs.length; i++) {
@@ -1044,6 +1102,17 @@
         if (T + 10 > m.vulnUntil) { m.vulnUntil = T + 10; m.vulnPct = pct; }
       }
     }
+    /* v867 — 클라 fbdatabuffaffect 원값 확정 대상 디버프 (스킬 그래프 Branch 조건 반영) */
+    var tf = TARGET_FX[e.id];
+    if (tf && (!tf.six || e.six)) {
+      if (tf.vuln) {
+        if (T + tf.sec > m.vulnUntil) { m.vulnUntil = T + tf.sec; m.vulnPct = Math.max(m.vulnPct || 0, tf.vuln); }
+      }
+      if (tf.critVuln) {
+        m.critVulnUntil = Math.max(m.critVulnUntil || 0, T + tf.sec);
+        m.critVulnPct = Math.max(m.critVulnPct || 0, tf.critVuln);
+      }
+    }
   }
 
   /* v810 — 여러 틱에 나뉘어 들어가는 도술(조화의 파동 등)의 틱 하나 연출 */
@@ -1167,7 +1236,7 @@
           if (!m.alive) { break; }
           var force = (src.id === 1010081 && T < sim.sin.forceCritUntil);
           var crit = force ? true : (roll() * 100 < critPctNow(T));
-          var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * focMul * tm * (crit ? st.critMult : 1);
+          var dmg = coeff * st.coeffUnit * e.mult * mm * dm * fall * vm * focMul * tm * (crit ? critMulOn(m) : 1);
           applyDamage(m, dmg, crit, rowKey, false);
           didHit = true;
           if (onlyIdx != null) { break; }
@@ -1235,7 +1304,7 @@
       if (z.left === 0 || z.left === 1) { applyDebuffs(e, m2); }
       if (!m2.alive) { continue; }
       var crit = roll() * 100 < critPctNow(T);
-      var dmg = z.coeff * st.coeffUnit * e.mult * mm * dm * fall * vulnMul(m2) * focMul * gMulCast * condOv * condTargetMul(e, m2, T) * (crit ? st.critMult : 1);
+      var dmg = z.coeff * st.coeffUnit * e.mult * mm * dm * fall * vulnMul(m2) * focMul * gMulCast * condOv * condTargetMul(e, m2, T) * (crit ? critMulOn(m2) : 1);
       applyDamage(m2, dmg, crit, e.id, false);
     }
     /* v823 — 연타 격노: 장판 틱도 적중 1회로 셈 */
@@ -1665,7 +1734,7 @@
     var st = sim.set, T = sim.t;
     sim.nextBasic = T + st.autoInterval;
     var crit = roll() * 100 < critPctNow(T);
-    var dmg = (st.autoCoeff || BASE_COEFF) * st.coeffUnit * st.normalMult * dmgMulNow(null) * vulnMul(tgt) * (crit ? st.critMult : 1);
+    var dmg = (st.autoCoeff || BASE_COEFF) * st.coeffUnit * st.normalMult * dmgMulNow(null) * vulnMul(tgt) * (crit ? critMulOn(tgt) : 1);
     sim.stats.autoHits += 1;
     sim.stats.rows.basic.casts += 1;
     applyDamage(tgt, dmg, crit, 'basic', false);
@@ -1752,7 +1821,7 @@
         /* v821 — 부활은 죽은 자리가 아닌 원래 스폰 자리(homeX·homeY)에서 */
         m.x = (m.homeX != null) ? m.homeX : m.x; m.y = (m.homeY != null) ? m.homeY : m.y; m.respawnAt = 0;
         m.alive = true; m.hp = m.maxHp; m.aggro = st.aggroMode === 'aggro'; m.firstHit = false; m.ccUntil = 0; m.ccLabel = '';
-        m.debNames = {}; m.dot = null; m.vulnUntil = 0; m.vulnPct = 0; m.blueUntil = 0; m.blueStacks = 0; m.bindUntil = 0; m.attackAt = T;
+        m.debNames = {}; m.dot = null; m.vulnUntil = 0; m.vulnPct = 0; m.critVulnUntil = 0; m.critVulnPct = 0; m.blueUntil = 0; m.blueStacks = 0; m.bindUntil = 0; m.attackAt = T;
       }
     }
     /* 회복 도트(생명의 흐름) */
@@ -5263,9 +5332,9 @@
     var attrLbl = { human: '인간', demonic: '요마', bestial: '요수', aberrant: '요물', spectral: '원귀' };
     var attrOn = [];
     Object.keys(set.attrPct || {}).forEach(function (k) { if (Number(set.attrPct[k]) > 0) { attrOn.push((attrLbl[k] || k) + ' +' + num(set.attrPct[k], 2) + '%'); } });
-    lines.push('<p>평타 1타 <b>' + fmt((set.autoCoeff || BASE_COEFF) * set.coeffUnit) + '</b> <em>(공격력 × ' + num(set.autoCoeff || BASE_COEFF, 0) + '% × 0.1 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − ' + num(set.dmgReducePct, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
+    lines.push('<p>평타 1타 <b>' + fmt((set.autoCoeff || BASE_COEFF) * set.coeffUnit) + '</b> <em>(공격력 × ' + num(set.autoCoeff || BASE_COEFF, 0) + '% × 0.1 × (1+피해 증가 ' + num(set.dmgUpPct, 2) + '%) × (1+일반 요귀 ' + num(set.normalPct, 2) + '%) × 관통 ' + num(set.penPct, 2) + '% 반영)</em> · 몹 1방 <b>' + fmt(set.mobDmg) + '</b>' + (set.mobDmgAuto > 0 ? ' (자동 계산 · 공격력 ' + fmt(set.mobAtk) + ' × ' + fmt(set.mobAtk) + ' ÷ (' + fmt(set.mobAtk) + ' + 방어 ' + fmt(set.myDef) + ') × (1 − 피해 감소 ' + num(set.dmgReducePct, 2) + '%) × (1 − 일반 요귀 피해 감소 ' + num(set.normalDmgReducePct || 0, 2) + '%) × 1.15)' : ' (미입력 — 생존 계산 생략)') + ' · 공격 회피 빗나감 <b>' + num(set.dodgePct, 1) + '%</b>' + (set.takenReducePct > 0 ? ' · 받는 피해 <b>-' + num(set.takenReducePct, 0) + '%</b>(헌신 신식 개방 · 생명의 흐름)' : '') + (attrOn.length ? ' · 속성 피해 <b>' + esc(attrOn.join(' · ')) + '</b>(몹 속성별 적용)' : '') + ' · 몹 공격 <b>' + num(set.mobAtkInterval, 1) + '초</b>마다 · ' + (set.aggroMode === 'aggro' ? '선공' : '비선공(때린 몹만)') + ' · ' + (set.counterMode === 'avg' ? '평균 차감' : '개별 반격') + '</p>');
     lines.push('<p>내 최대 체력 <b>' + (set.maxHp > 0 ? fmt(set.maxHp) : '미입력') + '</b> · 자연 회복 <b>' + fmt(set.hpRegen) + '</b>(5초마다) · 헌신 회복 발동 <b>' + num(set.healAtPct, 0) + '% 이하</b>' + (set.potion ? ' · 물약 ' + (set.potion.unit === 'hp' ? fmt(set.potion.amt) + ' HP' : num(set.potion.amt, 1) + '%') + ' (' + num(set.potion.belowPct, 0) + '% 이하 · 20초 쿨)' : ' · 물약 미설정') + '</p>');
-    lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 1) + '%(10초)' : '') + '</p>');
+    lines.push('<p>신식 <b>' + (sinNames.length ? sinNames.join(' · ') : '없음') + '</b>' + (togs.length ? ' — ' + esc(togs.join(' / ')) : '') + (sim.valourInfo ? ' · 용맹의 기운 +' + num(sim.valourInfo.atkPct * 100, 2) + '%' + (sim.valourInfo.auraPct > 0 ? ' × 주는 피해 +' + num(sim.valourInfo.auraPct * 100, 2) + '%' : '') + '(10초)' : '') + '</p>');
     /* v808 — 특별도술 6돌 체크박스 토글은 뺐습니다 (본문 「3 도술」에서 고른 돌파 S.trans 를 그대로 읽습니다) */
     box.innerHTML = lines.join('');
   }
@@ -5449,7 +5518,8 @@
       var dotTxt = Object.keys(dotSet).map(function (n) { return n + ' ' + dotSet[n]; }).join('·') || '없음';
       note.innerHTML = '<b>반영한 효과</b> — 강화·돌파 배율(1050070 황천의 부름 돌파 곱연산 포함) · 장비 도술 피해(전체 +' + num(set.allDosulDmgPct || 0, 1) + '%, 계열 별도) · 속성 피해(인간/요마/요수/요물/원귀 몹별) · 신식 게이지 12계열(검의 형상·격노·강타 영력·척결·화살촉·연속 조준·구슬·요기범람·강건·연쇄·눈물·하트·자물쇠와 그 조건부 피해·쿨·받는 피해·회복·보호막) · 신식 토글 ' + (sim.togglesOn.length ? sim.togglesOn.length + '개' : '없음') +
         ' · 6돌 도술 ' + (sixList.length ? esc(sixList.join(', ')) : '없음') + ' · 6돌 조건부(요기범람 중 하늘의 심판 +50% · 속박 대상 묵영점정·용사비등 +20%) · 적을수록 증가(난타·요기 폭발 — 실제 맞은 인원 비례) · CC ' + ccTxt + '(몹 이동·공격 정지) · 수치 확인된 도트/받는 피해 증가 ' + dotTxt +
-        ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? num(sim.valourInfo.atkPct * 100, 1) : 0) + '% · 10초) · 헌신 회복·물약·자연 회복. ' +
+        ' · 용맹의 기운(공격력 +' + (sim.valourInfo ? num(sim.valourInfo.atkPct * 100, 2) : 0) + '%' + (sim.valourInfo && sim.valourInfo.auraPct > 0 ? ' × 주는 피해 +' + num(sim.valourInfo.auraPct * 100, 2) + '%' : '') + ' · 10초) · 헌신 회복·물약·자연 회복. ' +
+        '<b>v867 추가</b> — 용맹의 기운 강화별 f5/f6 표(fbdataskillfactor) · 공간 결계 받는 피해 -10%/대상 받는 피해 +10%(5초) · 환상술 6돌 적 받는 치명타 피해 +20%(10초) · 확정 자가버프(방패 밀기·충격파·내려찍기·강인한 의지·집중 사격·묵직한 주먹 이동 속도) · 확정 대상 디버프(꿰뚫는 저격·요혼격·일섬 받는 피해 증가) · 일반 요귀 피해 감소. ' +
         '<b>v825 추가</b> — 태세 표식 조건부 자가버프(질풍·기세·정밀·수호 소모 → 보호막 15% · 공격력 10% 회복 · 주는 피해 +10% · 치명타 적중 +5 · 받는 피해 -10% · 방어력 +10%) · 방패 치기 초월 단계 방어력 +30~39% · 전투의 함성 6돌 받는 피해 -50% · 검은 그림자 이동 속도 +10% · 헌신 신식 개방 hx(가호의 등불 보호막 20/40%·받피 -10%, 용맹의 기운 ② 적에게 주는 피해 +10%, 불굴·개전의 가호 공격력 +10%, 조화의 파동 지속 +2초·이동 속도 +10%·사거리 +50%, 최후의 저항 불사 3/20초) · 정조준 상태이상 1종당 +15% · 연계 도술 자체 쿨(chain.cool)·연계 가능 시간(window). ' +
         (st.shieldAbsorbed ? '보호막이 받은 피해 <b>' + fmt(st.shieldAbsorbed) + '</b>을 흡수했습니다. ' : '') +
         '<em>대상 버프 표식(HasTargetBuffMark) 조건부 3종(찌르기·반동 사격·휘둘러 내려치기)은 클라 마스크↔표식 대응이 확인되지 않아 미반영 · 수치가 공개되지 않은 버프·디버프(이동속도·화상 피해량·산들 바람 범위·생명의 축복 추가 회복량)는 추정하지 않고 상태만 기록/미반영했습니다.</em>';

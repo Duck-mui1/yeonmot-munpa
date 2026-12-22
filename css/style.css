@@ -6104,8 +6104,8 @@ body.is-locked { overflow: hidden; }
   color: #7a602a;
 }
 .ds-hunt__fs input {
-  flex: 0 0 36px;
-  width: 36px;
+  flex: 0 0 42px;
+  width: 42px;
   height: 26px;
   padding: 1px 3px;
   border-radius: 6px;
