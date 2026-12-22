@@ -15,6 +15,10 @@
     { n: '단각교환 · 엽전', g: '엽전 교환하기', ic: './assets/mat/dangak_dan.png' },
     { n: '단각교환 · 요혼석', g: '요혼석 교환하기', ic: './assets/mat/dangak_dan.png' },
     { n: '단각교환 · 영기 수련 가속권(1시간)', g: '영기 수련 가속권 1시간 교환하기', ic: './assets/mat/dangak_dan.png' },
+    /* v847 (준형님 12/22 10:27 직접 지시): 단각교환 전설 재료 3종 추가. 일일 한정 개수는 표시하지 않습니다. */
+    { n: '단각교환 · 전설 장비 강화 비법서', g: '전설 장비 강화 비법서 교환하기', ic: './assets/mat/dangak_dan.png' },
+    { n: '단각교환 · 전설 가호의 정수', g: '전설 가호의 정수 교환하기', ic: './assets/mat/dangak_dan.png' },
+    { n: '단각교환 · 도술 강화 요령서', g: '도술 강화 요령서 교환하기', ic: './assets/mat/dangak_dan.png' },
     { n: '흑전교환', g: '흑전 교환하기', ic: './assets/mat/danessence_1040.png' },
     { n: '비경 · 일반 비경', g: '일반 비경 참여하기', ic: './assets/mat/hw/hw_time_dungeon.png', glyph: 1 },
     { n: '비경 · 이벤트 비경', g: '이벤트 비경 참여하기', ic: './assets/mat/hw/hw_event.png', glyph: 1 },
