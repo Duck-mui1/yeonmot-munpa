@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v845';
+var APP_BUILD_VER = 'v846';
 
 (function () {
   'use strict';
@@ -1729,18 +1729,19 @@ var APP_BUILD_VER = 'v845';
       return n ? ('새 소식 ' + fmtNum(n) + '개') : '공지 없음';
     }
     if (kind === 'hw') {
-      /* v845 (준형님 12/22): 홈 숙제 칸은 일일+주간 합산 퍼센트 한 줄입니다. */
+      /* v752 (준형님 12/20 16:49): 홈 숙제 칸은 개수 대신 일일·주간·매칭 퍼센트를 보여 줍니다.
+         v846 (준형님 12/22 10:25): 원래 형태(일일 % · 주간 % · 매칭 %) 그대로 되돌렸습니다. */
       var D2 = hwData();
       var st = hwLoad();
-      var total2 = 0, doneCnt = 0;
-      [['daily', ''], ['weekly', '']].forEach(function (r) {
+      var parts = [];
+      [['daily', '일일'], ['weekly', '주간'], ['server', '매칭']].forEach(function (r) {
         var list2 = (D2 && D2[r[0]]) || [];
         var done2 = (st[r[0]] && st[r[0]].done) || {};
-        total2 += list2.length;
-        doneCnt += list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
+        var c2 = list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
+        var pct2 = list2.length ? Math.round(c2 / list2.length * 100) : 0;
+        parts.push(r[1] + ' ' + pct2 + '%');
       });
-      /* v845 (준형님 12/22): 홈은 퍼센트 한 줄 — 일일+주간을 합쳐서 계산합니다(매칭서버 제외). */
-      return '숙제 ' + (total2 ? Math.round(doneCnt / total2 * 100) : 0) + '%';
+      return parts.join(' · ');
     }
     if (kind === 'mg') {
       if (!isLive()) { return '품앗이 보기'; }
