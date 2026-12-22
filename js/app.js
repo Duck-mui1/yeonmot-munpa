@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v838';
+var APP_BUILD_VER = 'v839';
 
 (function () {
   'use strict';
@@ -1593,6 +1593,7 @@ var APP_BUILD_VER = 'v838';
       weeklyGet: function (week) { return DB.adminWeeklyGet(week); },
       excuseList: function (week) { return DB.adminWeeklyExcuseList(week); },
       mgLog: function (days) { return DB.adminMgLog(days); },
+      mgArchive: function () { return DB.mgArchive(); },
       excuseSet: function (week, key, memberId, on) { return DB.adminWeeklyExcuseSet(week, key, memberId, on); },
       grant: function (m, amt, note, req) { return DB.adminGrantPoints(m, amt, note, req); },
       grants: function (n) { return DB.adminListPointGrants(n); },
@@ -2147,6 +2148,24 @@ var APP_BUILD_VER = 'v838';
     var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + 86400000);
     return d.toISOString().slice(0, 10);
   }
+  /* v839 (준형님 12/22): 파티장이 「티켓 4개 다 사용됨」으로 표시하면 ① 품앗이 파티가 끝났는지
+     ② 목록에서 지울지 묻고, 둘 다 확인했을 때만 지웁니다. 확인 없이 자동으로 지우지 않습니다. */
+  function mgUsedCount(p) {
+    var n = (p && p.host_used) ? 1 : 0;
+    ((p && p.accepted) || []).forEach(function (a) { if (a.ticket_used) { n += 1; } });
+    return n;
+  }
+  function mgAllUsed(p) {
+    if (!p) { return false; }
+    return (1 + ((p.accepted || []).length)) >= 4 && mgUsedCount(p) >= 4;
+  }
+  function mgAskClose(pid) {
+    var fin = window.confirm('품앗이 파티가 끝났나요?\n\n확인을 누르면 「티켓 4개 사용됨」으로 표시합니다.');
+    if (!fin) { return Promise.resolve(); }
+    var del = window.confirm('이 파티를 목록에서 지울까요?\n\n취소를 누르면 목록에 그대로 남습니다.');
+    if (!del) { return Promise.resolve(); }
+    return DB.mgCancel(pid);
+  }
   function mgPartyHtml(p) {
     var accepted = p.accepted || [];
     var pending = p.pending || [];
@@ -2157,7 +2176,7 @@ var APP_BUILD_VER = 'v838';
     var html = '<div class="mg-party' + (p.done ? ' is-done' : '') + '">' +
       '<div class="mg-party__head">' +
       '<span class="mg-party__no">' + esc(p.host_name || '문파원') + ' 파티</span>' +
-      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (p.done ? ' · 완료' : '') + '</span>' +
+      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (p.done ? ' · 완료' : (mgAllUsed(p) ? ' · 티켓 4개 사용됨' : '')) + '</span>' +
       (iAmIn ? '<button type="button" class="mg-btn mg-btn--sm' + (p.done ? ' is-on' : '') + '" data-mg-done="' + esc(p.id) + '" data-mg-done-val="' + (p.done ? '0' : '1') + '">' + (p.done ? '완료 취소' : '완료 체크') + '</button>' : '') +
       '</div>';
     html += '<div class="mg-rows">' +
@@ -2430,7 +2449,27 @@ var APP_BUILD_VER = 'v838';
     });
     $$('[data-mg-used]', root).forEach(function (b) {
       b.addEventListener('click', function () {
-        mgAct(DB.mgUsed(b.getAttribute('data-mg-used'), b.getAttribute('data-mg-used-m'), b.getAttribute('data-mg-used-val') === '1'));
+        var pid = b.getAttribute('data-mg-used');
+        var mid = b.getAttribute('data-mg-used-m');
+        var used = b.getAttribute('data-mg-used-val') === '1';
+        var p = (MG.parties || []).filter(function (x) { return x.id === pid; })[0];
+        var isHost = !!(p && p.host_id === MG.me);
+        /* v839: 이번 체크로 4명 전원 사용이 되는지 먼저 계산합니다. */
+        var willAll = false;
+        if (p && used) {
+          var acc = p.accepted || [];
+          var total = 1 + acc.length;
+          var usedAfter;
+          if (mid === p.host_id) {
+            usedAfter = 1 + acc.filter(function (a) { return a.ticket_used; }).length;
+          } else {
+            usedAfter = (p.host_used ? 1 : 0) + acc.filter(function (a) { return a.member_id === mid ? used : a.ticket_used; }).length;
+          }
+          willAll = total >= 4 && usedAfter >= 4;
+        }
+        var work = DB.mgUsed(pid, mid, used);
+        if (willAll && isHost) { mgAct(work.then(function () { return mgAskClose(pid); })); }
+        else { mgAct(work); }
       });
     });
     $$('[data-mg-depart]', root).forEach(function (b) {

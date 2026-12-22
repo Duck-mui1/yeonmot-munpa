@@ -572,6 +572,10 @@
     adminMgLog: function (days) {
       return withToken(function (t) { return rpc('admin_mg_log', { p_token: t, p_days: days || 30 }); });
     },
+    /* v839 — 품앗이 파티 기록(운영진 전용). 지운 파티도 최근 순으로 남습니다. */
+    mgArchive: function () {
+      return withToken(function (t) { return rpc('admin_mg_archive', { p_token: t }); });
+    },
     adminWeeklyList: function () {
       return withToken(function (t) { return rpc('admin_weekly_report_list', { p_token: t }); });
     },

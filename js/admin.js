@@ -46,7 +46,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { mg: { open: false, loaded: false, busy: false, rows: [], msg: '' }, wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
+    var st = { mg: { open: false, loaded: false, busy: false, rows: [], msg: '' }, mga: { open: true, loaded: false, busy: false, rows: [], msg: '' }, wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -124,6 +124,27 @@
         var gr = r.grade === 'normal' ? '일반' : (r.grade === 'rare' ? '희귀' : (r.grade === 'legend' ? '전설' : ''));
         h += '<tr><td>' + esc(r.ts || '') + '</td><td>' + esc(md(String(r.day || ''))) + '</td><td>' + esc(r.kind || '') + '</td><td>' +
           esc(r.host || '-') + '</td><td>' + esc(r.member || '-') + '</td><td>' + esc(gr) + '</td></tr>';
+      });
+      return h + '</tbody></table></div></section>';
+    }
+
+    /* v839 (준형님 12/22): 품앗이 파티 기록 — 지운 파티도 운영진만 볼 수 있게 맨 아래에 남깁니다. */
+    function mgArchiveHtml() {
+      if (!api.mgArchive) { return ''; }
+      var g = st.mga;
+      var h = '<section class="adm__card adm__mgarc"><h3 class="adm__wr-h"><button type="button" id="adm-mgarc-toggle" class="adm__wr-tgl" aria-expanded="' + (g.open ? 'true' : 'false') + '">품앗이 파티 기록</button></h3>';
+      if (!g.open) { return h + '</section>'; }
+      if (g.msg) { h += '<p class="adm__note">' + esc(g.msg) + '</p>'; }
+      if (!g.rows.length) { return h + '<p class="adm__note">아직 남은 파티 기록이 없어요.</p></section>'; }
+      h += '<div class="adm__mglog-tbl"><table class="adm__wt"><thead><tr><th>등록</th><th>파티장</th><th>참여자</th><th>티켓</th><th>출발일</th><th>끝난 시각</th><th>지운 사람</th></tr></thead><tbody>';
+      g.rows.forEach(function (r) {
+        var people = (r.people || []).map(function (x) { return (x.ticket_used ? '✓ ' : '') + (x.nickname || ''); });
+        people.unshift((r.host_used ? '✓ ' : '') + (r.host_name || '') + '(파티장)');
+        var kind = r.deleted_kind === 'admin' ? '운영진' : (r.deleted_kind === 'host' ? '파티장 확인' : '');
+        h += '<tr><td>' + esc(md(String(r.created_at || '').slice(0, 10))) + '</td><td>' + esc(r.host_name || '-') + '</td><td>' +
+          esc(people.join(', ')) + '</td><td>' + esc((r.ticket_used_count || 0) + '/' + (r.people_count || 1) + ' 사용') + '</td><td>' +
+          esc(r.depart_date ? md(String(r.depart_date)) : '미정') + '</td><td>' + esc(r.deleted_at ? String(r.deleted_at).slice(0, 16).replace('T', ' ') : '-') + '</td><td>' +
+          esc((r.deleted_by_name || '-') + (kind ? ' · ' + kind : '')) + '</td></tr>';
       });
       return h + '</tbody></table></div></section>';
     }
@@ -303,6 +324,7 @@
       if (api.renameLog) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section>' + ovHtml + aiHtml + '</div>';
       h += mgLogHtml();
+      h += mgArchiveHtml();
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-mglog-toggle')) {
@@ -316,6 +338,24 @@
           }
           draw();
         };
+      }
+      if (q('#adm-mgarc-toggle')) {
+        q('#adm-mgarc-toggle').onclick = function () {
+          var g = st.mga;
+          g.open = !g.open;
+          if (g.open && !g.loaded && !g.busy && api.mgArchive) {
+            g.busy = true;
+            api.mgArchive().then(function (rows) { g.rows = rows || []; g.loaded = true; g.busy = false; draw(); },
+              function (e) { g.msg = (e && e.message) || '파티 기록을 불러오지 못했어요.'; g.busy = false; draw(); });
+          }
+          draw();
+        };
+        if (st.mga.open && !st.mga.loaded && !st.mga.busy && api.mgArchive) {
+          var g2 = st.mga;
+          g2.busy = true;
+          api.mgArchive().then(function (rows) { g2.rows = rows || []; g2.loaded = true; g2.busy = false; draw(); },
+            function (e) { g2.msg = (e && e.message) || '파티 기록을 불러오지 못했어요.'; g2.busy = false; draw(); });
+        }
       }
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
       var ps = st.push, pv = function () { var a = q('#adm-pt'), b = q('#adm-pb'), c = q('#adm-pl'); if (a) { ps.title = a.value; } if (b) { ps.body = b.value; } if (c) { ps.link = c.value; } };
