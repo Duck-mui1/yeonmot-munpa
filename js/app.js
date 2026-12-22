@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v842';
+var APP_BUILD_VER = 'v843';
 
 (function () {
   'use strict';
@@ -1729,20 +1729,18 @@ var APP_BUILD_VER = 'v842';
       return n ? ('새 소식 ' + fmtNum(n) + '개') : '공지 없음';
     }
     if (kind === 'hw') {
-      /* v752 (준형님 12/20 16:49): 홈 숙제 칸은 개수 대신 일일·주간·매칭 퍼센트를 보여 줍니다.
-         분모는 항목 목록 길이에서 그대로 오므로 하드코딩이 없습니다. */
+      /* v843 (준형님 12/22): 일일임무·주간임무를 통틀어 「숙제 완료/미완료」만 한 줄로 보여 줍니다.
+         16종 목록을 펼치지 않고, 두 묶음의 체크 수만 셉니다. */
       var D2 = hwData();
       var st = hwLoad();
-      var parts = [];
-      [['daily', '일일'], ['weekly', '주간'], ['server', '매칭']].forEach(function (r) {
+      var total2 = 0, doneCnt = 0;
+      [['daily', ''], ['weekly', '']].forEach(function (r) {
         var list2 = (D2 && D2[r[0]]) || [];
         var done2 = (st[r[0]] && st[r[0]].done) || {};
-        var c2 = list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
-        var pct2 = list2.length ? Math.round(c2 / list2.length * 100) : 0;
-        parts.push(r[1] + ' ' + pct2 + '%');
+        total2 += list2.length;
+        doneCnt += list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
       });
-      /* v753 (준형님 12/20 16:56): 한 줄로 나오게 합니다. 폭이 모자라면 아래 fitHwSummary 가 글자 크기를 줄입니다. */
-      return parts.join(' · ');
+      return (total2 && doneCnt >= total2) ? '숙제 완료' : ('숙제 미완료 ' + doneCnt + '/' + total2);
     }
     if (kind === 'mg') {
       if (!isLive()) { return '품앗이 보기'; }
