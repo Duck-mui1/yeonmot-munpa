@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v884';
+var APP_BUILD_VER = 'v885';
 
 (function () {
   'use strict';
@@ -4568,8 +4568,8 @@ var APP_BUILD_VER = 'v884';
   }
   function buffStackText(b) {
     var s = b.stack || '';
-    var out = '교체(Replace)';
-    if (s === 'Stack') { out = '중첩(Stack)'; }
+    var out = '교체';
+    if (s === 'Stack') { out = '중첩'; }
     else if (s === 'StackLifeReset') { out = '중첩 · 지속시간 갱신'; }
     else if (s === 'Impossible') { out = '중첩 불가'; }
     else if (s === 'Individual') { out = '개별'; }
@@ -4690,16 +4690,15 @@ var APP_BUILD_VER = 'v884';
     }
     html += '<div class="bf-facts">' +
       '<div><span>버프 ID</span><b>' + esc(b.id) + '</b></div>' +
-      '<div><span>지속시간</span><b>' + esc(buffDurText(b.durationMs)) + (Number(b.durationMs) >= 0 ? ' (' + gearNum(b.durationMs) + 'ms)' : '') + '</b></div>' +
-      '<div><span>종류(fbdatabuff)</span><b>' + esc(b.rawKind) + '</b></div>' +
+      '<div><span>지속시간</span><b>' + esc(buffDurText(b.durationMs)) + '</b></div>' +
+      '<div><span>종류</span><b>' + esc(b.rawKind) + '</b></div>' +
       '<div><span>중첩 방식</span><b>' + esc(buffStackText(b)) + '</b></div>' +
       '</div>';
-    html += '<div class="dsd__dict"><div class="dsd__dict-t">효과 (fbdatabuffaffect)</div>';
+    html += '<div class="dsd__dict"><div class="dsd__dict-t">효과</div>';
     if (b.effects && b.effects.length) {
       html += '<div class="bf-fx">';
       b.effects.forEach(function (e) {
-        html += '<div class="bf-fx__row"><div class="bf-fx__txt">' + esc(e.txt) + '</div>' +
-          '<div class="bf-fx__raw">' + esc(e.t) + (e.raw ? ' · ' + esc(e.raw) : '') + '</div></div>';
+        html += '<div class="bf-fx__row"><div class="bf-fx__txt">' + esc(e.txt) + '</div></div>';
       });
       html += '</div>';
     } else {
@@ -4707,7 +4706,7 @@ var APP_BUILD_VER = 'v884';
     }
     html += '</div>';
     if (b.linkedSkills && b.linkedSkills.length) {
-      html += '<div class="dsd__dict"><div class="dsd__dict-t">연결 도술 (스킬 그래프 역매핑)</div><div class="bf-links">';
+      html += '<div class="dsd__dict"><div class="dsd__dict-t">연결 도술</div><div class="bf-links">';
       b.linkedSkills.forEach(function (s) {
         html += '<div class="bf-link"><span class="bf-link__name">' + esc(s.name) + '</span>' +
           (s.cond ? '<span class="bf-link__cond">' + esc(s.cond) + '</span>' : '') + '</div>';
