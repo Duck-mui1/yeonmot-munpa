@@ -1,6 +1,7 @@
 /* 사냥터도감 단계 지도 — 이면 지도 배경 9장 중 좌표 변환값이 확인된 6장.
    출처: 오즈 전달(2026-12-20). 변환은 1024x1024 그림 기준 가로 = a + b*x, 세로 = c - b*z.
-   나머지 3장(쥐 굴·뱀 굴·초보 굴)은 좌표 변환이 아직 미확인이라 배경을 깔지 않습니다. */
+   나머지 3장(쥐 굴·뱀 굴·초보 굴)은 v841에서 환산값을 넣었습니다.
+   초보 굴만 아직 추정(fit:'est')이고, 쥐 굴·뱀 굴은 오즈 측정값을 그림 크기로 환산한 값입니다. */
 window.YM_HUNT_MAPBG = {
   maps: {
     scream_pit: { img: 'dkb_group_scream_pit', w: 957, h: 856, a: 1.00, b: 1.858, c: 936.90 },
@@ -9,13 +10,13 @@ window.YM_HUNT_MAPBG = {
     commoncave1: { img: 'dkb_group_commoncave1', w: 1024, h: 947, a: 81.00, b: 3.63, c: 910.00 },
     sb_mount: { img: 'dkb_group_sb_mount', w: 980, h: 888, a: 10.24, b: 1.85538, c: 957.05 },
     commoncave3: { img: 'dkb_group_commoncave3', w: 1000, h: 965, a: 19.00, b: 3.63, c: 888.00 },
-    dungeon_mouse: { img: 'dkb_dungeon_mouse', w: 905, h: 712, a: 46.20, b: 3.63, c: 741.40, fit: 'est' },
-    dungeon_snake: { img: 'dkb_dungeon_snake', w: 868, h: 928, a: 50.70, b: 3.63, c: 909.30, fit: 'est' },
+    /* 3장(쥐 굴·뱀 굴·초보 굴) — 오즈가 준 1024 기준 값을 각 그림 크기로 환산해 넣었습니다(v841).
+       · 쥐 굴·뱀 굴 = 오즈 측정값 환산, 초보 굴 = 환산값보다 기존 추정값이 지형에 더 잘 들어가서 추정값 유지 */
+    dungeon_mouse: { img: 'dkb_dungeon_mouse', w: 905, h: 712, a: -200.62, b: 5.3027, c: 901.12 },
+    dungeon_snake: { img: 'dkb_dungeon_snake', w: 868, h: 928, a: -118.67, b: 4.7469, c: 1168.16 },
     dungeon_beginner: { img: 'dkb_dungeon_beginner', w: 640, h: 880, a: -111.70, b: 3.63, c: 1005.70, fit: 'est' },
   },
   pending: {
-    'dkb_dungeon_mouse': [13,14,15,16,17,18,19,20,21,88,89,90,91,92,93,94,95,96],
-    'dkb_dungeon_snake': [10,11,12,85,86,87],
     'dkb_dungeon_beginner': [72],
   },
   stages: {
