@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v858';
+var APP_BUILD_VER = 'v859';
 
 (function () {
   'use strict';
@@ -5163,14 +5163,14 @@ var APP_BUILD_VER = 'v858';
       return ['+' + lv, bookCell, matCell, gearNum(coinVal)];
     });
     return '<div class="menu-card">' +
-      '<p class="screen__sub" style="margin:0 0 6px">단계별로 드는 요령서·재료·엽전입니다. 10강 단위 개방은 10~50강이 요혼석, 60~100강이 금강요혼석과 엽전이 함께 들고, 51~99강은 초승달 곡옥이 함께 듭니다.</p>' +
+      '<p class="screen__sub" style="margin:0 0 6px">단계별로 드는 도술 강화 요령서·재료·엽전입니다. 10강 단위 개방은 10~50강이 요혼석, 60~100강이 금강요혼석과 엽전이 함께 들고, 51~99강은 초승달 곡옥이 함께 듭니다.</p>' +
       chips +
-      gearTable(['강화', '요령서', '재료', '엽전'], body) +
+      gearTable(['강화', '도술 강화 요령서', '재료', '엽전'], body) +
       '</div>';
   }
 
   /* v758 (준형님 12/20 지시): 도감 → 도술 「계산기」 탭.
-     현재 강화와 목표 강화를 넣으면 그 사이에 드는 요령서·재료·엽전을 구간별로 더해 보여 줍니다.
+     현재 강화와 목표 강화를 넣으면 그 사이에 드는 도술 강화 요령서·재료·엽전을 구간별로 더해 보여 줍니다.
      값은 강화 탭과 같은 원본 표(window.YM_DOSUL_ENH)만 씁니다. 추측값을 넣지 않습니다. */
   function dsdCalcTotals(cur, goal) {
     var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
@@ -5242,7 +5242,7 @@ var APP_BUILD_VER = 'v858';
         gearNum(b.coin)];
     });
     html += '<div class="menu-card"><h3 class="menu-card__title">구간별 재료 <span class="codex-count">' + t.blocks.length + '구간</span></h3>' +
-      gearTable(['구간', '요령서', '재료', '엽전'], rows) +
+      gearTable(['구간', '도술 강화 요령서', '재료', '엽전'], rows) +
       '<p class="screen__sub" style="margin:8px 0 0">재료는 요혼석·금강요혼석·초승달 곡옥입니다. 10강 단위 칸은 개방 비용(10~50강 요혼석, 60~100강 금강요혼석 + 엽전)이 함께 든 구간입니다. † 표시한 51강 이상은 12/16 패치 뒤 값이라 확인 중입니다.</p>' +
       '</div>';
     var sumLines = '';
@@ -5250,7 +5250,7 @@ var APP_BUILD_VER = 'v858';
     if (t.sum.gold) { sumLines += '<div class="yd-costline"><span>' + matInline('soul_diamond', '금강요혼석 ' + gearNum(t.sum.gold) + '개') + '</span></div>'; }
     if (t.sum.orb) { sumLines += '<div class="yd-costline"><span>' + matInline('orb_seogwang', '초승달 곡옥 ' + gearNum(t.sum.orb) + '개') + '</span></div>'; }
     html += '<div class="menu-card"><h3 class="menu-card__title">총합 <span class="codex-count">' + cur + '→' + goal + '강</span></h3>' +
-      '<div class="yd-costline"><span>' + matInline('tmp_dosul_manual', '요령서 ' + gearNum(t.sum.book) + '권') + '</span></div>' +
+      '<div class="yd-costline"><span>' + matInline('tmp_dosul_manual', '도술 강화 요령서 ' + gearNum(t.sum.book) + '권') + '</span></div>' +
       sumLines +
       '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + gearNum(t.sum.coin) + '</span>' +
       '<span class="yd-costline__note">강화 ' + (t.to - t.from + 1) + '회분</span></div>' +
@@ -5265,7 +5265,7 @@ var APP_BUILD_VER = 'v858';
       '<span class="screen-bar__kicker">도술도감</span></div>' +
       '<header class="screen__head">' +
       '<p class="screen__sub">' + (CODEX.dosulTab === 'enh'
-        ? '단계별로 드는 요령서·재료·엽전입니다.'
+        ? '단계별로 드는 도술 강화 요령서·재료·엽전입니다.'
         : (CODEX.dosulTab === 'calc'
           ? '현재 강화와 목표 강화 사이에 드는 재료와 엽전을 계산합니다.'
           : '계열별 도술의 이름·등급·재사용 대기시간입니다.')) + '</p>' +
@@ -5718,7 +5718,7 @@ var APP_BUILD_VER = 'v858';
           if (isTop) { return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), r[4] ? gearNum(r[4]) + '개' : '', gearNum(r[2])]; }
           return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), gearNum(r[2])];
         });
-        html += '<p class="codex-modal__note" style="margin-top:0">' + esc(it.grade) + ' 기준 · 가호 강화는 도술과 달리 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급에서 단계와 상관없이 같은 값입니다. ' +
+        html += '<p class="codex-modal__note" style="margin-top:0">' + esc(it.grade) + ' 기준 · 가호 강화는 도술과 달리 도술 강화 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급에서 단계와 상관없이 같은 값입니다. ' +
           (isTop ? '전설은 51단계부터 초승달 곡옥이 함께 듭니다.' : '초승달 곡옥은 들지 않습니다.') + '</p>' +
           chips + (isTop ? gearTable(['강화', '경험치', '초승달 곡옥', '엽전'], eBody) : gearTable(['강화', '경험치', '엽전'], eBody));
       } else {
