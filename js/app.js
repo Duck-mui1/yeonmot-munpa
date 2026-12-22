@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v868';
+var APP_BUILD_VER = 'v869';
 
 (function () {
   'use strict';
@@ -3615,6 +3615,7 @@ var APP_BUILD_VER = 'v868';
   var CODEX_SECTIONS = [
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 아이콘·등급·쿨', mark: '술', ready: true },
+    { key: 'buff', title: '버프도감', sub: '버프·디버프 380종 · 아이콘', mark: '버', ready: true },
     { key: 'blessing', title: '가호', sub: '가호 100종 · 강화·개방·돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true },
@@ -3626,7 +3627,7 @@ var APP_BUILD_VER = 'v868';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, buffOpen: false, buffId: null, buffQ: '', buffFilter: '전체', yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -4438,6 +4439,7 @@ var APP_BUILD_VER = 'v868';
     /* v758 (준형 님 12/20): OS 이모지로 남아 있던 장비·가호·사냥터 카드 아이콘을 실제 게임 이미지로 바꿉니다.
        장비=전설 검, 가호=전설 봉황 가호, 사냥터=게임 지역 지도(타바로 성 상자 지도에서 범례를 뺀 부분). */
     if (key === 'gear') { return '<img src="./assets/gear/Sword_Legendary.webp" alt="" width="42" height="42">'; }
+    if (key === 'buff') { return '<img src="./assets/buff/icon_buff_sword_master.webp" alt="" width="42" height="42">'; }
     if (key === 'blessing') { return '<img src="./assets/blessing/1AL.webp" alt="" width="42" height="42">'; }
     if (key === 'field') { return '<img src="./assets/img/codex/codex-field-map.webp" alt="" width="42" height="42">'; }
     return '<span class="codex-item__emoji">•</span>';
@@ -4451,18 +4453,20 @@ var APP_BUILD_VER = 'v868';
      하위 화면과 그 위 상세 창을 단계로 세어, 뒤로가기가 한 단계 위로 가게 합니다. */
   function codexDepth() {
     /* v698 (준형님 12/18 신고): 가호 화면이 목록에 빠져 있어 가호에서 폰 뒤로가기를 누르면 홈으로 튀었습니다. */
-    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen || CODEX.blessingOpen)) { return 0; }
+    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen || CODEX.blessingOpen || CODEX.buffOpen)) { return 0; }
     var n = 1;                                   /* 하위 화면 자체 */
     if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
     if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
     if (CODEX.monName) { n += 1; }               /* 사냥터 몬스터 상세 창 */
     if (CODEX.blessingId) { n += 1; }            /* 가호 상세 창 */
+    if (CODEX.buffId) { n += 1; }                /* 버프 상세 창 */
     return n;
   }
   function codexBackOne() {
     if (CODEX.monName) { CODEX.monName = null; renderCodex(); return true; }
     if (CODEX.fieldZone) { CODEX.fieldZone = null; renderCodex(); return true; }
     if (CODEX.dosulSkill) { CODEX.dosulSkill = null; renderCodex(); return true; }
+    if (CODEX.buffId) { CODEX.buffId = null; renderCodex(); return true; }
     if (CODEX.gearOpen) { CODEX.gearOpen = false; renderCodex(); return true; }
     if (CODEX.dosulOpen) { CODEX.dosulOpen = false; renderCodex(); return true; }
     if (CODEX.monOpen) { CODEX.monOpen = false; renderCodex(); return true; }
@@ -4471,6 +4475,7 @@ var APP_BUILD_VER = 'v868';
     if (CODEX.treasureOpen) { CODEX.treasureOpen = false; renderCodex(); return true; }
     if (CODEX.yeondanOpen) { CODEX.yeondanOpen = false; renderCodex(); return true; }
     if (CODEX.blessingId) { CODEX.blessingId = null; renderCodex(); return true; }
+    if (CODEX.buffOpen) { CODEX.buffOpen = false; CODEX.buffId = null; renderCodex(); return true; }
     if (CODEX.blessingOpen) { CODEX.blessingOpen = false; renderCodex(); return true; }
     return false;
   }
@@ -4489,6 +4494,7 @@ var APP_BUILD_VER = 'v868';
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
     if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
     if (CODEX.blessingOpen) { body.innerHTML = renderBlessingScreen(); bindBlessingScreen(); return; }
+    if (CODEX.buffOpen) { body.innerHTML = renderBuffScreen(); bindBuffScreen(); return; }
     if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
     if (CODEX.fieldOpen) { body.innerHTML = renderFieldScreen(); bindFieldScreen(); return; }
     if (CODEX.treasureOpen) { body.innerHTML = renderTreasureScreen(); bindTreasureScreen(); return; }
@@ -4525,6 +4531,7 @@ var APP_BUILD_VER = 'v868';
         var key = card.getAttribute('data-codex');
         if (key === 'gear') { CODEX.gearOpen = true; }
         else if (key === 'dosul') { CODEX.dosulOpen = true; }
+        else if (key === 'buff') { CODEX.buffOpen = true; CODEX.buffId = null; CODEX.buffQ = ''; CODEX.buffFilter = '전체'; }
         else if (key === 'blessing') { CODEX.blessingOpen = true; }
         else if (key === 'monster') { CODEX.monOpen = true; }
         else if (key === 'field') { CODEX.fieldOpen = true; }
@@ -4536,6 +4543,229 @@ var APP_BUILD_VER = 'v868';
       card.addEventListener('click', openCard);
       card.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard(); }
+      });
+    });
+  }
+
+  /* ── 도감 · 버프도감 (v869) ──
+     클라 원본 fbdatabuff · fbdatabuffaffect · fbdatastringbuffs + 도술 스킬 그래프 역매핑(오즈 추출).
+     이름 있는 380종(이름 없는 내부·더미 37행 제외). 아이콘은 assets/buff/*.webp 78종, 아틀라스에 없는 2종은 빈 타일(?)로 둡니다. */
+  var YMBUFF = (typeof window !== 'undefined' && window.YM_BUFF) || null;
+
+  function buffKindLabel(b) {
+    if (b.rawKind === 'CC') { return '군중제어'; }
+    if (b.rawKind === 'ITEMBUFF') { return '아이템 버프'; }
+    if (b.rawKind === 'INDIVIDUAL') { return '기타'; }
+    if (b.rawKind === 'DEBUFF') { return '디버프'; }
+    return '버프';
+  }
+  function buffDurText(ms) {
+    var n = Number(ms);
+    if (!isFinite(n) || n < 0) { return '지속 없음'; }
+    if (n >= 86400000) { return '장기(' + (Math.round(n / 864000) / 100) + '일)'; }
+    if (n >= 60000) { var m = Math.floor(n / 60000); var s = Math.round((n % 60000) / 1000); return m + '분' + (s ? ' ' + s + '초' : ''); }
+    return (Math.round(n / 100) / 10) + '초';
+  }
+  function buffStackText(b) {
+    var s = b.stack || '';
+    var out = '교체(Replace)';
+    if (s === 'Stack') { out = '중첩(Stack)'; }
+    else if (s === 'StackLifeReset') { out = '중첩 · 지속시간 갱신'; }
+    else if (s === 'Impossible') { out = '중첩 불가'; }
+    else if (s === 'Individual') { out = '개별'; }
+    if (b.maxStack && b.maxStack > 1) { out += ' · 최대 ' + b.maxStack + '중첩'; }
+    return out;
+  }
+  function buffIconHtml(b, size) {
+    var sh = size || 44;
+    if (b.icon) {
+      return '<span class="bf-ic" style="width:' + sh + 'px;height:' + sh + 'px">' +
+        '<img src="./assets/buff/' + esc(b.icon) + '" alt="" width="' + sh + '" height="' + sh + '" loading="lazy"></span>';
+    }
+    var tip = b.iconName ? (' title="아이콘 미확인 · ' + esc(b.iconName) + '"') : ' title="아이콘 없음"';
+    return '<span class="bf-ic bf-ic--none" style="width:' + sh + 'px;height:' + sh + 'px"' + tip + '>' +
+      '<span class="bf-ic__q">' + (b.iconName ? '?' : '·') + '</span></span>';
+  }
+  function buffItem(id) {
+    if (!YMBUFF || !YMBUFF.buffs) { return null; }
+    for (var i = 0; i < YMBUFF.buffs.length; i++) {
+      if (YMBUFF.buffs[i].id === id) { return YMBUFF.buffs[i]; }
+    }
+    return null;
+  }
+  function buffHay(b) {
+    if (b._hay == null) {
+      var parts = [b.name, b.desc || '', b.id, b.rawKind || '', buffKindLabel(b)];
+      (b.effects || []).forEach(function (e) { parts.push(e.txt || '', e.raw || '', e.t || ''); });
+      (b.linkedSkills || []).forEach(function (s) { parts.push(s.name || '', s.cond || ''); });
+      b._hay = parts.join(' ').toLowerCase();
+    }
+    return b._hay;
+  }
+  function buffCounts(list) {
+    var c = { '전체': list.length, '버프': 0, '디버프': 0, '도술 연계': 0 };
+    list.forEach(function (b) {
+      if (b.kind === 'BUFF') { c['버프'] += 1; }
+      if (b.kind === 'DEBUFF') { c['디버프'] += 1; }
+      if (b.linkedSkills && b.linkedSkills.length) { c['도술 연계'] += 1; }
+    });
+    return c;
+  }
+  function buffListHtml() {
+    if (!YMBUFF || !YMBUFF.buffs) { return ''; }
+    var q = String(CODEX.buffQ || '').trim().toLowerCase();
+    var f = CODEX.buffFilter || '전체';
+    var rows = YMBUFF.buffs.filter(function (b) {
+      if (f === '버프' && b.kind !== 'BUFF') { return false; }
+      if (f === '디버프' && b.kind !== 'DEBUFF') { return false; }
+      if (f === '도술 연계' && !(b.linkedSkills && b.linkedSkills.length)) { return false; }
+      if (q && buffHay(b).indexOf(q) < 0) { return false; }
+      return true;
+    });
+    var html = '<div class="bf-count">' + rows.length + '종 표시' + (q ? ' · 「' + esc(String(CODEX.buffQ || '').trim()) + '」 검색' : '') + '</div>';
+    if (!rows.length) {
+      return html + '<p class="screen__sub">조건에 맞는 버프가 없습니다.</p>';
+    }
+    html += '<div class="bf-list">';
+    rows.forEach(function (b) {
+      var fx = (b.effects || []).map(function (e) { return e.txt; });
+      var sum = fx.length ? (fx.slice(0, 2).join(' · ') + (fx.length > 2 ? ' 외 ' + (fx.length - 2) : '')) : (b.desc || '수치 효과 없음');
+      var sk = (b.linkedSkills || []).map(function (s) { return s.name; });
+      var meta = buffDurText(b.durationMs) + (sk.length ? ' · 도술 ' + sk.slice(0, 2).join(', ') + (sk.length > 2 ? ' 외 ' + (sk.length - 2) : '') : '');
+      html += '<button type="button" class="bf-row" data-buff="' + esc(b.id) + '">' +
+        buffIconHtml(b, 44) +
+        '<span class="bf-row__body">' +
+        '<span class="bf-row__top"><span class="bf-row__name">' + esc(b.name) + '</span>' +
+        '<span class="bf-badge bf-badge--' + esc(b.rawKind) + '">' + esc(buffKindLabel(b)) + '</span>' +
+        (b.inCalc2D ? '<span class="bf-badge bf-badge--c2d">2D 반영</span>' : '') +
+        '</span>' +
+        '<span class="bf-row__fx">' + esc(sum) + '</span>' +
+        '<span class="bf-row__meta">' + esc(meta) + '</span>' +
+        '</span><span class="bf-row__end">›</span></button>';
+    });
+    html += '</div>';
+    return html;
+  }
+  function renderBuffScreen() {
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">버프도감</span></div>' +
+      '<header class="screen__head">' +
+      '<p class="screen__sub">클라이언트 원본 버프 표(fbdatabuff)에서 이름 있는 ' + (YMBUFF && YMBUFF.buffs ? YMBUFF.buffs.length : 0) +
+      '종을 모았습니다. 효과 수치는 fbdatabuffaffect 기준이고, 아이콘 80종 중 78종을 넣었습니다(아틀라스에 없는 2종은 「?」 빈 타일).</p>' +
+      '</header>';
+    if (!YMBUFF || !YMBUFF.buffs || !YMBUFF.buffs.length) {
+      return html + '<p class="screen__sub">버프 자료를 불러오지 못했어요.</p>';
+    }
+    var counts = buffCounts(YMBUFF.buffs);
+    html += '<div class="codex-chips">';
+    ['전체', '버프', '디버프', '도술 연계'].forEach(function (c) {
+      html += '<button type="button" class="codex-chip' + (CODEX.buffFilter === c ? ' is-on' : '') + '" data-buff-filter="' + esc(c) + '">' +
+        esc(c) + ' <span class="codex-count">' + counts[c] + '</span></button>';
+    });
+    html += '</div>';
+    html += '<div class="codex-search"><input type="search" class="codex-search__input" data-buff-search placeholder="버프 이름 · 도술 이름으로 찾기" value="' + esc(CODEX.buffQ || '') + '" aria-label="버프 검색"></div>';
+    html += '<div id="codex-bufflist">' + buffListHtml() + '</div>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    html += renderBuffDetail();
+    return html;
+  }
+  function renderBuffDetail() {
+    var b = buffItem(CODEX.buffId);
+    if (!b) { return ''; }
+    var html = '<div class="dsd" data-buff-close>' +
+      '<div class="dsd__card" role="dialog" aria-modal="true" aria-label="' + esc(b.name) + ' 상세">' +
+      '<div class="dsd__top"><div class="dsd__tabs dsd__tabs--one"><span class="dsd__tab is-on">버프 상세</span></div>' +
+      '<button type="button" class="dsd__x" data-buff-close aria-label="닫기">×</button></div>' +
+      '<div class="dsd__head">' + buffIconHtml(b, 62) +
+      '<div class="dsd__id"><h3 class="dsd__name">' + esc(b.name) + '</h3>' +
+      '<div class="dsd__badges">' +
+      '<span class="dsd-badge bf-badge--' + esc(b.rawKind) + '">' + esc(buffKindLabel(b)) + '</span>' +
+      '<span class="dsd-badge dsd-badge--pve">' + esc(buffDurText(b.durationMs)) + '</span>' +
+      (b.inCalc2D ? '<span class="dsd-badge dsd-badge--grade is-top">2D 계산 반영</span>' : '') +
+      (b.maxStack > 1 ? '<span class="dsd-badge dsd-badge--moon">최대 ' + b.maxStack + '중첩</span>' : '') +
+      '</div></div></div>';
+    if (b.desc) {
+      html += '<p class="dsd__desc">' + esc(b.desc) + '</p>';
+    } else {
+      html += '<p class="dsd__desc dsd__sub">원본 버프 문자열 표에 설명이 없는 항목입니다.</p>';
+    }
+    html += '<div class="bf-facts">' +
+      '<div><span>버프 ID</span><b>' + esc(b.id) + '</b></div>' +
+      '<div><span>지속시간</span><b>' + esc(buffDurText(b.durationMs)) + (Number(b.durationMs) >= 0 ? ' (' + gearNum(b.durationMs) + 'ms)' : '') + '</b></div>' +
+      '<div><span>종류(fbdatabuff)</span><b>' + esc(b.rawKind) + '</b></div>' +
+      '<div><span>중첩 방식</span><b>' + esc(buffStackText(b)) + '</b></div>' +
+      '</div>';
+    html += '<div class="dsd__dict"><div class="dsd__dict-t">효과 (fbdatabuffaffect)</div>';
+    if (b.effects && b.effects.length) {
+      html += '<div class="bf-fx">';
+      b.effects.forEach(function (e) {
+        html += '<div class="bf-fx__row"><div class="bf-fx__txt">' + esc(e.txt) + '</div>' +
+          '<div class="bf-fx__raw">' + esc(e.t) + (e.raw ? ' · ' + esc(e.raw) : '') + '</div></div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<p class="codex-modal__note">fbdatabuffaffect에 수치 효과 행이 없는 항목입니다(표식·상태·판정 전용).</p>';
+    }
+    html += '</div>';
+    if (b.linkedSkills && b.linkedSkills.length) {
+      html += '<div class="dsd__dict"><div class="dsd__dict-t">연결 도술 (스킬 그래프 역매핑)</div><div class="bf-links">';
+      b.linkedSkills.forEach(function (s) {
+        html += '<div class="bf-link"><span class="bf-link__name">' + esc(s.name) + '</span>' +
+          (s.cond ? '<span class="bf-link__cond">' + esc(s.cond) + '</span>' : '') + '</div>';
+      });
+      html += '</div></div>';
+    }
+    if (b.iconMissing || !b.icon) {
+      html += '<p class="codex-modal__note">아이콘 미확인: ' + (b.iconName ? esc(b.iconName) : 'fbdatabuff 아이콘 열 없음') +
+        ' — 아틀라스 스프라이트 목록에 없어 기본 타일로 표시합니다.</p>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+  function bindBuffScreen() {
+    var body = $('#codex-body');
+    if (!body) { return; }
+    var back = $('[data-codex-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.buffOpen = false; CODEX.buffId = null; renderCodex(); }); }
+    var search = $('[data-buff-search]', body);
+    if (search) {
+      var composing = false;
+      var applyBuffSearch = function () {
+        CODEX.buffQ = search.value;
+        var box = document.getElementById('codex-bufflist');
+        if (box) { box.innerHTML = buffListHtml(); bindBuffRows(box); }
+      };
+      search.addEventListener('compositionstart', function () { composing = true; });
+      search.addEventListener('compositionend', function () { composing = false; applyBuffSearch(); });
+      search.addEventListener('input', function (e) {
+        if (composing || (e && e.isComposing)) { return; }
+        applyBuffSearch();
+      });
+    }
+    $$('[data-buff-filter]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        CODEX.buffFilter = btn.getAttribute('data-buff-filter');
+        $$('[data-buff-filter]', body).forEach(function (x) {
+          x.classList.toggle('is-on', x.getAttribute('data-buff-filter') === CODEX.buffFilter);
+        });
+        var box = document.getElementById('codex-bufflist');
+        if (box) { box.innerHTML = buffListHtml(); bindBuffRows(box); }
+      });
+    });
+    bindBuffRows(body);
+    $$('[data-buff-close]', body).forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        if (ev.target === el || el.classList.contains('dsd__x')) {
+          CODEX.buffId = null;
+          renderCodex();
+        }
+      });
+    });
+  }
+  function bindBuffRows(root) {
+    $$('[data-buff]', root).forEach(function (row) {
+      row.addEventListener('click', function () {
+        CODEX.buffId = row.getAttribute('data-buff');
+        renderCodex();
       });
     });
   }
