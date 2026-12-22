@@ -2789,7 +2789,7 @@
       f('체력', 'maxHp', specNumVal(h.maxHp, 0), '205,432', { int: true, step: 1, max: 100000000 }),
       f('체력 자연 회복', 'hpRegen', specNumVal(h.hpRegen, 0), '6,350', { int: true, step: 1 }),
       f('이동 속도 증가', 'moveSpeedPct', specNumVal(h.moveSpeedPct, 2), '8.57', { unit: '%', step: 0.01, max: 500 }),
-      f('헌신 회복 발동', 'healAtPct', num(h.healAtPct, 0), '70', { unit: '% 이하', int: true, step: 1, max: 99 }),
+      f('헌신 회복 발동', 'healAtPct', num(h.healAtPct, 0), '70', { unit: '% 이하', int: true, step: 1, max: 100 }),
       '</div>',
       '<p class="ds-hunt__calc ds-hunt__auto" id="ds-hunt-auto">' + huntAutoLineHtml(h) + '</p>',
       '<details class="ds-hunt__fold">',
@@ -4581,7 +4581,7 @@
           myDef: [0, 100000000], dmgReducePct: [0, 100],
           dmgUpPct: [0, 1000], penPct: [0, 100], moveSpeedPct: [0, 500],
           attrHumanPct: [0, 1000], attrDemonicPct: [0, 1000], attrBestialPct: [0, 1000], attrAberrantPct: [0, 1000], attrSpectralPct: [0, 1000],
-          healAtPct: [0, 99], myAtk: [0, 1000000000],
+          healAtPct: [0, 100], myAtk: [0, 1000000000],
           myAutoDmg: [0, 100000000], hpRegen: [0, 100000000] };
         var rg = lim[hck] || [0, 1000000];
         var vv = Number(t.value);

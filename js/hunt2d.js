@@ -233,7 +233,7 @@
       normalPct: normalPct, normalMult: 1, dmgUpPct: num_(h.dmgUpPct, 0), penPct: num_(h.penPct, 0),
       autoInterval: autoInterval,
       maxHp: maxHp, hpRegen: Math.max(0, num_(h.hpRegen, 0)),
-      healAtPct: clamp(num_(h.healAtPct, 70), 0, 99),
+      healAtPct: clamp(num_(h.healAtPct, 70), 0, 100),
       mobDmg: mobDmg, mobDmgInput: mobDmgInput, mobDmgAuto: mobDmgAuto, mobDmgDerived: mobDmgAuto,
       myDef: myDef, dmgReducePct: dmgReducePct, normalDmgReducePct: normalDmgReducePct, takenReducePct: takenReducePct,
       mobAtkInterval: clamp(num_(h.mobAtkInterval, 2) || 2, 0.2, 30),

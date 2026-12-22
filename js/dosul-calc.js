@@ -2059,7 +2059,7 @@
       /* 헌신 회복 — 체력이 이 % 이하가 되면 회복 도술을 최우선으로 씁니다.
          회복량은 인게임 실측대로 「내 공격력 × 강화 단계별 %」로 계산합니다(v54).
          myAtk 를 비우면 회복량을 알 수 없어 회복 도술을 계산에서 뺍니다. */
-      healAtPct: clampNum(c.healAtPct, 0, 99, 70),
+      healAtPct: clampNum(c.healAtPct, 0, 100, 70),
       /* v74 — 물약 비교(자사 판정과 별개). 회복량 amt 를 최대 체력의 % 또는 HP 로 받고,
          복용 방식 'every' 20초마다 무조건 / 'below' 체력이 belowPct% 이하일 때만(쿨 20초). 쿨은 20초 고정 */
       potion: (function (pp) {
