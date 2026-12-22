@@ -526,6 +526,8 @@
       finished: false, running: false, moving: false,
       /* v868 — 자사 범위 이탈 → 시작 지점(0,0) 복귀 상태 · 검증용 복귀 기록 */
       returning: false, returningSince: 0, rangeLog: [],
+      /* v871 — 검증용 틱 기록: 지속 장판(tickZone)·다회 틱(회전하는 칼날 seq)이 매 틱 고른 대상 */
+      tickLog: [],
       fxList: [],
       stats: {
         kills: 0, killTimes: [], killLog: [], autoHits: 0, autoCrits: 0, autoDmg: 0, autoKills: 0,
@@ -1082,7 +1084,7 @@
       if (selfCenter) { rx = sim.player.x + (dx || 0) * off; ry = sim.player.y + (dy || 0) * off; }
       else { rx = cx + (dx || 0) * off; ry = cy + (dy || 0) * off; }
       for (i = 0; i < sim.mobs.length; i++) {
-        m = sim.mobs[i]; if (!m.alive) { continue; }
+        m = sim.mobs[i]; if (!m.alive || !(m.hp > 0)) { continue; }
         d = Math.hypot(m.x - rx, m.y - ry);
         if (d <= aoe[1] + 0.35) { list.push({ m: m, d: d - (m.id === sim.targetId ? 0.001 : 0) }); }
       }
@@ -1090,7 +1092,7 @@
       var ox = sim.player.x + dx * (aoe[4] || 0), oy = sim.player.y + dy * (aoe[4] || 0);
       var halfL = (aoe[3] || 0) / 2, halfW = (aoe[2] || 0) / 2;
       for (i = 0; i < sim.mobs.length; i++) {
-        m = sim.mobs[i]; if (!m.alive) { continue; }
+        m = sim.mobs[i]; if (!m.alive || !(m.hp > 0)) { continue; }
         var rx2 = m.x - ox, ry2 = m.y - oy;
         var fwd = rx2 * dx + ry2 * dy, lat = -rx2 * dy + ry2 * dx;
         if (Math.abs(fwd) <= halfL + 0.35 && Math.abs(lat) <= halfW + 0.35) {
@@ -1189,7 +1191,7 @@
     var pal = skillPal(id), col = pal[0], col2 = pal[1];
     if (fx[0] === 'blades') {
       /* v812 — 회전하는 칼날: 몸 주위 r=3m를 도는 칼날이 범위 안 모든 적을 14타로 베어 냅니다 */
-      vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: BLADES.r, thin: true, t0: now, dur: 0.34, col: col, col2: col2 });
+      vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: BLADES.r, thin: true, m: 1, t0: now, dur: 0.34, col: col, col2: col2 });
       for (var bti = 0; bti < targets.length; bti++) {
         var mt = targets[bti];
         vfxPush({ k: 'slash', x: mt.x, y: mt.y, lift: 0.62, ang: rnd(0, TAU), R: 0.82, wid: 5.4, n: 1, ghosty: true, t0: now, dur: 0.26, col: col, col2: col2 });
@@ -1228,8 +1230,26 @@
     var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0, selfC);
     /* v832 — 돌진 경로 위 적을 한 마리씩 때리는 예약(v832 hitOne)에서 온 호출은 그 몹만 계산합니다 */
     if (onlyMob) { targets = [onlyMob]; }
+    /* v871 — 다회 틱(회전하는 칼날 등 seq, onlyIdx != null)은 매 틱 pickTargets 로 「지금 살아 있는 몹(m.hp > 0)」을
+       반경 안에서 최대 aoe[5]마리까지 다시 고릅니다 (죽어 빈자리가 생기면 그 틱에 바로 다음 몹이 들어옴).
+       단일 시전 안에서 연타가 한꺼번에 터지는 도술(onlyIdx == null)은 이 틱 목록을 쓰지 않으므로 기존처럼 그 시전의 대상 목록 유지. */
+    if (onlyIdx != null) {
+      if (!sim.tickLog) { sim.tickLog = []; }
+      sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'seq', id: srcId, idx: onlyIdx, max: aoe ? (aoe[5] || 99) : 99, n: targets.length, ids: targets.map(function (x) { return x.id; }) });
+      if (sim.tickLog.length > 800) { sim.tickLog.splice(0, sim.tickLog.length - 800); }
+    }
     if (!targets.length) { return; }
     if (!isChain && w) { createZone(e, hg, ax, ay, dx, dy, targets, snap); return; }
+    if (onlyIdx == null && !onlyMob && hg && hg.length) {
+      /* v871 — 한 번에 연타가 터지는 도술(단일 procHit · onlyIdx == null)은 이 시전에서 고른 대상 목록을 그대로 유지 (중간에 죽어도 재탐색·빈자리 재선택 없음) */
+      var totHit = 0;
+      for (var _gi = 0; _gi < hg.length; _gi++) { totHit += hg[_gi][1] | 0; }
+      if (totHit > 1) {
+        if (!sim.tickLog) { sim.tickLog = []; }
+        sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'burst', id: srcId, hits: totHit, n: targets.length, ids: targets.map(function (x) { return x.id; }) });
+        if (sim.tickLog.length > 800) { sim.tickLog.splice(0, sim.tickLog.length - 800); }
+      }
+    }
     /* v811 — 이동 방식 보정 (클라 그래프 기준)
        · 1090030/1090031 쌍검 가르기: 타겟 방향으로 직사각형 길이(6m) 끝까지 관통 돌진(무대 밖 클램프)
        · 1090020 휩쓸어 베기: 대상에게 돌진해 도착한 자리에서 r=3m 회전 베기 (도착 위치로 이동)
@@ -1345,15 +1365,21 @@
   }
   function tickZone(z) {
     var e = z.e, st = sim.set, T = sim.t;
+    /* v871 — 지속 장판은 매 틱마다 범위 안의 「지금 살아 있는 몹(m.hp > 0)」을 새로 모아 가까운 순서로 최대 z.max 마리까지 채웁니다.
+       (첫 틱 대상 목록을 고정해 두고 죽은 몹을 건너뛰는 구조가 아님 → 죽어 빈자리가 생기면 그 틱에 바로 다음 몹이 들어와 맞습니다) */
     var list = [];
     for (var i = 0; i < sim.mobs.length; i++) {
-      var m = sim.mobs[i]; if (!m.alive) { continue; }
+      var m = sim.mobs[i]; if (!m.alive || !(m.hp > 0)) { continue; }
       var d = Math.hypot(m.x - z.x, m.y - z.y);
       var inz = z.shape === 'c' ? (d <= z.r + 0.35) : (Math.abs(m.x - z.x) <= (z.w / 2) + 0.35 && Math.abs(m.y - z.y) <= (z.l / 2) + 0.35);
       if (inz) { list.push({ m: m, d: d - (m.id === sim.targetId ? 0.001 : 0) }); }
     }
     list.sort(function (a, b) { return a.d - b.d; });
-    var n = Math.min(list.length, z.max || 99);
+    var maxN = z.max || 99;
+    var n = Math.min(list.length, maxN);
+    if (!sim.tickLog) { sim.tickLog = []; }
+    sim.tickLog.push({ t: Math.round(T * 1000) / 1000, k: 'zone', id: e.id, max: maxN, n: n, ids: list.slice(0, n).map(function (x) { return x.m.id; }) });
+    if (sim.tickLog.length > 800) { sim.tickLog.splice(0, sim.tickLog.length - 800); }
     if (!n) { return; }
     visZoneTick(z, n);
     var fall = 1;
@@ -2429,8 +2455,8 @@
     if (!VFX_ON || !sim) { return; }
     var now = visNow(), pal = skillPal(1090061), col = pal[0], col2 = pal[1];
     vfxPush({ k: 'ghostDash', x1: oldP.x, y1: oldP.y, x2: rp.x, y2: rp.y, t0: now, dur: 0.34, col: col, col2: col2, sub: 'eclipse' });
-    vfxPush({ k: 'eclipse', x: rp.x, y: rp.y, lift: 0.2, r: 2.5, t0: now, dur: 0.62, col: col, col2: col2 });
-    vfxPush({ k: 'wardPulse', x: rp.x, y: rp.y, r: 2.5, thin: true, t0: now, dur: 0.44, col: col, col2: col2 });
+    vfxPush({ k: 'eclipse', x: rp.x, y: rp.y, lift: 0.2, r: 2.5, m: 1, t0: now, dur: 0.62, col: col, col2: col2 });
+    vfxPush({ k: 'wardPulse', x: rp.x, y: rp.y, r: 2.5, thin: true, m: 1, t0: now, dur: 0.44, col: col, col2: col2 });
     vfxPush({ k: 'landShock', x: rp.x, y: rp.y, r: 1.1, t0: now, dur: 0.46, col: col, col2: col2 });
     vfxPush({ k: 'teleportPuff', x: rp.x, y: rp.y, t0: now, dur: 0.3, col: col, col2: col2 });
     if (!sim.stats.rows[1090061]) { sim.stats.rows[1090061] = { id: 1090061, name: skillName(1090061) || '귀환', st: 'dash', casts: 0, hits: 0, crits: 0, dmg: 0, kills: 0, dot: 0 }; }
@@ -2532,15 +2558,15 @@
       vfxPush({ k: 'aura', x: P.x, y: P.y, t0: now + 0.05, dur: 1.1, col: '#4fa85e', col2: '#e8ffd8', sub: 'heal' });
       /* v811 — 생명의 축복: 0.8초 잠깐 번쩍 퍼졌다 사라지는 회복 장판 (3초 유지 X) */
       if (e.id === 1120030) {
-        vfxPush({ k: 'groundRing', x: P.x, y: P.y, r: 5, t0: now + 0.05, dur: 0.8, col: pal[0], col2: pal[1] });
-        vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: 5, thin: true, t0: now + 0.05, dur: 0.8, col: pal[0], col2: pal[1] });
+        vfxPush({ k: 'groundRing', x: P.x, y: P.y, r: 5, m: 1, t0: now + 0.05, dur: 0.8, col: pal[0], col2: pal[1] });
+        vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: 5, thin: true, m: 1, t0: now + 0.05, dur: 0.8, col: pal[0], col2: pal[1] });
       }
       return;
     }
     if (e.id === BLADES.id) {
       /* v812 — 회전하는 칼날: 클라 그래프 실측 7.0초 동안 캐릭터(px,py)를 중심으로 따라 도는 칼날 이펙트 */
-      vfxPush({ k: 'blades', follow: true, x: P.x, y: P.y, lift: 0.3, r: BLADES.r, t0: now, dur: BLADES.dur, col: pal[0], col2: pal[1] });
-      vfxPush({ k: 'groundRing', follow: true, x: P.x, y: P.y, r: BLADES.r, t0: now + BLADES.start, dur: 0.55, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'blades', follow: true, x: P.x, y: P.y, lift: 0.3, r: BLADES.r, m: 1, t0: now, dur: BLADES.dur, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'groundRing', follow: true, x: P.x, y: P.y, r: BLADES.r, m: 1, t0: now + BLADES.start, dur: 0.55, col: pal[0], col2: pal[1] });
     }
     if (hc === 0 && !(e.ch && e.chainOn)) {
       /* 공격 타격이 없는 버프/오라/회피 도술 — 몸 주변 빛 */
@@ -2556,27 +2582,27 @@
     var now = visNow();
     var pal = skillPal(z.e.id);
     var fx = skillFxOf(z.e.id);
-    vfxPush({ k: 'wardPulse', x: z.x, y: z.y, r: z.shape === 'c' ? z.r : 0, w: z.w, l: z.l, t0: now, dur: 0.5, col: pal[0], col2: pal[1] });
-    if (z.shape === 'c') { vfxPush({ k: 'circleGlow', x: z.x, y: z.y, r: z.r, t0: now, dur: 0.95, col: pal[0], col2: pal[1] }); }
+    vfxPush({ k: 'wardPulse', x: z.x, y: z.y, r: z.shape === 'c' ? z.r : 0, w: z.w, l: z.l, m: 1, t0: now, dur: 0.5, col: pal[0], col2: pal[1] });
+    if (z.shape === 'c') { vfxPush({ k: 'circleGlow', x: z.x, y: z.y, r: z.r, m: 1, t0: now, dur: 0.95, col: pal[0], col2: pal[1] }); }
     /* v809 — 시안처럼 신식(흡입) 도술은 장판 중심으로 빨려 들어오는 소용돌이를 그립니다 */
     var pvz = previewItem(z.e.id);
     if (pvz && pvz.beh && pvz.beh.pull) {
-      vfxPush({ k: 'suction', x: z.x, y: z.y, r: z.r || 2, t0: now + 0.1, dur: 0.85, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'suction', x: z.x, y: z.y, r: z.r || 2, m: 1, t0: now + 0.1, dur: 0.85, col: pal[0], col2: pal[1] });
     }
     if (fx[0] === 'burst') {
-      vfxPush({ k: 'explosion', x: z.x, y: z.y, lift: 0.3, r: z.r || 2, sub: fx[1] === 'bigexplosion' ? 'big' : 'dark', t0: now, dur: 0.62, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'explosion', x: z.x, y: z.y, lift: 0.3, r: z.r || 2, sub: fx[1] === 'bigexplosion' ? 'big' : 'dark', m: 1, t0: now, dur: 0.62, col: pal[0], col2: pal[1] });
       addShake(0, 6);
     } else if (fx[0] === 'ground' && fx[1] === 'spears') {
-      vfxPush({ k: 'spears', x: z.x, y: z.y, r: z.r || 2, sub: fx[2] === 'ice' ? 'ice' : 'navy', seed: 0, t0: now, dur: 0.5, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'spears', x: z.x, y: z.y, r: z.r || 2, sub: fx[2] === 'ice' ? 'ice' : 'navy', seed: 0, m: 1, t0: now, dur: 0.5, col: pal[0], col2: pal[1] });
     } else if (fx[0] === 'spiral') {
-      vfxPush({ k: 'spiral', x: z.x, y: z.y, r: z.r || 3, t0: now, dur: 0.9, col: pal[0], col2: pal[1] });
+      vfxPush({ k: 'spiral', x: z.x, y: z.y, r: z.r || 3, m: 1, t0: now, dur: 0.9, col: pal[0], col2: pal[1] });
     }
   }
   function visZoneTick(z, n) {
     if (!VFX_ON || !n) { return; }
     var now = visNow();
     var pal = skillPal(z.e.id);
-    vfxPush({ k: 'wardPulse', x: z.x, y: z.y, r: z.shape === 'c' ? z.r : 0, w: z.w, l: z.l, thin: true, t0: now, dur: 0.38, col: pal[0], col2: pal[1] });
+    vfxPush({ k: 'wardPulse', x: z.x, y: z.y, r: z.shape === 'c' ? z.r : 0, w: z.w, l: z.l, thin: true, m: 1, t0: now, dur: 0.38, col: pal[0], col2: pal[1] });
   }
 
   /* v809 — 타격 파티클: 시안(fireHit)처럼 맞는 자리에서 도술 색 불티·파편이 튀고 잠깐 떠오릅니다 */
@@ -2729,7 +2755,7 @@
           /* v811 — 휩쓸어 베기(1090020): 무리 한가운데로 돌진해 도착한 위치 중심(r=3m)에서 회전 검기 2회 */
           var spAt = (dashEnd && area && area.shape === 'c') ? dashEnd : caster;
           var sR = (area && area.shape === 'c') ? Math.max(1.0, R) : Math.max(1.15, far * 0.78);
-          add(t - 0.03, 0.46, { k: 'spinRing', x: spAt.x, y: spAt.y, lift: 0.35, r: sR, dir: i % 2 ? -1 : 1 });
+          add(t - 0.03, 0.46, { k: 'spinRing', x: spAt.x, y: spAt.y, lift: 0.35, r: sR, dir: i % 2 ? -1 : 1, m: 1 });
           add(t, 0.26, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.68 });
         } else if (sub === 'arc' || sub === 'fan') {
           add(t - 0.02, 0.3, { k: 'slash', x: tg.x, y: tg.y, lift: body, ang: dirA + rnd(-0.35, 0.35), R: 0.82, wid: sub === 'fan' ? 6 : 6.5, n: sub === 'fan' ? 3 : 1 });
@@ -2752,7 +2778,7 @@
         /* v812 — 자기 중심 원형 베기(회전 난격·올려치기·크게 베기·돌풍 강격·방패 내려찍기·회전 일격·지진 등):
            캐릭터(area.x,area.y) 중심 범위 링과 범위 안 모든 대상 타격 표시 */
         if (selfC && area && area.shape === 'c') {
-          if (i === 0 && pat !== 'spin') { add(t - 0.02, 0.5, { k: 'groundRing', x: area.x, y: area.y, r: R }); }
+          if (i === 0 && pat !== 'spin') { add(t - 0.02, 0.5, { k: 'groundRing', x: area.x, y: area.y, r: R, m: 1 }); }
           for (var tmi = 1; tmi < targets.length && tmi < 8; tmi++) {
             add(t, 0.26, { k: 'impact', x: targets[tmi].x, y: targets[tmi].y, lift: body, r: 0.62, soft: true });
             add(t, 0.16, { k: 'tick', x: targets[tmi].x, y: targets[tmi].y, lift: body, seed: i + tmi });
@@ -2779,7 +2805,7 @@
         t = travel + i * gap;
         add(i * gap * 0.5, travel, { k: 'proj', sub: sub, ax: caster.x, ay: caster.y, bx: tg.x + rnd(-0.08, 0.08), by: tg.y + rnd(-0.06, 0.06), lift: 0.95, liftTo: body });
         if (sub === 'boomarrow') { add(t, 0.5, { k: 'explosion', x: tg.x, y: tg.y, lift: body, r: 1.4, sub: 'small', col: ELEM_PAL.fire[0], col2: ELEM_PAL.fire[1] }); add(t, 0.45, { k: 'groundRing', x: tg.x, y: tg.y, r: 1.4, col: ELEM_PAL.fire[0] }); }
-        else if (sub === 'fireball') { add(t, 0.5, { k: 'explosion', x: tg.x, y: tg.y, lift: body, r: Math.max(1.0, area ? R : 1), sub: 'fire', col: ELEM_PAL.fire[0], col2: ELEM_PAL.fire[1] }); }
+        else if (sub === 'fireball') { add(t, 0.5, { k: 'explosion', x: tg.x, y: tg.y, lift: body, r: Math.max(1.0, area ? R : 1), sub: 'fire', col: ELEM_PAL.fire[0], col2: ELEM_PAL.fire[1], m: 1 }); }
         else if (sub === 'icearrow') { add(t, 0.36, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.75, col: ELEM_PAL.ice[0], col2: ELEM_PAL.ice[1] }); add(t, 0.4, { k: 'groundRing', x: tg.x, y: tg.y, r: Math.max(0.7, R), col: ELEM_PAL.ice[0], col2: ELEM_PAL.ice[1] }); }
         else if (sub === 'orb') { add(t, 0.42, { k: 'explosion', x: tg.x, y: tg.y, lift: body, r: 0.95, sub: 'dark', col: ELEM_PAL.dark[0], col2: ELEM_PAL.dark[1] }); }
         else if (sub === 'card') { add(t, 0.36, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.62 }); add(t, 0.5, { k: 'wardPulse', x: tg.x, y: tg.y, r: 0.7 }); }
@@ -2812,21 +2838,21 @@
         t = 0.42 + i * gap;
         if (sub === 'bolt') {
           add(t - 0.04, 0.3, { k: 'bolt', x: tx + rnd(-0.3, 0.3), y: ty });
-          add(t, 0.4, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: R, sub: 'lightning' });
-          add(t, 0.5, { k: 'groundRing', x: tx, y: ty, r: R });
+          add(t, 0.4, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: R, sub: 'lightning', m: 1 });
+          add(t, 0.5, { k: 'groundRing', x: tx, y: ty, r: R, m: 1 });
         } else if (sub === 'storm') {
           for (var k3 = 0; k3 < 3; k3++) { var aa3 = rnd(0, TAU), rr3 = Math.sqrt(Math.random()) * R * 0.8; add(t - 0.04 - k3 * 0.05, 0.26, { k: 'bolt', x: tx + Math.cos(aa3) * rr3, y: ty + Math.sin(aa3) * rr3 }); }
-          add(t, 0.4, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: Math.max(1.2, R * 0.6), sub: 'lightning' });
-          add(t, 0.5, { k: 'groundRing', x: tx, y: ty, r: R });
+          add(t, 0.4, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: Math.max(1.2, R * 0.6), sub: 'lightning', m: 1 });
+          add(t, 0.5, { k: 'groundRing', x: tx, y: ty, r: R, m: 1 });
         } else if (sub === 'smite') {
-          add(t - 0.06, 0.55, { k: 'pillar', x: tx, y: ty, r: R });
-          add(t, 0.7, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: R, sub: 'gold' });
-          add(t, 0.8, { k: 'groundRing', x: tx, y: ty, r: R });
+          add(t - 0.06, 0.55, { k: 'pillar', x: tx, y: ty, r: R, m: 1 });
+          add(t, 0.7, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: R, sub: 'gold', m: 1 });
+          add(t, 0.8, { k: 'groundRing', x: tx, y: ty, r: R, m: 1 });
         } else {
           add(t - 0.26, 0.28, { k: 'shieldFall', x: tx, y: ty });
-          add(t, 0.75, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: R, sub: 'gold' });
-          add(t, 0.9, { k: 'groundRing', x: tx, y: ty, r: R });
-          add(t + 0.05, 0.9, { k: 'groundRing', x: tx, y: ty, r: R * 1.06 });
+          add(t, 0.75, { k: 'explosion', x: tx, y: ty, lift: 0.25, r: R, sub: 'gold', m: 1 });
+          add(t, 0.9, { k: 'groundRing', x: tx, y: ty, r: R, m: 1 });
+          add(t + 0.05, 0.9, { k: 'groundRing', x: tx, y: ty, r: R, m: 1 });
         }
         add(t, 0.16, { k: 'tick', x: tx, y: ty, lift: body, seed: i });
       }
@@ -2835,12 +2861,12 @@
       gap = fastGap(hc);
       for (i = 0; i < hc; i++) {
         t = i * gap;
-        add(t, 0.62, { k: 'explosion', x: tx, y: ty, lift: 0.3, r: R, sub: sub === 'bigexplosion' ? 'big' : (sub === 'shockwave' ? 'gold' : 'dark') });
-        add(t, 0.7, { k: 'groundRing', x: tx, y: ty, r: R });
-        if (sub === 'shockwave') { add(t + 0.07, 0.6, { k: 'groundRing', x: tx, y: ty, r: R * 0.82 }); }
+        add(t, 0.62, { k: 'explosion', x: tx, y: ty, lift: 0.3, r: R, sub: sub === 'bigexplosion' ? 'big' : (sub === 'shockwave' ? 'gold' : 'dark'), m: 1 });
+        add(t, 0.7, { k: 'groundRing', x: tx, y: ty, r: R, m: 1 });
+        if (sub === 'shockwave') { add(t + 0.07, 0.6, { k: 'groundRing', x: tx, y: ty, r: R * 0.82, m: 1 }); }
         if (sub === 'bigexplosion') {
-          add(t + 0.09, 0.62, { k: 'explosion', x: tx + rnd(-1, 1), y: ty + rnd(-0.6, 0.6), lift: 0.3, r: R * 0.5, sub: 'dark' });
-          add(t + 0.16, 0.62, { k: 'explosion', x: tx + rnd(-1.4, 1.4), y: ty + rnd(-0.6, 0.6), lift: 0.3, r: R * 0.42, sub: 'dark' });
+          add(t + 0.09, 0.62, { k: 'explosion', x: tx + rnd(-0.66, 0.66), y: ty + rnd(-0.4, 0.4), lift: 0.3, r: R * 0.5, sub: 'dark', m: 1 });
+          add(t + 0.16, 0.62, { k: 'explosion', x: tx + rnd(-0.93, 0.93), y: ty + rnd(-0.4, 0.4), lift: 0.3, r: R * 0.42, sub: 'dark', m: 1 });
         }
         addShake(t, sub === 'bigexplosion' ? 7 : 4);
         add(t, 0.16, { k: 'tick', x: tx, y: ty, lift: body, seed: i });
@@ -2851,8 +2877,8 @@
       var fr = R || 0.85;
       for (i = 0; i < hc; i++) {
         t = i * gap;
-        add(t - 0.02, 0.52, { k: 'fire', x: tx, y: ty, r: fr, seed: i });
-        add(t, 0.42, { k: 'groundRing', x: tx, y: ty, r: fr });
+        add(t - 0.02, 0.52, { k: 'fire', x: tx, y: ty, r: fr, seed: i, m: 1 });
+        add(t, 0.42, { k: 'groundRing', x: tx, y: ty, r: fr, m: 1 });
         add(t, 0.16, { k: 'tick', x: tx, y: ty, lift: body, seed: i });
       }
       hitT = gap * Math.max(0, hc - 1);
@@ -2862,12 +2888,12 @@
       for (i = 0; i < hc; i++) {
         t = i * gap;
         if (sub === 'spears') {
-          add(t - 0.02, 0.5, { k: 'spears', x: tx, y: ty, r: gr, sub: elem === 'ice' ? 'ice' : 'navy', seed: i });
-          add(t, 0.4, { k: 'groundRing', x: tx, y: ty, r: gr });
+          add(t - 0.02, 0.5, { k: 'spears', x: tx, y: ty, r: gr, sub: elem === 'ice' ? 'ice' : 'navy', seed: i, m: 1 });
+          add(t, 0.4, { k: 'groundRing', x: tx, y: ty, r: gr, m: 1 });
         } else {
-          add(t - 0.02, 0.55, { k: 'collapse', x: tx, y: ty, r: gr, seed: i, quake: sub === 'quake' });
-          add(t, 0.5, { k: 'groundRing', x: tx, y: ty, r: gr });
-          if (sub === 'quake') { add(t + 0.08, 0.5, { k: 'groundRing', x: tx, y: ty, r: gr * 0.72 }); }
+          add(t - 0.02, 0.55, { k: 'collapse', x: tx, y: ty, r: gr, seed: i, quake: sub === 'quake', m: 1 });
+          add(t, 0.5, { k: 'groundRing', x: tx, y: ty, r: gr, m: 1 });
+          if (sub === 'quake') { add(t + 0.08, 0.5, { k: 'groundRing', x: tx, y: ty, r: gr * 0.72, m: 1 }); }
         }
         add(t, 0.16, { k: 'tick', x: tx, y: ty, lift: body, seed: i });
       }
@@ -2877,23 +2903,23 @@
       add(0.04, 0.5, { k: 'groundRing', x: caster.x, y: caster.y, r: 1.2 });
       for (i = 0; i < targets.length && i < 6; i++) { add(0.06 + i * 0.03, 0.28, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.62, soft: true }); }
     } else if (form === 'roar') {
-      add(0, 0.72, { k: 'roar', x: caster.x, y: caster.y, r: area ? R : 3 });
-      add(0, 0.6, { k: 'groundRing', x: caster.x, y: caster.y, r: area ? R : 3 });
+      add(0, 0.72, { k: 'roar', x: caster.x, y: caster.y, r: area ? R : 3, m: 1 });
+      add(0, 0.6, { k: 'groundRing', x: caster.x, y: caster.y, r: area ? R : 3, m: 1 });
     } else if (form === 'barrier') {
       /* v810 보완 — 공간 결계: 시안처럼 7초 결계 장판(육각 결계 돔·회전 룬·아이콘 원반) 유지 */
-      add(0, 7.0, { k: 'barrier', x: tx, y: ty, lift: 0.3, r: R, id: id });
-      add(0.1, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R });
+      add(0, 7.0, { k: 'barrier', x: tx, y: ty, lift: 0.3, r: R, id: id, m: 1 });
+      add(0.1, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R, m: 1 });
     } else if (form === 'blades') {
       /* v812 — 회전하는 칼날: 타겟 발밑이 아니라 캐릭터를 중심으로 돌며 따라다니는 칼날 (7.0초) */
-      add(0, BLADES.dur, { k: 'blades', follow: true, x: caster.x, y: caster.y, lift: 0.3, r: R || BLADES.r });
+      add(0, BLADES.dur, { k: 'blades', follow: true, x: caster.x, y: caster.y, lift: 0.3, r: R || BLADES.r, m: 1 });
     } else if (form === 'illusion') {
       var isFin = (id === 1100060) && hc > 1;
       var gapI = isFin ? 0.06 : fastGap(hc);
       var lastGapI = isFin ? 0.24 : gapI;
       var ir = (area && area.shape === 'c') ? area.r : 2;
       var ilast = Math.max(0, hc - 1) * gapI + (isFin ? lastGapI : 0);
-      add(0, Math.max(1.0, ilast + 0.8), { k: 'circleGlow', x: tx, y: ty, r: ir });
-      if (hc > 0) { add(0, ilast + 0.5, { k: 'flurry', x: tx, y: ty, lift: 0.3, r: Math.max(1.0, ir * 0.62), n: Math.min(10, Math.max(6, hc + 2)), seed: id % 97 }); }
+      add(0, Math.max(1.0, ilast + 0.8), { k: 'circleGlow', x: tx, y: ty, r: ir, m: 1 });
+      if (hc > 0) { add(0, ilast + 0.5, { k: 'flurry', x: tx, y: ty, lift: 0.3, r: Math.max(1.0, ir * 0.62), n: Math.min(10, Math.max(6, hc + 2)), seed: id % 97, m: 1 }); }
       for (i = 0; i < hc; i++) {
         var isLastI = isFin && i === hc - 1;
         var tiI = isLastI ? ilast : i * gapI;
@@ -2902,16 +2928,16 @@
           add(tiI - 0.01, 0.24, { k: 'slash', x: tx, y: ty, lift: 0.3, ang: rnd(0, TAU), R: 0.8, wid: 5.2, n: 2, ghosty: true });
           if (i % 3 === 0) { add(tiI - 0.02, 0.3, { k: 'cross', x: tx, y: ty, lift: 0.3, r: 0.78, ang: rnd(0, 0.6), wid: 5.2 }); }
           add(tiI, 0.26, { k: 'impact', x: tx, y: ty, lift: 0.3, r: 0.6 });
-          add(tiI, 0.4, { k: 'wardPulse', x: tx, y: ty, r: ir, thin: true });
+          add(tiI, 0.4, { k: 'wardPulse', x: tx, y: ty, r: ir, thin: true, m: 1 });
         }
       }
       if (isFin) {
-        add(ilast - 0.03, 0.7, { k: 'bigBang', x: tx, y: ty, lift: 0.15, r: Math.max(1.5, ir), col: '#ff8a3c', col2: '#ffe9a8' });
-        add(ilast, 0.7, { k: 'explosion', x: tx, y: ty, lift: 0.3, r: Math.max(1.3, ir * 1.05), sub: 'big', col2: '#ffd27a' });
-        add(ilast, 0.9, { k: 'groundRing', x: tx, y: ty, r: Math.max(1.3, ir * 1.1), col: '#ff9a3c' });
-        add(ilast + 0.08, 0.85, { k: 'groundRing', x: tx, y: ty, r: Math.max(1.2, ir * 0.82), col: col2 });
-        add(ilast, 0.5, { k: 'shockLines', x: tx, y: ty, lift: 0.3, r: Math.max(1.6, ir * 1.35), col: '#ffb347', col2: '#fff1c4', n: 16 });
-        add(ilast + 0.04, 1.1, { k: 'scorch', x: tx, y: ty, r: Math.max(1.2, ir * 0.95), col: '#ff8a3c' });
+        add(ilast - 0.03, 0.7, { k: 'bigBang', x: tx, y: ty, lift: 0.15, r: ir, col: '#ff8a3c', col2: '#ffe9a8', m: 1 });
+        add(ilast, 0.7, { k: 'explosion', x: tx, y: ty, lift: 0.3, r: ir, sub: 'big', col2: '#ffd27a', m: 1 });
+        add(ilast, 0.9, { k: 'groundRing', x: tx, y: ty, r: ir, col: '#ff9a3c', m: 1 });
+        add(ilast + 0.08, 0.85, { k: 'groundRing', x: tx, y: ty, r: ir * 0.82, col: col2, m: 1 });
+        add(ilast, 0.5, { k: 'shockLines', x: tx, y: ty, lift: 0.3, r: ir, col: '#ffb347', col2: '#fff1c4', n: 16, m: 1 });
+        add(ilast + 0.04, 1.1, { k: 'scorch', x: tx, y: ty, r: ir, col: '#ff8a3c', m: 1 });
         addShake(ilast, 10);
         for (i = 0; i < targets.length && i < 6; i++) { fxBurst(now + ilast, targets[i].x, targets[i].y - 0.5, 'spark', '#ffd27a', 9); }
       }
@@ -2956,16 +2982,16 @@
           /* v811 — 월식 폭발은 돌진해 도착한 자리(dashEnd), 연계 귀환(1090061) 폭발은 그림자 출발 자리(P) */
           var ecx = (id === 1090061) ? caster.x : (dashEnd ? dashEnd.x : tgD.x);
           var ecy = (id === 1090061) ? caster.y : (dashEnd ? dashEnd.y : tgD.y);
-          add(t - 0.06, 0.62, { k: 'eclipse', x: ecx, y: ecy, lift: 0.2, r: Math.max(1.5, R || 1.6) });
-          add(t, 0.5, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.0, R * 0.8), sub: 'slash' });
+          add(t - 0.06, 0.62, { k: 'eclipse', x: ecx, y: ecy, lift: 0.2, r: Math.max(1.5, R || 1.6), m: 1 });
+          add(t, 0.5, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.0, R * 0.8), sub: 'slash', m: 1 });
           add(t, 0.4, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.75 });
-          add(t, 0.44, { k: 'wardPulse', x: ecx, y: ecy, r: Math.max(1.2, R || 1.6), thin: true });
+          add(t, 0.44, { k: 'wardPulse', x: ecx, y: ecy, r: Math.max(1.2, R || 1.6), thin: true, m: 1 });
         }
         else if (sub === 'iai') {
-          add(t - 0.04, 0.52, { k: 'iai', x: tgD.x, yNear: caster.y, yFar: tgD.y, w: (area && area.shape === 'r') ? Math.max(1.6, area.w) : 1.8 });
-          add(t, 0.46, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.1, R * 0.85), sub: 'slash' });
+          add(t - 0.04, 0.52, { k: 'iai', x: tgD.x, yNear: caster.y, yFar: tgD.y, w: (area && area.shape === 'r') ? Math.max(1.6, area.w) : 1.8, m: 1 });
+          add(t, 0.46, { k: 'explosion', x: tgD.x, y: tgD.y, lift: body, r: Math.max(1.1, R * 0.85), sub: 'slash', m: 1 });
           add(t, 0.36, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.95 });
-          add(t, 0.5, { k: 'groundRing', x: tgD.x, y: tgD.y, lift: 0, r: Math.max(1.0, R * 0.8), col: col });
+          add(t, 0.5, { k: 'groundRing', x: tgD.x, y: tgD.y, lift: 0, r: Math.max(1.0, R * 0.8), col: col, m: 1 });
         }
         else { add(t, 0.34, { k: 'singleSlash', x: tgD.x, y: tgD.y, lift: body, ang: dirA + rnd(-0.4, 0.4), R: 1.0, wid: 8 }); add(t, 0.26, { k: 'impact', x: tgD.x, y: tgD.y, lift: body, r: 0.78 }); }
         add(t, 0.16, { k: 'tick', x: tgD.x, y: tgD.y, lift: body, seed: i });
@@ -2974,8 +3000,8 @@
       }
     } else if (form === 'wave') {
       if (sub === 'harmony') {
-        add(0, 0.95, { k: 'harmony', x: caster.x, y: caster.y, lift: 0.2, r: R || 6 });
-        add(0.05, 0.4, { k: 'wardPulse', x: caster.x, y: caster.y, r: R || 6, thin: true });
+        add(0, 0.95, { k: 'harmony', x: caster.x, y: caster.y, lift: 0.2, r: R || 6, m: 1 });
+        add(0.05, 0.4, { k: 'wardPulse', x: caster.x, y: caster.y, r: R || 6, thin: true, m: 1 });
         for (i = 0; i < targets.length && i < 5; i++) { add(0.06, 0.26, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.6, soft: true }); }
       } else {
         gap = fastGap(hc);
@@ -2983,7 +3009,7 @@
           t = i * gap;
           var nx = tg.x - caster.x, ny = tg.y - caster.y, nl = Math.hypot(nx, ny) || 1;
           var farX = caster.x + nx / nl * Math.max(1.6, far), farY = caster.y + ny / nl * Math.max(1.6, far);
-          add(t, 0.46, { k: 'waveRect', ax: caster.x, ay: caster.y, bx: farX, by: farY, w: Math.max(1.8, (area && area.shape === 'r') ? area.w : 2.4), big: sub === 'bigwave' });
+          add(t, 0.46, { k: 'waveRect', ax: caster.x, ay: caster.y, bx: farX, by: farY, w: Math.max(1.8, (area && area.shape === 'r') ? area.w : 2.4), big: sub === 'bigwave', m: 1 });
           for (var ti2 = 0; ti2 < targets.length && ti2 < 5; ti2++) { add(t + ti2 * 0.04, 0.26, { k: 'impact', x: targets[ti2].x, y: targets[ti2].y, lift: body, r: 0.68 }); }
           add(t, 0.16, { k: 'tick', x: tg.x, y: tg.y, lift: body, seed: i });
         }
@@ -2991,10 +3017,10 @@
       }
     } else if (form === 'spiral') {
       gap = fastGap(hc);
-      add(0, clamp(gap * hc + 0.5, 0.8, 1.4), { k: 'spiral', x: tx, y: ty, r: R || 3 });
+      add(0, clamp(gap * hc + 0.5, 0.8, 1.4), { k: 'spiral', x: tx, y: ty, r: R || 3, m: 1 });
       for (i = 0; i < Math.min(targets.length, 6); i++) {
         add(0.05 + i * gap, 0.26, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.62, soft: true });
-        add(0.05 + i * gap, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R || 3, thin: true });
+        add(0.05 + i * gap, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R || 3, thin: true, m: 1 });
       }
       hitT = gap * Math.max(0, hc - 1);
     } else if (form === 'chainlight') {
@@ -3020,7 +3046,7 @@
       add(0.06, 0.26, { k: 'impact', x: tg.x, y: tg.y, lift: body, r: 0.6 });
       add(0.06, 0.3, { k: 'wardPulse', x: tg.x, y: tg.y, r: 0.9 });
     } else if (form === 'lantern') {
-      add(0, 1.6, { k: 'lantern', x: tx, y: ty, r: R || 2 });
+      add(0, 1.6, { k: 'lantern', x: tx, y: ty, r: R || 2, m: 1 });
     } else {
       for (i = 0; i < targets.length && i < 6; i++) { add(0, 0.26, { k: 'impact', x: targets[i].x, y: targets[i].y, lift: body, r: 0.62 }); }
     }
@@ -3318,7 +3344,8 @@
       ctx.save(); ctx.globalAlpha = clamp(a, 0, 1);
       var im = zoneIconImg(id);
       if (z.shape === 'c') {
-        var X = PX(z.x), Y = PY(z.y), R = z.r * MFX;
+        /* v871 — 장판은 실제 판정 반경 z.r × M 에 그립니다 (FX_ZOOM 1.5배 제거 · tickZone z.r 과 일치) */
+        var X = PX(z.x), Y = PY(z.y), R = z.r * M;
         /* 1) 바닥 빛 — 시안처럼 진한 다중 방사형 채움 */
         var gr = ctx.createRadialGradient(X, Y, R * 0.06, X, Y, R * 1.04);
         gr.addColorStop(0, rgba(col, 0.22)); gr.addColorStop(0.62, rgba(col2, 0.16)); gr.addColorStop(0.86, rgba(col, 0.30)); gr.addColorStop(1, rgba(col, 0));
@@ -3340,7 +3367,7 @@
         ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3.4 * FX_LW;
         ctx.beginPath(); ctx.arc(X, Y, Math.max(3, R - 1), -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); ctx.stroke();
       } else {
-        var W1 = z.w * MFX, L1 = z.l * MFX, rx = PX(z.x) - W1 / 2, ry = PY(z.y) - L1 / 2;
+        var W1 = z.w * M, L1 = z.l * M, rx = PX(z.x) - W1 / 2, ry = PY(z.y) - L1 / 2;
         /* 직사각 장판(개전의 가호) — 진한 채움 + 이중 프레임 + 아이콘 원반 + 십자 문양 + 지나가는 빛 */
         var gr2 = ctx.createLinearGradient(rx, ry, rx, ry + L1);
         gr2.addColorStop(0, rgba(col, 0.26)); gr2.addColorStop(0.5, rgba(col2, 0.20)); gr2.addColorStop(1, rgba(col, 0.28));
@@ -4035,9 +4062,9 @@
     var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), alpha = (1 - p) * 0.9;
     ctx.save();
     ctx.strokeStyle = rgba(f.col, alpha * 0.85); ctx.lineWidth = (3.2 * (1 - p) + 1) * FX_LW;
-    ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.8 * easeOut(p)), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.75 * easeOut(p)), 0, TAU); ctx.stroke();
     ctx.strokeStyle = rgba(f.col2, alpha * 0.65); ctx.lineWidth = (1.4) * FX_LW;
-    ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.8 * easeOut(p)), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X, Y, R * (0.25 + 0.75 * easeOut(p)), 0, TAU); ctx.stroke();
     ctx.restore();
   }
   function fxCross(f, p) {
@@ -4069,7 +4096,7 @@
     ctx.restore();
   }
   function fxFlurry(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, n = f.n || 6, seed = f.seed || 1, k;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), n = f.n || 6, seed = f.seed || 1, k;
     ctx.save(); ctx.lineCap = 'round';
     for (k = 0; k < n; k++) {
       var st = (k / n) * 0.62, lp = (p - st) / 0.34;
@@ -4100,7 +4127,7 @@
     ctx.restore();
   }
   function fxSpinRing(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX);
     var q = easeOutCubic(clamp(p / 0.4, 0, 1)), alpha = 1 - clamp((p - 0.5) / 0.5, 0, 1), dir = f.dir || 1, k;
     ctx.save(); ctx.lineCap = 'round';
     ctx.strokeStyle = rgba(f.col, 0.28 * alpha); ctx.lineWidth = (2) * FX_LW;
@@ -4229,7 +4256,7 @@
     ctx.restore();
   }
   function fxExplosion(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX) * ((f.sub === 'meteor' || f.sub === 'big') ? 1 : 0.92);
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX) * ((f.sub === 'meteor' || f.sub === 'big' || f.m) ? 1 : 0.92);
     var q = easeOut(p), alpha = 1 - p, col = f.col, i;
     ctx.save();
     if (p < 0.35) {
@@ -4242,9 +4269,9 @@
       ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, Math.max(8, R * (0.45 + 0.4 * q)), 0, TAU); ctx.fill();
     }
     ctx.strokeStyle = rgba(col, 0.85 * alpha); ctx.lineWidth = (4.5 * alpha + 1.2) * FX_LW;
-    ctx.beginPath(); ctx.arc(X, Y, R * (0.2 + 0.86 * q), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X, Y, R * (0.2 + 0.8 * q), 0, TAU); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * alpha) + ')'; ctx.lineWidth = (1.3) * FX_LW;
-    ctx.beginPath(); ctx.arc(X, Y, R * (0.2 + 0.86 * q), 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X, Y, R * (0.2 + 0.8 * q), 0, TAU); ctx.stroke();
     for (i = 0; i < 7; i++) {
       var a2 = i * 0.9 + 0.4, rr = R * (0.18 + 0.62 * q) * (0.55 + 0.35 * ((i * 53) % 7) / 7);
       ctx.fillStyle = rgba(col, 0.2 * alpha);
@@ -4254,7 +4281,7 @@
       var rays = f.sub === 'big' ? 16 : 10;
       ctx.strokeStyle = rgba(col, 0.8 * alpha); ctx.lineWidth = (1.8) * FX_LW;
       for (i = 0; i < rays; i++) {
-        var aj = i * (TAU / rays) + f.x * 1.7, r1 = R * (0.55 + 0.5 * q), r0 = R * (0.22 + 0.32 * q);
+        var aj = i * (TAU / rays) + f.x * 1.7, r1 = R * (0.55 + 0.45 * q), r0 = R * (0.22 + 0.32 * q);
         ctx.beginPath(); ctx.moveTo(X + Math.cos(aj) * r0, Y + Math.sin(aj) * r0); ctx.lineTo(X + Math.cos(aj) * r1, Y + Math.sin(aj) * r1); ctx.stroke();
       }
     }
@@ -4263,7 +4290,7 @@
   function fxMeteorWarn(f, p, T) {
     /* v810 보완 — 시안 drawMeteorWarn: 붉은 예고 장판 + 회전 점선 + 조여드는 조준 원 + 십자 조준선 + 도술 아이콘 원반 */
     /* v870 — 예고 원 반지름을 실제 판정 반경 r × M 으로 (m:1) */
-    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), K = f.m ? M : MFX, i;
     var id = f.id || 1070050, pal = skillPal(id), col = pal[0], col2 = pal[1] || '#ffd27a';
     var pulse = 0.5 + 0.5 * Math.sin(T * 24);
     ctx.save();
@@ -4271,7 +4298,7 @@
       for (i = 0; i < f.n; i++) {
         var woff = (i % 2 ? 0.34 : -0.34) * (i === 0 ? 0.4 : 1), woY = (i % 3 - 1) * 0.16;
         ctx.strokeStyle = rgba(col, 0.5); ctx.lineWidth = (1.2) * FX_LW; ctx.setLineDash([3, 4]);
-        ctx.beginPath(); ctx.arc(X + woff * MFX, Y + woY * MFX, 0.55 * MFX, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.arc(X + woff * K, Y + woY * K, 0.55 * K, 0, TAU); ctx.stroke();
       }
       ctx.setLineDash([]);
     }
@@ -4384,7 +4411,7 @@
     ctx.restore();
   }
   function fxPillar(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOut(p), alpha = 1 - p * 0.85;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), q = easeOut(p), alpha = 1 - p * 0.85;
     var w = R * (0.22 + 0.12 * q);
     ctx.save();
     var gr = ctx.createLinearGradient(X - w, 0, X + w, 0);
@@ -4411,14 +4438,15 @@
     ctx.restore();
   }
   function fxFire(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var K = f.m ? M : MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * K;
     var q = clamp(p / 0.45, 0, 1), alpha = 1 - clamp((p - 0.5) / 0.5, 0, 1);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     var n = f.single ? 1 : 6, i;
     for (i = 0; i < n; i++) {
       var a = f.single ? 0 : (i * 1.05 + (f.seed || 0) * 0.6), rr = f.single ? 0 : R * (0.25 + 0.5 * ((i * 37) % 5) / 5);
       var bx = X + Math.cos(a) * rr, by = Y + Math.sin(a) * rr * 0.8;
-      var hgt = (f.single ? 1.5 : 0.9 + 0.3 * (i % 3)) * MFX * (0.5 + 0.5 * q);
+      var hgt = (f.single ? 1.5 : 0.9 + 0.3 * (i % 3)) * K * (0.5 + 0.5 * q);
       var gr = ctx.createLinearGradient(bx, by, bx, by - hgt);
       gr.addColorStop(0, rgba(f.col2 || '#ffe27a', 0.9 * alpha)); gr.addColorStop(0.45, rgba(f.col, 0.72 * alpha)); gr.addColorStop(1, rgba(f.col, 0));
       ctx.fillStyle = gr;
@@ -4431,13 +4459,14 @@
     ctx.restore();
   }
   function fxSpears(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var K = f.m ? M : MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * K;
     var q = easeOutCubic(clamp(p / 0.35, 0, 1)), alpha = 1 - clamp((p - 0.6) / 0.4, 0, 1), i;
     ctx.save();
     for (i = 0; i < 7; i++) {
       var a = i * 0.9 + (f.seed || 0) * 0.7, rr = (i === 0) ? 0 : R * (0.3 + 0.55 * ((i * 31) % 7) / 7);
       var bx = X + Math.cos(a) * rr, by = Y + Math.sin(a) * rr * 0.85;
-      var h = (0.7 + 0.4 * ((i * 17) % 5) / 5) * MFX * q, w = Math.max(3.6, 0.16 * MFX), tilt = (i % 2 ? 1 : -1) * 0.22;
+      var h = (0.7 + 0.4 * ((i * 17) % 5) / 5) * K * q, w = Math.max(3.6, 0.16 * K), tilt = (i % 2 ? 1 : -1) * 0.22;
       ctx.save(); ctx.translate(bx, by); ctx.rotate(tilt);
       ctx.fillStyle = rgba(f.col, 0.82 * alpha); ctx.strokeStyle = 'rgba(255,255,255,' + (0.75 * alpha) + ')'; ctx.lineWidth = (1.2) * FX_LW;
       ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(0, -h); ctx.lineTo(w, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -4448,7 +4477,8 @@
     ctx.restore();
   }
   function fxCollapse(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var K = f.m ? M : MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * K;
     var q = easeOut(p), alpha = 1 - clamp((p - 0.55) / 0.45, 0, 1), i;
     ctx.save();
     ctx.strokeStyle = rgba(f.col, 0.85 * alpha); ctx.lineWidth = (Math.max(1.8, M * 0.07)) * FX_LW; ctx.lineCap = 'round';
@@ -4465,21 +4495,21 @@
     for (i = 0; i < 5; i++) {
       var am = i * 1.26 + 0.7 + (f.seed || 0) * 0.5, rm = R * (0.28 + 0.4 * ((i * 23) % 5) / 5);
       var bx = X + Math.cos(am) * rm, by = Y + Math.sin(am) * rm * 0.8;
-      var hh = (0.45 + 0.25 * (i % 3)) * MFX * q, ww = 0.24 * MFX;
+      var hh = (0.45 + 0.25 * (i % 3)) * K * q, ww = 0.24 * K;
       ctx.fillStyle = rgba(f.col, 0.72 * alpha); ctx.strokeStyle = 'rgba(60,40,20,' + (0.5 * alpha) + ')'; ctx.lineWidth = (1) * FX_LW;
       ctx.beginPath(); ctx.moveTo(bx - ww, by); ctx.lineTo(bx - ww * 0.4, by - hh); ctx.lineTo(bx + ww * 0.55, by - hh * 0.82); ctx.lineTo(bx + ww, by); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
   function fxWardPulse(f, p) {
-    var X = fxP(f.x), Y = fxY(f), alpha = 1 - p;
+    var X = fxP(f.x), Y = fxY(f), alpha = 1 - p, K = f.m ? M : MFX;
     ctx.save();
     if (f.w && f.l && !f.r) {
-      var W1 = f.w * MFX, L1 = f.l * MFX;
+      var W1 = f.w * K, L1 = f.l * K;
       ctx.strokeStyle = rgba(f.col, 0.9 * alpha); ctx.lineWidth = (2.8 * alpha + 0.6) * FX_LW;
       roundRectPath(X - W1 / 2 * (0.9 + 0.1 * p), Y - L1 / 2 * (0.9 + 0.1 * p), W1 * (0.9 + 0.1 * p), L1 * (0.9 + 0.1 * p), 10); ctx.stroke();
     } else {
-      var R = (f.r || 1) * MFX * (0.55 + 0.45 * easeOut(p));
+      var R = (f.r || 1) * K * (0.55 + 0.45 * easeOut(p));
       ctx.strokeStyle = rgba(f.col, 0.85 * alpha); ctx.lineWidth = ((f.thin ? 1.6 : 3) * alpha + 0.6) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
       if (!f.thin) { ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 * alpha) + ')'; ctx.lineWidth = (1) * FX_LW; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); }
@@ -4519,19 +4549,19 @@
     ctx.restore();
   }
   function fxRoar(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), i;
     ctx.save();
     for (i = 0; i < 3; i++) {
       var pp = clamp((p - i * 0.16) / (1 - 0.32), 0, 1);
       if (pp <= 0) { continue; }
       var alpha = (1 - pp) * 0.9;
       ctx.strokeStyle = rgba(f.col, alpha * 0.9); ctx.lineWidth = (3.5 * (1 - pp) + 1) * FX_LW;
-      ctx.beginPath(); ctx.ellipse(X, Y - 6, R * (0.25 + 0.78 * easeOut(pp)), R * (0.12 + 0.4 * easeOut(pp)), 0, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(X, Y - 6, R * (0.25 + 0.75 * easeOut(pp)), R * (0.12 + 0.4 * easeOut(pp)), 0, 0, TAU); ctx.stroke();
     }
     ctx.restore();
   }
   function fxBarrier(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX);
     var alpha = p < 0.08 ? p / 0.08 : (p > 0.9 ? (1 - p) / 0.1 : 1), i;
     var id = f.id || 1100051, pal = skillPal(id), col = pal[0], col2 = pal[1] || '#ffffff';
     var pul = 0.88 + 0.12 * Math.sin(T * 5.5);
@@ -4554,16 +4584,17 @@
   }
   function fxBlades(f, p, T) {
     /* v812 — 1100070 회전하는 칼날: 7.0초 동안 캐릭터(px,py) 중심 r=3m 궤도를 돕니다 */
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var K = f.m ? M : MFX, X = fxP(f.x), Y = fxY(f), R = f.r * K;
     var alpha = p < 0.06 ? p / 0.06 : (p > 0.9 ? (1 - p) / 0.1 : 1), i;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
     ctx.strokeStyle = rgba(f.col, 0.55); ctx.lineWidth = (1.5) * FX_LW; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 30;
-    ctx.beginPath(); ctx.arc(X, Y, R * 0.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    /* v871 — 궤도 안내 점선도 실제 판정 반경 r×M 에 그립니다 (칼날은 그 안 0.8R 궤도를 돕니다) */
+    ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     for (i = 0; i < 5; i++) {
       var a = T * 5.2 + i * TAU / 5, bx = X + Math.cos(a) * R * 0.8, by = Y + Math.sin(a) * R * 0.8, tang = a + Math.PI / 2;
       ctx.save(); ctx.translate(bx, by); ctx.rotate(tang);
       ctx.fillStyle = rgba(f.col, 0.95); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = (1.2) * FX_LW;
-      ctx.beginPath(); ctx.moveTo(0.4 * MFX, 0); ctx.lineTo(-0.15 * MFX, -0.1 * MFX); ctx.lineTo(-0.27 * MFX, 0); ctx.lineTo(-0.15 * MFX, 0.1 * MFX); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0.4 * K, 0); ctx.lineTo(-0.15 * K, -0.1 * K); ctx.lineTo(-0.27 * K, 0); ctx.lineTo(-0.15 * K, 0.1 * K); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
       ctx.strokeStyle = rgba(f.col, 0.45); ctx.lineWidth = (2.6) * FX_LW;
       ctx.beginPath(); ctx.arc(X, Y, R * 0.8, a - 0.75, a); ctx.stroke();
@@ -4571,7 +4602,7 @@
     ctx.restore();
   }
   function fxCircleGlow(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX);
     var alpha = p < 0.15 ? p / 0.15 : (p > 0.7 ? (1 - p) / 0.3 : 1);
     ctx.save(); ctx.globalAlpha = clamp(alpha * 0.9, 0, 1);
     ctx.fillStyle = rgba(f.col, 0.07); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
@@ -4600,7 +4631,7 @@
   }
   function fxWaveRect(f, p) {
     var ax = PX(f.ax), ay = PY(f.ay) - 0.55 * M, bx = PX(f.bx), by = PY(f.by) - 0.55 * M;
-    var W = (f.w || 2.4) * MFX;
+    var W = (f.w || 2.4) * (f.m ? M : MFX);
     var dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
     var nx = -uy, ny = ux;
     var q = easeOut(p), alpha = 1 - p * 0.85, i;
@@ -4622,7 +4653,7 @@
     ctx.restore();
   }
   function fxHarmony(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOut(p), alpha = 1 - p * 0.8, i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), q = easeOut(p), alpha = 1 - p * 0.8, i;
     ctx.save();
     for (i = 0; i < 3; i++) {
       var qq = clamp(q - i * 0.14, 0, 1);
@@ -4639,7 +4670,7 @@
     ctx.restore();
   }
   function fxSpiral(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX);
     var alpha = p < 0.12 ? p / 0.12 : (p > 0.85 ? (1 - p) / 0.15 : 1), i, j;
     ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1); ctx.lineCap = 'round';
     for (i = 0; i < 5; i++) {
@@ -4696,7 +4727,7 @@
     ctx.restore();
   }
   function fxLantern(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX;
+    var K = f.m ? M : MFX, X = fxP(f.x), Y = fxY(f), R = f.r * K;
     var alpha = p < 0.15 ? p / 0.15 : (p > 0.82 ? (1 - p) / 0.18 : 1), i;
     ctx.save();
     ctx.fillStyle = rgba(f.col, 0.07 * alpha); ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
@@ -4705,14 +4736,14 @@
     for (i = 0; i < 5; i++) {
       var a = i * 1.257 + 0.4, rr = R * (0.28 + 0.42 * ((i * 29) % 5) / 5);
       var bx = X + Math.cos(a) * rr, rise = ((T * 0.28 + i * 0.21) % 1);
-      var by = Y + Math.sin(a) * rr * 0.7 - rise * 0.9 * MFX, la = Math.sin(rise * Math.PI) * alpha;
+      var by = Y + Math.sin(a) * rr * 0.7 - rise * 0.9 * K, la = Math.sin(rise * Math.PI) * alpha;
       ctx.globalAlpha = clamp(la, 0, 1);
       ctx.fillStyle = rgba(f.col, 0.85);
-      roundRectPath(bx - 0.12 * MFX, by - 0.17 * MFX, 0.24 * MFX, 0.34 * MFX, 0.08 * MFX); ctx.fill();
-      ctx.fillStyle = 'rgba(255,240,180,.95)'; ctx.beginPath(); ctx.arc(bx, by, 0.07 * MFX, 0, TAU); ctx.fill();
-      var gr = ctx.createRadialGradient(bx, by, 0, bx, by, 0.5 * MFX);
+      roundRectPath(bx - 0.12 * K, by - 0.17 * K, 0.24 * K, 0.34 * K, 0.08 * K); ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,180,.95)'; ctx.beginPath(); ctx.arc(bx, by, 0.07 * K, 0, TAU); ctx.fill();
+      var gr = ctx.createRadialGradient(bx, by, 0, bx, by, 0.5 * K);
       gr.addColorStop(0, 'rgba(255,233,168,0.55)'); gr.addColorStop(1, 'rgba(255,233,168,0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, 0.5 * MFX, 0, TAU); ctx.fill();
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bx, by, 0.5 * K, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -4754,7 +4785,7 @@
     ctx.restore();
   }
   function fxShockLines(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX * (0.35 + 0.75 * easeOut(p)), alpha = 1 - p, i, n = f.n || 8;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX) * (0.35 + 0.65 * easeOut(p)), alpha = 1 - p, i, n = f.n || 8;
     ctx.save(); ctx.lineCap = 'round';
     for (i = 0; i < n; i++) {
       var a = i * TAU / n + 0.3;
@@ -4764,7 +4795,7 @@
     ctx.restore();
   }
   function fxBigBang(f, p, textOnly) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * MFX, q = easeOutCubic(p), i;
+    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX), q = easeOutCubic(p), i;
     if (!textOnly) {
       ctx.save();
       if (p < 0.5) {
@@ -4820,7 +4851,7 @@
 
   /* v809 — 시안(miniapps/dosul-2d-preview)에서 옮긴 이펙트: 회전 베기·일섬·월식·잔상 돌진·그림자 스텝·먼지·흡입 소용돌이 */
   function fxSpinSlash(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = (f.r || 1.2) * MFX;
+    var X = fxP(f.x), Y = fxY(f), R = (f.r || 1.2) * (f.m ? M : MFX);
     var q = easeOutCubic(p), alpha = 1 - p * 0.8, i;
     ctx.save(); ctx.lineCap = 'round';
     for (i = 0; i < 3; i++) {
@@ -4837,7 +4868,7 @@
   function fxIai(f, p) {
     var X = fxP(f.x), Yn = PY(f.yNear || 0), Yf = PY(f.yFar || 0);
     var q = easeOutCubic(clamp(p / 0.35, 0, 1)), alpha = 1 - clamp((p - 0.4) / 0.6, 0, 1), i;
-    var W = (f.w || 1.6) * MFX;
+    var W = (f.w || 1.6) * (f.m ? M : MFX);
     ctx.save(); ctx.lineCap = 'round';
     var ye = lerp(Yf, Yn, 1 - q);
     var g0 = ctx.createLinearGradient(0, Yf, 0, Yn);
@@ -4865,7 +4896,7 @@
     ctx.restore();
   }
   function fxEclipse(f, p) {
-    var X = fxP(f.x), Y = fxY(f), R = (f.r || 1.5) * MFX;
+    var X = fxP(f.x), Y = fxY(f), R = (f.r || 1.5) * (f.m ? M : MFX);
     var alpha = 1 - clamp((p - 0.6) / 0.4, 0, 1);
     ctx.save();
     var rr = R * (0.5 + 0.5 * easeOut(p));
@@ -5051,7 +5082,7 @@
 
   /* v3 시안의 황천의 부름 신식(흡입) — 장판 중심으로 빨려 들어오는 소용돌이 */
   function fxSuction(f, p, T) {
-    var X = fxP(f.x), Y = PY(f.y || 0), R = (f.r || 2) * MFX;
+    var X = fxP(f.x), Y = PY(f.y || 0), R = (f.r || 2) * (f.m ? M : MFX);
     var a = clamp(p < 0.15 ? p / 0.15 : (1 - p) * 1.4, 0, 1), arm, i, k;
     ctx.save(); ctx.globalAlpha = a;
     for (arm = 0; arm < 3; arm++) {
@@ -6069,7 +6100,22 @@
     viewInfo: function () { return { viewM: viewM(), M: Math.round(M * 1000) / 1000, cssW: cssW, cssH: cssH, autoRangeM: (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT, home: { x: HOME_X, y: HOME_Y }, backM: HOME_BACK_M }; },
     debugFx: function () { return { vfx: vfx.length, parts: FX_PARTS.length, bursts: FX_BURSTS.length, kinds: vfx.slice(-6).map(function (f) { return f.k; }), items: vfx.slice(-10).map(function (f) { return { k: f.k, x: Math.round(f.x * 100) / 100, y: Math.round(f.y * 100) / 100, follow: !!f.follow, dur: f.dur, r: f.r != null ? f.r : null, m: f.m || 0, id: f.id || 0 }; }) }; },
     /* v870 — 검증용: 지금 vfx 에 들어 있는 메테오 예고/폭발의 판정 반경(m)과 그려지는 픽셀 반경(M 배율) */
-    meteorFx: function () { return vfx.filter(function (f) { return f.k === 'meteorWarn' || f.k === 'meteorFall' || f.k === 'scorch' || (f.k === 'explosion' && f.sub === 'meteor'); }).map(function (f) { return { k: f.k, r: f.r, m: f.m ? 1 : 0, px: f.m ? f.r * M : (f.r || 0) * MFX, curM: Math.round(M * 100) / 100, curMFX: Math.round(MFX * 100) / 100 }; }); } };
+    meteorFx: function () { return vfx.filter(function (f) { return f.k === 'meteorWarn' || f.k === 'meteorFall' || f.k === 'scorch' || (f.k === 'explosion' && f.sub === 'meteor'); }).map(function (f) { return { k: f.k, r: f.r, m: f.m ? 1 : 0, px: f.m ? f.r * M : (f.r || 0) * MFX, curM: Math.round(M * 100) / 100, curMFX: Math.round(MFX * 100) / 100 }; }); },
+    /* v871 — 검증용: 광역기·장판 FX(m:1) 의 판정 반경 r(m)·그려지는 픽셀 반경(px = r×M) 과 살아 있는 장판 목록 */
+    zoneFx: function () {
+      var keys = { wardPulse: 1, circleGlow: 1, explosion: 1, barrier: 1, blades: 1, roar: 1, pillar: 1, fire: 1, spears: 1, collapse: 1, spiral: 1, lantern: 1, suction: 1, harmony: 1, spinRing: 1, eclipse: 1, iai: 1, waveRect: 1, groundRing: 1, shockLines: 1, bigBang: 1, flurry: 1, scorch: 1 };
+      var out = [];
+      for (var i = 0; i < vfx.length; i++) {
+        var f = vfx[i]; if (!keys[f.k] || !f.m) { continue; }
+        var rr = (f.k === 'waveRect' || f.k === 'iai') ? (f.w || 0) : (f.r || 0);
+        out.push({ k: f.k, id: f.id || 0, r: Math.round((f.r || 0) * 1000) / 1000, w: Math.round((f.w || 0) * 1000) / 1000, m: 1, px: Math.round(rr * M * 100) / 100, pxMfx: Math.round(rr * MFX * 100) / 100 });
+      }
+      var zs = sim ? sim.zones.map(function (z) { var rr = z.shape === 'c' ? z.r : z.l; return { id: z.e.id, shape: z.shape, r: z.r, w: z.w, l: z.l, m: 1, px: Math.round(rr * M * 100) / 100, pxMfx: Math.round(rr * MFX * 100) / 100 }; }) : [];
+      var un = [];
+      for (var j = 0; j < vfx.length; j++) { var g = vfx[j]; if (keys[g.k] && !g.m && g.r) { un.push({ k: g.k, r: g.r, px: Math.round(g.r * MFX * 100) / 100 }); } }
+      return { M: Math.round(M * 1000) / 1000, MFX: Math.round(MFX * 1000) / 1000, fx: out, zones: zs, decorativeFx: un };
+    },
+    tickLog: function () { return sim ? (sim.tickLog || []).slice() : []; } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */
 })(window);
