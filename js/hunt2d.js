@@ -52,6 +52,11 @@
      · 칼날 이펙트(fx_skill_trickery_spinningblade_atk) 지속 7000ms
      → 0.383초부터 0.475초 간격으로 14타, 칼날은 7.0초 동안 캐릭터를 따라 돕니다. */
   var BLADES = { id: 1100070, start: 0.383, gap: 0.475, dur: 7.0, r: 3, max: 7 };
+  /* v874 — 1100051 공간 결계: 실제 인게임(도감 프리뷰 · 이면 53단계 영상) 기준
+     · 시전 완료(ct) 순간 깃창이 내려꽂히며 1타 → 약 0.75초 간격으로 2·3·4타 (총 2.25초 span)
+     · 결계 연출(보라 안개 + 금빛 원형 링 + 보라·흰색 삼지창) 수명 3.6초 (시전 시작 포함 약 4.6초)
+     · 자가 받는 피해 -10% · 대상 받는 피해 +10% 지속 5.0초는 종전 그대로 */
+  var BARRIER = { id: 1100051, gap: 0.75, vis: 3.6, staffH: 4.3 };
   /* v868 — 무대 경계: 자사 범위 밖으로 나갔다 돌아올 수 있게 「자사 범위 + 2m」까지 허용 (최소 기존 10m 구역) */
   function arenaR() {
     var R = (sim && sim.set) ? sim.set.autoRangeM : AUTO_RANGE_DEFAULT;
@@ -528,6 +533,8 @@
       returning: false, returningSince: 0, rangeLog: [],
       /* v871 — 검증용 틱 기록: 지속 장판(tickZone)·다회 틱(회전하는 칼날 seq)이 매 틱 고른 대상 */
       tickLog: [],
+      /* v874 — 검증용 피해 기록(최근 400건): 시각·몹·도술·피해·치명·그 시점 취약 배수 */
+      dmgLog: [],
       fxList: [],
       stats: {
         kills: 0, killTimes: [], killLog: [], autoHits: 0, autoCrits: 0, autoDmg: 0, autoKills: 0,
@@ -1122,6 +1129,10 @@
       if (attrP > 0) { dmg *= (1 + Math.min(1000, attrP) / 100); }
     }
     dmg = Math.max(1, Math.floor(dmg));
+    if (sim.dmgLog) {
+      sim.dmgLog.push({ t: Math.round(sim.t * 1000) / 1000, m: m.id, k: rowKey, d: dmg, c: crit ? 1 : 0, v: Math.round(vulnMul(m) * 1000) / 1000 });
+      if (sim.dmgLog.length > 400) { sim.dmgLog.shift(); }
+    }
     m.hp -= dmg;
     visDamage(m, dmg, crit, rowKey, isDot);
     var st = sim.stats, row = st.rows[rowKey];
@@ -1189,6 +1200,22 @@
     var id = src.id || e.id;
     var fx = skillFxOf(id);
     var pal = skillPal(id), col = pal[0], col2 = pal[1];
+    /* v874 — 공간 결계(1100051): 1타(onlyIdx 0)에서 결계 연출(보라 안개 · 금빛 원형 링 · 보라·흰색 삼지창)을
+       r×M 원에 3.6초 띄우고, 매 틱 피격 대상 위에 흰/보라 별빛·번개 스파크를 그립니다. */
+    if (id === BARRIER.id) {
+      var cB = e._barC || targets[0] || P;
+      var bR = (e.aoe && e.aoe[0] === 'c') ? e.aoe[1] : 5;
+      if (idx === 0) {
+        vfxPush({ k: 'barrier', x: cB.x, y: cB.y, lift: 0, r: bR, id: BARRIER.id, m: 1, t0: now, dur: BARRIER.vis, col: col, col2: col2 });
+      }
+      for (var bti = 0; bti < targets.length; bti++) {
+        var mtb = targets[bti];
+        vfxPush({ k: 'barrierSpark', x: mtb.x, y: mtb.y, lift: 0.62, r: 0.80, idx: idx || 0, seed: (mtb.id || 0) * 7 + (idx || 0) * 3 + 1, t0: now, dur: 0.36, col: col, col2: col2 });
+        fxBurst(now, mtb.x, mtb.y - 0.5, 'spark', '#efe0ff', 4 + (idx === 3 ? 3 : 0));
+        fxBurst(now + 0.02, mtb.x, mtb.y - 0.5, 'spark', col2, 3);
+      }
+      return;
+    }
     if (fx[0] === 'blades') {
       /* v812 — 회전하는 칼날: 몸 주위 r=3m를 도는 칼날이 범위 안 모든 적을 14타로 베어 냅니다 */
       vfxPush({ k: 'wardPulse', x: P.x, y: P.y, r: BLADES.r, thin: true, m: 1, t0: now, dur: 0.34, col: col, col2: col2 });
@@ -1227,7 +1254,10 @@
     if (!isChain && aoe && aoe[0] === 'c' && snap && snap.rangeMul && snap.rangeMul !== 1) {
       aoe = aoe.slice(); aoe[1] = aoe[1] * snap.rangeMul;
     }
-    var targets = pickTargets(ax, ay, dx, dy, aoe, aoe && aoe[6] ? aoe[6] : 0, selfC);
+    /* v874 — 공간 결계: 클라 타겟 수(aoe[5]=6)와 도감 표기 「범위 6인」대로 최대 6명.
+       (repeatCap(aoe[6]=5)이 6을 5로 덮지 않게 공간 결계만 repeatCap 없이 고릅니다) */
+    var tRepeat = (srcId === BARRIER.id) ? 0 : (aoe && aoe[6] ? aoe[6] : 0);
+    var targets = pickTargets(ax, ay, dx, dy, aoe, tRepeat, selfC);
     /* v832 — 돌진 경로 위 적을 한 마리씩 때리는 예약(v832 hitOne)에서 온 호출은 그 몹만 계산합니다 */
     if (onlyMob) { targets = [onlyMob]; }
     /* v871 — 다회 틱(회전하는 칼날 등 seq, onlyIdx != null)은 매 틱 pickTargets 로 「지금 살아 있는 몹(m.hp > 0)」을
@@ -1294,7 +1324,9 @@
     for (var ti = 0; ti < targets.length; ti++) {
       var m = targets[ti];
       if (!m.alive) { continue; }
-      if (!onlyIdx) {
+      /* v874 — 공간 결계는 매 틱 대상에게 디버프(받는 피해 +10% 5초 · 허상)를 새로 겁니다.
+         1타 시점에 걸리므로 1타부터 ×1.10 이 반영되고, 뒤늦게 원 안으로 들어온 몹도 맞는 첫 타부터 취약해집니다. */
+      if (!onlyIdx || srcId === BARRIER.id) {
         applyDebuffs(isChain ? e.ch : e, m);
         /* v823 — 제압 강화 궁극기(자물쇠 1+): 푸른 사슬 (속박 2초 · 받는 피해 증가 중첩) */
         if (snap && snap.blueChain && e.isUlt && e.st === 'control') { applyBlueChain(m, T); }
@@ -1693,6 +1725,23 @@
     }
     var chct = chainUses ? Math.max(0.0001, e.ch.ct || 0.1) : 0;
     var castEndT = T + ct;
+    /* v874 — 공간 결계(1100051): 시전 완료(ct) 순간 1타(깃창 낙하 · 결계 생성) → BARRIER.gap(0.75초) 간격으로
+       나머지 타격. each 타격은 onlyIdx 로 처리되어 매 틱 pickTargets 로 「지금 살아 있는 몹」을 다시 고릅니다
+       (죽은 몹 빈자리는 r=5m 원 안의 살아 있는 몹으로 충원 · 최대 6명). 후속 타격은 시전(ct)을 막지 않습니다.
+       자가버프(self)는 1타와 같은 시각(안정 정렬이라 hit 뒤 self) · 지속 5.0초 그대로. */
+    if (e.id === BARRIER.id && e.hasHit) {
+      var barN = 0;
+      for (var bi = 0; bi < e.hg.length; bi++) { barN += e.hg[bi][1] | 0; }
+      e._barC = { x: ax, y: ay };
+      for (var bt = 0; bt < barN; bt++) {
+        sim.pending.push({ at: T + ct + bt * BARRIER.gap, fn: 'hit', e: e, ax: ax, ay: ay, dx: dx, dy: dy, idx: bt, snap: snap });
+      }
+      sim.pending.push({ at: T + ct, fn: 'self', e: e, snap: snap });
+      sim.pending.push({ at: castEndT, fn: 'gaugeEnd', e: e, snap: snap });
+      sim.pending.sort(function (a, b) { return a.at - b.at; });
+      visCastStart(e, { x: ax, y: ay }, false);
+      return;
+    }
     /* v810 — 2초 동안 0.5초(6돌 0.2초) 간격 틱 공격 + 1초마다 회복 (조화의 파동) */
     if (e.seq && e.hasHit) {
       var seqGap = (e.six && e.seq.gap6) ? e.seq.gap6 : e.seq.gap;
@@ -2904,9 +2953,9 @@
       add(0, 0.72, { k: 'roar', x: caster.x, y: caster.y, r: area ? R : 3, m: 1 });
       add(0, 0.6, { k: 'groundRing', x: caster.x, y: caster.y, r: area ? R : 3, m: 1 });
     } else if (form === 'barrier') {
-      /* v873 — 공간 결계: 실제 자가버프·대상 디버프 지속 시간 5초에 맞춰 결계 장판(육각 결계 돔·회전 룬·아이콘 원반)도 5.0초 유지 */
-      add(0, 5.0, { k: 'barrier', x: tx, y: ty, lift: 0.3, r: R, id: id, m: 1 });
-      add(0.1, 0.4, { k: 'wardPulse', x: tx, y: ty, r: R, m: 1 });
+      /* v874 — 공간 결계는 startCast 에서 4타를 onlyIdx 로 예약하고 visSkillTick 이 연출을 맡습니다(여기는 예비 경로).
+         연출 수명 3.6초 · 판정 반경 그대로 r×M (lift 0 → 원 중심 = 판정 중심) */
+      add(0, BARRIER.vis, { k: 'barrier', x: tx, y: ty, lift: 0, r: R, id: id, m: 1 });
     } else if (form === 'blades') {
       /* v812 — 회전하는 칼날: 타겟 발밑이 아니라 캐릭터를 중심으로 돌며 따라다니는 칼날 (7.0초) */
       add(0, BLADES.dur, { k: 'blades', follow: true, x: caster.x, y: caster.y, lift: 0.3, r: R || BLADES.r, m: 1 });
@@ -3876,6 +3925,7 @@
       case 'aura': fxAura(f, p, T); break;
       case 'roar': fxRoar(f, p); break;
       case 'barrier': fxBarrier(f, p, T); break;
+      case 'barrierSpark': fxBarrierSpark(f, p, T); break;
       case 'blades': fxBlades(f, p, T); break;
       case 'circleGlow': fxCircleGlow(f, p, T); break;
       case 'dashTrail': fxDashTrail(f, p); break;
@@ -4554,26 +4604,178 @@
     }
     ctx.restore();
   }
+  /* =========================================================
+     v874 — 공간 결계(1100051) 실제 인게임 연출 (도감 프리뷰 · 이면 53단계 영상 기준)
+     · 바닥: 짙은 보라 안개 소용돌이 (r×M 원 안 · 반투명 방사형 + 회전 와류)
+     · 테두리: 선명한 금빛·호박빛 원형 링 (정확히 r×M · FX_ZOOM 금지)
+     · 중앙: 빛나는 보라·흰색 삼지창(깃창)이 꽂혀 서 있음
+     · 수명 3.6초(시전 완료 순간부터 · 시전 시작 포함 약 4.6초):
+       3.0초경부터 깃창 → 안개 → 금빛 링 순으로 부드럽게 페이드아웃
+     ========================================================= */
   function fxBarrier(f, p, T) {
-    var X = fxP(f.x), Y = fxY(f), R = f.r * (f.m ? M : MFX);
-    var alpha = p < 0.08 ? p / 0.08 : (p > 0.9 ? (1 - p) / 0.1 : 1), i;
-    var id = f.id || 1100051, pal = skillPal(id), col = pal[0], col2 = pal[1] || '#ffffff';
-    var pul = 0.88 + 0.12 * Math.sin(T * 5.5);
-    ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
-    /* 시안 drawBarrier — 진한 보랏빛 바닥 + 아이콘 원반 + 고리 셋 + 궤도 룬 점 + 육각 결계 돔 */
-    var gr = ctx.createRadialGradient(X, Y, R * 0.04, X, Y, R * 1.12);
-    gr.addColorStop(0, rgba(col, 0.20)); gr.addColorStop(0.66, rgba(col2, 0.24)); gr.addColorStop(0.9, rgba(col, 0.34)); gr.addColorStop(1, rgba(col, 0));
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, R * 1.12, 0, TAU); ctx.fill();
-    drawIconDiscImg(zoneIconImg(id), X, Y, R * 0.52 * pul, T * 0.24, 0.88);
-    drawZoneTheme('barrier', X, Y, R, T, col, col2, 1);
-    ctx.strokeStyle = rgba(col, 0.96); ctx.lineWidth = 3.0 * FX_LW;
-    ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
-    ctx.setLineDash([10, 7]); ctx.lineDashOffset = T * 26; ctx.strokeStyle = rgba(col2, 0.9); ctx.lineWidth = 1.9 * FX_LW;
-    ctx.beginPath(); ctx.arc(X, Y, R * 0.86, 0, TAU); ctx.stroke();
-    ctx.setLineDash([3, 9]); ctx.lineDashOffset = -T * 40; ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.beginPath(); ctx.arc(X, Y, R * 1.0, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    drawRuneDots(X, Y, R * 0.93, T, 6, 'rgba(240,238,255,0.95)', 1);
+    var R = f.r * M;                       /* 판정 반경 그대로 r×M — FX_ZOOM(MFX) 금지 */
+    var X = fxP(f.x), Y = PY(f.y);
+    var e = (p || 0) * (f.dur || BARRIER.vis);
+    var fogA = clamp(e / 0.16, 0, 1) * (1 - clamp((e - 3.05) / 0.45, 0, 1));
+    var ringA = clamp(e / 0.10, 0, 1) * (1 - clamp((e - 3.10) / 0.50, 0, 1));
+    var staffA = clamp(e / 0.09, 0, 1) * (1 - clamp((e - 3.00) / 0.35, 0, 1));
+    var flashA = Math.max(0, 1 - e / 0.30);
+    var i, rr, a0, a1;
+    ctx.save();
+    /* 1) 짙은 보라 안개 — 원 안을 진한 보라로 채우고 회전 와류를 얹습니다 */
+    if (fogA > 0.01) {
+      var gr = ctx.createRadialGradient(X, Y - R * 0.16, R * 0.04, X, Y, R);
+      gr.addColorStop(0, 'rgba(134,64,224,' + (0.76 * fogA).toFixed(3) + ')');
+      gr.addColorStop(0.55, 'rgba(98,42,184,' + (0.74 * fogA).toFixed(3) + ')');
+      gr.addColorStop(0.90, 'rgba(60,22,124,' + (0.70 * fogA).toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(60,22,124,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.arc(X, Y, R * 0.995, 0, TAU); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (i = 0; i < 6; i++) {
+        rr = R * (0.20 + i * 0.125);
+        a0 = T * (0.55 + (i % 3) * 0.12) * (i % 2 ? -1 : 1) + i * 1.17;
+        a1 = a0 + 1.25 + (i % 3) * 0.40;
+        ctx.strokeStyle = 'rgba(190,124,255,' + ((i % 2 ? 0.11 : 0.17) * fogA).toFixed(3) + ')';
+        ctx.lineWidth = Math.max(2, R * 0.075);
+        ctx.beginPath(); ctx.arc(X, Y - R * 0.10, rr, a0, a1); ctx.stroke();
+      }
+      for (i = 0; i < 4; i++) {
+        rr = R * (0.34 + i * 0.155);
+        a0 = -T * (0.80 + i * 0.10) + i * 1.9 + 0.4;
+        ctx.strokeStyle = 'rgba(226,190,255,' + ((0.16 + (i % 2) * 0.08) * fogA).toFixed(3) + ')';
+        ctx.lineWidth = Math.max(1.4, R * 0.032);
+        ctx.beginPath(); ctx.arc(X, Y - R * 0.10, rr, a0, a0 + 0.80 + (i % 2) * 0.35); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    /* 2) 시전 순간의 따뜻한 흰 섬광 (프리뷰 1타 순간) */
+    if (flashA > 0.01) {
+      var fg = ctx.createRadialGradient(X, Y, 0, X, Y, R * 0.95);
+      fg.addColorStop(0, 'rgba(255,246,228,' + (0.72 * flashA).toFixed(3) + ')');
+      fg.addColorStop(0.55, 'rgba(255,222,196,' + (0.34 * flashA).toFixed(3) + ')');
+      fg.addColorStop(1, 'rgba(255,222,196,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(X, Y, R * 0.95, 0, TAU); ctx.fill();
+    }
+    /* 3) 금빛·호박빛 원형 링 — 바깥 호박빛 발광 + 선명한 금빛 본선 + 흰금빛 심선 + 안쪽 얇은 선 */
+    if (ringA > 0.01) {
+      ctx.strokeStyle = 'rgba(255,146,36,' + (0.34 * ringA).toFixed(3) + ')'; ctx.lineWidth = Math.max(4, R * 0.085);
+      ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,172,58,' + (0.98 * ringA).toFixed(3) + ')'; ctx.lineWidth = Math.max(2.2, R * 0.034);
+      ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,242,200,' + (0.98 * ringA).toFixed(3) + ')'; ctx.lineWidth = Math.max(1.1, R * 0.014);
+      ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,196,96,' + (0.55 * ringA).toFixed(3) + ')'; ctx.lineWidth = Math.max(1, R * 0.009);
+      ctx.beginPath(); ctx.arc(X, Y, R * 0.972, 0, TAU); ctx.stroke();
+    }
+    /* 4) 중앙 깃창(보라·흰색 삼지창) — 하늘에서 꽂혀 서 있다가 깃창 → 안개 → 금빛 링 순으로 사라짐 */
+    if (staffA > 0.01) {
+      var H = Math.min(BARRIER.staffH * M, R * 1.18);   /* 깃창 전체 높이 (프리뷰 ≈ 원 지름의 1/3) */
+      var hdH = H * 0.30, shH = H - hdH;                /* 머리 30% · 자루 70% */
+      ctx.save(); ctx.translate(X, Y + R * 0.02);
+      ctx.globalAlpha = clamp(staffA, 0, 1);
+      /* 바닥에 닿는 빛무리 */
+      var bg2 = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(8, R * 0.17));
+      bg2.addColorStop(0, 'rgba(255,244,255,0.92)'); bg2.addColorStop(0.4, 'rgba(206,140,255,0.60)'); bg2.addColorStop(1, 'rgba(160,92,240,0)');
+      ctx.fillStyle = bg2; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.18, R * 0.09, 0, 0, TAU); ctx.fill();
+      /* 자루를 타고 오르는 보랏빛 빛기둥 */
+      var beamW = Math.max(3, H * 0.075);
+      var lg = ctx.createLinearGradient(0, 0, 0, -H);
+      lg.addColorStop(0, 'rgba(190,120,255,0)'); lg.addColorStop(0.35, 'rgba(206,148,255,0.42)');
+      lg.addColorStop(0.80, 'rgba(228,188,255,0.52)'); lg.addColorStop(1, 'rgba(190,120,255,0)');
+      ctx.fillStyle = lg; ctx.fillRect(-beamW / 2, -H, beamW, H);
+      /* 자루 — 보랏빛 테두리 + 흰 심 */
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(176,104,246,0.92)'; ctx.lineWidth = Math.max(2.4, H * 0.050);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -shH); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,244,255,0.96)'; ctx.lineWidth = Math.max(1, H * 0.018);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -shH); ctx.stroke();
+      /* 삼지창 머리 */
+      ctx.save(); ctx.translate(0, -shH);
+      ctx.shadowColor = 'rgba(190,118,255,0.95)'; ctx.shadowBlur = Math.max(5, H * 0.10);
+      ctx.fillStyle = 'rgba(214,164,255,0.92)';
+      ctx.beginPath(); ctx.moveTo(0, 0.03 * H);
+      ctx.bezierCurveTo(-0.075 * H, -0.02 * H, -0.072 * H, -0.12 * H, -0.045 * H, -0.17 * H);
+      ctx.bezierCurveTo(-0.030 * H, -0.20 * H, -0.012 * H, -0.24 * H, 0, -0.30 * H);
+      ctx.bezierCurveTo(0.012 * H, -0.24 * H, 0.030 * H, -0.20 * H, 0.045 * H, -0.17 * H);
+      ctx.bezierCurveTo(0.072 * H, -0.12 * H, 0.075 * H, -0.02 * H, 0, 0.03 * H);
+      ctx.closePath(); ctx.fill();
+      for (i = -1; i <= 1; i += 2) {
+        ctx.beginPath(); ctx.moveTo(i * 0.035 * H, 0.02 * H);
+        ctx.bezierCurveTo(i * 0.18 * H, 0.02 * H, i * 0.30 * H, -0.04 * H, i * 0.33 * H, -0.15 * H);
+        ctx.bezierCurveTo(i * 0.34 * H, -0.20 * H, i * 0.30 * H, -0.235 * H, i * 0.24 * H, -0.225 * H);
+        ctx.bezierCurveTo(i * 0.27 * H, -0.19 * H, i * 0.26 * H, -0.13 * H, i * 0.22 * H, -0.095 * H);
+        ctx.bezierCurveTo(i * 0.17 * H, -0.05 * H, i * 0.10 * H, -0.03 * H, i * 0.035 * H, -0.035 * H);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      /* 흰 심 — 같은 모양을 안쪽에 한 번 더 */
+      ctx.fillStyle = 'rgba(255,248,255,0.95)';
+      ctx.beginPath(); ctx.moveTo(0, 0.0);
+      ctx.bezierCurveTo(-0.04 * H, -0.03 * H, -0.04 * H, -0.11 * H, -0.024 * H, -0.16 * H);
+      ctx.bezierCurveTo(-0.014 * H, -0.20 * H, -0.006 * H, -0.24 * H, 0, -0.285 * H);
+      ctx.bezierCurveTo(0.006 * H, -0.24 * H, 0.014 * H, -0.20 * H, 0.024 * H, -0.16 * H);
+      ctx.bezierCurveTo(0.04 * H, -0.11 * H, 0.04 * H, -0.03 * H, 0, 0.0);
+      ctx.closePath(); ctx.fill();
+      for (i = -1; i <= 1; i += 2) {
+        ctx.beginPath(); ctx.moveTo(i * 0.045 * H, -0.005 * H);
+        ctx.bezierCurveTo(i * 0.17 * H, 0.0, i * 0.27 * H, -0.05 * H, i * 0.30 * H, -0.14 * H);
+        ctx.bezierCurveTo(i * 0.29 * H, -0.10 * H, i * 0.25 * H, -0.065 * H, i * 0.19 * H, -0.045 * H);
+        ctx.bezierCurveTo(i * 0.13 * H, -0.025 * H, i * 0.08 * H, -0.02 * H, i * 0.045 * H, -0.03 * H);
+        ctx.closePath(); ctx.fill();
+      }
+      /* 머리 밑 장식 — 짧은 십자 가지 */
+      ctx.strokeStyle = 'rgba(255,244,255,0.9)'; ctx.lineWidth = Math.max(1.2, H * 0.02); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-0.085 * H, 0.035 * H); ctx.lineTo(0.085 * H, 0.035 * H); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  /* v874 — 공간 결계 1~4타 타격 섬광: 피격 대상 위 흰/보라 별빛 + 짧은 번개 스파크 (4타는 더 크게) */
+  function fxBarrierSpark(f, p, T) {
+    var X = fxP(f.x), Y = fxY(f), R = Math.max(9, (f.r || 0.95) * M);
+    var a = clamp(1 - p, 0, 1), q = easeOutCubic(clamp(p / 0.45, 0, 1));
+    var v = f.idx || 0, seed = f.seed || 1, i, ang, len;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    /* 가운데 빛무리 */
+    var gr = ctx.createRadialGradient(X, Y, 0, X, Y, R * (0.7 + 0.5 * q));
+    gr.addColorStop(0, 'rgba(255,255,255,' + (0.92 * a).toFixed(3) + ')');
+    gr.addColorStop(0.35, 'rgba(226,186,255,' + (0.60 * a).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(160,92,240,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, R * (0.7 + 0.5 * q), 0, TAU); ctx.fill();
+    /* 4갈래 별빛 — 4타(idx 3)는 8갈래로 더 크고 밝게 */
+    var big = (v === 3) ? 1.35 : 1.0;
+    var rays = (v === 3) ? 8 : 4;
+    ctx.lineCap = 'round';
+    for (i = 0; i < rays; i++) {
+      ang = (i * TAU / rays) + (seed * 0.7) + (v % 2 ? 0.35 : 0.10) + (T * 0.6);
+      len = R * big * (0.55 + 0.50 * q) * (i % 2 ? 0.72 : 1);
+      ctx.strokeStyle = 'rgba(196,132,255,' + (0.80 * a).toFixed(3) + ')'; ctx.lineWidth = Math.max(2.6, R * 0.13);
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(ang) * len * 0.8, Y + Math.sin(ang) * len * 0.8); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,248,255,' + (0.95 * a).toFixed(3) + ')'; ctx.lineWidth = Math.max(1.6, R * 0.075);
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(ang) * len, Y + Math.sin(ang) * len); ctx.stroke();
+    }
+    /* 흰 별빛 코어 (다이아몬드) */
+    var cr = R * 0.20 * (0.6 + 0.5 * q) * big;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * a).toFixed(3) + ')';
+    ctx.beginPath(); ctx.moveTo(X, Y - cr); ctx.lineTo(X + cr * 0.7, Y); ctx.lineTo(X, Y + cr); ctx.lineTo(X - cr * 0.7, Y); ctx.closePath(); ctx.fill();
+    /* 짧은 번개 스파크 — 2~3갈래 지그재그 (2타 이후) */
+    if (v >= 1) {
+      for (var k = 0; k < 2 + (v === 3 ? 1 : 0); k++) {
+        var ba = seed * 1.3 + k * 2.1 + v * 0.9;
+        var bx = X, by = Y, segs = 3;
+        ctx.strokeStyle = 'rgba(240,232,255,' + (0.90 * a).toFixed(3) + ')'; ctx.lineWidth = Math.max(1.2, R * 0.05);
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        for (var sj = 1; sj <= segs; sj++) {
+          var lr = R * (0.34 + 0.50 * q) * (sj / segs) * (0.85 + 0.30 * ((seed + sj * 7 + k) % 5) / 5);
+          var ja = ba + (sj % 2 ? 0.55 : -0.50) * (sj === segs ? 0.4 : 1);
+          bx += Math.cos(ja) * lr / segs * 1.4; by += Math.sin(ja) * lr / segs * 1.4 - R * 0.04 * sj;
+          ctx.lineTo(bx, by);
+        }
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
   function fxBlades(f, p, T) {
@@ -6110,6 +6312,8 @@
       return { M: Math.round(M * 1000) / 1000, MFX: Math.round(MFX * 1000) / 1000, fx: out, zones: zs, decorativeFx: un };
     },
     tickLog: function () { return sim ? (sim.tickLog || []).slice() : []; },
+    /* v874 — 검증용 피해 기록(최근 400건): 시각·몹·도술·피해·치명·그 시점 취약 배수 */
+    dmgLog: function () { return sim ? (sim.dmgLog || []).slice() : []; },
     /* v872 — 검증용: 몹 시각 넉백 오프셋(kx·ky)과 피격 반짝임 시각(hitT) — 넉백 제거 후 kx·ky 는 항상 0 */
     mobVis: function () {
       var out = [];
