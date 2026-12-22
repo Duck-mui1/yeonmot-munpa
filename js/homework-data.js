@@ -27,7 +27,7 @@
   ];
 
   var WEEKLY = [
-    { n: '단각교환 · 기운발현 재료 4종', g: '기운발현 재료 4종 교환하기', ic: './assets/mat/dangak_dan.png' },
+    { n: '단각교환 · 기운발현 재료 4종', g: '기운발현 재료 4종 교환하기', ic: './assets/mat/dangak_dan.png', ic2: './assets/drop/currency_400_5.webp' },
     { n: '단각교환 · 가호 주머니 10개', g: '가호 주머니 10개 교환하기', ic: './assets/mat/dangak_dan.png' },
     { n: '연단술 요혼석 교환', k: '연단술·요혼석·혼탁한', g: '연단술에서 요혼석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_01.png', ic2: './assets/mat/item_con_commongrowth_thumb.png' },
     { n: '연단술 금옥석 교환', k: '연단술·금옥석·혼탁한', g: '연단술에서 금옥석 교환하기', ic: './assets/yeondan-shop/alchemy_ston_01.png', ic2: './assets/mat/item_con_commongrowth_4_thumb.png' },
