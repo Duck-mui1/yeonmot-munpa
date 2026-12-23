@@ -2,6 +2,7 @@
    숙제 항목 — 2026-12-18 준형님 정리 목록으로 다시 썼습니다.
    ---------------------------------------------------------
    일일 9칸 · 주간 16칸 · 서버매칭 2칸. (12/20 준형님 직접 지시로 흑전교환 1개·연단술 교환 5개 추가)
+   v888 (12/23 준형님 지시): 일일 「흑전상점 · 흑전교환」 칸 삭제 → 「단각교환 · 흑전」으로 변경(단각 12개 → 흑전 1개). 칸 수는 그대로 13개.
    괄호 안 세부 항목은 목표가 서로 달라 각각 따로 체크하는 칸으로 나눴습니다.
    초기화: 일일은 매일 05시, 주간은 매주 수요일 05시 (원본 event 표 문구).
    서버매칭은 주기가 확인되지 않아 별도 묶음으로 두었습니다.
@@ -16,7 +17,7 @@
     { n: '단각교환 · 전설 장비 강화 비법서', g: '전설 장비 강화 비법서 교환하기', ic: './assets/mat/dangak_dan.png', ic2: './assets/mat/item_con_01_00192_thumb.png' },
     { n: '단각교환 · 전설 가호의 정수', g: '전설 가호의 정수 교환하기', ic: './assets/mat/dangak_dan.png', ic2: './assets/mat/item_con_blesscore_thumb.png' },
     { n: '단각교환 · 도술 강화 요령서', g: '도술 강화 요령서 교환하기', ic: './assets/mat/dangak_dan.png', ic2: './assets/mat/item_con_skilltraining_4_thumb.png' },
-    { n: '흑전상점 · 흑전교환', g: '흑전 교환하기', ic: './assets/mat/danessence_1040.png' },
+    { n: '단각교환 · 흑전', g: '단각으로 흑전 교환하기', ic: './assets/mat/dangak_dan.png', ic2: './assets/mat/danessence_1040.png' },
     { n: '비경 · 일반 비경', g: '일반 비경 참여하기', ic: './assets/mat/hw/hw_time_dungeon.png', glyph: 1 },
     { n: '비경 · 이벤트 비경', g: '이벤트 비경 참여하기', ic: './assets/mat/hw/hw_event.png', glyph: 1 },
     { n: '환영 비무', k: '비경 · 환영 비무', g: '환영 비무 참여하기', ic: './assets/mat/hw/hw_battlecontents.png', glyph: 1 },
