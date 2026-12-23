@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v892';
+var APP_BUILD_VER = 'v893';
 
 (function () {
   'use strict';
@@ -4524,6 +4524,7 @@ var APP_BUILD_VER = 'v892';
         '</div>';
     });
     html += '</div>';
+    if (openGroup) { html += '</div>'; }
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
 
     body.innerHTML = html;
@@ -4856,8 +4857,11 @@ var APP_BUILD_VER = 'v892';
     /* v588 (준형님 12/17): 사냥터를 필드 · 비경 · 낙화로 나눕니다. 클라 존 타입이 기준입니다. */
     /* v613: 원본 존 타입을 그대로 카테고리로 나눕니다. 퀘스트 던전·승천의 탑·레이드가
        필드에 섞이지 않게 타입별로 갈랐습니다. */
-    var CATS = [['field', '필드'], ['dungeon', '비경'], ['abyss', '이면'], ['nakwha', '낙화'],
-      ['quest', '퀘스트'], ['tower', '승천탑'], ['raid', '레이드'], ['etc', '기타']];
+    /* v893 (준형님 12/23 16:55): 왼쪽 목록을 큰 묶음으로 접었다 펴지게 합니다.
+       사냥터(이면)는 112곳이라 묶음 위에 단계 숫자 입력칸을 둡니다. */
+    var GROUPS = [['field', '필드', ['field']], ['abyss', '사냥터', ['abyss']],
+      ['nakwha', '낙화', ['nakwha']], ['dungeon', '비경', ['dungeon']],
+      ['etc', '기타', ['quest', 'tower', 'raid', 'etc']]];
     function catOf(z) {
       var t = String(z.type || '');
       if (t === 'INTERSERVERBOSS') { return 'nakwha'; }
@@ -4869,12 +4873,24 @@ var APP_BUILD_VER = 'v892';
       if (t === 'FIELD') { return 'field'; }
       return 'etc';
     }
-    if (!CODEX.fieldCat) { CODEX.fieldCat = 'field'; }
-    html += '<div class="field-cats">';
-    CATS.forEach(function (c) {
-      html += '<button type="button" class="field-cat' + (CODEX.fieldCat === c[0] ? ' is-on' : '') + '" data-field-cat="' + c[0] + '">' + c[1] + '</button>';
+    function groupOfCat(cat) {
+      for (var gi = 0; gi < GROUPS.length; gi++) { if (GROUPS[gi][2].indexOf(cat) >= 0) { return GROUPS[gi][0]; } }
+      return 'etc';
+    }
+    if (CODEX.fieldCat === null || CODEX.fieldCat === undefined) { CODEX.fieldCat = 'abyss'; }
+    var openGroup = CODEX.fieldCat ? groupOfCat(CODEX.fieldCat) : null;
+    html += '<div class="field-groups">';
+    GROUPS.forEach(function (g) {
+      var cnt = 0;
+      list.forEach(function (z) { if (!z.hidden && g[2].indexOf(catOf(z)) >= 0) { cnt++; } });
+      var open = (openGroup === g[0]);
+      html += '<button type="button" class="field-group' + (open ? ' is-open' : '') + '" data-field-group="' + g[0] + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        '<span class="field-group__name">' + g[1] + '</span>' +
+        '<span class="field-group__cnt">' + cnt + '곳</span>' +
+        '<span class="field-group__mark">' + (open ? '접기' : '펼치기') + '</span></button>';
     });
     html += '</div>';
+    if (openGroup) { html += '<div class="field-group__body">'; }
     var byName = {};
     var isAbyss = CODEX.fieldCat === 'abyss';
     var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
@@ -4882,6 +4898,7 @@ var APP_BUILD_VER = 'v892';
     if (isAbyss) {
       html += '<div class="field-tools">' +
         '<input type="search" class="field-q" data-field-q placeholder="사냥터 이름 검색" value="' + esc(CODEX.fieldQ || '') + '" aria-label="사냥터 이름 검색">' +
+        '<input type="number" class="field-no" data-field-no min="1" max="112" inputmode="numeric" placeholder="단계 숫자" value="' + esc(CODEX.fieldNo || '') + '" aria-label="사냥터 단계 숫자">' +
         '<select class="field-stage" data-field-stage aria-label="단계 구간">';
       [['전체', '단계 전체'], ['1-20', '1~20단계'], ['21-40', '21~40단계'], ['41-60', '41~60단계'],
        ['61-80', '61~80단계'], ['81-100', '81~100단계'], ['101-112', '101~112단계']].forEach(function (o) {
@@ -4890,13 +4907,17 @@ var APP_BUILD_VER = 'v892';
       html += '</select></div>';
     }
     function stageOk(step) {
+      if (CODEX.fieldNo) {
+        var nn = Number(CODEX.fieldNo);
+        if (nn && Number(step) !== nn) { return false; }
+      }
       var f = String(CODEX.fieldStage || '전체');
       if (f === '전체') { return true; }
       var p = f.split('-');
       return step >= Number(p[0]) && step <= Number(p[1]);
     }
     list.forEach(function (z) {
-      if (catOf(z) !== CODEX.fieldCat) { return; }
+      if (groupOfCat(catOf(z)) !== openGroup) { return; }
       /* v592 (준형님 12/17): 이름이 확인되지 않은 지역은 행은 남기고 화면에서만 숨깁니다. 이름이 확인되면 hidden을 지우면 됩니다. */
       if (z.hidden) { return; }
       /* 이름이 표에서 확인되지 않은 지역은 임의로 이름을 붙이지 않고 「미확인」으로 표시합니다. */
@@ -4956,7 +4977,9 @@ var APP_BUILD_VER = 'v892';
       if (isAbyss && row.arr && row.arr[0] && FDROP[String(row.arr[0].id)]) {
         var dz = row.arr[0];
         var dn = (FDROP[String(dz.id)].d || []).length;
-        return '<div class="field-drop-row" data-zone-drop="' + esc(String(dz.id)) + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0">' +
+        return '<div class="field-drop-row" data-zone-drop="' + esc(String(dz.id)) + '"' +
+          (ids.length ? ' data-zone-mon="' + esc(ids[0]) + '"' : '') +
+          ' data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0">' +
           '<span class="codex-mon__name">' + esc(nm) + '</span>' +
           '<span class="codex-mon__cnt"><span class="drop-dot"></span>드랍 ' + dn + '종</span>' +
           '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
@@ -4990,6 +5013,8 @@ var APP_BUILD_VER = 'v892';
   /* ── 사냥터 드랍 상세 (v890) — 이면 112곳의 몹·드랍을 한 화면에 ── */
   function renderFieldDropModal() {
     if (!CODEX.fieldDrop) { return ''; }
+    /* v893: 지도가 있는 사냥터는 지역 상세 안에 맵 → 드랍표 순서로 붙이므로 따로 띄우지 않습니다. */
+    if (CODEX.fieldZone) { return ''; }
     var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
     var d = FDROP[String(CODEX.fieldDrop)];
     var nm = CODEX.fieldTitle || ('사냥터 ' + CODEX.fieldDrop);
@@ -5016,6 +5041,26 @@ var APP_BUILD_VER = 'v892';
         '</div>';
     });
     html += '</div></div></div>';
+    return html;
+  }
+
+  /* v893 (준형님 12/23 16:57): 사냥터를 고르면 맵이 먼저 보이고, 그 아래에 아이템 드랍표가 옵니다. */
+  function dropTableHtml(zoneId) {
+    var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
+    var d = FDROP[String(zoneId)];
+    if (!d || !d.d || !d.d.length) { return ''; }
+    var html = '<div class="drop-block">' +
+      '<p class="drop-cap">드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>' +
+      '<div class="drop-list">';
+    d.d.forEach(function (it) {
+      html += '<div class="drop-row">' +
+        (it.i ? '<img class="drop-row__ic" src="./assets/drop/' + esc(it.i) + '.webp" alt="" loading="lazy" width="30" height="30">' : '<span class="drop-row__ic drop-row__ic--none">?</span>') +
+        '<span class="drop-row__name">' + esc(it.n) + (it.g ? '<em class="drop-row__grade">' + esc(it.g) + '</em>' : '') + '</span>' +
+        '<span class="drop-row__q">' + esc(it.q) + '개</span>' +
+        '<span class="drop-row__p">' + (it.p < 0.0001 ? '0.000' : it.p.toFixed(4)) + '%</span>' +
+        '</div>';
+    });
+    html += '</div></div>';
     return html;
   }
 
@@ -5097,6 +5142,7 @@ var APP_BUILD_VER = 'v892';
       });
       html += '</div>';
     }
+    if (CODEX.fieldDrop) { html += dropTableHtml(CODEX.fieldDrop); }
     html += '</div></div>';
     return html;
   }
@@ -5749,10 +5795,18 @@ var APP_BUILD_VER = 'v892';
     if (!body) { return; }
     var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.fieldOpen = false; renderCodex(); }); }
-    $$('[data-field-cat]', body).forEach(function (el) {
+    $$('[data-field-group]', body).forEach(function (el) {
       el.addEventListener('click', function () {
-        CODEX.fieldCat = el.getAttribute('data-field-cat');
+        var g = el.getAttribute('data-field-group');
+        var openNow = CODEX.fieldCat ? (function (c) {
+          var gr = ['field', 'abyss', 'nakwha', 'dungeon', 'etc'];
+          if (gr.indexOf(c) >= 0) { return c === g; }
+          if (c === 'quest' || c === 'tower' || c === 'raid') { return g === 'etc'; }
+          return false;
+        })(CODEX.fieldCat) : false;
+        CODEX.fieldCat = openNow ? null : g;
         CODEX.fieldZone = null;
+        CODEX.fieldDrop = null;
         CODEX.monName = null;
         renderCodex();
       });
@@ -5774,11 +5828,21 @@ var APP_BUILD_VER = 'v892';
     }
     var fs = $('[data-field-stage]', body);
     if (fs) { fs.addEventListener('change', function () { CODEX.fieldStage = fs.value; renderCodex(); }); }
+    var fno = $('[data-field-no]', body);
+    if (fno) {
+      fno.addEventListener('input', function () {
+        CODEX.fieldNo = fno.value ? String(Number(fno.value)) : '';
+        clearTimeout(bindFieldScreen._tn);
+        bindFieldScreen._tn = setTimeout(function () { renderCodex(); var el2 = $('[data-field-no]', $('#codex-body')); if (el2) { el2.focus(); try { el2.setSelectionRange(el2.value.length, el2.value.length); } catch (e) {} } }, 260);
+      });
+    }
     $$('[data-zone-drop]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.fieldDrop = el.getAttribute('data-zone-drop');
         CODEX.fieldTitle = el.getAttribute('data-zone-title') || null;
         CODEX.fieldPower = el.getAttribute('data-zone-power') || null;
+        var zid = el.getAttribute('data-zone-mon');
+        if (zid) { CODEX.fieldZone = zid; CODEX.monName = null; }
         renderCodex();
       });
     });
