@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v888';
+var APP_BUILD_VER = 'v890';
 
 (function () {
   'use strict';
@@ -3627,7 +3627,7 @@ var APP_BUILD_VER = 'v888';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, buffOpen: false, buffId: null, buffQ: '', buffFilter: '전체', yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, buffOpen: false, buffId: null, buffQ: '', buffFilter: '전체', yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, fieldQ: '', fieldStage: '전체', fieldDrop: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -4457,6 +4457,7 @@ var APP_BUILD_VER = 'v888';
     var n = 1;                                   /* 하위 화면 자체 */
     if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
     if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
+    if (CODEX.fieldDrop) { n += 1; }             /* 사냥터 드랍 상세 창 */
     if (CODEX.monName) { n += 1; }               /* 사냥터 몬스터 상세 창 */
     if (CODEX.blessingId) { n += 1; }            /* 가호 상세 창 */
     if (CODEX.buffId) { n += 1; }                /* 버프 상세 창 */
@@ -4464,6 +4465,7 @@ var APP_BUILD_VER = 'v888';
   }
   function codexBackOne() {
     if (CODEX.monName) { CODEX.monName = null; renderCodex(); return true; }
+    if (CODEX.fieldDrop) { CODEX.fieldDrop = null; renderCodex(); return true; }
     if (CODEX.fieldZone) { CODEX.fieldZone = null; renderCodex(); return true; }
     if (CODEX.dosulSkill) { CODEX.dosulSkill = null; renderCodex(); return true; }
     if (CODEX.buffId) { CODEX.buffId = null; renderCodex(); return true; }
@@ -4875,6 +4877,24 @@ var APP_BUILD_VER = 'v888';
     html += '</div>';
     var byName = {};
     var isAbyss = CODEX.fieldCat === 'abyss';
+    var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
+    /* v890 (오둥이 결정 12/23): 이면 112곳은 검색·단계 필터로 좁혀 보고, 한 곳만 펼쳐 봅니다. */
+    if (isAbyss) {
+      html += '<div class="field-tools">' +
+        '<input type="search" class="field-q" data-field-q placeholder="사냥터 이름 검색" value="' + esc(CODEX.fieldQ || '') + '" aria-label="사냥터 이름 검색">' +
+        '<select class="field-stage" data-field-stage aria-label="단계 구간">';
+      [['전체', '단계 전체'], ['1-20', '1~20단계'], ['21-40', '21~40단계'], ['41-60', '41~60단계'],
+       ['61-80', '61~80단계'], ['81-100', '81~100단계'], ['101-112', '101~112단계']].forEach(function (o) {
+        html += '<option value="' + o[0] + '"' + ((CODEX.fieldStage || '전체') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      });
+      html += '</select></div>';
+    }
+    function stageOk(step) {
+      var f = String(CODEX.fieldStage || '전체');
+      if (f === '전체') { return true; }
+      var p = f.split('-');
+      return step >= Number(p[0]) && step <= Number(p[1]);
+    }
     list.forEach(function (z) {
       if (catOf(z) !== CODEX.fieldCat) { return; }
       /* v592 (준형님 12/17): 이름이 확인되지 않은 지역은 행은 남기고 화면에서만 숨깁니다. 이름이 확인되면 hidden을 지우면 됩니다. */
@@ -4892,6 +4912,15 @@ var APP_BUILD_VER = 'v888';
     });
     /* v582 (준형님 12/17): 권장 전투력 내림차순으로 전체를 한 줄로 정렬합니다.
        같은 값이면 이름 가나다순. 묶음 구분 없이 전체 기준입니다. */
+    if (isAbyss) {
+      var q = String(CODEX.fieldQ || '').trim();
+      Object.keys(byName).forEach(function (nm) {
+        var arr = byName[nm];
+        var step = arr[0] && arr[0].step ? Number(arr[0].step) : 0;
+        if (q && nm.indexOf(q) < 0) { delete byName[nm]; return; }
+        if (!stageOk(step)) { delete byName[nm]; }
+      });
+    }
     var rows = Object.keys(byName).map(function (nm) {
       var arr = byName[nm].slice().sort(function (a, b) { return (a.power || 0) - (b.power || 0); });
       return { nm: nm, arr: arr, lo: arr[0].power || 0 };
@@ -4924,6 +4953,15 @@ var APP_BUILD_VER = 'v888';
     function fieldRowHtml(row) {
       var nm = row.nm, ids = row.ids || [];
       var pw = gearNum(row.lo);
+      if (isAbyss && row.arr && row.arr[0] && FDROP[String(row.arr[0].id)]) {
+        var dz = row.arr[0];
+        var dn = (FDROP[String(dz.id)].d || []).length;
+        return '<div class="codex-mon codex-mon--drop" data-zone-drop="' + esc(String(dz.id)) + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0">' +
+          '<span class="codex-mon__name">' + esc(nm) + '</span>' +
+          '<span class="codex-mon__cnt"><span class="drop-dot"></span>드랍 ' + dn + '종</span>' +
+          '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
+          '</div>';
+      }
       var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0"' : '';
       return '<div class="codex-mon"' + attr + '>' +
         '<span class="codex-mon__name">' + esc(nm) + '</span>' +
@@ -4944,7 +4982,40 @@ var APP_BUILD_VER = 'v888';
       }
     }
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    html += renderFieldDropModal();
     html += renderZoneMonDetail();
+    return html;
+  }
+
+  /* ── 사냥터 드랍 상세 (v890) — 이면 112곳의 몹·드랍을 한 화면에 ── */
+  function renderFieldDropModal() {
+    if (!CODEX.fieldDrop) { return ''; }
+    var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
+    var d = FDROP[String(CODEX.fieldDrop)];
+    var nm = CODEX.fieldTitle || ('사냥터 ' + CODEX.fieldDrop);
+    var pw = CODEX.fieldPower || '권장 전투력 미확인';
+    var html = '<div class="codex-modal" data-drop-close>' +
+      '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
+      '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) +
+      '<span class="codex-modal__power">' + esc(pw) + '</span></h3>' +
+      '<button type="button" class="codex-modal__x" data-drop-close aria-label="닫기">×</button></div>';
+    if (!d) { return html + '<p class="zone-set__name">드랍 자료를 불러오지 못했어요.</p></div></div>'; }
+    if (d.m && d.m.length) {
+      html += '<div class="drop-mons">';
+      d.m.forEach(function (m) { html += '<span class="drop-mon">' + esc(m) + '</span>'; });
+      html += '</div>';
+    }
+    html += '<p class="drop-cap">드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>';
+    html += '<div class="drop-list">';
+    d.d.forEach(function (it) {
+      html += '<div class="drop-row">' +
+        (it.i ? '<img class="drop-row__ic" src="./assets/drop/' + esc(it.i) + '.webp" alt="" loading="lazy" width="30" height="30">' : '<span class="drop-row__ic drop-row__ic--none">?</span>') +
+        '<span class="drop-row__name">' + esc(it.n) + (it.g ? '<em class="drop-row__grade">' + esc(it.g) + '</em>' : '') + '</span>' +
+        '<span class="drop-row__q">' + esc(it.q) + '개</span>' +
+        '<span class="drop-row__p">' + (it.p < 0.0001 ? '0.000' : it.p.toFixed(4)) + '%</span>' +
+        '</div>';
+    });
+    html += '</div></div></div>';
     return html;
   }
 
@@ -5693,6 +5764,27 @@ var APP_BUILD_VER = 'v888';
         renderCodex();
       });
     }
+    var fq = $('[data-field-q]', body);
+    if (fq) {
+      fq.addEventListener('input', function () {
+        CODEX.fieldQ = fq.value || '';
+        clearTimeout(bindFieldScreen._t);
+        bindFieldScreen._t = setTimeout(function () { renderCodex(); var el = $('[data-field-q]', $('#codex-body')); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} } }, 220);
+      });
+    }
+    var fs = $('[data-field-stage]', body);
+    if (fs) { fs.addEventListener('change', function () { CODEX.fieldStage = fs.value; renderCodex(); }); }
+    $$('[data-zone-drop]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        CODEX.fieldDrop = el.getAttribute('data-zone-drop');
+        CODEX.fieldTitle = el.getAttribute('data-zone-title') || null;
+        CODEX.fieldPower = el.getAttribute('data-zone-power') || null;
+        renderCodex();
+      });
+    });
+    $$('[data-drop-close]', body).forEach(function (el) {
+      el.addEventListener('click', function (ev) { if (ev.target === el || el.classList.contains('codex-modal__x')) { CODEX.fieldDrop = null; renderCodex(); } });
+    });
     $$('[data-zone-mon]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.fieldZone = el.getAttribute('data-zone-mon');
