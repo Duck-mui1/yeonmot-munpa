@@ -35,8 +35,8 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <!-- v742: 앱 전체 글꼴 Pretendard(프리텐다드) — 동적 서브셋 웹폰트, 연결이 없으면 css 의 시스템 글꼴 스택으로 대체 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="./css/style.css?v=899">
-<link rel="stylesheet" href="./css/admin.css?v=899">
+<link rel="stylesheet" href="./css/style.css?v=900">
+<link rel="stylesheet" href="./css/admin.css?v=900">
 </head>
 <body>
   <div class="update-banner" id="update-banner" hidden role="status">
@@ -611,41 +611,119 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   </div>
 </section>
 
-<!-- ============ 🎰 가호 뽑기 시뮬레이션 (운영진 미리보기 전용 · v898) ============ -->
-<section class="survival gacha" id="gacha-sim" hidden aria-label="가호 뽑기 시뮬레이션">
-  <div class="survival__panel gacha__panel" role="dialog" aria-modal="true" aria-labelledby="gacha-title">
-    <header class="survival__head gacha__head">
-      <p class="survival__title" id="gacha-title"><span class="survival__mark" aria-hidden="true">🎰</span>가호 뽑기 시뮬레이션<em>관리자 미리보기</em></p>
-      <button type="button" class="survival__close" id="gacha-sim-close" aria-label="가호 뽑기 시뮬레이션 닫기">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+<!-- ============ 🎰 가호 뽑기 시뮬레이션 (운영진 미리보기 전용 · 인게임 화면·모션 재현 v900) ============ -->
+<section class="survival gacha gb" id="gacha-sim" hidden aria-label="가호 뽑기 시뮬레이션">
+  <div class="survival__panel gacha__panel gb__panel" role="dialog" aria-modal="true" aria-labelledby="gacha-title">
+    <header class="gb__topbar">
+      <button type="button" class="gb__back" id="gacha-sim-close" aria-label="가호 뽑기 시뮬레이션 닫기">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <p class="gb__brand" id="gacha-title"><img src="assets/blessing/1BN.webp" alt="" width="22" height="22">가호<em>관리자 미리보기</em></p>
+      <span class="gb__topspace"></span>
+      <button type="button" class="gb__rates" id="gacha-rates-btn" data-gacha-rates>
+        <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.2 15.2L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>확률 정보
       </button>
     </header>
-    <div class="gacha__scroll" id="gacha-scroll">
-      <div class="gacha__banner">
-        <span class="gacha__banner-pouch"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="가호 주머니" width="46" height="46" loading="lazy" decoding="async"></span>
-        <span class="gacha__banner-txt"><b>가호 조각 소환</b><small>성장을 위한 필수 조건! 가호를 소환해보세요.</small></span>
-        <span class="gacha__banner-art" aria-hidden="true">
-          <img src="assets/blessing/1AL.webp" alt="" width="30" height="30" loading="lazy" decoding="async">
-          <img src="assets/blessing/1BL.webp" alt="" width="30" height="30" loading="lazy" decoding="async">
-          <img src="assets/blessing/1CL.webp" alt="" width="30" height="30" loading="lazy" decoding="async">
-          <img src="assets/blessing/1DL.webp" alt="" width="30" height="30" loading="lazy" decoding="async">
-          <img src="assets/blessing/1EL.webp" alt="" width="30" height="30" loading="lazy" decoding="async">
-        </span>
+
+    <nav class="gb__tabs" aria-label="가호 메뉴">
+      <span class="gb__tab">가호</span>
+      <span class="gb__tab is-on" aria-current="page">소환</span>
+    </nav>
+
+    <div class="gb__scroll" id="gacha-scroll">
+      <!-- ── 소환 메인 화면 (인게임 ingame_gaho_summon 재현) ── -->
+      <div class="gb-view gb-view--summon" id="gacha-view-summon">
+        <div class="gb-scene">
+          <div class="gb-aura" aria-hidden="true">
+            <span class="gb-aura__pool"></span>
+            <span class="gb-aura__ring gb-aura__ring--1"></span>
+            <span class="gb-aura__ring gb-aura__ring--2"></span>
+            <span class="gb-aura__ring gb-aura__ring--3"></span>
+            <svg class="gb-aura__lotus" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+              <g fill="rgba(198,245,250,.20)" stroke="rgba(224,252,255,.78)" stroke-width="2" stroke-linejoin="round">
+                <path d="M100 22 C118 50 118 78 100 100 C82 78 82 50 100 22 Z"/>
+                <path d="M100 26 C86 54 86 80 100 100 C114 80 114 54 100 26 Z" fill="rgba(160,232,240,.28)"/>
+                <path d="M100 100 C70 92 48 70 40 42 C70 46 92 66 100 100 Z"/>
+                <path d="M100 100 C130 92 152 70 160 42 C130 46 108 66 100 100 Z"/>
+                <path d="M100 100 C66 108 40 96 22 72 C52 68 82 78 100 100 Z"/>
+                <path d="M100 100 C134 108 160 96 178 72 C148 68 118 78 100 100 Z"/>
+                <path d="M100 104 C74 130 66 154 72 180 C94 166 104 138 100 104 Z"/>
+                <path d="M100 104 C126 130 134 154 128 180 C106 166 96 138 100 104 Z"/>
+                <path d="M100 104 C82 132 88 160 100 178 C112 160 118 132 100 104 Z" fill="rgba(160,232,240,.24)"/>
+              </g>
+            </svg>
+            <span class="gb-aura__glow"></span>
+          </div>
+          <div class="gb-floaters" aria-hidden="true">
+            <img class="gb-fl gb-fl--1" src="assets/blessing/1CL.webp" alt="" width="46" height="46" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--2" src="assets/blessing/3AL.webp" alt="" width="48" height="48" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--3" src="assets/blessing/2DN.webp" alt="" width="44" height="44" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--4" src="assets/blessing/5EL.webp" alt="" width="52" height="52" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--5" src="assets/blessing/1BL.webp" alt="" width="44" height="44" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--6" src="assets/blessing/1EH.webp" alt="" width="40" height="40" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--7" src="assets/blessing/5CR.webp" alt="" width="48" height="48" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--8" src="assets/blessing/4DR.webp" alt="" width="46" height="46" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--9" src="assets/blessing/4BR.webp" alt="" width="50" height="50" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--10" src="assets/blessing/3BN.webp" alt="" width="42" height="42" loading="lazy" decoding="async">
+            <img class="gb-fl gb-fl--center" src="assets/blessing/1BN.webp" alt="" width="86" height="86" loading="lazy" decoding="async">
+          </div>
+          <div class="gb-headline">
+            <p>성장을 위한 필수 조건! 가호를 소환해보세요.</p>
+            <h3>가호 조각 소환</h3>
+          </div>
+          <div class="gb-fx" id="gacha-fx" aria-hidden="true">
+            <span class="gb-fx__flash"></span>
+            <span class="gb-fx__ripple"></span>
+            <span class="gb-fx__ripple gb-fx__ripple--2"></span>
+          </div>
+        </div>
+
+        <div class="gb-bottom">
+          <p class="gb-pouch"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="가호 주머니" width="20" height="20"><span id="gacha-pouch-ct">0</span></p>
+          <div class="gb-pulls">
+            <button type="button" class="gb-pull gb-pull--one" data-gacha-pull="1" aria-label="가호 주머니 1개로 1회 소환">
+              <span class="gb-pull__cost"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="16" height="16">1</span>
+              <span class="gb-pull__lbl">1회</span>
+            </button>
+            <button type="button" class="gb-pull gb-pull--ten" data-gacha-pull="10" aria-label="가호 주머니 10개로 10회 소환">
+              <span class="gb-pull__cost"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="16" height="16">10</span>
+              <span class="gb-pull__lbl">10회</span>
+            </button>
+          </div>
+          <div class="gb-optrow">
+            <label class="gb-skip"><input type="checkbox" id="gacha-skip-anim"><span>연출 넘기기</span></label>
+            <span class="gb-optrow__sp"></span>
+            <button type="button" class="gb-mini" data-gacha-pull="100">100회 (편의)</button>
+            <button type="button" class="gb-mini gb-mini--reset" id="gacha-reset-btn">↺ 초기화</button>
+            <button type="button" class="gb-mini" data-gacha-act="recent" id="gacha-recent-btn" hidden>최근 결과 보기</button>
+          </div>
+        </div>
+
+        <div class="gacha__stats gb-stats" id="gacha-stats" aria-live="polite"></div>
+        <p class="gacha__foot">이 기기에서만 돌아가는 시뮬레이션이에요 · 문파 서버로 아무것도 보내지 않아요 · 12/23 패치 확률표 기준 · 가호 주머니 1개 = 1회</p>
       </div>
-      <p class="gacha__cost"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="16" height="16" loading="lazy" decoding="async"> <b>가호 주머니</b> 1개 = 1회 · 10개 = 10회 <span>· 100회는 시뮬레이터 편의</span></p>
-      <div class="gacha__actions">
-        <button type="button" class="gacha-btn gacha-btn--one" data-gacha-pull="1"><span class="gacha-btn__label">1회</span><small><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="12" height="12" loading="lazy" decoding="async">1개</small></button>
-        <button type="button" class="gacha-btn gacha-btn--ten" data-gacha-pull="10"><span class="gacha-btn__label">10회</span><small><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="12" height="12" loading="lazy" decoding="async">10개</small></button>
-        <button type="button" class="gacha-btn gacha-btn--hundred" data-gacha-pull="100"><span class="gacha-btn__label">100회</span><small><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="12" height="12" loading="lazy" decoding="async">100개</small></button>
+
+      <!-- ── 소환 결과 화면 (인게임 ingame_gaho_result 재현) ── -->
+      <div class="gb-view gb-view--result" id="gacha-view-result" hidden>
+        <div class="gb-result__stage" id="gacha-result-stage">
+          <p class="gb-result__count" id="gacha-results-count">아직 뽑지 않았어요</p>
+          <div class="gacha__results gb-result__cards" id="gacha-results" aria-live="polite"></div>
+        </div>
+        <div class="gb-result__bar">
+          <p class="gb-pouch gb-pouch--dark"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="가호 주머니" width="20" height="20"><span id="gacha-pouch-res">0</span></p>
+          <div class="gb-result__btns">
+            <button type="button" class="gb-pull gb-pull--sm" data-gacha-pull="1" aria-label="1회 더 소환">
+              <span class="gb-pull__cost"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="15" height="15">1</span>
+              <span class="gb-pull__lbl">1회</span>
+            </button>
+            <button type="button" class="gb-pull gb-pull--sm" data-gacha-pull="10" aria-label="10회 더 소환">
+              <span class="gb-pull__cost"><img src="assets/mat/item_con_blessinggacha_thumb.png" alt="" width="15" height="15">10</span>
+              <span class="gb-pull__lbl">10회</span>
+            </button>
+            <button type="button" class="gb-leave" data-gacha-leave="1">나가기</button>
+          </div>
+        </div>
       </div>
-      <div class="gacha__subacts">
-        <button type="button" class="gacha-linkbtn" id="gacha-rates-btn">📊 확률표 보기</button>
-        <button type="button" class="gacha-linkbtn gacha-linkbtn--reset" id="gacha-reset-btn">↺ 초기화</button>
-      </div>
-      <div class="gacha__stats" id="gacha-stats" aria-live="polite"></div>
-      <div class="gacha__resultshead"><b>최근 결과</b><span id="gacha-results-count">아직 뽑지 않았어요</span></div>
-      <div class="gacha__results" id="gacha-results" aria-live="polite"></div>
-      <p class="gacha__foot">이 기기에서만 돌아가는 시뮬레이션이에요 · 문파 서버로 아무것도 보내지 않아요 · 12/23 패치 확률표 기준</p>
     </div>
     <div class="gacha__sheet" id="gacha-sheet" hidden></div>
   </div>
@@ -788,14 +866,14 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   <script src="./js/dosul-curve-data.js"></script>
   <script src="./js/dosul-dmg-data.js"></script>
   <script src="./js/dosul-desc-data.js"></script>
-  <script src="./js/dosul2d-data.js?v=899"></script>
-  <script src="./js/dosul2d.js?v=899"></script>
-  <script src="./js/dosul-enh-effect-data.js?v=899"></script>
+  <script src="./js/dosul2d-data.js?v=900"></script>
+  <script src="./js/dosul2d.js?v=900"></script>
+  <script src="./js/dosul-enh-effect-data.js?v=900"></script>
   <script src="./js/blessing-data.js"></script>
-<script src="./js/gacha-blessing-data.js?v=899"></script>
-<script src="./js/gacha-blessing.js?v=899"></script>
-<script src="./js/inner-path-data.js?v=899"></script>
-<script src="./js/inner-path.js?v=899"></script>
+<script src="./js/gacha-blessing-data.js?v=900"></script>
+<script src="./js/gacha-blessing.js?v=900"></script>
+<script src="./js/inner-path-data.js?v=900"></script>
+<script src="./js/inner-path.js?v=900"></script>
   <script src="./js/codex-zone-data.js"></script>
   <script src="./js/codex-treasure-data.js"></script>
   <script src="./js/codex-zone-mon.js"></script>
@@ -804,30 +882,30 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   <script src="./js/codex-zone-groups.js"></script>
 <script src="./js/dosul-calc.js"></script>
 <script src="./js/dosul-icons.js"></script>
-<script src="./js/homework-data.js?v=899"></script>
+<script src="./js/homework-data.js?v=900"></script>
 <script src="./js/kiman-order.js"></script>
 <script src="./js/dosul-ui.js"></script>
-<script src="./js/hunt2d-data.js?v=899"></script>
-<script src="./js/hunt2d.js?v=899"></script>
-<script src="./js/hunt-profit-data.js?v=899"></script>
-<script src="./js/item-icons.js?v=899"></script>
-<script src="./js/hunt-map-bg.js?v=899"></script>
-<script src="./js/hunt-map-data.js?v=899"></script>
-<script src="./js/hunt-profit.js?v=899"></script>
-<script src="./js/bigyeong-data.js?v=899"></script>
-<script src="./js/bigyeong-profit.js?v=899"></script>
-<script src="./js/dodge-crit.js?v=899"></script>
+<script src="./js/hunt2d-data.js?v=900"></script>
+<script src="./js/hunt2d.js?v=900"></script>
+<script src="./js/hunt-profit-data.js?v=900"></script>
+<script src="./js/item-icons.js?v=900"></script>
+<script src="./js/hunt-map-bg.js?v=900"></script>
+<script src="./js/hunt-map-data.js?v=900"></script>
+<script src="./js/hunt-profit.js?v=900"></script>
+<script src="./js/bigyeong-data.js?v=900"></script>
+<script src="./js/bigyeong-profit.js?v=900"></script>
+<script src="./js/dodge-crit.js?v=900"></script>
 <script src="./js/codex-gear-data.js"></script>
 <script src="./js/yeondan-data.js"></script>
 <script src="./js/yeondan-shop-data.js"></script>
 <script src="./js/gear-attr-data.js"></script>
 <script src="./js/codex-mon-data.js"></script>
-<script src="./js/codex-buff-data.js?v=899"></script>
+<script src="./js/codex-buff-data.js?v=900"></script>
 <script src="./js/shop-items-data.js"></script>
 <script src="./js/myhome.js"></script>
-<script src="./js/admin.js?v=899"></script>
+<script src="./js/admin.js?v=900"></script>
 <script src="./js/push.js"></script>
 <script src="./js/hall-of-fame.js"></script>
-<script src="./js/app.js?v=899"></script>
+<script src="./js/app.js?v=900"></script>
 </body>
 </html>

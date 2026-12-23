@@ -1,4 +1,4 @@
-/* 연못 — 🎰 가호 뽑기 시뮬레이션 (가호 조각 소환) — v898
+/* 연못 — 🎰 가호 뽑기 시뮬레이션 (가호 조각 소환) — v900 인게임 화면·모션 리뉴얼
  *
  *  · 12/23 패치 FBData의 가호 조각 소환 확률표(가중치 합 100,000 검산 완료)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/gacha-blessing-data.js (work_patch1223/build_gacha_data.py 가 원본 JSON에서 자동 생성)
@@ -9,6 +9,8 @@
  *      2단계 — 그룹 안 25종(5세트 × 5부위) 가중치 합 110에서 추첨 (봉황 5종 = 2, 나머지 20종 = 5)
  *      수량 — 그룹의 최소~최대 범위에서 정수 균등 추첨(원본 표에 수량별 확률 컬럼이 없어 균등 가정, 전설은 100 고정)
  *    천장·마일리지·레벨별 확률 변화 없음. 가호 돌파(transcend) 확률은 소환이 아니므로 넣지 않음.
+ *  · v900: 인게임 ingame_gaho_summon.webp(청록 연꽃 오라·부유하는 가호 조각·하단 주머니+1회/10회 버튼)와
+ *          ingame_gaho_result.webp(한지 부적 카드·청록 단청 바 1회/10회/나가기)를 재현. 번쩍임+파동 → 카드 순차 등장.
  */
 (function () {
   'use strict';
@@ -22,7 +24,10 @@
   var S = null;
   var sheetBuilt = false;
   var bound = false;
-  var lastBatchNew = false;
+  var busy = false;
+  var skipAnim = false;
+  var view = 'summon';
+  var pendingTimer = null;
 
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -46,9 +51,10 @@
   function gradeKo(g) { return D.gradeKo[g] || g; }
   function gradeCls(g) { return String(g || '').toLowerCase(); }
   function moonOf(name) { return String(name || '').split(' ')[0]; }
-  function shortName(name) {
-    var m = String(name || '').match(/^(\S+)\s+가호\s+조각\s*(\d+)$/);
-    return m ? (m[1] + ' 조각' + m[2]) : String(name || '');
+  function fullName(name) {
+    var s = String(name || '');
+    var m = s.match(/^(.*?조각)\s*(\d+)\s*$/);
+    return m ? (m[1] + ' ' + m[2]) : s;
   }
   function partOf(it) {
     var m = String(it && it.name || '').match(/조각\s*(\d+)\s*$/);
@@ -170,7 +176,7 @@
     var qty = qmin + Math.floor(Math.random() * (qmax - qmin + 1));
     return { g: gi, i: ii, q: qty };
   }
-  function pull(n) {
+  function applyDraw(n) {
     var batch = [];
     for (var k = 0; k < n; k++) {
       var r = drawOne();
@@ -182,10 +188,50 @@
       batch.push(r);
     }
     S.last = batch;
-    lastBatchNew = true;
     saveState();
     renderStats();
-    renderResults(batch);
+    renderPouch();
+    renderResults(batch, true);
+    showView('result');
+  }
+  function pull(n) {
+    if (busy) { return; }
+    if (!isAllowed()) { close(); return; }
+    var instant = skipAnim || n > 10;
+    if (instant) { applyDraw(n); return; }
+    busy = true;
+    el.panel.classList.add('is-summoning');
+    if (el.scene) { el.scene.classList.add('is-summoning'); }
+    togglePullDisabled(true);
+    pendingTimer = window.setTimeout(function () {
+      pendingTimer = null;
+      if (el.panel) { el.panel.classList.remove('is-summoning'); }
+      if (el.scene) { el.scene.classList.remove('is-summoning'); }
+      togglePullDisabled(false);
+      busy = false;
+      applyDraw(n);
+    }, 430);
+  }
+  function togglePullDisabled(off) {
+    $$('[data-gacha-pull]').forEach(function (b) { b.disabled = !!off; });
+  }
+
+  /* ============================================================
+     화면 전환 — 소환 메인 / 결과
+     ============================================================ */
+  function showView(name) {
+    view = name === 'result' ? 'result' : 'summon';
+    if (el.viewSummon) { el.viewSummon.hidden = view !== 'summon'; }
+    if (el.viewResult) { el.viewResult.hidden = view !== 'result'; }
+    if (el.recentBtn) { el.recentBtn.hidden = !(view === 'summon' && S && S.last && S.last.length); }
+    if (el.panel) { el.panel.setAttribute('data-view', view); }
+    if (el.scroll) { el.scroll.scrollTop = 0; }
+  }
+
+  function renderPouch() {
+    var used = S ? S.used : 0;
+    if (el.pouchCt) { el.pouchCt.textContent = fmtNum(used); }
+    if (el.pouchRes) { el.pouchRes.textContent = fmtNum(used); }
   }
 
   /* ============================================================
@@ -224,34 +270,31 @@
   }
 
   /* ============================================================
-     렌더 — 최근 결과 카드
+     렌더 — 결과 카드 (한지 부적 카드: 검은 아이콘 상자 + 수량 + 이름)
      ============================================================ */
-  function cardHtml(r, idx) {
+  function cardHtml(r, idx, animate) {
     var pool = D.pools[r.g];
     var it = pool.items[r.i];
     var g = pool.grade;
     var gc = gradeCls(g);
     var ico = iconOf(pool, it);
-    var glow = (g === 'Heroic' || g === 'Legendary');
-    var delay = Math.min(idx * 12, 260);
-    return '<div class="gacha-card gacha-card--' + gc + (lastBatchNew ? ' is-new' : '') + (glow ? ' is-glow' : '') + '"' +
+    var burst = (g === 'Heroic' || g === 'Legendary');
+    var step = Math.min(idx * (g === 'Legendary' ? 165 : 85), 900);
+    var delay = animate ? step : 0;
+    return '<div class="gb-card gb-card--' + gc + (animate ? ' is-new' : '') + (animate && burst ? ' is-burst' : '') + '"' +
       ' style="--d:' + delay + 'ms" data-grade="' + esc(g) + '" data-icon="' + esc(ico) + '"' +
-      ' aria-label="' + esc(gradeKo(g)) + ' ' + esc(it.name) + ' ' + fmtNum(r.q) + '개 ' + (pool.bind ? '귀속' : '거래가능') + '">' +
-      '<div class="gacha-card__top">' +
-        '<span class="gacha-card__grade">' + (g === 'Legendary' ? '★ ' : (g === 'Heroic' ? '✦ ' : '')) + esc(gradeKo(g)) + '</span>' +
-        '<span class="gacha-card__tag gacha-card__tag--' + (pool.bind ? 'bind' : 'trade') + '">' + (pool.bind ? '귀속' : '거래가능') + '</span>' +
-      '</div>' +
-      '<span class="gacha-card__art">' +
-        (ico ? '<img src="' + esc(ico) + '" alt="" width="42" height="42" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' : '') +
+      ' aria-label="' + esc(gradeKo(g)) + ' ' + esc(fullName(it.name)) + ' ' + fmtNum(r.q) + '개 ' + (pool.bind ? '귀속' : '거래가능') + '">' +
+      (animate && burst ? '<span class="gb-card__burst" aria-hidden="true"></span>' : '') +
+      '<span class="gb-card__ico">' +
+        (ico ? '<img src="' + esc(ico) + '" alt="" width="44" height="44" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' : '') +
+        '<em class="gb-card__qty">' + fmtNum(r.q) + '</em>' +
       '</span>' +
-      '<div class="gacha-card__name">' + esc(shortName(it.name)) + '</div>' +
-      '<div class="gacha-card__meta">' +
-        '<span class="gacha-card__qty">×' + fmtNum(r.q) + '</span>' +
-      '</div>' +
+      '<b class="gb-card__name">' + esc(fullName(it.name)) + '</b>' +
+      '<span class="gb-card__sub">' + esc(gradeKo(g)) + ' · ' + (pool.bind ? '귀속' : '거래가능') + '</span>' +
     '</div>';
   }
 
-  function renderResults(batch) {
+  function renderResults(batch, animate) {
     if (!el.results) { return; }
     var list = batch || S.last || [];
     if (el.resultsCount) {
@@ -267,12 +310,14 @@
       }
     }
     if (!list.length) {
-      el.results.innerHTML = '<div class="gacha-empty">아래 <b>1회 · 10회 · 100회</b> 버튼을 눌러 가호 조각을 뽑아 보세요.</div>';
+      el.results.innerHTML = '<div class="gacha-empty">아래 <b>1회 · 10회</b> 버튼을 눌러 가호 조각을 뽑아 보세요.</div>';
       return;
     }
     var html = '';
-    list.forEach(function (r, idx) { html += cardHtml(r, idx); });
-    el.results.innerHTML = '<div class="gacha-grid">' + html + '</div>';
+    list.forEach(function (r, idx) { html += cardHtml(r, idx, animate !== false); });
+    var n = list.length;
+    var cls = n === 1 ? ' gb-grid--one' : (n === 10 ? ' gb-grid--ten' : (n > 10 ? ' gb-grid--many' : ''));
+    el.results.innerHTML = '<div class="gacha-grid gb-grid' + cls + '">' + html + '</div>';
   }
 
   /* ============================================================
@@ -377,46 +422,69 @@
      ============================================================ */
   function grabDom() {
     el.root = $('#gacha-sim');
+    el.panel = $('.gb__panel', el.root);
     el.scroll = $('#gacha-scroll');
+    el.scene = $('.gb-scene');
+    el.viewSummon = $('#gacha-view-summon');
+    el.viewResult = $('#gacha-view-result');
     el.stats = $('#gacha-stats');
     el.results = $('#gacha-results');
     el.resultsCount = $('#gacha-results-count');
     el.sheet = $('#gacha-sheet');
     el.closeBtn = $('#gacha-sim-close');
-    el.pullBtns = $$('[data-gacha-pull]');
-    el.ratesBtn = $('#gacha-rates-btn');
     el.resetBtn = $('#gacha-reset-btn');
+    el.recentBtn = $('#gacha-recent-btn');
+    el.pouchCt = $('#gacha-pouch-ct');
+    el.pouchRes = $('#gacha-pouch-res');
+    el.skipBox = $('#gacha-skip-anim');
   }
 
   function bind() {
     if (bound) { return; }
     bound = true;
-    if (el.closeBtn) { el.closeBtn.addEventListener('click', close); }
-    el.pullBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (!isAllowed()) { close(); return; }
-        var n = Number(btn.getAttribute('data-gacha-pull')) || 0;
-        if (n !== 1 && n !== 10 && n !== 100) { return; }
-        pull(n);
-        if (el.scroll) { el.scroll.scrollTop = 0; }
-      });
-    });
-    if (el.ratesBtn) { el.ratesBtn.addEventListener('click', openSheet); }
-    if (el.resetBtn) {
-      el.resetBtn.addEventListener('click', function () {
-        if (!isAllowed()) { close(); return; }
-        S = freshState();
-        lastBatchNew = false;
-        saveState();
-        renderStats();
-        renderResults([]);
-        if (el.resultsCount) { el.resultsCount.textContent = '초기화했어요'; }
+    if (el.root) {
+      el.root.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) { return; }
+        var pullBtn = t.closest('[data-gacha-pull]');
+        if (pullBtn && el.root.contains(pullBtn)) {
+          if (!isAllowed()) { close(); return; }
+          var n = Number(pullBtn.getAttribute('data-gacha-pull')) || 0;
+          if (n === 1 || n === 10 || n === 100) { pull(n); }
+          return;
+        }
+        if (t.closest('[data-gacha-leave]')) { showView('summon'); return; }
+        if (t.closest('#gacha-sim-close')) { close(); return; }
+        if (t.closest('[data-gacha-rates]')) { openSheet(); return; }
+        if (t.closest('#gacha-reset-btn')) {
+          if (!isAllowed()) { close(); return; }
+          if (pendingTimer) { window.clearTimeout(pendingTimer); pendingTimer = null; }
+          busy = false; togglePullDisabled(false);
+          if (el.panel) { el.panel.classList.remove('is-summoning'); }
+          if (el.scene) { el.scene.classList.remove('is-summoning'); }
+          S = freshState();
+          saveState();
+          renderStats();
+          renderPouch();
+          renderResults([], false);
+          showView('summon');
+          if (el.resultsCount) { el.resultsCount.textContent = '초기화했어요'; }
+          return;
+        }
+        if (t.closest('[data-gacha-act="recent"]')) {
+          renderResults(S.last, false);
+          showView('result');
+          return;
+        }
       });
     }
-    /* 뽑기 버튼 밖에서 결과가 지워지는 등 다른 경로로 열려 있지 않게: 시트 바깥 클릭은 닫지 않고 시트 닫기 버튼만 */
+    if (el.skipBox) {
+      el.skipBox.addEventListener('change', function () { skipAnim = !!el.skipBox.checked; });
+    }
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || !el.root || el.root.hidden) { return; }
       if (el.sheet && !el.sheet.hidden) { closeSheet(); return; }
+      if (view === 'result') { showView('summon'); return; }
       close();
     });
   }
@@ -428,18 +496,23 @@
     if (!el.root) { return false; }
     bind();
     if (!S) { S = loadState(); }
-    lastBatchNew = false;
     el.root.hidden = false;
     document.body.classList.add('is-game-open');
     window.YM_GAME_ACTIVE = true;
     renderStats();
-    renderResults(S.last);
+    renderPouch();
+    renderResults(S.last, false);
+    showView('summon');
     if (options.sheet === 'rates') { openSheet(); } else { closeSheet(); }
-    if (el.scroll) { el.scroll.scrollTop = 0; }
+    if (el.skipBox) { skipAnim = !!el.skipBox.checked; }
     return true;
   }
 
   function close() {
+    if (pendingTimer) { window.clearTimeout(pendingTimer); pendingTimer = null; }
+    busy = false; togglePullDisabled(false);
+    if (el.panel) { el.panel.classList.remove('is-summoning'); }
+    if (el.scene) { el.scene.classList.remove('is-summoning'); }
     if (el.root) { el.root.hidden = true; }
     closeSheet();
     document.body.classList.remove('is-game-open');
@@ -452,8 +525,9 @@
     /* 검증용(화면에는 안 나옴) */
     _debug: {
       allowed: isAllowed,
+      view: function () { return view; },
       state: function () { return S ? JSON.parse(JSON.stringify(S)) : null; },
-      reset: function () { S = freshState(); lastBatchNew = false; saveState(); renderStats(); renderResults([]); },
+      reset: function () { S = freshState(); saveState(); renderStats(); renderPouch(); renderResults([], false); showView('summon'); },
       drawOne: drawOne,
       drawMany: function (n, apply) {
         var out = [];
