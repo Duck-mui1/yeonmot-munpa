@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v895';
+var APP_BUILD_VER = 'v896';
 
 (function () {
   'use strict';
@@ -3627,7 +3627,7 @@ var APP_BUILD_VER = 'v895';
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, buffOpen: false, buffId: null, buffQ: '', buffFilter: '전체', yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, fieldQ: '', fieldStage: '전체', fieldDrop: null, fieldStageNo: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, buffOpen: false, buffId: null, buffQ: '', buffFilter: '전체', yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, fieldQ: '', fieldStage: '전체', fieldDrop: null, fieldStageNo: null, nakwhaDrop: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
   var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
@@ -4969,6 +4969,18 @@ var APP_BUILD_VER = 'v895';
     function fieldRowHtml(row) {
       var nm = row.nm, ids = row.ids || [];
       var pw = gearNum(row.lo);
+      /* v896 (오즈 교차검증 12/23): 낙화의 전장 심처는 확정 9종 드랍표가 있어 줄을 누르면 상세가 열립니다. */
+      var NDROP = (typeof window !== 'undefined' && window.CODEX_NAKWHA_DROP) || {};
+      if (row.arr && row.arr[0] && NDROP[String(row.arr[0].id)]) {
+        var nz = row.arr[0];
+        var ng = NDROP[String(nz.id)].groups || [];
+        var ncnt = ng.length ? (ng[0].d || []).length : 0;
+        return '<div class="field-drop-row" data-nakwha-drop="' + esc(String(nz.id)) + '" data-zone-title="' + esc(nm) + '" role="button" tabindex="0">' +
+          '<span class="codex-mon__name">' + esc(nm) + '</span>' +
+          '<span class="codex-mon__cnt"><span class="drop-dot"></span>드랍 ' + ncnt + '종</span>' +
+          '<span class="codex-mon__pt">권장 전투력 미확인</span>' +
+          '</div>';
+      }
       if (isAbyss && row.arr && row.arr[0] && FDROP[String(row.arr[0].id)]) {
         var dz = row.arr[0];
         var dn = (FDROP[String(dz.id)].d || []).length;
@@ -5002,12 +5014,47 @@ var APP_BUILD_VER = 'v895';
     }
     if (openGroup) { html += '</div>'; }
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
+    html += renderNakwhaDropModal();
     html += renderFieldDropModal();
     html += renderZoneMonDetail();
     return html;
   }
 
   /* ── 사냥터 드랍 상세 (v890) — 이면 112곳의 몹·드랍을 한 화면에 ── */
+  /* v896 — 낙화의 전장 심처 드랍 상세 (몹 묶음별 표) */
+  function renderNakwhaDropModal() {
+    if (!CODEX.nakwhaDrop) { return ''; }
+    var N = (typeof window !== 'undefined' && window.CODEX_NAKWHA_DROP) || {};
+    var z = N[String(CODEX.nakwhaDrop)];
+    var nm = CODEX.fieldTitle || (z ? z.name : ('낙화 ' + CODEX.nakwhaDrop));
+    var html = '<div class="fd-modal" data-nakwha-close>' +
+      '<div class="fd-card" role="dialog" aria-modal="true">' +
+      '<div class="fd-head"><h3 class="fd-title">' + esc(nm) +
+      '<span class="fd-power">확정 9종</span></h3>' +
+      '<button type="button" class="fd-x" data-nakwha-close aria-label="닫기">×</button></div>';
+    if (!z) { return html + '<p class="zone-set__name">자료를 불러오지 못했어요.</p></div></div>'; }
+    if (z.mobs && z.mobs.length) {
+      html += '<div class="drop-mons">';
+      z.mobs.forEach(function (m) { html += '<span class="drop-mon">' + esc(m) + '</span>'; });
+      html += '</div>';
+    }
+    html += '<p class="drop-cap">확률은 한 마리당 확률입니다. 몹 묶음마다 드랍표가 다릅니다.</p>';
+    (z.groups || []).forEach(function (g) {
+      html += '<div class="drop-block"><p class="drop-cap"><b>' + esc(g.label) + '</b></p>' +
+        '<table class="ds-hunt__tbl hp-tbl drop-tbl"><thead><tr><th>아이템</th><th>등급</th><th>개수</th><th>확률</th></tr></thead><tbody>';
+      (g.d || []).forEach(function (it) {
+        var p = it.p;
+        html += '<tr><td class="hp-itname">' +
+          (it.i ? '<img class="hp-itico" src="./assets/drop/' + esc(it.i) + '.webp" alt="" width="18" height="18" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '') +
+          esc(it.n) + '</td><td>' + esc(it.g || '') + '</td><td>' + esc(it.q) + '개</td><td>' +
+          (p < 0.0001 ? '0.000%' : (p < 0.001 ? p.toFixed(4) : p.toFixed(3)) + '%') + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
   function renderFieldDropModal() {
     if (!CODEX.fieldDrop) { return ''; }
     /* v893: 지도가 있는 사냥터는 지역 상세 안에 맵 → 드랍표 순서로 붙이므로 따로 띄우지 않습니다. */
@@ -5846,6 +5893,16 @@ var APP_BUILD_VER = 'v895';
         bindFieldScreen._tn = setTimeout(function () { renderCodex(); var el2 = $('[data-field-no]', $('#codex-body')); if (el2) { el2.focus(); try { el2.setSelectionRange(el2.value.length, el2.value.length); } catch (e) {} } }, 260);
       });
     }
+    $$('[data-nakwha-drop]', body).forEach(function (el) {
+      el.addEventListener('click', function () {
+        CODEX.nakwhaDrop = el.getAttribute('data-nakwha-drop');
+        CODEX.fieldTitle = el.getAttribute('data-zone-title') || null;
+        renderCodex();
+      });
+    });
+    $$('[data-nakwha-close]', body).forEach(function (el) {
+      el.addEventListener('click', function (ev) { if (ev.target === el || el.classList.contains('fd-x')) { CODEX.nakwhaDrop = null; renderCodex(); } });
+    });
     $$('[data-zone-drop]', body).forEach(function (el) {
       el.addEventListener('click', function () {
         CODEX.fieldDrop = el.getAttribute('data-zone-drop');
