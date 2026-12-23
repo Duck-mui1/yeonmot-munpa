@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v891';
+var APP_BUILD_VER = 'v892';
 
 (function () {
   'use strict';
@@ -4994,11 +4994,11 @@ var APP_BUILD_VER = 'v891';
     var d = FDROP[String(CODEX.fieldDrop)];
     var nm = CODEX.fieldTitle || ('사냥터 ' + CODEX.fieldDrop);
     var pw = CODEX.fieldPower || '권장 전투력 미확인';
-    var html = '<div class="codex-modal" data-drop-close>' +
-      '<div class="codex-modal__card" role="dialog" aria-modal="true">' +
-      '<div class="codex-modal__head"><h3 class="codex-modal__title">' + esc(nm) +
-      '<span class="codex-modal__power">' + esc(pw) + '</span></h3>' +
-      '<button type="button" class="codex-modal__x" data-drop-close aria-label="닫기">×</button></div>';
+    var html = '<div class="fd-modal" data-drop-close>' +
+      '<div class="fd-card" role="dialog" aria-modal="true">' +
+      '<div class="fd-head"><h3 class="fd-title">' + esc(nm) +
+      '<span class="fd-power">' + esc(pw) + '</span></h3>' +
+      '<button type="button" class="fd-x" data-drop-close aria-label="닫기">×</button></div>';
     if (!d) { return html + '<p class="zone-set__name">드랍 자료를 불러오지 못했어요.</p></div></div>'; }
     if (d.m && d.m.length) {
       html += '<div class="drop-mons">';
@@ -5783,7 +5783,7 @@ var APP_BUILD_VER = 'v891';
       });
     });
     $$('[data-drop-close]', body).forEach(function (el) {
-      el.addEventListener('click', function (ev) { if (ev.target === el || el.classList.contains('codex-modal__x')) { CODEX.fieldDrop = null; renderCodex(); } });
+      el.addEventListener('click', function (ev) { if (ev.target === el || el.classList.contains('fd-x')) { CODEX.fieldDrop = null; renderCodex(); } });
     });
     $$('[data-zone-mon]', body).forEach(function (el) {
       el.addEventListener('click', function () {
