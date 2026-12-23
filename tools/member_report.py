@@ -67,6 +67,12 @@ def fetch():
     return members
 
 
+def db_now():
+    """DB 서버 시각(Asia/Seoul, 분 단위). 보고 기준점으로 쓴다."""
+    rows = psql("select to_char(now() at time zone 'Asia/Seoul','YYYY-MM-DD HH24:MI')")
+    return rows[0][0] if rows else datetime.now(KST).strftime('%Y-%m-%d %H:%M')
+
+
 def load_state():
     try:
         with open(STATE, encoding='utf-8') as f:
@@ -75,10 +81,10 @@ def load_state():
         return None
 
 
-def save_state(members):
+def save_state(members, taken_at):
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     data = {
-        'taken_at': datetime.now(KST).strftime('%Y-%m-%d %H:%M'),
+        'taken_at': taken_at,
         'members': members,
     }
     with open(STATE, 'w', encoding='utf-8') as f:
@@ -91,6 +97,7 @@ def main():
         since = sys.argv[sys.argv.index('--since') + 1]
 
     members = fetch()
+    db_time = db_now()
     active_humans = sum(1 for m in members.values() if m['status'] == ACTIVE and m['role'] in HUMAN_ROLES)
     active_ai = sum(1 for m in members.values() if m['status'] == ACTIVE and m['role'] == 'ai_admin')
 
@@ -99,12 +106,32 @@ def main():
     prev = load_state()
     changes = []
 
+    # DB 시각 기준 보강: 스냅샷이 낡았어도(예: 26시간 초과) 가입·상태 변경을 놓치지 않게 한다.
+    now_kst = datetime.now(KST)
+    # 기준점은 항상 「직전 보고 시점」이다. 고정된 되돌아보기 창(예: 26시간)을 쓰면
+    # 이미 보고한 가입이 다음 보고에 또 잡히므로 쓰지 않는다.
+    if prev and prev.get('taken_at'):
+        db_since = prev['taken_at']
+    else:
+        db_since = (now_kst - timedelta(hours=24)).strftime('%Y-%m-%d %H:%M')
+    db_events = []
+    for m in members.values():
+        if m['joined'] and m['joined'] >= db_since and m['status'] == ACTIVE:
+            db_events.append(('join', m['nickname'], m['joined']))
+        if m['status_changed'] and m['status_changed'] >= db_since and m['status'] != ACTIVE:
+            db_events.append(('status:' + m['status'], m['nickname'], m['status_changed']))
+        if m['status_changed'] and m['status_changed'] >= db_since and m['status'] == ACTIVE:
+            db_events.append(('restore', m['nickname'], m['status_changed']))
+
     if prev and isinstance(prev.get('members'), dict):
         old = prev['members']
         for mid, m in members.items():
             o = old.get(mid)
             if o is None:
-                if m['status'] == ACTIVE:
+                # 스냅샷에 없던 회원이라도 가입 시각이 직전 기준점 이전이면
+                # 이미 지난 보고에 들어간 건이므로 다시 보고하지 않는다.
+                prev_at = prev.get('taken_at') or ''
+                if m['status'] == ACTIVE and (not prev_at or m['joined'] >= prev_at):
                     changes.append(f"새로 가입: {m['nickname']}")
                 continue
             if o.get('status') != m['status']:
@@ -121,7 +148,7 @@ def main():
         for mid, o in old.items():
             if mid not in members and o.get('status') == ACTIVE:
                 changes.append(f"명단에서 빠짐: {o.get('nickname')}")
-        baseline_note = f"(기준: {prev.get('taken_at','?')} 스냅샷)"
+        baseline_note = f"(기준: {prev.get('taken_at','?')} 스냅샷 + DB 시각 {db_since} 이후)"
     else:
         # 스냅샷이 없을 때: DB 시각으로 최근 변동을 계산한다.
         since = since or (datetime.now(KST) - timedelta(days=1)).strftime('%Y-%m-%d %H:%M')
@@ -130,13 +157,25 @@ def main():
                 changes.append(f"새로 가입: {m['nickname']} ({m['joined']})")
         baseline_note = f"(기준: {since} 이후 가입/상태 변경 기록. 스냅샷이 없어 닉네임 변경은 비교 못 함)"
 
+    seen = ' '.join(changes)
+    for kind, nick, when in db_events:
+        if nick in seen:
+            continue
+        if kind == 'join':
+            changes.append(f"새로 가입: {nick} ({when})")
+        elif kind == 'restore':
+            changes.append(f"복구(활동 중으로): {nick} ({when})")
+        elif kind.startswith('status:'):
+            changes.append(f"상태 변경({kind.split(':',1)[1]}): {nick} ({when})")
+        seen += ' ' + nick
+
     if changes:
         lines.append(f"변동 {len(changes)}건 {baseline_note}")
         lines.extend(changes)
     else:
         lines.append(f"변동 없음 {baseline_note}")
 
-    save_state(members)
+    save_state(members, db_time)
     print('\n'.join(lines))
 
 

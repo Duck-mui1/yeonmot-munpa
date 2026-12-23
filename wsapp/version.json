@@ -1,6 +1,6 @@
 {
-  "versionCode": 19,
-  "versionName": "1.1.8",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.8.apk",
-  "note": "1.1.8 — 앱 아이콘 배지가 남던 문제 수정(앱을 열면 배지·알림 정리, 보고 있는 중에는 알림 없음), 알림 기본 켜짐 + 수동 끄기, 감시 방 8개→13개(작업실앱·회의실 포함), 위쪽 숫자는 접속 중인 AI 수로 표시"
+  "versionCode": 20,
+  "versionName": "1.1.9",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.9.apk",
+  "note": "1.1.9 — 뒤로가기(취소)를 화면 단계별로 처리합니다: 사진 → 채팅방 → 방 목록 → 한 번 더 누르면 종료. 웹뷰 화면 이력에 기대지 않고 화면 쪽(window.wsBack)에 먼저 물어보도록 바꿔, 사진이나 채팅방에서 취소할 때 앱이 바로 꺼지던 문제를 고쳤습니다."
 }
