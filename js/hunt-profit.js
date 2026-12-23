@@ -1464,7 +1464,14 @@
     };
   }
   if (typeof window !== 'undefined') {
-    window.YM_HUNT_PROFIT_API = { revenue: revenueFor, stageOf: stageOf, zoneName: zoneName, stagePower: stagePower };
+    window.YM_HUNT_PROFIT_API = { revenue: revenueFor, stageOf: stageOf, zoneName: zoneName, stagePower: stagePower,
+    /* v895 (준형님 12/23): 도감 사냥터 드랍표를 수익계산기와 같은 순서·크기로 보여 주려고 드랍 줄을 넘겨줍니다. */
+    dropRows: function (stageNo) {
+      return dropRows(stageNo).map(function (r) {
+        return { n: r.name, c: r.cls, p: r.p, lo: r.lo, hi: r.hi,
+          ico: (window.YM_ITEM_ICON || {})[r.id] || null, fold: r.fold || null };
+      });
+    } };
   }
 
   if (document.readyState === 'loading') {
