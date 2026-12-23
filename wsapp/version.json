@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "1.1.1",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.1.apk",
-  "note": "1.1.1 — 앱 이름 「여름이네 작업실」로 정리(com.yeoreum.workspace2). 사진 첨부 자동 축소, 켤 때 캐시 무시하고 새로 받기, 상단 띠 새로고침·알림 켜기"
+  "versionCode": 13,
+  "versionName": "1.1.2",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.2.apk",
+  "note": "1.1.2 — Application 클래스(크래시 기록기) 제거. 웹뷰·브리지·상단 띠·업데이트 확인·알림 서비스 유지(시험 E판과 동일 구성)"
 }
