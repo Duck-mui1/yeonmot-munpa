@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v897';
+var APP_BUILD_VER = 'v898';
 
 (function () {
   'use strict';
@@ -399,6 +399,20 @@ var APP_BUILD_VER = 'v897';
      ============================================================ */
   function isLive() { return S.mode === 'live'; }
   function isAdmin() { return isLive() && S.me && S.me.role === 'admin'; }
+  /* v898 — 가호 뽑기 시뮬레이터(운영진 미리보기): 문주·운영진·AI관리자만. 체험판·일반 문파원은 항상 false.
+     renderAdminPage()·pinballApi().isStaff 와 같은 문주/운영진/AI관리자 판별을 그대로 씁니다. */
+  function isGachaAdmin() {
+    if (!isLive() || trialLinkFromUrl()) { return false; }
+    if (document.body.classList.contains('is-trial') || document.body.classList.contains('is-trial-link')) { return false; }
+    var r = myRole();
+    return r === 'admin' || r === 'officer' || r === 'ai_admin';
+  }
+  /* 미니게임 목록의 「가호 뽑기 시뮬레이션」 카드는 기본 hidden — 운영진에게만 보이게 합니다. */
+  function syncGachaCard() {
+    var card = document.getElementById('gm-card-gacha');
+    if (card) { card.hidden = !isGachaAdmin(); }
+  }
+  window.YM_GACHA_ADMIN_CHECK = isGachaAdmin;
   function myId() { return S.me ? S.me.id : null; }
   function myNick() { return S.me ? S.me.nickname : ''; }
   function myRole() { return S.me ? S.me.role : null; }
@@ -1113,6 +1127,7 @@ var APP_BUILD_VER = 'v897';
   function afterEnter() {
     renderAll();
     updateTopbar();
+    syncGachaCard();
     switchTab(S.tab || 'home', true);
     startRealtime();
     startChatPoll();
@@ -1486,6 +1501,8 @@ var APP_BUILD_VER = 'v897';
       S.chat = [];
       S.realtime = 'off';
       store.remove('session');
+      if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); }
+      syncGachaCard();
       closeModal();
       showAuth();
       $('#login-pin').value = '';
@@ -1645,6 +1662,7 @@ var APP_BUILD_VER = 'v897';
     if (tab === 'dosul') { renderDosul(); }
     if (tab === 'myhome') { renderMyhome(); }
     if (tab === 'admin') { renderAdminPage(); }
+    if (tab === 'games') { syncGachaCard(); }
     if (tab === 'games' && window.YM_PINBALL) {
       if (window.YM_PINBALL.setApi) { window.YM_PINBALL.setApi(pinballApi()); }
       if (window.YM_PINBALL.gate) { window.YM_PINBALL.gate(); }
@@ -10107,6 +10125,21 @@ var APP_BUILD_VER = 'v897';
     });
   }
 
+  /* 🎰 가호 뽑기 시뮬레이터 (v898 · 운영진 미리보기 전용).
+     카드 숨김 + 이 함수의 권한 검사 + js/gacha-blessing.js 내부의 YM_GACHA_ADMIN_CHECK 검사로 이중 차단합니다.
+     체험판(?trial=1 · 체험 모드)과 일반 문파원은 열리지 않으며, 서버·DB를 전혀 쓰지 않습니다. */
+  function openGachaSim(openRates) {
+    if (isTrialBrowse()) { trialMiniGameNotice(); return; }
+    if (!isGachaAdmin()) {
+      syncGachaCard();
+      toast('가호 뽑기 시뮬레이션은 운영진만 볼 수 있어요.');
+      return;
+    }
+    var G = window.YM_GACHA_BLESSING;
+    if (!G) { toast('가호 뽑기 시뮬레이션을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+    if (!G.open({ sheet: openRates ? 'rates' : '' })) { toast('가호 뽑기 시뮬레이션을 열 수 없어요.'); }
+  }
+
   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 비정기적으로 여는 아이템 당첨.
      라이브는 앱 안 화면(A안)으로 확정: 진행되는 핀볼 판이 그대로 보이고 끝나면 다시보기로 같은 기록을 재생합니다.
      지급 스위치는 꺼진 채로 두고(화면은 당첨 기록까지만), 켜는 일은 준형 님 최종 확인 뒤에 합니다. */
@@ -10211,6 +10244,7 @@ var APP_BUILD_VER = 'v897';
     if (which === 'bobble') { openBobble(); return; }
     if (which === 'mole') { openMole(); return; }
     if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
+    if (which === 'gacha') { openGachaSim(); return; }   /* 🎰 가호 뽑기 시뮬레이터 (v898 · 운영진 미리보기 전용) */
     if (which === 'pinball') { openPinball(); return; }   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 여는 아이템 당첨 */
   }
 
@@ -10239,6 +10273,13 @@ var APP_BUILD_VER = 'v897';
       var item = e.target && e.target.closest ? e.target.closest('.gm-card__main[data-game]') : null;
       if (!item) { return; }
       openGamePick(item.getAttribute('data-game'));
+    });
+    /* 🎰 가호 뽑기 시뮬레이션 카드의 「확률표」 칩 — 열면서 확률표 시트를 함께 띄웁니다 (운영진 전용 검사는 openGachaSim 안) */
+    document.addEventListener('click', function (e) {
+      var gr = e.target && e.target.closest ? e.target.closest('[data-gacha-rates]') : null;
+      if (!gr) { return; }
+      e.stopPropagation();
+      openGachaSim(true);
     });
     /* v490 (준형 님 12/14 16:44): 포인트 내역 '더 보기' */
     document.addEventListener('click', function (e) {
@@ -10357,7 +10398,7 @@ var APP_BUILD_VER = 'v897';
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -10411,6 +10452,7 @@ var APP_BUILD_VER = 'v897';
         if (top === 'modal') { closeModal(); }
         else if (top === 'viewer') { closeViewer(); }
         else if (top === 'wkrank') { closeWeeklyBoard(); }
+        else if (top === 'gacha-sim') { if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); } }
         else if (/-sheet$/.test(top)) {   /* 게임 안 랭킹·도감 창: 뒤로가기는 창만 닫고 게임은 그대로 */
           var sc = document.querySelector('#' + top + ' [data-sheet-close]');
           if (sc) { sc.click(); }
