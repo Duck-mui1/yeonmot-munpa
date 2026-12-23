@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.0.7",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.7.apk",
-  "notes": "알림 작은 아이콘을 서준이 실루엣으로 교체, 알림창 큰 아이콘은 서준이 컬러 사진"
+  "versionCode": 9,
+  "versionName": "1.0.8",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.8.apk",
+  "notes": "1.0.7이 안 열리던 문제 수정(빌드 오류로 클래스가 빠진 APK). 오류가 나면 알림으로 원인을 보여 주는 장치 추가"
 }
