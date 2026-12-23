@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.0.8",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.8.apk",
-  "notes": "1.0.7이 안 열리던 문제 수정(빌드 오류로 클래스가 빠진 APK). 오류가 나면 알림으로 원인을 보여 주는 장치 추가"
+  "versionCode": 10,
+  "versionName": "1.0.9",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.9.apk",
+  "notes": "실행 크래시 대응 — 시작할 때 알림 서비스를 자동으로 켜지 않음(알림은 「알림 켜기」 버튼으로). 지난 오류 기록을 앱 안에서 보여 줌"
 }
