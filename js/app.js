@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v898';
+var APP_BUILD_VER = 'v899';
 
 (function () {
   'use strict';
@@ -407,10 +407,12 @@ var APP_BUILD_VER = 'v898';
     var r = myRole();
     return r === 'admin' || r === 'officer' || r === 'ai_admin';
   }
-  /* 미니게임 목록의 「가호 뽑기 시뮬레이션」 카드는 기본 hidden — 운영진에게만 보이게 합니다. */
+  /* 미니게임 목록의 「가호 뽑기 시뮬레이션」·「내면의 길 시뮬레이션」 카드는 기본 hidden — 운영진에게만 보이게 합니다. */
   function syncGachaCard() {
     var card = document.getElementById('gm-card-gacha');
     if (card) { card.hidden = !isGachaAdmin(); }
+    var ip = document.getElementById('gm-card-innerpath');
+    if (ip) { ip.hidden = !isGachaAdmin(); }
   }
   window.YM_GACHA_ADMIN_CHECK = isGachaAdmin;
   function myId() { return S.me ? S.me.id : null; }
@@ -1502,6 +1504,7 @@ var APP_BUILD_VER = 'v898';
       S.realtime = 'off';
       store.remove('session');
       if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); }
+      if (window.YM_INNERPATH && window.YM_INNERPATH.close) { window.YM_INNERPATH.close(); }
       syncGachaCard();
       closeModal();
       showAuth();
@@ -10140,6 +10143,21 @@ var APP_BUILD_VER = 'v898';
     if (!G.open({ sheet: openRates ? 'rates' : '' })) { toast('가호 뽑기 시뮬레이션을 열 수 없어요.'); }
   }
 
+  /* 🧘 내면의 길 시뮬레이션 (v899 · 운영진 미리보기 전용).
+     v898 가호 뽑기와 같은 4중 차단: 카드 hidden + 이 함수의 권한 검사 + js/inner-path.js 내부의 YM_GACHA_ADMIN_CHECK(trialBlocked) 검사 + 체험판(?trial=1) 차단.
+     일반 문파원·체험판은 열리지 않으며, 서버·DB를 전혀 쓰지 않습니다. */
+  function openInnerPathSim(openRates) {
+    if (isTrialBrowse()) { trialMiniGameNotice(); return; }
+    if (!isGachaAdmin()) {
+      syncGachaCard();
+      toast('내면의 길 시뮬레이션은 운영진만 볼 수 있어요.');
+      return;
+    }
+    var IP = window.YM_INNERPATH;
+    if (!IP) { toast('내면의 길 시뮬레이션을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+    if (!IP.open({ sheet: openRates ? 'rates' : '' })) { toast('내면의 길 시뮬레이션을 열 수 없어요.'); }
+  }
+
   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 비정기적으로 여는 아이템 당첨.
      라이브는 앱 안 화면(A안)으로 확정: 진행되는 핀볼 판이 그대로 보이고 끝나면 다시보기로 같은 기록을 재생합니다.
      지급 스위치는 꺼진 채로 두고(화면은 당첨 기록까지만), 켜는 일은 준형 님 최종 확인 뒤에 합니다. */
@@ -10245,6 +10263,7 @@ var APP_BUILD_VER = 'v898';
     if (which === 'mole') { openMole(); return; }
     if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
     if (which === 'gacha') { openGachaSim(); return; }   /* 🎰 가호 뽑기 시뮬레이터 (v898 · 운영진 미리보기 전용) */
+    if (which === 'innerpath') { openInnerPathSim(); return; }   /* 🧘 내면의 길 시뮬레이터 (v899 · 운영진 미리보기 전용) */
     if (which === 'pinball') { openPinball(); return; }   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 여는 아이템 당첨 */
   }
 
@@ -10280,6 +10299,13 @@ var APP_BUILD_VER = 'v898';
       if (!gr) { return; }
       e.stopPropagation();
       openGachaSim(true);
+    });
+    /* 🧘 내면의 길 시뮬레이션 카드의 「확률표」 칩 (운영진 전용 검사는 openInnerPathSim 안) */
+    document.addEventListener('click', function (e) {
+      var ipr = e.target && e.target.closest ? e.target.closest('[data-innerpath-rates]') : null;
+      if (!ipr) { return; }
+      e.stopPropagation();
+      openInnerPathSim(true);
     });
     /* v490 (준형 님 12/14 16:44): 포인트 내역 '더 보기' */
     document.addEventListener('click', function (e) {
@@ -10398,7 +10424,7 @@ var APP_BUILD_VER = 'v898';
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'inner-path-sim', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -10453,6 +10479,7 @@ var APP_BUILD_VER = 'v898';
         else if (top === 'viewer') { closeViewer(); }
         else if (top === 'wkrank') { closeWeeklyBoard(); }
         else if (top === 'gacha-sim') { if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); } }
+        else if (top === 'inner-path-sim') { if (window.YM_INNERPATH && window.YM_INNERPATH.close) { window.YM_INNERPATH.close(); } }
         else if (/-sheet$/.test(top)) {   /* 게임 안 랭킹·도감 창: 뒤로가기는 창만 닫고 게임은 그대로 */
           var sc = document.querySelector('#' + top + ' [data-sheet-close]');
           if (sc) { sc.click(); }

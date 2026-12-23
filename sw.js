@@ -407,6 +407,12 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · js/hunt2d.js: 강타 영력 100에서 천벌(1040080) 시전 시 [강압] 15초 — 강타 도술 10종(1040010·11·12·13·20·30·40·50·60·70 · 궁극기 제외) 원형 반경·직사각 폭 +2m(판정·대상 수·FX 반경 동일) · 유지 중 영력 소모 없음(100 유지, NoConsumeMechanicGauge) → 종료 시 영력 0(MechanicGaugeClearOnRemove) · 궁극기 제외 도술 쿨 초기화 유지 · 오른쪽 위 활성 버프 칩에 「강압 · 강타 범위 +2m」(icon_buff_smash_oppression) 표시 · 좌하단 강타 영력 HUD 에 강압 남은 초 표시
      · js/dosul-calc.js: 1D 레이드·자사 시뮬레이터도 같은 강압 규칙(발동 시 15초 유지·종료 시 영력 0)으로 통일 · 영력 100 유지 동안 3단계 피해 +10%가 이어짐
      · js/dosul-data.js: 강타 신식 흐름·토글 문구를 클라 원문(15초 동안 강타 도술의 원형 공격 반경과 직사각 공격 폭이 2m 증가)으로 정정
+   v899 (2026-12-24) — 🧘 내면의 길 시뮬레이션 (운영진 미리보기 전용 · 미니게임 목록 가호 뽑기 바로 아래)
+     · js/inner-path-data.js · js/inner-path.js 추가 — 12/23 패치 FBData 내면의 길 표(pcintrospection·step·attr·addattr)를 그대로 옮긴 완전 클라이언트 시뮬레이터
+     · 종류 10개 × 21단계 = 석상 210개 · 슬롯 3/5개 · 풀 24개(1·11단계 20xx 전설 고정, 2~20단계 10xx, 21단계 11xx 앞 20개 전설 완성 시 개방)
+     · 요혼석/천요석 전환 · 석상 개방 · 옵션 변경 · 줄별 잠금(마지막 한 줄 불가 · 2·4·8·16배) · 전설까지 자동(상한 2,000회·중지) · 확률표 시트 · 누적 통계·적용/추가 효과
+     · 실제 에셋 재사용: 요혼석 assets/mat/item_con_commongrowth_thumb.png · 천요석 assets/mat/item_con_commongrowth_2_thumb.png · localStorage 'ym.innerpath.v1'
+     · 운영진(문주·운영진·AI관리자)만 카드 표시·진입 허용. 일반 문파원·체험판(?trial=1 · 체험 모드) 차단. DB/서버 호출 없음
    v898 (2026-12-24) — 🎰 가호 뽑기 시뮬레이터 (운영진 미리보기 전용 · 미니게임 목록 최상단)
      · js/gacha-blessing-data.js · js/gacha-blessing.js 추가 — 12/23 패치 FBData 가호 조각 소환 확률표(가중치 합 100,000 검산)를 그대로 옮긴 완전 클라이언트 시뮬레이터
      · 1회·10회·100회 뽑기(가호 주머니 1·10·100개) · 등급별 테두리/반짝임 · 거래가능/귀속 · 누적 통계(실제 % vs 이론 %) · 확률표 시트 · 이 기기에만 누적 저장(localStorage)
@@ -417,7 +423,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v898';
+var CACHE_NAME = 'yeonmot-munpa-v899';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -493,6 +499,12 @@ var CORE_ASSETS = [
   './js/blessing-data.js',
   './js/gacha-blessing-data.js',
   './js/gacha-blessing.js',
+  './js/inner-path-data.js',
+  './js/inner-path.js',
+  './assets/mat/item_con_commongrowth_thumb.png',
+  './assets/mat/item_con_commongrowth_2_thumb.png',
+  './assets/innerpath/shrine_wall.jpg',
+  './assets/mat/hw/hw_introspection.png',
   './assets/mat/item_con_blessinggacha_thumb.png',
   './assets/blessing/1AL.webp',
   './js/dosul-calc.js',

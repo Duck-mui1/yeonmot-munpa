@@ -1,0 +1,1075 @@
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v899
+ *
+ *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
+ *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
+ *  · 운영진(문주·운영진·AI관리자) 미리보기 전용입니다. 문파원·체험판(?trial=1 · 체험 모드)에는 카드도, 화면도 열리지 않습니다.
+ *  · 완전 클라이언트 사이드: Supabase·DB·서버 호출 0건. 진행·누적 통계만 이 기기 localStorage('ym.innerpath.v1')에 남습니다.
+ *  · 원본 표 구조 그대로:
+ *      종류 10개(장 8 + 길 2) × 21단계 = 석상 210개 · 슬롯 3 또는 5개
+ *      1·11단계 = 풀 20xx (전설 100% 고정 1종, 옵션 변경 불가) / 2~20단계 = 풀 10xx / 21단계 = 풀 11xx (앞 20개 석상 전설 완성 시 개방)
+ *      확률 = 가중치 / 1,000,000 × 100 (각 (풀,슬롯) 합 1,000,000)
+ *      비용: 단계별 재화1(요혼석 110000000 · 110000040 은 이름 미확인) / 재화2(천요석 110000010) 원시값 f10·f13(기본) · f11·f14(잠금 1·2·3·4줄 = 2·4·8·16배)
+ *      잠금: 마지막 남은 한 줄은 잠글 수 없음. 잠글수록 비용 2배·4배·8배·16배
+ *      추가 효과(add_attr): 모든 슬롯을 전설로 맞춘 석상의 단계별 add_attr 를 누적 합산
+ *    미확인(추정 금지): step f5(701·1001)·f6(1·11단계)·비용 배열 f11/f14 용도·재화 110000040 이름 → 원시값 그대로/미확인 안내
+ */
+(function () {
+  'use strict';
+
+  var D = window.YM_INNERPATH_DATA;
+  var STORE_KEY = 'ym.innerpath.v1';
+  var AUTO_CAP = 2000;
+  var SLOT_PER_PAGE = 5;
+  var INTRO_ORDER = ['101', '201', '301', '401', '501', '601', '801', '901', '701', '1001'];
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var el = {};
+  var S = null;
+  var bound = false;
+  var sheetBuilt = false;
+  var reveal = null;      /* 최초 개방 연출 {n, kind} */
+  var slotFlash = null;   /* 옵션 변경 피드백 {key, flip[], legend[]} */
+  var slideDir = null;    /* 페이지 전환 방향 'up'|'down' */
+  var animOpen = false;   /* 개방 연출 재생 중 */
+  var autoRunning = false;
+  var autoStop = false;
+  var autoTimer = null;
+  var flashMsg = '';
+
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmtNum(n) {
+    return String(Math.floor(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function fmtVal(v) {
+    var n = Number(v);
+    if (!isFinite(n)) { return String(v); }
+    if (Math.floor(n) === n) { return fmtNum(n); }
+    return String(Math.round(n * 100) / 100);
+  }
+  /* 확률% — 가중치 / 1,000,000 × 100. 소수 넷째 자리까지 그대로 표기 */
+  function pctOf(weight) { return (Number(weight) / 1000000 * 100); }
+  function fmtPct(p) { return Number(p).toFixed(4); }
+
+  function introById(id) {
+    for (var i = 0; i < D.intros.length; i++) { if (D.intros[i].id === id) { return D.intros[i]; } }
+    return null;
+  }
+  function introsOrdered() {
+    var out = [];
+    INTRO_ORDER.forEach(function (id) { var it = introById(id); if (it) { out.push(it); } });
+    D.intros.forEach(function (it) { if (INTRO_ORDER.indexOf(it.id) < 0) { out.push(it); } });
+    return out;
+  }
+  function stepOf(intro, n) { return intro.steps[n - 1]; }
+  function stepKey(intro, n) { return intro.id + ':' + n; }
+  function poolSlots(step) { return D.pools[step.pool]; }
+  function isFixedPool(step) { return String(step.pool).indexOf('20') === 0; }
+  function gradeName(g) { return D.gradeKo[D.grades[g]] || String(g); }
+  function gradeKey(g) { return (D.grades[g] || '').toLowerCase(); }
+  function attrKo(idx) { return (D.attrs[idx] && D.attrs[idx][1]) || ('#' + idx); }
+  function itemName(id) { var it = D.items[id]; return (it && it.name) ? it.name : ''; }
+  function itemLabel(id) { return itemName(id) || ('미확인 재화 ' + id); }
+  function itemIcon(id) { var it = D.items[id]; return (it && it.icon) ? it.icon : ''; }
+  function currIcon(id, cls, size) {
+    var ic = itemIcon(id);
+    if (!ic) { return ''; }
+    return '<img class="' + cls + '" src="' + esc(ic) + '" alt="" width="' + (size || 14) + '" height="' + (size || 14) + '" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">';
+  }
+  function currLabel(id) {
+    var nm = itemName(id);
+    if (!nm) { return '<span class="ipath__unknown">미확인 재화(' + esc(id) + ')</span>'; }
+    return esc(nm);
+  }
+
+  /* ============================================================
+     접근 제어 — 운영진(문주·운영진·AI관리자)만. 체험판은 무조건 차단.
+     app.js 가 window.YM_GACHA_ADMIN_CHECK = isGachaAdmin 를 꽂아 줍니다 (v898 과 동일한 4중 차단).
+     ============================================================ */
+  function trialBlocked() {
+    var b = document.body;
+    if (!b) { return true; }
+    if (b.classList.contains('is-trial') || b.classList.contains('is-trial-link')) { return true; }
+    if (window.__ymTrialLink === true) { return true; }
+    return false;
+  }
+  function isAllowed() {
+    if (trialBlocked()) { return false; }
+    try {
+      return typeof window.YM_GACHA_ADMIN_CHECK === 'function' && window.YM_GACHA_ADMIN_CHECK() === true;
+    } catch (e) { return false; }
+  }
+
+  /* ============================================================
+     상태 · 저장
+     ============================================================ */
+  function freshState() {
+    return {
+      v: 1,
+      cur: 'c1',
+      sel: '101',
+      page: 0,
+      selStep: 0,
+      effTab: 'applied',
+      skipAnim: false,
+      st: {},
+      stat: { used: {}, rerolls: 0, opens: 0 }
+    };
+  }
+  function loadState() {
+    var st = freshState();
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      if (!raw) { return st; }
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') { return st; }
+      if (o.cur === 'c1' || o.cur === 'c2') { st.cur = o.cur; }
+      if (o.sel && introById(String(o.sel))) { st.sel = String(o.sel); }
+      st.page = Math.max(0, Math.min(4, Math.floor(Number(o.page) || 0)));
+      var ss = Math.floor(Number(o.selStep) || 0);
+      st.selStep = (ss >= 1 && ss <= 21) ? ss : 0;
+      if (o.effTab === 'extra') { st.effTab = 'extra'; }
+      st.skipAnim = o.skipAnim === true;
+      if (o.stat && typeof o.stat === 'object') {
+        st.stat.rerolls = Math.max(0, Math.floor(Number(o.stat.rerolls) || 0));
+        st.stat.opens = Math.max(0, Math.floor(Number(o.stat.opens) || 0));
+        if (o.stat.used && typeof o.stat.used === 'object') {
+          Object.keys(o.stat.used).forEach(function (k) {
+            var v = Math.floor(Number(o.stat.used[k]) || 0);
+            if (v > 0) { st.stat.used[k] = v; }
+          });
+        }
+      }
+      if (o.st && typeof o.st === 'object') {
+        Object.keys(o.st).forEach(function (k) {
+          var parts = k.split(':');
+          var intro = introById(parts[0]);
+          var n = Math.floor(Number(parts[1]));
+          if (!intro || !(n >= 1 && n <= 21)) { return; }
+          var step = stepOf(intro, n);
+          var src = o.st[k];
+          if (!src || !Array.isArray(src.s) || src.s.length !== step.slots) { return; }
+          var slots = [], locks = [];
+          for (var i = 0; i < step.slots; i++) {
+            var s = src.s[i];
+            if (!Array.isArray(s) || s.length < 3) { return; }
+            var g = Math.floor(Number(s[0])), a = Math.floor(Number(s[1])), v = Math.floor(Number(s[2]));
+            if (!(g >= 0 && g <= 2) || !(a >= 0 && a < D.attrs.length) || !isFinite(v)) { return; }
+            slots.push([g, a, v]);
+            locks.push(Array.isArray(src.l) && Number(src.l[i]) === 1 ? 1 : 0);
+          }
+          var lc = locks.reduce(function (x, y) { return x + y; }, 0);
+          if (lc >= step.slots) { locks = locks.map(function () { return 0; }); }
+          st.st[k] = { s: slots, l: locks, r: Math.max(0, Math.floor(Number(src.r) || 0)) };
+        });
+      }
+    } catch (e) { return freshState(); }
+    return st;
+  }
+  function saveState() {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 */ }
+  }
+
+  /* ============================================================
+     규칙 — 비용 · 잠금 · 확률
+     ============================================================ */
+  function curCost(step, curKey) {
+    return curKey === 'c2' ? step.c2 : step.c1;
+  }
+  function costItemId(step, curKey) { return curCost(step, curKey)[0]; }
+  /* 잠금 0줄 = 기본(f10/f13), 1~4줄 = 배열 f11/f14 원시값(2·4·8·16배) */
+  function costAmount(step, curKey, lockedCount) {
+    var c = curCost(step, curKey);
+    var base = c[1], arr = c[2] || [];
+    if (lockedCount > 0 && lockedCount <= arr.length) { return Number(arr[lockedCount - 1]); }
+    if (lockedCount > 0) { return base * Math.pow(2, lockedCount); }
+    return base;
+  }
+  function pay(step, curKey, amount) {
+    var id = costItemId(step, curKey);
+    S.stat.used[id] = (S.stat.used[id] || 0) + amount;
+  }
+  function lockedCountOf(rec) { return rec.l.reduce(function (x, y) { return x + y; }, 0); }
+  function isOpened(intro, n) { return !!S.st[stepKey(intro, n)]; }
+  function allLegendary(rec) {
+    if (!rec) { return false; }
+    for (var i = 0; i < rec.s.length; i++) { if (rec.s[i][0] !== 2) { return false; } }
+    return true;
+  }
+  function pureGrade(rec) {
+    if (!rec) { return -1; }
+    var g = rec.s[0][0];
+    for (var i = 1; i < rec.s.length; i++) { if (rec.s[i][0] !== g) { return -1; } }
+    return g;
+  }
+  function completedCount(intro) {
+    var c = 0;
+    for (var n = 1; n <= 21; n++) { if (allLegendary(S.st[stepKey(intro, n)])) { c += 1; } }
+    return c;
+  }
+  function prevAllLegendary(intro, n) {
+    for (var k = 1; k < n; k++) { if (!allLegendary(S.st[stepKey(intro, k)])) { return false; } }
+    return true;
+  }
+  /* 21단계 개방 조건: 같은 길 앞 20개 석상 모두 전설 완성 */
+  function gateReason(intro, step) {
+    if (step.n !== 21) { return ''; }
+    if (prevAllLegendary(intro, 21)) { return ''; }
+    var done = 0;
+    for (var k = 1; k <= 20; k++) { if (allLegendary(S.st[stepKey(intro, k)])) { done += 1; } }
+    return '21단계는 같은 길 앞 20개 석상 모두 전설 완성 시 개방 (' + done + '/20)';
+  }
+
+  function rollSlot(items) {
+    var r = Math.random() * 1000000;
+    var acc = 0;
+    for (var i = 0; i < items.length; i++) {
+      acc += items[i][3];
+      if (r < acc) { return [items[i][2], items[i][0], Number(items[i][1])]; }
+    }
+    var last = items[items.length - 1];
+    return [last[2], last[0], Number(last[1])];
+  }
+  function rollAll(step) {
+    var ps = poolSlots(step);
+    var out = [];
+    for (var i = 0; i < step.slots; i++) { out.push(rollSlot(ps[i])); }
+    return out;
+  }
+
+  /* ============================================================
+     동작 — 개방 · 변경 · 잠금 · 자동
+     ============================================================ */
+  function doOpen(intro, n) {
+    var step = stepOf(intro, n);
+    var key = stepKey(intro, n);
+    if (S.st[key]) { return false; }
+    var gr = gateReason(intro, step);
+    if (gr) { flashMsg = gr; return false; }
+    var amount = costAmount(step, S.cur, 0);
+    pay(step, S.cur, amount);
+    var slots = rollAll(step);
+    S.st[key] = { s: slots, l: slots.map(function () { return 0; }), r: 0 };
+    S.stat.opens += 1;
+    saveState();
+    return true;
+  }
+  function doReroll(intro, n) {
+    var step = stepOf(intro, n);
+    var key = stepKey(intro, n);
+    var rec = S.st[key];
+    if (!rec) { return false; }
+    if (isFixedPool(step)) { flashMsg = '이 석상은 전설 100% 고정 · 옵션 변경 불가예요.'; return false; }
+    var lc = lockedCountOf(rec);
+    var amount = costAmount(step, S.cur, lc);
+    pay(step, S.cur, amount);
+    var ps = poolSlots(step);
+    for (var i = 0; i < rec.s.length; i++) {
+      if (!rec.l[i]) { rec.s[i] = rollSlot(ps[i]); }
+    }
+    rec.r += 1;
+    S.stat.rerolls += 1;
+    saveState();
+    return true;
+  }
+  function toggleLock(intro, n, slotIdx) {
+    var step = stepOf(intro, n);
+    var rec = S.st[stepKey(intro, n)];
+    if (!rec) { return; }
+    if (isFixedPool(step)) { flashMsg = '고정 석상은 잠금이 필요 없어요.'; render(); return; }
+    if (rec.l[slotIdx] === 1) {
+      rec.l[slotIdx] = 0;
+      flashMsg = '';
+    } else {
+      var lc = lockedCountOf(rec);
+      if (lc >= step.slots - 1) {
+        flashMsg = '마지막 남은 한 줄은 잠글 수 없어요. (잠금 ' + lc + '줄 · 변경 대상 1줄)';
+        render();
+        return;
+      }
+      rec.l[slotIdx] = 1;
+      flashMsg = '';
+    }
+    saveState();
+    render();
+  }
+
+  function sleep(ms) { return new Promise(function (res) { autoTimer = setTimeout(res, ms); }); }
+
+  function startAuto() {
+    if (autoRunning) { autoStop = true; return; }
+    var intro = selectedIntro();
+    var n = selectedStepNo(intro);
+    var step = stepOf(intro, n);
+    if (!S.st[stepKey(intro, n)]) {
+      if (!doOpen(intro, n)) { render(); return; }
+      render();
+    }
+    if (isFixedPool(step)) { flashMsg = '이미 전설 100% 고정 석상이에요.'; render(); return; }
+    if (allLegendary(S.st[stepKey(intro, n)])) { flashMsg = '이미 모든 줄이 전설이에요.'; render(); return; }
+    autoRunning = true;
+    autoStop = false;
+    runAuto(intro, n);
+  }
+  function runAuto(intro, n) {
+    var step = stepOf(intro, n);
+    var key = stepKey(intro, n);
+    var spins = 0;
+    var foundAt = 0;
+    function tick() {
+      if (autoStop) { finish('중지했어요 · ' + spins + '회 변경'); return; }
+      var rec = S.st[key];
+      var chunk = 15;
+      for (var k = 0; k < chunk && spins < AUTO_CAP; k++) {
+        /* 전설 뜬 줄 자동 잠금 (마지막 한 줄은 남겨 둠) */
+        var lc = lockedCountOf(rec);
+        for (var i = 0; i < rec.s.length; i++) {
+          if (!rec.l[i] && rec.s[i][0] === 2 && lc < step.slots - 1) { rec.l[i] = 1; lc += 1; }
+        }
+        if (allLegendary(rec)) { foundAt = spins; break; }
+        doReroll(intro, n);
+        spins += 1;
+      }
+      render();
+      if (allLegendary(S.st[key])) {
+        finish((foundAt ? foundAt : spins) + '회 변경 만에 전설 완성! (잠금 포함 합계 사용)');
+        return;
+      }
+      if (spins >= AUTO_CAP) { finish('안전 상한 ' + fmtNum(AUTO_CAP) + '회 도달 — 아직 전설 완성 전'); return; }
+      autoTimer = setTimeout(tick, 0);
+    }
+    function finish(msg) {
+      autoRunning = false;
+      autoStop = false;
+      flashMsg = '전설까지 자동: ' + msg;
+      saveState();
+      render();
+    }
+    render();
+    autoTimer = setTimeout(tick, 0);
+  }
+
+  /* ============================================================
+     인게임 재현 — 석상 일러스트(SVG · 일반 돌 / 희귀 푸른빛 / 전설 황금 / 미개방 바위)
+     ============================================================ */
+  var SVG_DEFS =
+    '<defs>' +
+      '<linearGradient id="ipg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".45" stop-color="#e0a838"/><stop offset="1" stop-color="#9a6412"/></linearGradient>' +
+      '<linearGradient id="ipg-goldl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".85"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="ipg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3d6ea"/><stop offset=".5" stop-color="#7d99b8"/><stop offset="1" stop-color="#41586f"/></linearGradient>' +
+      '<linearGradient id="ipg-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9b1a2"/><stop offset=".5" stop-color="#8a8172"/><stop offset="1" stop-color="#574f42"/></linearGradient>' +
+      '<linearGradient id="ipg-rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a08a68"/><stop offset=".6" stop-color="#7c6748"/><stop offset="1" stop-color="#4c3a22"/></linearGradient>' +
+    '</defs>';
+  var SVG_STATUE_BODY =
+    '<path d="M50 14 L56 30 L44 30 Z"/>' +                       /* 뾰족 투구 꼭대기 */
+    '<path d="M32 52 Q32 30 50 30 Q68 30 68 52 Z"/>' +            /* 투구 */
+    '<rect x="31" y="50" width="38" height="8" rx="3"/>' +        /* 이마 띠 */
+    '<rect x="30" y="56" width="40" height="40" rx="10"/>' +      /* 얼굴 */
+    '<rect x="37" y="66" width="9" height="5" rx="2" fill="#221a10" opacity=".75"/>' +
+    '<rect x="54" y="66" width="9" height="5" rx="2" fill="#221a10" opacity=".75"/>' +
+    '<rect x="43" y="80" width="14" height="4" rx="2" fill="#221a10" opacity=".55"/>' +
+    '<path d="M18 108 Q18 92 34 90 L66 90 Q82 92 82 108 L84 150 L16 150 Z"/>' +  /* 어깨·몸 */
+    '<rect x="24" y="100" width="12" height="44" rx="5"/>' +       /* 팔 */
+    '<rect x="64" y="100" width="12" height="44" rx="5"/>' +
+    '<rect x="42" y="94" width="16" height="58" rx="3" fill="#221a10" opacity=".32"/>' +  /* 검 */
+    '<rect x="38" y="112" width="24" height="8" rx="3" fill="#221a10" opacity=".32"/>' +  /* 손 */
+    '<path d="M10 168 L14 148 L28 142 L72 142 L86 148 L90 168 Z"/>' +                    /* 바위 받침 */
+    '<path d="M24 160 L32 150 L40 160 Z M60 158 L68 148 L78 160 Z" fill="#000" opacity=".18"/>';
+  function statueSvg(kind) {
+    var g = kind === 'legend' ? 'url(#ipg-gold)' : kind === 'rare' ? 'url(#ipg-blue)' : kind === 'mixed' ? 'url(#ipg-blue)' : 'url(#ipg-stone)';
+    var hi = kind === 'legend' ? '#fff6cf' : kind === 'rare' ? '#e8f2ff' : '#efe9dc';
+    if (kind === 'unopened') {
+      return '<svg class="ipath__svg" viewBox="0 0 100 172" aria-hidden="true">' + SVG_DEFS +
+        '<path d="M22 168 L30 132 L42 122 L50 128 L58 114 L72 124 L80 140 L82 168 Z" fill="url(#ipg-rock)"/>' +
+        '<path d="M30 132 L42 122 L50 128 L44 140 L34 142 Z" fill="' + hi + '" opacity=".28"/>' +
+        '<path d="M58 114 L72 124 L80 140 L66 136 L60 126 Z" fill="#000" opacity=".18"/>' +
+        '<path d="M16 168 L86 168 L90 176 L12 176 Z" fill="#3a2a18" opacity=".55"/>' +
+      '</svg>';
+    }
+    return '<svg class="ipath__svg" viewBox="0 0 100 172" aria-hidden="true">' + SVG_DEFS +
+      '<g fill="' + g + '" stroke="rgba(30,20,8,.35)" stroke-width="1">' + SVG_STATUE_BODY + '</g>' +
+      '<path d="M36 44 Q40 34 50 33 L46 50 L34 50 Z" fill="' + hi + '" opacity=".5"/>' +
+      (kind === 'legend' ? '<circle cx="50" cy="20" r="3" fill="#fff6cf" opacity=".9"/>' : '') +
+    '</svg>';
+  }
+
+  /* ============================================================
+     렌더 — 인게임 「내면의 길」 구조
+     ============================================================ */
+  function selectedIntro() { return introById(S.sel) || introsOrdered()[0]; }
+  function selectedStepNo(intro) {
+    var n = Math.floor(Number(S.selStep) || 0);
+    if (!(n >= 1 && n <= 21)) { return 0; }
+    return n;
+  }
+
+  function renderLeft(intro) {
+    if (!el.tabs) { return; }
+    var html = '';
+    introsOrdered().forEach(function (it) {
+      var on = it.id === S.sel;
+      var done = 0;
+      for (var n = 1; n <= 20; n++) { if (allLegendary(S.st[stepKey(it, n)])) { done += 1; } }
+      html += '<button type="button" role="tab" class="ipath__chap' + (on ? ' is-on' : '') + '" data-ipath-tab="' + esc(it.id) + '" aria-selected="' + (on ? 'true' : 'false') + '">' +
+        '<i aria-hidden="true">◆</i><span>' + esc(it.name) + '</span><small>' + done + '/20</small></button>';
+    });
+    el.tabs.innerHTML = html;
+    var onBtn = $('.ipath__chap.is-on', el.tabs);
+    if (onBtn && onBtn.scrollIntoView) { try { onBtn.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+  }
+
+  function statueKind(rec) {
+    if (!rec) { return 'unopened'; }
+    var g = pureGrade(rec);
+    if (g === 2) { return 'legend'; }
+    if (g === 1) { return 'rare'; }
+    if (g === 0) { return 'normal'; }
+    var hasLegend = rec.s.some(function (x) { return x[0] === 2; });
+    return hasLegend ? 'mixed' : (rec.s.some(function (x) { return x[0] === 1; }) ? 'rare' : 'normal');
+  }
+  function statueLabel(rec) {
+    if (!rec) { return '선택해 개방'; }
+    var g = pureGrade(rec);
+    if (g === 2) { return ''; }
+    return '';
+  }
+
+  function renderStage(intro) {
+    var pages = Math.ceil(21 / SLOT_PER_PAGE);
+    if (el.pagepill) { el.pagepill.textContent = (S.page + 1) + '/' + pages; }
+    if (el.pgUp) { el.pgUp.disabled = S.page <= 0; }
+    if (el.pgDown) { el.pgDown.disabled = S.page >= pages - 1; }
+    if (!el.statues) { return; }
+    var from = S.page * SLOT_PER_PAGE + 1;
+    var to = Math.min(21, from + SLOT_PER_PAGE - 1);
+    var selN = selectedStepNo(intro);
+    var html = '';
+    for (var n = from; n <= to; n++) {
+      var step = stepOf(intro, n);
+      var rec = S.st[stepKey(intro, n)];
+      var kind = statueKind(rec);
+      var on = n === selN;
+      var gate = (!rec && gateReason(intro, step)) ? ' is-gated' : '';
+      var rev = (reveal && reveal.n === n) ? (' is-reveal is-reveal--' + kind) : '';
+      html += '<button type="button" class="ipath__stue ipath__stue--' + kind + (on ? ' is-on' : '') + gate + rev + '" data-ipath-step="' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(intro.name + ' ' + n + '단계 ' + (rec ? (kind === 'legend' ? '전설' : kind === 'rare' ? '희귀' : kind === 'normal' ? '일반' : '혼합') : '미개방')) + '">' +
+        '<span class="ipath__stue-no">' + n + '단계' + (isFixedPool(step) ? '<i>고정</i>' : '') + '</span>' +
+        '<span class="ipath__stue-art">' + statueSvg(kind) + '</span>' +
+        (rec ? '' : '<span class="ipath__stue-label">선택해 개방</span>') +
+        (rec && gate ? '<span class="ipath__stue-gate">🔒</span>' : '') +
+      '</button>';
+    }
+    el.statues.innerHTML = html;
+    if (slideDir) {
+      el.statues.classList.remove('is-slide-up', 'is-slide-down');
+      void el.statues.offsetWidth;
+      el.statues.classList.add(slideDir === 'up' ? 'is-slide-up' : 'is-slide-down');
+      var sd = slideDir; slideDir = null;
+      setTimeout(function () { if (el.statues) { el.statues.classList.remove('is-slide-up', 'is-slide-down'); } }, 460);
+    }
+    if (reveal) {
+      var rn = reveal.n;
+      setTimeout(function () { if (reveal && reveal.n === rn) { reveal = null; render(); } }, 1350);
+    }
+  }
+
+  function renderEffects(intro) {
+    if (!el.effects) { return; }
+    var applied = {}, extra = {};
+    for (var n = 1; n <= 21; n++) {
+      var rec = S.st[stepKey(intro, n)];
+      if (!rec) { continue; }
+      rec.s.forEach(function (s) { applied[s[1]] = (applied[s[1]] || 0) + Number(s[2]); });
+      if (allLegendary(rec)) {
+        (stepOf(intro, n).add || []).forEach(function (a) { extra[a[0]] = (extra[a[0]] || 0) + Number(a[1]); });
+      }
+    }
+    var tab = S.effTab === 'extra' ? 'extra' : 'applied';
+    var obj = tab === 'extra' ? extra : applied;
+    var keys = Object.keys(obj).map(Number).filter(function (k) { return obj[k]; });
+    keys.sort(function (a, b) { return obj[b] - obj[a]; });
+    var rows = '';
+    if (!keys.length) { rows = '<div class="ipath__effempty">' + (tab === 'extra' ? '전설로 완성한 석상이 없어요' : '개방한 석상이 없어요') + '</div>'; }
+    keys.forEach(function (k) { rows += '<div class="ipath__effrow"><span>' + esc(attrKo(k)) + '</span><b>' + (tab === 'extra' ? '+' : '') + fmtVal(obj[k]) + '</b></div>'; });
+    var lc = 0;
+    for (var k2 = 1; k2 <= 20; k2++) { if (allLegendary(S.st[stepKey(intro, k2)])) { lc += 1; } }
+    el.effects.innerHTML =
+      '<div class="ipath__effhead"><b>현재 적용 중인 능력치</b><span>· ' + esc(intro.name) + '</span></div>' +
+      '<div class="ipath__efftabs" role="tablist">' +
+        '<button type="button" role="tab" class="' + (tab === 'applied' ? 'is-on' : '') + '" data-ipath-efftab="applied" aria-selected="' + (tab === 'applied' ? 'true' : 'false') + '">적용 효과</button>' +
+        '<button type="button" role="tab" class="' + (tab === 'extra' ? 'is-on' : '') + '" data-ipath-efftab="extra" aria-selected="' + (tab === 'extra' ? 'true' : 'false') + '">추가 효과</button>' +
+      '</div>' +
+      '<div class="ipath__efflist" id="ipath-efflist">' + rows + '</div>' +
+      (tab === 'extra' ? '<div class="ipath__effnote">전설 완성 석상 ' + lc + '/20 누적 (add_attr)</div>' : '');
+  }
+
+  function renderCounters(intro) {
+    if (!el.counters) { return; }
+    var c = { none: 0, normal: 0, rare: 0, legend: 0, mixed: 0 };
+    for (var n = 1; n <= 20; n++) {
+      var rec = S.st[stepKey(intro, n)];
+      if (!rec) { c.none += 1; continue; }
+      if (allLegendary(rec)) { c.legend += 1; continue; }
+      var g = pureGrade(rec);
+      if (g === 2) { c.legend += 1; }
+      else if (g === 1) { c.rare += 1; }
+      else if (g === 0) { c.normal += 1; }
+      else {
+        var hasL = rec.s.some(function (x) { return x[0] === 2; });
+        if (hasL) { c.mixed += 1; } else if (rec.s.some(function (x) { return x[0] === 1; })) { c.rare += 1; } else { c.normal += 1; }
+      }
+    }
+    var pct = Math.round(c.legend / 20 * 100);
+    el.counters.innerHTML =
+      '<div class="ipath__cbar">개방 가능</div>' +
+      '<div class="ipath__cgrid">' +
+        '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--none"></i><span>미개방</span><b>' + c.none + '</b></div>' +
+        '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--normal"></i><span>일반</span><b>' + c.normal + '</b></div>' +
+        '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--rare"></i><span>희귀</span><b>' + c.rare + '</b></div>' +
+        '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--legend"></i><span>전설</span><b>' + c.legend + '</b></div>' +
+        (c.mixed ? '<div class="ipath__cbox ipath__cbox--wide"><i class="ipath__dot ipath__dot--mixed"></i><span>혼합</span><b>' + c.mixed + '</b></div>' : '') +
+      '</div>' +
+      '<div class="ipath__crate"><span>달성률</span><b>' + pct + '%</b></div>' +
+      '<div class="ipath__cprog" role="img" aria-label="달성률 ' + pct + '%"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="ipath__cprogtxt">' + c.legend + '/20</div>';
+  }
+
+  function slotRow(intro, n, step, rec, i) {
+    var locked = rec && rec.l[i] === 1;
+    var fixed = isFixedPool(step);
+    if (!rec) {
+      return '<div class="ipath__slot is-empty"><span class="ipath__slotno">' + (i + 1) + '</span>' +
+        '<span class="ipath__gradebadge g--empty">미개방</span>' +
+        '<span class="ipath__slotbody"><b>—</b><small>석상을 개방하면 여기에 옵션이 나와요</small></span></div>';
+    }
+    var g = rec.s[i][0];
+    var lockBtn;
+    if (!fixed) {
+      lockBtn = '<button type="button" class="ipath__lock' + (locked ? ' is-on' : '') + '" data-ipath-lock="' + i + '" aria-pressed="' + (locked ? 'true' : 'false') + '" aria-label="' + (i + 1) + '번 줄 ' + (locked ? '잠금 해제' : '잠금') + '">' +
+        (locked ? '🔒 잠김' : '🔓 잠금') + '</button>';
+    } else {
+      lockBtn = '<span class="ipath__fixedtag">고정</span>';
+    }
+    var fl = '';
+    if (slotFlash && slotFlash.key === stepKey(intro, n) && !locked) {
+      if (slotFlash.flip[i]) { fl += ' is-flip'; }
+      if (slotFlash.legend[i]) { fl += ' is-goldflash'; }
+    }
+    return '<div class="ipath__slot' + (locked ? ' is-locked' : '') + fl + ' g--' + gradeKey(g) + '">' +
+      '<span class="ipath__slotno">' + (i + 1) + '</span>' +
+      '<span class="ipath__gradebadge g--' + gradeKey(g) + '">' + esc(gradeName(g)) + '</span>' +
+      '<span class="ipath__slotbody"><b>' + esc(attrKo(rec.s[i][1])) + ' <em>+' + fmtVal(rec.s[i][2]) + '</em></b><small>' + esc(D.attrs[rec.s[i][1]][0]) + '</small></span>' +
+      lockBtn +
+    '</div>';
+  }
+
+  function addAttrText(step) {
+    return (step.add || []).map(function (a) { return attrKo(a[0]) + ' +' + fmtVal(a[1]); }).join(' · ');
+  }
+
+  function renderCurrency(step) {
+    if (!el.currrow) { return; }
+    if (!step) { el.currrow.innerHTML = ''; return; }
+    function btn(key) {
+      var c = curCost(step, key);
+      var id = c[0];
+      var on = S.cur === key;
+      return '<button type="button" class="ipath__cur' + (on ? ' is-on' : '') + '" data-ipath-cur="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        currIcon(id, 'ipath__curico', 16) +
+        '<span class="ipath__curtxt">' + currLabel(id) + '<small>기본 ' + fmtNum(c[1]) + ' · 잠금 ' + (c[2] || []).map(fmtNum).join('/') + '</small></span>' +
+      '</button>';
+    }
+    el.currrow.innerHTML = '<span class="ipath__currlabel">재화</span>' + btn('c1') + btn('c2') +
+      '<span class="ipath__currhint">천요석 = 단계별 원시 수량(f13/f14) · 확률은 두 재화 동일 · 801·901 재화 110000040 은 이름 미확인</span>';
+  }
+
+  function renderDetail(intro) {
+    if (!el.detail) { return; }
+    var n = selectedStepNo(intro);
+    if (!n) {
+      renderCurrency(null);
+      el.detail.innerHTML = '<p class="ipath__hint">🧘 석상을 누르면 <b>개방 · 옵션 변경</b> 패널이 열려요. (줄별 잠금 · 비용 2·4·8·16배 · 전설까지 자동 · 확률표)</p>';
+      return;
+    }
+    var step = stepOf(intro, n);
+    var key = stepKey(intro, n);
+    var rec = S.st[key];
+    var fixed = isFixedPool(step);
+    var gate = gateReason(intro, step);
+    var lc = rec ? lockedCountOf(rec) : 0;
+    var cost = rec ? costAmount(step, S.cur, lc) : costAmount(step, S.cur, 0);
+    var cid = costItemId(step, S.cur);
+    var arr = (curCost(step, S.cur)[2] || []);
+    var html = ''; 
+
+    html += '<div class="ipath__dhead"><b>' + esc(intro.name) + ' ' + n + '단계</b>' +
+      '<span class="ipath__dpool">풀 ' + esc(step.pool) + ' · ' + step.slots + '슬롯' + (fixed ? ' · 전설 고정' : '') + '</span>' +
+      '<button type="button" class="ipath__dclose" data-ipath-deselect="1" aria-label="패널 닫기">×</button></div>';
+    html += '<div class="ipath__dmeta">연구: ' + esc(intro.research || '—') + (step.f6 ? ' · f6 원시값 <code>' + esc(step.f6) + '</code> (의미 미확인)' : '') + (step.f5 ? ' · f5 원시값 <code>' + esc(step.f5) + '</code> (의미 미확인)' : '') + '</div>';
+
+    html += '<div class="ipath__slots">';
+    for (var i = 0; i < step.slots; i++) { html += slotRow(intro, n, step, rec, i); }
+    html += '</div>';
+
+    var costTxt = rec ? '옵션 변경' : '석상 개방';
+    var lockNote = fixed ? '옵션 변경 불가 (전설 100% 고정 1종)' :
+      ('잠금 0줄 ' + fmtNum(curCost(step, S.cur)[1]) + ' · ' + arr.map(function (v, idx) { return (idx + 1) + '줄 ' + fmtNum(v); }).join(' · ') + ' <span>(f11/f14 원시값)</span>');
+    if (fixed && rec) {
+      html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costlabel">전설 고정</span><b>' + currLabel(cid) + ' ' + fmtNum(cost) + '</b><small>이미 개방된 고정 석상 · 옵션 변경 불가 (전설 100% 1종)</small></p>';
+    } else {
+      html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costlabel">' + costTxt + '</span>' + currIcon(cid, 'ipath__cico', 16) +
+        '<b>' + currLabel(cid) + ' ' + fmtNum(cost) + '</b>' +
+        (lc ? '<span class="ipath__lockmult">잠금 ' + lc + '줄 → ×' + Math.pow(2, lc) + '</span>' : '') +
+        '<small>' + lockNote + '</small></p>';
+    }
+    if (gate) { html += '<p class="ipath__gate" id="ipath-gate">🔒 ' + esc(gate) + '</p>'; }
+
+    html += '<div class="ipath__acts">';
+    if (!rec) {
+      html += '<button type="button" class="gacha-btn ipath__act ipath__act--open" id="ipath-open-btn" data-ipath-act="open"' + (gate ? ' disabled' : '') + '><span class="gacha-btn__label">석상 개방</span><small>' + currIcon(cid, '', 12) + fmtNum(cost) + '</small></button>';
+    } else if (!fixed) {
+      html += '<button type="button" class="gacha-btn ipath__act ipath__act--reroll" id="ipath-reroll-btn" data-ipath-act="reroll"><span class="gacha-btn__label">옵션 변경</span><small>' + currIcon(cid, '', 12) + fmtNum(cost) + '</small></button>';
+      html += '<button type="button" class="gacha-btn ipath__act ipath__act--auto" id="ipath-auto-btn" data-ipath-act="auto"' + (allLegendary(rec) ? ' disabled' : '') + '><span class="gacha-btn__label">' + (autoRunning ? '⏹ 중지' : '전설까지 자동') + '</span><small>' + (autoRunning ? '누르면 멈춤' : '상한 ' + fmtNum(AUTO_CAP) + '회') + '</small></button>';
+    } else {
+      html += '<button type="button" class="gacha-btn ipath__act" disabled><span class="gacha-btn__label">전설 고정</span><small>옵션 변경 불가</small></button>';
+    }
+    html += '<button type="button" class="gacha-btn ipath__act ipath__act--rates" id="ipath-detail-rates-btn" data-ipath-act="rates"><span class="gacha-btn__label">확률</span><small>이 단계 확률표</small></button>';
+    html += '</div>';
+
+    if (rec && !fixed) {
+      html += '<p class="ipath__addnote">이 석상 전설 완성 시 추가 효과: <b>' + esc(addAttrText(step)) + '</b></p>';
+    }
+    if (flashMsg) { html += '<p class="ipath__flash" id="ipath-flash" role="status">' + esc(flashMsg) + '</p>'; }
+    el.detail.innerHTML = html;
+    renderCurrency(step);
+  }
+
+  function renderStats(intro) {
+    if (!el.stats) { return; }
+    var totalLegend = 0;
+    introsOrdered().forEach(function (it) {
+      for (var n = 1; n <= 20; n++) { if (allLegendary(S.st[stepKey(it, n)])) { totalLegend += 1; } }
+    });
+    var used = S.stat.used || {};
+    var usedHtml = '';
+    Object.keys(used).forEach(function (id) {
+      if (!(used[id] > 0)) { return; }
+      usedHtml += '<span class="ipath__usedchip">' + currIcon(id, 'ipath__ucico', 13) + currLabel(id) + ' <b>' + fmtNum(used[id]) + '</b></span>';
+    });
+    if (!usedHtml) { usedHtml = '<span class="ipath__usednone">아직 사용 없음</span>'; }
+    el.stats.innerHTML =
+      '<div class="ipath__statrow">' +
+        '<span class="ipath__statlabel">사용 재화</span>' + usedHtml +
+        '<span class="ipath__usedchip">옵션 변경 <b>' + fmtNum(S.stat.rerolls) + '</b>회</span>' +
+        '<span class="ipath__usedchip">개방 <b>' + fmtNum(S.stat.opens) + '</b></span>' +
+        '<span class="ipath__usedchip">전체 10개 길 전설 <b>' + totalLegend + ' / 200</b></span>' +
+      '</div>';
+  }
+
+  function render() {
+    if (!el.root) { grabDom(); }
+    if (!el.root || !S) { return; }
+    var intro = selectedIntro();
+    renderLeft(intro);
+    renderStage(intro);
+    renderEffects(intro);
+    renderCounters(intro);
+    renderDetail(intro);
+    renderStats(intro);
+    if (autoRunning) {
+      var ab = $('#ipath-auto-btn', el.detail);
+      if (ab) { ab.classList.add('is-stop'); }
+    }
+  }
+
+  /* ============================================================
+     전체 적용 효과 · 안내 시트
+     ============================================================ */
+  function sumEffects(intro) {
+    var applied = {}, extra = {};
+    for (var n = 1; n <= 21; n++) {
+      var rec = S.st[stepKey(intro, n)];
+      if (!rec) { continue; }
+      rec.s.forEach(function (s) { applied[s[1]] = (applied[s[1]] || 0) + Number(s[2]); });
+      if (allLegendary(rec)) {
+        (stepOf(intro, n).add || []).forEach(function (a) { extra[a[0]] = (extra[a[0]] || 0) + Number(a[1]); });
+      }
+    }
+    return { applied: applied, extra: extra };
+  }
+  function buildAllEffectsHtml() {
+    var applied = {}, extra = {};
+    introsOrdered().forEach(function (it) {
+      var e = sumEffects(it);
+      Object.keys(e.applied).forEach(function (k) { applied[k] = (applied[k] || 0) + e.applied[k]; });
+      Object.keys(e.extra).forEach(function (k) { extra[k] = (extra[k] || 0) + e.extra[k]; });
+    });
+    function tbl(obj) {
+      var keys = Object.keys(obj).map(Number).filter(function (k) { return obj[k]; });
+      if (!keys.length) { return '<tr><td colspan="2" class="ipath__effempty">없음</td></tr>'; }
+      keys.sort(function (a, b) { return obj[b] - obj[a]; });
+      return keys.map(function (k) { return '<tr><td>' + esc(attrKo(k)) + '</td><td><b>+' + fmtVal(obj[k]) + '</b></td></tr>'; }).join('');
+    }
+    return '<div class="gacha-sheet__head"><h3>📈 전체 적용 효과</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" aria-label="닫기">×</button></div>' +
+      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>10개 길(석상 210개) 합산</b><br><span>적용 효과 = 개방한 모든 슬롯의 능력치 합 · 추가 효과 = 전설 완성 석상의 add_attr 누적 합</span></div>' +
+      '<h4 class="gacha-sec">적용 효과</h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(applied) + '</tbody></table>' +
+      '<h4 class="gacha-sec">추가 효과 <span>add_attr 누적</span></h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(extra) + '</tbody></table>' +
+      '</div>';
+  }
+  function buildHelpHtml() {
+    function g(k) { return esc(D.guide[k] || '').replace(/\n/g, '<br>'); }
+    return '<div class="gacha-sheet__head"><h3>❓ 내면의 길 안내</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" aria-label="닫기">×</button></div>' +
+      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>문파 서버 호출 없는 시뮬레이터</b><br><span>12/23 패치 FBData 표 그대로 · 이 기기에만 저장</span></div>' +
+      '<h4 class="gacha-sec">1. 내면의 길</h4><p class="gacha-note">' + g('Introspection_guide_1') + '</p>' +
+      '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
+      '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
+      '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
+      '<p class="gacha-note">· 1·11단계 = 풀 20xx (전설 100% 고정 1종 · 옵션 변경 불가)<br>· 2~20단계 = 풀 10xx (일반 65% · 희귀 30% · 전설 5%)<br>· 21단계 = 풀 11xx (같은 길 앞 20개 석상 모두 전설 완성 시 개방)<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배 (원시 배열 f11/f14), 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석(110000000) / 천요석(110000010) · 801·901 재화 110000040 이름은 미확인<br>· 미확인 원시값: f5(701·1001) · f6(1·11단계) · f11/f14 용도</p>' +
+      '</div>';
+  }
+  function openCustomSheet(html) {
+    if (!isAllowed() || !el.sheet) { return; }
+    el.sheet.innerHTML = html;
+    el.sheet.hidden = false;
+    var close = $('#ipath-sheet-close', el.sheet);
+    if (close) { close.addEventListener('click', closeSheet); }
+  }
+
+  /* ============================================================
+     확률표 시트 — 현재 단계·슬롯별 등급·옵션·수치·확률
+     ============================================================ */
+  function gradeSummaryForSlot(items) {
+    var w = { 0: 0, 1: 0, 2: 0 };
+    var c = { 0: 0, 1: 0, 2: 0 };
+    items.forEach(function (it) { w[it[2]] += it[3]; c[it[2]] += 1; });
+    return { w: w, c: c };
+  }
+
+  function buildSheetHtml(intro, n) {
+    var step = stepOf(intro, n);
+    var ps = poolSlots(step);
+    var fixed = isFixedPool(step);
+    var html = '<div class="gacha-sheet__head"><h3>📊 ' + esc(intro.name) + ' ' + n + '단계 확률표</h3>' +
+      '<button type="button" class="gacha-sheet__close" id="ipath-sheet-close" aria-label="확률표 닫기">×</button></div>' +
+      '<div class="gacha-sheet__body" id="ipath-sheet-body">';
+
+    html += '<div class="gacha-ratebox"><b>확률 풀 ' + esc(step.pool) + ' · ' + step.slots + '슬롯' + (fixed ? ' · 전설 100% 고정' : '') + '</b><br>' +
+      '<span>확률% = 가중치 / 1,000,000 × 100 · 각 슬롯 가중치 합 1,000,000 → 합계 100.000%</span><br>' +
+      '<span>12/23 패치 FBData 원본 표 그대로 (98/98 그룹 가중치 합 검산 PASS)</span>' +
+      (step.f6 ? '<br><span>f6 원시값 <code>' + esc(step.f6) + '</code> — 의미 미확인</span>' : '') +
+      (step.f5 ? '<br><span>f5 원시값 <code>' + esc(step.f5) + '</code> — 의미 미확인</span>' : '') +
+      '</div>';
+
+    html += '<h4 class="gacha-sec">1. 슬롯별 등급 확률 <span>원시 가중치 합 1,000,000</span></h4>' +
+      '<table class="gacha-tbl"><thead><tr><th>슬롯</th><th>일반 (Normal)</th><th>희귀 (Rare)</th><th>전설 (Legendary)</th><th>합계</th></tr></thead><tbody>';
+    for (var i = 0; i < step.slots; i++) {
+      var gs = gradeSummaryForSlot(ps[i]);
+      var row = '<tr><td>' + (i + 1) + '번</td>';
+      [0, 1, 2].forEach(function (g) {
+        row += '<td><b>' + fmtPct(pctOf(gs.w[g])) + '%</b><br><small>' + fmtNum(gs.w[g]) + ' · ' + gs.c[g] + '종</small></td>';
+      });
+      row += '<td><b>100.000%</b><br><small>1,000,000</small></td></tr>';
+      html += row;
+    }
+    html += '</tbody></table>';
+
+    html += '<h4 class="gacha-sec">2. 슬롯별 옵션 · 수치 · 확률 <span>' + step.slots + '개 슬롯 · 각 100.000%</span></h4>';
+    for (var s = 0; s < step.slots; s++) {
+      var items = ps[s];
+      var gs2 = gradeSummaryForSlot(items);
+      html += '<details class="gacha-det" open><summary><span>' + (s + 1) + '번 슬롯</span>' +
+        '<span class="gacha-det__sum">일반 ' + fmtPct(pctOf(gs2.w[0])) + '% · 희귀 ' + fmtPct(pctOf(gs2.w[1])) + '% · 전설 ' + fmtPct(pctOf(gs2.w[2])) + '%</span></summary>' +
+        '<div class="gacha-det__inner"><table class="gacha-tbl gacha-tbl--items"><thead><tr><th>능력치</th><th>수치</th><th>등급</th><th>가중치</th><th>확률</th></tr></thead><tbody>';
+      var wsum = 0;
+      items.forEach(function (it) {
+        wsum += it[3];
+        html += '<tr><td>' + esc(attrKo(it[0])) + ' <small>' + esc(D.attrs[it[0]][0]) + '</small></td><td>' + fmtVal(it[1]) + '</td>' +
+          '<td>' + esc(gradeName(it[2])) + '</td><td>' + fmtNum(it[3]) + '</td><td><b>' + fmtPct(pctOf(it[3])) + '%</b></td></tr>';
+      });
+      html += '<tr class="is-total"><td>합계</td><td>—</td><td>—</td><td>' + fmtNum(wsum) + '</td><td>100.000%</td></tr>';
+      html += '</tbody></table></div></details>';
+    }
+
+    html += '<h4 class="gacha-sec">3. 이 단계 추가 효과 (add_attr)</h4>' +
+      '<p class="gacha-note">모든 슬롯 등급을 전설로 설정한 석상 개수에 따라 누적 제공 — 이 석상: <b>' + esc(addAttrText(step)) + '</b></p>';
+
+    html += '<h4 class="gacha-sec">4. 안내 · 출처</h4>' +
+      '<p class="gacha-note">· ' + esc(D.guide.Introspection_guide_1 || '').replace(/\n/g, '<br>· ') + '</p>' +
+      '<p class="gacha-note">· 비용: 기본 f10/f13 · 잠금 1·2·3·4줄 f11/f14 배열 원시값(2·4·8·16배). 배열 f11/f14 의 용도·step f5(701·1001)·f6(1·11단계)·재화 110000040 이름은 원본 표에 라벨이 없어 미확인으로 둡니다.</p>' +
+      '<p class="gacha-note">· 이 단계 비용(현재 재화): 기본 ' + fmtNum(curCost(step, S.cur)[1]) + ' · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function openSheet() {
+    if (!isAllowed()) { return; }
+    if (!el.sheet) { return; }
+    var intro = selectedIntro();
+    var n = selectedStepNo(intro) || (S.page * SLOT_PER_PAGE + 1);
+    el.sheet.innerHTML = buildSheetHtml(intro, n);
+    el.sheet.hidden = false;
+    var close = $('#ipath-sheet-close', el.sheet);
+    if (close) { close.addEventListener('click', closeSheet); }
+    var body = $('#ipath-sheet-body', el.sheet);
+    if (body) { body.scrollTop = 0; }
+    sheetBuilt = true;
+  }
+  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } }
+
+  /* ============================================================
+     열기 · 닫기 · 이벤트
+     ============================================================ */
+  function grabDom() {
+    el.root = $('#inner-path-sim');
+    el.scroll = $('#ipath-scroll');
+    el.currrow = $('#ipath-currrow');
+    el.tabs = $('#ipath-tabs');
+    el.stats = $('#ipath-stats');
+    el.pagepill = $('#ipath-pagepill');
+    el.pgUp = $('#ipath-pg-up');
+    el.pgDown = $('#ipath-pg-down');
+    el.statues = $('#ipath-statues');
+    el.detail = $('#ipath-detail');
+    el.effects = $('#ipath-effects');
+    el.counters = $('#ipath-counters');
+    el.closeBtn = $('#inner-path-close');
+    el.sheet = $('#ipath-sheet');
+    el.resetBtn = $('#ipath-reset-btn');
+    el.allBtn = $('#ipath-all-btn');
+    el.helpBtn = $('#ipath-help-btn');
+    el.skipAnim = $('#ipath-skip-anim');
+    if (el.skipAnim && S) { el.skipAnim.checked = !!S.skipAnim; }
+  }
+
+  /* 최초 개방 연출 — 바위 흔들림 → 빛기둥·먼지 → 석상 솟아오름 + 등급 광채 */
+  function playOpenIntro(intro, n) {
+    var stNode = el.statues ? $('[data-ipath-step="' + n + '"]', el.statues) : null;
+    animOpen = true;
+    if (stNode) { stNode.classList.add('is-shake'); }
+    flashMsg = '석상을 개방하는 중…';
+    renderDetail(intro);
+    setTimeout(function () {
+      var ok = doOpen(intro, n);
+      if (!ok) { animOpen = false; render(); return; }
+      var kind = statueKind(S.st[stepKey(intro, n)]);
+      reveal = { n: n, kind: kind };
+      if (kind === 'legend') { flashMsg = '✦ 전설 석상 등장!'; }
+      else if (kind === 'rare') { flashMsg = '희귀 석상 등장'; }
+      else { flashMsg = '석상 개방 완료 · ' + intro.name + ' ' + n + '단계'; }
+      animOpen = false;
+      render();
+      if (kind === 'legend') { slotFlash = { key: stepKey(intro, n), flip: [0,0,0,0,0], legend: [1,1,1,1,1] }; render(); setTimeout(function(){ slotFlash = null; }, 700); }
+    }, 520);
+  }
+
+  function onClick(e) {
+    if (!isAllowed()) { close(); return; }
+    var t = e.target;
+    if (!t || !t.closest) { return; }
+    var intro = selectedIntro();
+
+    var tab = t.closest('[data-ipath-tab]');
+    if (tab) {
+      var id = tab.getAttribute('data-ipath-tab');
+      if (introById(id) && S.sel !== id) {
+        S.sel = id;
+        S.page = 0;
+        S.selStep = 0;
+        slideDir = 'down';
+        flashMsg = '';
+        saveState(); render();
+      }
+      return;
+    }
+    var et = t.closest('[data-ipath-efftab]');
+    if (et) {
+      S.effTab = et.getAttribute('data-ipath-efftab') === 'extra' ? 'extra' : 'applied';
+      saveState(); render(); return;
+    }
+    var ds = t.closest('[data-ipath-deselect]');
+    if (ds) {
+      S.selStep = 0; flashMsg = ''; saveState(); render(); return;
+    }
+    var cur = t.closest('[data-ipath-cur]');
+    if (cur) {
+      S.cur = cur.getAttribute('data-ipath-cur') === 'c2' ? 'c2' : 'c1';
+      flashMsg = '';
+      saveState(); render(); return;
+    }
+    var pg = t.closest('[data-ipath-page]');
+    if (pg) {
+      var d = Number(pg.getAttribute('data-ipath-page')) || 0;
+      var pages = Math.ceil(21 / SLOT_PER_PAGE);
+      var nextPage = Math.max(0, Math.min(pages - 1, S.page + d));
+      if (nextPage === S.page) { return; }
+      S.page = nextPage;
+      var firstN = S.page * SLOT_PER_PAGE + 1;
+      var curN = Math.floor(Number(S.selStep) || 0);
+      if (curN < firstN || curN > firstN + SLOT_PER_PAGE - 1) { S.selStep = 0; }
+      slideDir = d > 0 ? 'down' : 'up';
+      flashMsg = '';
+      saveState(); render(); return;
+    }
+    var st = t.closest('[data-ipath-step]');
+    if (st) {
+      var n = Math.floor(Number(st.getAttribute('data-ipath-step')));
+      if (n >= 1 && n <= 21) {
+        S.selStep = (S.selStep === n) ? 0 : n;
+        flashMsg = '';
+        saveState(); render();
+      }
+      return;
+    }
+    var lk = t.closest('[data-ipath-lock]');
+    if (lk) {
+      if (autoRunning) { return; }
+      var idx = Math.floor(Number(lk.getAttribute('data-ipath-lock')));
+      toggleLock(intro, selectedStepNo(intro), idx);
+      return;
+    }
+    var act = t.closest('[data-ipath-act]');
+    if (act) {
+      var a = act.getAttribute('data-ipath-act');
+      var n2 = selectedStepNo(intro);
+      if (a === 'open') {
+        if (animOpen || !n2) { return; }
+        flashMsg = '';
+        if (S.skipAnim) {
+          if (doOpen(intro, n2)) {
+            var k0 = statueKind(S.st[stepKey(intro, n2)]);
+            flashMsg = '석상 개방 완료 · ' + intro.name + ' ' + n2 + '단계' + (k0 === 'legend' ? ' · 전설!' : '');
+          }
+          render();
+        } else {
+          playOpenIntro(intro, n2);
+        }
+      } else if (a === 'reroll') {
+        if (autoRunning || !n2) { return; }
+        flashMsg = '';
+        var prevRec = S.st[stepKey(intro, n2)];
+        var oldGrades = prevRec ? prevRec.s.map(function (x) { return x[0]; }) : [];
+        if (doReroll(intro, n2)) {
+          var rec2 = S.st[stepKey(intro, n2)];
+          var flip = [], leg = [], gotLeg = false;
+          for (var si = 0; si < rec2.s.length; si++) {
+            var isLocked = rec2.l[si] === 1;
+            flip.push(isLocked ? 0 : 1);
+            var became = !isLocked && rec2.s[si][0] === 2 && oldGrades[si] !== 2;
+            leg.push(became ? 1 : 0);
+            if (became) { gotLeg = true; }
+          }
+          slotFlash = { key: stepKey(intro, n2), flip: flip, legend: leg };
+          flashMsg = gotLeg ? '✦ 전설 옵션 등장!' : '옵션 변경 완료';
+          render();
+          setTimeout(function () { slotFlash = null; }, 700);
+        } else {
+          render();
+        }
+      } else if (a === 'auto') {
+        startAuto();
+      } else if (a === 'rates') {
+        openSheet();
+      }
+      return;
+    }
+  }
+
+  function bind() {
+    if (bound) { return; }
+    bound = true;
+    if (el.closeBtn) { el.closeBtn.addEventListener('click', close); }
+    if (el.root) { el.root.addEventListener('click', onClick); }
+    if (el.allBtn) { el.allBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildAllEffectsHtml()); }); }
+    if (el.helpBtn) { el.helpBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildHelpHtml()); }); }
+    if (el.skipAnim) {
+      el.skipAnim.addEventListener('change', function () {
+        if (!S) { return; }
+        S.skipAnim = !!el.skipAnim.checked;
+        saveState();
+        flashMsg = S.skipAnim ? '석상 최초 개방 연출을 넘겨요 (즉시 결과 표시)' : '석상 최초 개방 연출을 재생해요';
+        render();
+      });
+    }
+    if (el.resetBtn) {
+      el.resetBtn.addEventListener('click', function () {
+        if (!isAllowed()) { close(); return; }
+        if (autoRunning) { autoStop = true; }
+        var sel = S ? S.sel : '101';
+        var cur = S ? S.cur : 'c1';
+        S = freshState(); S.sel = sel; S.cur = cur; S.selStep = 0;
+        reveal = null; slotFlash = null; slideDir = null; animOpen = false;
+        flashMsg = '초기화했어요';
+        sheetBuilt = false;
+        saveState(); render();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !el.root || el.root.hidden) { return; }
+      if (el.sheet && !el.sheet.hidden) { closeSheet(); return; }
+      close();
+    });
+  }
+
+  function open(options) {
+    options = options || {};
+    if (!isAllowed()) { return false; }
+    if (!el.root) { grabDom(); }
+    if (!el.root) { return false; }
+    bind();
+    if (!S) { S = loadState(); }
+    if (!el.skipAnim) { grabDom(); }
+    if (el.skipAnim) { el.skipAnim.checked = !!S.skipAnim; }
+    flashMsg = '';
+    el.root.hidden = false;
+    document.body.classList.add('is-game-open');
+    window.YM_GAME_ACTIVE = true;
+    render();
+    if (options.sheet === 'rates') { openSheet(); } else { closeSheet(); }
+    if (el.scroll) { el.scroll.scrollTop = 0; }
+    return true;
+  }
+
+  function close() {
+    if (el.root) { el.root.hidden = true; }
+    closeSheet();
+    document.body.classList.remove('is-game-open');
+    if (!document.querySelector('.survival:not([hidden])')) { window.YM_GAME_ACTIVE = false; }
+  }
+
+  window.YM_INNERPATH = {
+    open: open,
+    close: close,
+    /* 검증용(화면에는 안 나옴) */
+    _debug: {
+      allowed: isAllowed,
+      state: function () { return S ? JSON.parse(JSON.stringify(S)) : null; },
+      reset: function () { S = freshState(); S.selStep = 0; flashMsg = ''; reveal = null; slotFlash = null; saveState(); render(); },
+      rollSlot: rollSlot,
+      rollAll: rollAll,
+      costAmount: costAmount,
+      gateReason: gateReason,
+      doOpen: doOpen,
+      doReroll: doReroll,
+      toggleLock: toggleLock,
+      startAuto: startAuto,
+      isRunning: function () { return autoRunning; },
+      simPool: function (poolId, slotIdx, n) {
+        var items = D.pools[poolId][slotIdx];
+        var c = { 0: 0, 1: 0, 2: 0 };
+        for (var i = 0; i < n; i++) { c[rollSlot(items)[0]] += 1; }
+        return c;
+      },
+      select: function (introId, n) {
+        if (introById(introId)) { S.sel = introId; }
+        if (n >= 1 && n <= 21) { S.selStep = n; S.page = Math.floor((n - 1) / SLOT_PER_PAGE); } else { S.selStep = 0; }
+        saveState(); render();
+      },
+      setSkipAnim: function (v) { if (S) { S.skipAnim = !!v; saveState(); render(); } },
+      reveal: function () { return reveal; }
+    }
+  };
+})();

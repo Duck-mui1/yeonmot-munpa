@@ -35,8 +35,8 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <!-- v742: 앱 전체 글꼴 Pretendard(프리텐다드) — 동적 서브셋 웹폰트, 연결이 없으면 css 의 시스템 글꼴 스택으로 대체 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="./css/style.css?v=898">
-<link rel="stylesheet" href="./css/admin.css?v=898">
+<link rel="stylesheet" href="./css/style.css?v=899">
+<link rel="stylesheet" href="./css/admin.css?v=899">
 </head>
 <body>
   <div class="update-banner" id="update-banner" hidden role="status">
@@ -181,6 +181,16 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
               </button>
               <span class="gm-card__chips">
                 <button type="button" class="gm-card__chip" data-gacha-rates="1">📊 확률표</button>
+              </span>
+            </section>
+            <!-- 🧘 내면의 길 시뮬레이션 — v899 운영진(문주·운영진·AI관리자) 미리보기 전용. 기본 hidden, app.js 가 권한 확인 뒤에만 엽니다. 체험판·일반 문파원에게는 보이지 않습니다 -->
+            <section class="gm-card gm-card--gacha gm-card--ipath" id="gm-card-innerpath" hidden aria-label="내면의 길 시뮬레이션 (관리자 미리보기)">
+              <button type="button" class="gm-card__main" data-game="innerpath">
+                <span class="gm-card__mark"><img class="gm-mark__icon gm-mark__icon--pouch" src="assets/mat/item_con_commongrowth_thumb.png" alt="" width="50" height="50"></span>
+                <span class="gm-card__body"><b>내면의 길 시뮬레이션 <span class="gm-card__staff">관리자 미리보기</span></b><em>석상 210개 · 슬롯 옵션·잠금·전설까지 자동 · 요혼석/천요석</em></span>
+              </button>
+              <span class="gm-card__chips">
+                <button type="button" class="gm-card__chip" data-innerpath-rates="1">📊 확률표</button>
               </span>
             </section>
             <div class="gm-card">
@@ -641,6 +651,51 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   </div>
 </section>
 
+<!-- ============ 🧘 내면의 길 시뮬레이션 (운영진 미리보기 전용 · v899) ============ -->
+<section class="survival gacha ipath" id="inner-path-sim" hidden aria-label="내면의 길 시뮬레이션">
+  <div class="survival__panel gacha__panel ipath__panel" role="dialog" aria-modal="true" aria-labelledby="ipath-title">
+    <header class="ipath__topbar">
+      <p class="ipath__title" id="ipath-title"><img class="ipath__titleicon" src="assets/mat/hw/hw_introspection.png" alt="" width="20" height="20"><span>내면의 길</span><em>관리자 미리보기</em></p>
+      <button type="button" class="ipath__help" id="ipath-help-btn" aria-label="내면의 길 안내">?</button>
+      <span class="ipath__topspace"></span>
+      <button type="button" class="ipath__close" id="inner-path-close" aria-label="내면의 길 시뮬레이션 닫기">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="ipath__scroll" id="ipath-scroll">
+      <div class="ipath__toprow">
+        <button type="button" class="ipath__topbtn" id="ipath-rates-btn" data-ipath-act="rates">확률표</button>
+        <button type="button" class="ipath__topbtn ipath__topbtn--reset" id="ipath-reset-btn">↺ 초기화</button>
+      </div>
+      <nav class="ipath__left" id="ipath-tabs" role="tablist" aria-label="내면의 길 종류"></nav>
+      <div class="ipath__stage">
+        <div class="ipath__pages">
+          <span class="ipath__pagepill" id="ipath-pagepill">1/5</span>
+          <button type="button" class="ipath__arrow ipath__arrow--up" data-ipath-page="-1" id="ipath-pg-up" aria-label="앞 석상 5개">▲</button>
+        </div>
+        <div class="ipath__shrine" id="ipath-shrine">
+          <div class="ipath__statues" id="ipath-statues"></div>
+          <div class="ipath__shrine-wipe" aria-hidden="true"></div>
+        </div>
+        <div class="ipath__arrow ipath__arrow--down-row"><button type="button" class="ipath__arrow" data-ipath-page="1" id="ipath-pg-down" aria-label="뒤 석상 5개">▼</button></div>
+      </div>
+      <aside class="ipath__right">
+        <div class="ipath__eff" id="ipath-effects"></div>
+        <div class="ipath__counters" id="ipath-counters"></div>
+      </aside>
+      <div class="ipath__detail" id="ipath-detail" aria-live="polite"></div>
+      <div class="ipath__currrow" id="ipath-currrow"></div>
+      <div class="ipath__stats" id="ipath-stats" aria-live="polite"></div>
+      <div class="ipath__bottom">
+        <button type="button" class="ipath__allbtn" id="ipath-all-btn">전체 적용 효과</button>
+        <label class="ipath__skip"><input type="checkbox" id="ipath-skip-anim"><span>석상 최초 개방시 연출 넘기기</span></label>
+        <p class="ipath__foot">이 기기에서만 돌아가는 시뮬레이터예요 · 문파 서버로 아무것도 보내지 않아요 · 12/23 패치 표 기준 · f5·f6·f11/f14 용도·재화 110000040 이름은 미확인</p>
+      </div>
+    </div>
+    <div class="gacha__sheet" id="ipath-sheet" hidden></div>
+  </div>
+</section>
+
 <!-- ============ 🔨 연못 두더지 뿅 ============ -->
 <section class="survival mole" id="mole" hidden aria-label="연못 두더지 뿅">
   <div class="survival__panel" role="dialog" aria-modal="true" aria-labelledby="mole-title">
@@ -733,12 +788,14 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   <script src="./js/dosul-curve-data.js"></script>
   <script src="./js/dosul-dmg-data.js"></script>
   <script src="./js/dosul-desc-data.js"></script>
-  <script src="./js/dosul2d-data.js?v=898"></script>
-  <script src="./js/dosul2d.js?v=898"></script>
-  <script src="./js/dosul-enh-effect-data.js?v=898"></script>
+  <script src="./js/dosul2d-data.js?v=899"></script>
+  <script src="./js/dosul2d.js?v=899"></script>
+  <script src="./js/dosul-enh-effect-data.js?v=899"></script>
   <script src="./js/blessing-data.js"></script>
-<script src="./js/gacha-blessing-data.js?v=898"></script>
-<script src="./js/gacha-blessing.js?v=898"></script>
+<script src="./js/gacha-blessing-data.js?v=899"></script>
+<script src="./js/gacha-blessing.js?v=899"></script>
+<script src="./js/inner-path-data.js?v=899"></script>
+<script src="./js/inner-path.js?v=899"></script>
   <script src="./js/codex-zone-data.js"></script>
   <script src="./js/codex-treasure-data.js"></script>
   <script src="./js/codex-zone-mon.js"></script>
@@ -747,30 +804,30 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
   <script src="./js/codex-zone-groups.js"></script>
 <script src="./js/dosul-calc.js"></script>
 <script src="./js/dosul-icons.js"></script>
-<script src="./js/homework-data.js?v=898"></script>
+<script src="./js/homework-data.js?v=899"></script>
 <script src="./js/kiman-order.js"></script>
 <script src="./js/dosul-ui.js"></script>
-<script src="./js/hunt2d-data.js?v=898"></script>
-<script src="./js/hunt2d.js?v=898"></script>
-<script src="./js/hunt-profit-data.js?v=898"></script>
-<script src="./js/item-icons.js?v=898"></script>
-<script src="./js/hunt-map-bg.js?v=898"></script>
-<script src="./js/hunt-map-data.js?v=898"></script>
-<script src="./js/hunt-profit.js?v=898"></script>
-<script src="./js/bigyeong-data.js?v=898"></script>
-<script src="./js/bigyeong-profit.js?v=898"></script>
-<script src="./js/dodge-crit.js?v=898"></script>
+<script src="./js/hunt2d-data.js?v=899"></script>
+<script src="./js/hunt2d.js?v=899"></script>
+<script src="./js/hunt-profit-data.js?v=899"></script>
+<script src="./js/item-icons.js?v=899"></script>
+<script src="./js/hunt-map-bg.js?v=899"></script>
+<script src="./js/hunt-map-data.js?v=899"></script>
+<script src="./js/hunt-profit.js?v=899"></script>
+<script src="./js/bigyeong-data.js?v=899"></script>
+<script src="./js/bigyeong-profit.js?v=899"></script>
+<script src="./js/dodge-crit.js?v=899"></script>
 <script src="./js/codex-gear-data.js"></script>
 <script src="./js/yeondan-data.js"></script>
 <script src="./js/yeondan-shop-data.js"></script>
 <script src="./js/gear-attr-data.js"></script>
 <script src="./js/codex-mon-data.js"></script>
-<script src="./js/codex-buff-data.js?v=898"></script>
+<script src="./js/codex-buff-data.js?v=899"></script>
 <script src="./js/shop-items-data.js"></script>
 <script src="./js/myhome.js"></script>
-<script src="./js/admin.js?v=898"></script>
+<script src="./js/admin.js?v=899"></script>
 <script src="./js/push.js"></script>
 <script src="./js/hall-of-fame.js"></script>
-<script src="./js/app.js?v=898"></script>
+<script src="./js/app.js?v=899"></script>
 </body>
 </html>
