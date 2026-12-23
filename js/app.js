@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v890';
+var APP_BUILD_VER = 'v891';
 
 (function () {
   'use strict';
@@ -4956,7 +4956,7 @@ var APP_BUILD_VER = 'v890';
       if (isAbyss && row.arr && row.arr[0] && FDROP[String(row.arr[0].id)]) {
         var dz = row.arr[0];
         var dn = (FDROP[String(dz.id)].d || []).length;
-        return '<div class="codex-mon codex-mon--drop" data-zone-drop="' + esc(String(dz.id)) + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0">' +
+        return '<div class="field-drop-row" data-zone-drop="' + esc(String(dz.id)) + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0">' +
           '<span class="codex-mon__name">' + esc(nm) + '</span>' +
           '<span class="codex-mon__cnt"><span class="drop-dot"></span>드랍 ' + dn + '종</span>' +
           '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +

@@ -11409,3 +11409,10 @@ body.is-trial #ds-hunt2d-sec, body.is-trial-link #ds-hunt2d-sec { display: none 
 .drop-row__grade{font-style:normal;font-size:10.5px;color:rgba(30,36,54,.45);margin-left:6px}
 .drop-row__q{flex:0 0 auto;font-size:11.5px;color:rgba(30,36,54,.55)}
 .drop-row__p{flex:0 0 auto;min-width:62px;text-align:right;font-size:12px;font-weight:700;color:var(--gold-soft)}
+
+/* v890 — 사냥터(이면) 드랍 줄: .codex-mon 과 같은 모양이되 클릭 처리는 따로 */
+.field-drop-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);cursor:pointer}
+.field-drop-row:hover{background:rgba(200,169,106,.07)}
+.field-drop-row .codex-mon__name{flex:1 1 auto;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--ink)}
+.field-drop-row .codex-mon__cnt{flex:0 0 auto;font-size:11px;color:rgba(30,36,54,.55)}
+.field-drop-row .codex-mon__pt{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--gold-soft)}
