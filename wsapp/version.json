@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.6.apk",
-  "notes": "홈 화면 배지 수정 — 웹 훅이 0을 보내 알림을 지우던 문제 차단, 삼성 구형 배지 브로드캐스트 보조 추가"
+  "versionCode": 8,
+  "versionName": "1.0.7",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.7.apk",
+  "notes": "알림 작은 아이콘을 서준이 실루엣으로 교체, 알림창 큰 아이콘은 서준이 컬러 사진"
 }
