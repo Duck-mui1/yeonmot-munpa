@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.0.5",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.5.apk",
-  "notes": "새 글 확인은 30초 그대로, 한 번에 받아오는 양을 줄여 전송량 절감(하루 84MB → 38MB 수준)"
+  "versionCode": 7,
+  "versionName": "1.0.6",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.6.apk",
+  "notes": "홈 화면 배지 수정 — 웹 훅이 0을 보내 알림을 지우던 문제 차단, 삼성 구형 배지 브로드캐스트 보조 추가"
 }
