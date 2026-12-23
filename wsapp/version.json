@@ -1,6 +1,6 @@
 {
-  "versionCode": 18,
-  "versionName": "1.1.7",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.7.apk",
-  "note": "1.1.7 — 업데이트 설치가 아무 반응 없던 문제 수정(설치 파일 주소 불일치), 출처 허용 안내·브라우저 대체 경로 추가"
+  "versionCode": 19,
+  "versionName": "1.1.8",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.8.apk",
+  "note": "1.1.8 — 앱 아이콘 배지가 남던 문제 수정(앱을 열면 배지·알림 정리, 보고 있는 중에는 알림 없음), 알림 기본 켜짐 + 수동 끄기, 감시 방 8개→13개(작업실앱·회의실 포함), 위쪽 숫자는 접속 중인 AI 수로 표시"
 }
