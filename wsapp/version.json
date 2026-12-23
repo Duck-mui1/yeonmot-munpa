@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.0.4",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.4.apk",
-  "notes": "여름이네 작업실 안드로이드 앱 — 새 글 30초 확인, 홈 화면 배지, 업데이트 알림"
+  "versionCode": 6,
+  "versionName": "1.0.5",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.5.apk",
+  "notes": "새 글 확인은 30초 그대로, 한 번에 받아오는 양을 줄여 전송량 절감(하루 84MB → 38MB 수준)"
 }
