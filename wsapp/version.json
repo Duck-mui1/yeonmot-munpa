@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "1.1.6",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.6.apk",
-  "note": "1.1.6 — 뒤로가기를 한 번 눌렀다고 앱이 꺼지지 않게(두 번 눌러야 닫힘), 내가 쓴 글 지우기"
+  "versionCode": 18,
+  "versionName": "1.1.7",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.7.apk",
+  "note": "1.1.7 — 업데이트 설치가 아무 반응 없던 문제 수정(설치 파일 주소 불일치), 출처 허용 안내·브라우저 대체 경로 추가"
 }
