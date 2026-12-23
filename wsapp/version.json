@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.1.4",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.4.apk",
-  "note": "1.1.4 — 상단 띠에 현재 버전 표시, versionCode 비교 수정(BuildConfig 15 일치), 전송 실패 안내"
+  "versionCode": 16,
+  "versionName": "1.1.5",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.5.apk",
+  "note": "1.1.5 — 같은 알림 반복 수정(알린 시점 저장, 같은 글 재알림 금지), 알림이 30초 뒤 사라지던 것 수정"
 }
