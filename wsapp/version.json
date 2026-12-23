@@ -1,6 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "1.0.9",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.0.9.apk",
-  "notes": "실행 크래시 대응 — 시작할 때 알림 서비스를 자동으로 켜지 않음(알림은 「알림 켜기」 버튼으로). 지난 오류 기록을 앱 안에서 보여 줌"
+  "versionCode": 11,
+  "versionName": "1.1.0",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.0-orig.apk",
+  "freshApk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.0.apk",
+  "diagApk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.0-diag.apk",
+  "note": "1.1.0 — 사진 첨부 자동 축소, 새로고침, 알림 버튼 띠 이동, 토스트 정렬"
 }
