@@ -109,3 +109,87 @@ html.ui2 .tab.is-active::after { background: var(--ui2-accent-soft); }
 /* 강조색은 행동이 있는 곳에만 */
 html.ui2 .btn--primary { background: var(--ui2-accent); color: var(--ui2-on-accent); }
 html.ui2 .btn--ghost { color: var(--ui2-accent-strong); border-color: var(--ui2-line); }
+
+/* =========================================================================
+   v944 — A안 값이 실제 화면까지 가도록 (2026-12-24)
+   · 기존 화면은 색이 변수 없이 박혀 있어서(크림·갈색), 큰 면적부터 A안 색으로 덮습니다.
+   · 아래 규칙은 모두 var(--ui2-*) 만 쓰므로, 폰이 어두우면 어두운 값으로 같이 바뀝니다.
+   · 화면 구조·기능은 건드리지 않습니다(색·모서리·글자 크기만).
+   ========================================================================= */
+
+html.ui2 {
+  --v688-cream: var(--ui2-bg);
+  --v688-navy: var(--ui2-text);
+  --v688-gold: var(--ui2-accent);
+  --v688-gold-deep: var(--ui2-accent-strong);
+  --v688-line: var(--ui2-line);
+  --v688-slot: var(--ui2-surface-2);
+}
+
+html.ui2, html.ui2 body { background: var(--ui2-bg) !important; color: var(--ui2-text); }
+html.ui2 .shell { background: var(--ui2-bg) !important; border-color: var(--ui2-line) !important; box-shadow: none !important; }
+html.ui2 .app { background: var(--ui2-bg); }
+
+/* 위쪽 바 */
+html.ui2 .topbar { background: var(--ui2-surface) !important; border-bottom: 1px solid var(--ui2-line) !important; box-shadow: none !important; }
+html.ui2 .topbar__text strong, html.ui2 .topbar__motto { color: var(--ui2-text) !important; }
+html.ui2 .topbar__game { background: var(--ui2-surface-2) !important; border-color: var(--ui2-line) !important; color: var(--ui2-text) !important; }
+
+/* 아래 탭 — 선택된 것만 강조색 + 연한 알약 */
+html.ui2 .tabbar { background: var(--ui2-surface) !important; border-top: 1px solid var(--ui2-line) !important; box-shadow: none !important; }
+html.ui2 .tab { color: var(--ui2-muted) !important; background: none !important; font-weight: 600; }
+html.ui2 .tab.is-active { color: var(--ui2-accent) !important; background: var(--ui2-accent-soft) !important; font-weight: 700; }
+html.ui2 .tab.is-active::after { background: none !important; }
+html.ui2 .tab:active { background: var(--ui2-surface-2) !important; }
+
+/* 홈 바탕 · 대문 */
+html.ui2 #screen-home { background: var(--ui2-bg) !important; }
+html.ui2 #home-body .home-head {
+  background: var(--ui2-surface-2) !important;
+  border: 1px solid var(--ui2-line) !important;
+  box-shadow: none !important;
+}
+html.ui2 #home-body .home-head__text .kicker,
+html.ui2 #home-body .home-head__text .screen__title,
+html.ui2 #home-body .home-head__text .screen__sub { color: var(--ui2-text) !important; }
+html.ui2 #home-body .home-head__pills .pill {
+  background: var(--ui2-surface) !important; border-color: var(--ui2-line) !important; color: var(--ui2-text) !important;
+}
+
+/* 카드류 */
+html.ui2 #home-body .today,
+html.ui2 #home-body .home-brief,
+html.ui2 #home-body .shortcut,
+html.ui2 #home-body .notice,
+html.ui2 .card,
+html.ui2 .section,
+html.ui2 .menu-card {
+  background: var(--ui2-surface) !important;
+  border-color: var(--ui2-line) !important;
+  box-shadow: none !important;
+}
+html.ui2 #home-body .today__eyebrow,
+html.ui2 #home-body .today__more,
+html.ui2 #home-body .today__meta { color: var(--ui2-muted) !important; }
+html.ui2 #home-body .today__title { color: var(--ui2-text) !important; }
+html.ui2 #home-body .today__item { background: var(--ui2-surface-2) !important; border-color: var(--ui2-line) !important; }
+html.ui2 #home-body .today__time { background: var(--ui2-accent) !important; color: var(--ui2-on-accent) !important; }
+html.ui2 #home-body .home-brief .wave-btn--bar {
+  background: var(--ui2-surface) !important; border-color: var(--ui2-line) !important; color: var(--ui2-text) !important;
+}
+html.ui2 #home-body .home-brief .pt-chip {
+  background: var(--ui2-accent-soft) !important; border-color: var(--ui2-line) !important; color: var(--ui2-accent-strong) !important;
+}
+html.ui2 #home-body .shortcut__icon { background: var(--ui2-surface-2) !important; color: var(--ui2-accent) !important; }
+html.ui2 #home-body .shortcut__count { background: var(--ui2-accent-soft) !important; color: var(--ui2-accent-strong) !important; }
+html.ui2 #home-body .shortcut:hover,
+html.ui2 #home-body .shortcut:active,
+html.ui2 #home-body .shortcut.is-active { border-color: var(--ui2-accent) !important; background: var(--ui2-surface-2) !important; }
+
+/* 글자 */
+html.ui2 .screen__title, html.ui2 .section__title, html.ui2 .menu-card__title,
+html.ui2 .codex-item__title, html.ui2 .codex-card__title, html.ui2 .screen-bar__kicker { color: var(--ui2-text) !important; }
+html.ui2 .screen__sub, html.ui2 .muted, html.ui2 .hint { color: var(--ui2-muted) !important; }
+
+/* 홈에서 마이홈으로 가는 입구 — 크게 */
+html.ui2 #home-body .myhome__roombtn { border-radius: 16px; border-color: var(--ui2-line) !important; box-shadow: none !important; }
