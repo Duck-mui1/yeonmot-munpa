@@ -367,8 +367,9 @@
       for (var n = 1; n <= 21; n++) {
         var rec = S.st[stepKey(it, n)];
         if (!rec || !rec.s || !rec.s.length) { continue; }
-        if (allLegendary(rec)) { counts.legendary += 1; continue; }
-        if (rec.s.some(function (x) { return x[0] === 1; })) { counts.rare += 1; }
+        var mg = minGrade(rec);
+        if (mg === 2) { counts.legendary += 1; }
+        else if (mg === 1) { counts.rare += 1; }
         else { counts.normal += 1; }
       }
     });
@@ -608,6 +609,14 @@
     for (var i = 0; i < rec.s.length; i++) { if (rec.s[i][0] !== 2) { return false; } }
     return true;
   }
+  /* v928 — 석상 등급 = 그 석상 칸들 중 가장 낮은 등급(준형님 12/24).
+     전설 3칸 → 전설 / 희귀 3칸 → 희귀 / 전설 1 + 희귀 2 → 희귀 / 희귀 1 + 일반 2 → 일반 */
+  function minGrade(rec) {
+    if (!rec || !rec.s || !rec.s.length) { return -1; }
+    var g = rec.s[0][0];
+    for (var i = 1; i < rec.s.length; i++) { if (rec.s[i][0] < g) { g = rec.s[i][0]; } }
+    return g;
+  }
   function pureGrade(rec) {
     if (!rec) { return -1; }
     var g = rec.s[0][0];
@@ -836,12 +845,11 @@
 
   function statueKind(rec) {
     if (!rec) { return 'unopened'; }
-    var g = pureGrade(rec);
+    var g = minGrade(rec);
     if (g === 2) { return 'legend'; }
     if (g === 1) { return 'rare'; }
     if (g === 0) { return 'normal'; }
-    var hasLegend = rec.s.some(function (x) { return x[0] === 2; });
-    return hasLegend ? 'mixed' : (rec.s.some(function (x) { return x[0] === 1; }) ? 'rare' : 'normal');
+    return 'normal';
   }
   function statueLabel(rec) {
     if (!rec) { return '선택해 개방'; }
@@ -926,20 +934,16 @@
 
   function renderCounters(intro) {
     if (!el.counters) { return; }
-    var c = { none: 0, normal: 0, rare: 0, legend: 0, mixed: 0 };
-    /* v927 — 장마다 석상은 21개입니다(21번째는 5칸). 예전에는 20까지만 세어 21번째 석상이 집계에서 빠졌습니다. */
+    var c = { none: 0, normal: 0, rare: 0, legend: 0 };
+    /* v927 — 장마다 석상은 21개입니다(21번째는 5칸).
+       v928 — 석상 등급은 그 안 칸 중 가장 낮은 등급입니다. */
     for (var n = 1; n <= 21; n++) {
       var rec = S.st[stepKey(intro, n)];
       if (!rec) { c.none += 1; continue; }
-      if (allLegendary(rec)) { c.legend += 1; continue; }
-      var g = pureGrade(rec);
+      var g = minGrade(rec);
       if (g === 2) { c.legend += 1; }
       else if (g === 1) { c.rare += 1; }
-      else if (g === 0) { c.normal += 1; }
-      else {
-        var hasL = rec.s.some(function (x) { return x[0] === 2; });
-        if (hasL) { c.mixed += 1; } else if (rec.s.some(function (x) { return x[0] === 1; })) { c.rare += 1; } else { c.normal += 1; }
-      }
+      else { c.normal += 1; }
     }
     var pct = Math.round(c.legend / 21 * 100);
     el.counters.innerHTML =
@@ -949,7 +953,7 @@
         '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--normal"></i><span>일반</span><b>' + c.normal + '</b></div>' +
         '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--rare"></i><span>희귀</span><b>' + c.rare + '</b></div>' +
         '<div class="ipath__cbox"><i class="ipath__dot ipath__dot--legend"></i><span>전설</span><b>' + c.legend + '</b></div>' +
-        (c.mixed ? '<div class="ipath__cbox ipath__cbox--wide"><i class="ipath__dot ipath__dot--mixed"></i><span>혼합</span><b>' + c.mixed + '</b></div>' : '') +
+
       '</div>' +
       '<div class="ipath__crate"><span>달성률</span><b>' + pct + '%</b></div>' +
       '<div class="ipath__cprog" role="img" aria-label="달성률 ' + pct + '%"><i style="width:' + pct + '%"></i></div>' +
