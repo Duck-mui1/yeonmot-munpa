@@ -1,4 +1,4 @@
-/* 연못 — 🧘 내면의 길 시뮬레이션 — v904
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v906
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
@@ -613,16 +613,17 @@
   function renderCurrency(step) {
     if (!el.currrow) { return; }
     if (!step) { el.currrow.innerHTML = ''; return; }
-    /* v904 준형 님: 재화 버튼은 [아이콘] 이름 개수 한 줄만 (아랫줄 작은 글씨 잠금 배수 목록 제거 —
-       옵션 변경 줄의 「잠금 N줄 → ×M」 배지와 아랫줄 안내로 충분).
-       오른쪽 「보유」 칸은 [아이콘] 이름 보유수 [구매] 버튼 — 누르면 안내만(서버 포인트 연동 전 · data-ipath-buy="재화id"). */
+    /* v906 준형 님: 재화 선택·보유 구매 버튼을 손가락으로 누르기 좋은 2줄 카드형(높이 48~56px)으로 확대.
+       · 재화 선택(.ipath__cur): 1줄 [아이콘] 이름 · 2줄 개수(10개/1개/7개 — 잠금 배수 20/40/80/160 은 표기하지 않음)
+       · 보유·구매(.ipath__buy): 1줄 [아이콘] 이름 · 2줄 0개 + [구매] 배지 — 누르면 안내만(서버 포인트 연동 전 · data-ipath-buy="재화id"). */
     function btn(key) {
       var c = curCost(step, key);
       var id = c[0];
       var on = S.cur === key;
-      return '<button type="button" class="ipath__cur' + (on ? ' is-on' : '') + '" data-ipath-cur="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        currIcon(id, 'ipath__curico', 14) +
-        '<span class="ipath__curtxt"><b>' + currLabel(id) + ' ' + fmtNum(c[1]) + '개</b></span>' +
+      var amt = fmtNum(c[1]);
+      return '<button type="button" class="ipath__cur' + (on ? ' is-on' : '') + '" data-ipath-cur="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(itemLabel(id)) + ' ' + amt + '개' + (on ? ' · 선택됨' : '') + '">' +
+        '<span class="ipath__curtop">' + currIcon(id, 'ipath__curico', 20) + '<b class="ipath__curname">' + currLabel(id) + '</b></span>' +
+        '<span class="ipath__curbot"><b class="ipath__curnum">' + amt + '</b><small>개</small></span>' +
       '</button>';
     }
     function hold(ck) {
@@ -631,10 +632,8 @@
       var nm = itemLabel(id);
       /* 서버 포인트 연동 전 — 보유 수는 0 (연동 뒤 이 자리에 서버 보유 개수를 꽂습니다) */
       return '<button type="button" class="ipath__buy" data-ipath-buy="' + esc(id) + '" title="' + esc(nm) + ' 포인트로 구매" aria-label="' + esc(nm) + ' 0개 · 포인트로 구매">' +
-        currIcon(id, 'ipath__buyico', 13) +
-        '<span class="ipath__buyname">' + esc(nm) + '</span>' +
-        '<span class="ipath__buycnt">0</span>' +
-        '<span class="ipath__buytag">구매</span>' +
+        '<span class="ipath__buytop">' + currIcon(id, 'ipath__buyico', 20) + '<span class="ipath__buyname">' + esc(nm) + '</span></span>' +
+        '<span class="ipath__buybot"><b class="ipath__buycnt">0</b><small>개</small><span class="ipath__buytag">구매</span></span>' +
       '</button>';
     }
     el.currrow.innerHTML =
@@ -645,7 +644,7 @@
       '</div>' +
       '<div class="ipath__holdpane">' +
         '<span class="ipath__holdlabel">보유</span>' +
-        hold('c1') + hold('c2') +
+        '<div class="ipath__holds">' + hold('c1') + hold('c2') + '</div>' +
       '</div>';
   }
 
