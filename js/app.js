@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v938';
+var APP_BUILD_VER = 'v939';
 
 (function () {
   'use strict';
@@ -546,7 +546,10 @@ var APP_BUILD_VER = 'v938';
      공략: 올린 본인 또는 운영진(삭제와 같은 권한)
      앨범: 올린 본인 또는 운영진 — 글만 고칩니다(사진은 그대로)
      자리비움: 수정 없음 — 기간·이유를 바꾸려면 지우고 다시 등록합니다. */
-  function canEditNotice() { return !isLive() || isAdmin(); }
+  /* v939 — 공지 쓰기: 서버(require_admin)는 이미 문주·AI관리자를 받는데 화면만 문주로 막혀 있었습니다.
+     그래서 AI관리자 계정으로 들어가면 「+ 공지 추가」 버튼이 보이지 않았습니다(준형 님 12/24 지시로 맞춤). */
+  function canWriteNotice() { return !isLive() || myRole() === 'admin' || myRole() === 'ai_admin'; }
+  function canEditNotice() { return canWriteNotice(); }
   function canEditEvent() { return !isLive() || isAdmin(); }
   function canEditCoupon() { return !isLive() || isAdmin(); }
   function canEditGuide(guide) { return !isLive() || canDeleteGuide(guide); }
@@ -3001,11 +3004,11 @@ var APP_BUILD_VER = 'v938';
     /* 공지 */
     html += '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
       '<div class="section__head"><h3 class="section__title" id="home-notice-title">공지</h3>' +
-      '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '') +
+      '<span class="section__hadd">' + (canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '') +
       '<span class="section__more">' + S.notices.length + '개</span></span></div>';
 
     if (!S.notices.length) {
-      html += '<div class="empty">아직 공지가 없어요.' + (admin ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
+      html += '<div class="empty">아직 공지가 없어요.' + (canWriteNotice() ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
     }
 
     var noticeList = S.noticeAll ? S.notices : S.notices.slice(0, 1);
