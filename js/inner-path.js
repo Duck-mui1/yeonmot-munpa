@@ -1,4 +1,4 @@
-/* 연못 — 🧘 내면의 길 시뮬레이션 — v903
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v904
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
@@ -39,8 +39,9 @@
   var autoStop = false;
   var autoTimer = null;
   var flashMsg = '';
-  /* v903 — 「보유 재화」 칸에 지금 적어 둔 값(이 화면 안에서만 유지 · 저장 안 함 · 자동 차감 없음). key = 재화 id, value = 입력한 글자 그대로 */
-  var holdDraft = {};
+  /* v904 — 「보유 재화」 칸은 포인트 구매 버튼(data-ipath-buy="재화id")입니다.
+     아직 서버 포인트 연동 전이라 보유 수는 0으로 두고, 누르면 안내 문구만 띄웁니다(요청·저장·차감 없음). */
+  var BUY_NOTICE = '포인트 구매 연동 준비 중이에요';
 
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -612,29 +613,29 @@
   function renderCurrency(step) {
     if (!el.currrow) { return; }
     if (!step) { el.currrow.innerHTML = ''; return; }
-    /* v903 준형 님: 윗줄 [아이콘] 요혼석 10개(한 줄) · 아랫줄 작은 글씨 잠금 20/40/80/160.
-       옆에 다른 칸을 나란히 얹을 수 있게 .ipath__currpane 을 flex 자식으로 둡니다. */
+    /* v904 준형 님: 재화 버튼은 [아이콘] 이름 개수 한 줄만 (아랫줄 작은 글씨 잠금 배수 목록 제거 —
+       옵션 변경 줄의 「잠금 N줄 → ×M」 배지와 아랫줄 안내로 충분).
+       오른쪽 「보유」 칸은 [아이콘] 이름 보유수 [구매] 버튼 — 누르면 안내만(서버 포인트 연동 전 · data-ipath-buy="재화id"). */
     function btn(key) {
       var c = curCost(step, key);
       var id = c[0];
       var on = S.cur === key;
-      var locks = (c[2] || []).map(fmtNum).join('/');
       return '<button type="button" class="ipath__cur' + (on ? ' is-on' : '') + '" data-ipath-cur="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         currIcon(id, 'ipath__curico', 14) +
-        '<span class="ipath__curtxt"><b>' + currLabel(id) + ' ' + fmtNum(c[1]) + '개</b>' +
-        (locks ? '<small>잠금 ' + locks + '</small>' : '') + '</span>' +
+        '<span class="ipath__curtxt"><b>' + currLabel(id) + ' ' + fmtNum(c[1]) + '개</b></span>' +
       '</button>';
     }
     function hold(ck) {
       var c = curCost(step, ck);
       var id = c[0];
       var nm = itemLabel(id);
-      var dv = holdDraft[id];
-      var val = (dv === undefined || dv === null) ? '' : String(dv);
-      return '<label class="ipath__holditem" title="' + esc(nm) + ' 보유 개수">' + currIcon(id, 'ipath__holdico', 13) +
-        '<span class="ipath__holdname">' + esc(nm) + '</span>' +
-        '<input class="ipath__holdin" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="' + esc(val) + '" data-ipath-hold="' + esc(id) + '" aria-label="' + esc(nm) + ' 보유 개수">' +
-      '</label>';
+      /* 서버 포인트 연동 전 — 보유 수는 0 (연동 뒤 이 자리에 서버 보유 개수를 꽂습니다) */
+      return '<button type="button" class="ipath__buy" data-ipath-buy="' + esc(id) + '" title="' + esc(nm) + ' 포인트로 구매" aria-label="' + esc(nm) + ' 0개 · 포인트로 구매">' +
+        currIcon(id, 'ipath__buyico', 13) +
+        '<span class="ipath__buyname">' + esc(nm) + '</span>' +
+        '<span class="ipath__buycnt">0</span>' +
+        '<span class="ipath__buytag">구매</span>' +
+      '</button>';
     }
     el.currrow.innerHTML =
       '<div class="ipath__currpane">' +
@@ -793,7 +794,7 @@
       '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
       '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
-      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸은 적어 둔 개수를 메모하는 칸이에요 (자동 차감 없음)</p>' +
+      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸은 포인트로 재화를 구매하는 버튼이에요 (지금은 연동 준비 중이라 눌러도 안내만 보여요)</p>' +
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
       '<p class="gacha-note">· 초석의 길 = 기개·성장·대좌·집중의 장 전설 석상 수 기준 — 1~20단계는 단계 × 4개(4·8·12 … 80개), 21단계는 앞 네 장 기본 20개씩 모두 전설<br>· 연마의 길 = 회심·무예·수양·통찰의 장 기준으로 같은 규칙 · 11단계부터는 금강 요혼석을 써요<br>· 일반 8개 장 = 1~20단계는 영기 수련 완료, 21단계는 그 장 기본 20개 전부 전설</p>' +
       '</div>';
@@ -842,15 +843,22 @@
     }
     html += '</tbody></table>';
 
-    html += '<h4 class="gacha-sec">2. 슬롯별 옵션 · 수치 · 확률 <span>' + step.slots + '개 슬롯 · 각 100.000%</span></h4>';
+    html += '<h4 class="gacha-sec">2. 슬롯별 옵션 · 수치 · 확률 <span>' + step.slots + '개 슬롯 · 각 100.000% · 전설 → 희귀 → 일반 순</span></h4>';
     for (var s = 0; s < step.slots; s++) {
       var items = ps[s];
       var gs2 = gradeSummaryForSlot(items);
+      /* v904 준형 님: 표시 순서만 정리 — ① 등급 전설 → 희귀 → 일반 ② 같은 능력치 이름끼리(이름순) ③ 같은 능력치 안에서 수치 높은 순. 원본 확률·가중치 값은 그대로입니다. */
+      var sorted = items.slice().sort(function (a, b) {
+        if (b[2] !== a[2]) { return b[2] - a[2]; }
+        var na = attrKo(a[0]), nb = attrKo(b[0]);
+        if (na !== nb) { return na.localeCompare(nb, 'ko'); }
+        return (Number(b[1]) || 0) - (Number(a[1]) || 0);
+      });
       html += '<details class="gacha-det" open><summary><span>' + (s + 1) + '번 슬롯</span>' +
         '<span class="gacha-det__sum">일반 ' + fmtPct(pctOf(gs2.w[0])) + '% · 희귀 ' + fmtPct(pctOf(gs2.w[1])) + '% · 전설 ' + fmtPct(pctOf(gs2.w[2])) + '%</span></summary>' +
         '<div class="gacha-det__inner"><table class="gacha-tbl gacha-tbl--items"><thead><tr><th>능력치</th><th>수치</th><th>등급</th><th>가중치</th><th>확률</th></tr></thead><tbody>';
       var wsum = 0;
-      items.forEach(function (it) {
+      sorted.forEach(function (it) {
         wsum += it[3];
         html += '<tr><td>' + esc(attrKo(it[0])) + '</td><td>' + fmtVal(it[1]) + '</td>' +
           '<td>' + esc(gradeName(it[2])) + '</td><td>' + fmtNum(it[3]) + '</td><td><b>' + fmtPct(pctOf(it[3])) + '%</b></td></tr>';
@@ -966,6 +974,14 @@
       flashMsg = '';
       saveState(); render(); return;
     }
+    /* v904 — 보유 재화 구매 버튼: 아직 서버 포인트 연동 전이라 아무 요청도 보내지 않고 안내만 띄웁니다.
+       나중에 이 자리에서 Supabase 포인트 조회·차감 RPC를 호출하도록 data-ipath-buy="재화id" 훅을 남겨 둡니다. */
+    var buy = t.closest('[data-ipath-buy]');
+    if (buy) {
+      flashMsg = BUY_NOTICE;
+      render();
+      return;
+    }
     var pg = t.closest('[data-ipath-page]');
     if (pg) {
       var d = Number(pg.getAttribute('data-ipath-page')) || 0;
@@ -1049,16 +1065,6 @@
     bound = true;
     if (el.closeBtn) { el.closeBtn.addEventListener('click', close); }
     if (el.root) { el.root.addEventListener('click', onClick); }
-    /* v903 — 보유 재화 칸: 적어 둔 숫자는 다시 그려도 남아 있게 이 화면 안에서만 기억합니다(저장·차감 없음) */
-    if (el.currrow) {
-      el.currrow.addEventListener('input', function (e) {
-        var t = e.target;
-        if (!t || !t.getAttribute) { return; }
-        var hid = t.getAttribute('data-ipath-hold');
-        if (!hid) { return; }
-        if (t.value === '') { delete holdDraft[hid]; } else { holdDraft[hid] = String(t.value); }
-      });
-    }
     if (el.allBtn) { el.allBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildAllEffectsHtml()); }); }
     if (el.helpBtn) { el.helpBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildHelpHtml()); }); }
     if (el.skipAnim) {

@@ -407,6 +407,12 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · js/hunt2d.js: 강타 영력 100에서 천벌(1040080) 시전 시 [강압] 15초 — 강타 도술 10종(1040010·11·12·13·20·30·40·50·60·70 · 궁극기 제외) 원형 반경·직사각 폭 +2m(판정·대상 수·FX 반경 동일) · 유지 중 영력 소모 없음(100 유지, NoConsumeMechanicGauge) → 종료 시 영력 0(MechanicGaugeClearOnRemove) · 궁극기 제외 도술 쿨 초기화 유지 · 오른쪽 위 활성 버프 칩에 「강압 · 강타 범위 +2m」(icon_buff_smash_oppression) 표시 · 좌하단 강타 영력 HUD 에 강압 남은 초 표시
      · js/dosul-calc.js: 1D 레이드·자사 시뮬레이터도 같은 강압 규칙(발동 시 15초 유지·종료 시 영력 0)으로 통일 · 영력 100 유지 동안 3단계 피해 +10%가 이어짐
      · js/dosul-data.js: 강타 신식 흐름·토글 문구를 클라 원문(15초 동안 강타 도술의 원형 공격 반경과 직사각 공격 폭이 2m 증가)으로 정정
+   v904 (2026-12-24) — 🧘 내면의 길: 금강 요혼석 실제 아이콘 + 보유 재화 구매 버튼(포인트 연동 준비) + 재화 버튼 한 줄 + 확률표 정렬
+     · 금강 요혼석(110000040) 아이콘 = 원본 fbdataitemsgrowth 110000041(금강 요혼석 · 부모 110000040) 행의 item_con_commongrowth_5_thumb → assets/drop/item_con_commongrowth_5_thumb.webp (재화 버튼·보유 버튼·비용 줄·사용 재화 칩·확률표·도움말에 모두 표시)
+     · 재화 선택 버튼 아랫줄 작은 글씨 「잠금 20/40/80/160 · 2/4/8/16」 제거 → [아이콘] 이름 개수 한 줄 (잠금 배수는 옵션 변경 줄의 「잠금 N줄 → ×M」 배지와 아랫줄 안내로만)
+     · 「보유」 칸을 [아이콘] 이름 0 [구매] 버튼(data-ipath-buy="재화id")으로 변경 — 누르면 「포인트 구매 연동 준비 중이에요」 안내만(서버 요청·저장·차감 없음 · Supabase 포인트 RPC는 추후 연결)
+     · 확률표 모달 슬롯별 옵션 정렬: ① 전설 → 희귀 → 일반 ② 같은 능력치 이름끼리(이름순) ③ 같은 능력치 안에서 수치 높은 순 (원본 가중치·확률 값은 그대로)
+     · index/sw/app 버전 v904
    v903 (2026-12-24) — 🧘 내면의 길 좌우 2열 배치(기개의 장 상세 | 현재 적용 중인 능력치) + 재화 표기·높이 정리 + 「보유 재화」 칸
      · 레이아웃: 감실 아래 좌우 2열 — 왼쪽 = 기개의 장 N단계 상세 창, 오른쪽 = 현재 적용 중인 능력치 창 (모바일 390px·데스크톱 1100px 공통)
      · 모바일 컴팩트: 상세 창 슬롯·잠금 버튼·폰트 축소, 옵션 변경·확률 1줄 + 🔒 전설까지 자동 2줄(전체 폭), 능력치 창 탭·행 축소(모바일에서는 「· 장 이름」 숨김 — 옆 창에 장 이름 표시)
@@ -441,7 +447,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v903';
+var CACHE_NAME = 'yeonmot-munpa-v904';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -521,6 +527,7 @@ var CORE_ASSETS = [
   './js/inner-path.js',
   './assets/mat/item_con_commongrowth_thumb.png',
   './assets/mat/item_con_commongrowth_2_thumb.png',
+  './assets/drop/item_con_commongrowth_5_thumb.webp',
   './assets/innerpath/shrine_wall.jpg',
   './assets/mat/hw/hw_introspection.png',
   './assets/mat/item_con_blessinggacha_thumb.png',
