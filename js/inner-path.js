@@ -86,6 +86,7 @@
   var dbSaving = false;
   var dbDirty = false;
   var dbSaveTimer = null;
+  var dbSavePromise = null;
   var rankRows = null;         /* DB 랭킹 행 — 없으면 null (가짜 데이터 금지) */
   var rankMe = null;
   var rankLoading = false;
@@ -427,16 +428,16 @@
     dbSaveTimer = setTimeout(function () { dbSaveTimer = null; dbPushNow(); }, 600);
   }
   function dbPushNow() {
-    if (dbStatus !== 'db' || !hasToken() || !S) { return; }
-    if (dbSaving) { dbDirty = true; return; }
+    if (dbStatus !== 'db' || !hasToken() || !S) { return Promise.resolve(); }
+    if (dbSaving) { dbDirty = true; return dbSavePromise || Promise.resolve(); }
     dbSaving = true; dbDirty = false;
     var snap = JSON.parse(JSON.stringify(S));
     var cp = computeCp();
-    window.YM_DB.innerPathStateSet(snap, cp.total, cp.normal, cp.rare, cp.legendary, cp.summary, cp.usedSummary, cp.openCount, cp.rerollCount)
+    dbSavePromise = window.YM_DB.innerPathStateSet(snap, cp.total, cp.normal, cp.rare, cp.legendary, cp.summary, cp.usedSummary, cp.openCount, cp.rerollCount)
       .then(function (res) {
         dbSaving = false;
         if (res && res.balances) { applyBalances(res.balances); }
-        if (dbDirty) { dbDirty = false; scheduleDbPush(); }
+        if (dbDirty) { dbDirty = false; dbPushNow(); }
       }, function (err) {
         dbSaving = false;
         if (isRpcMissing(err)) { setDbStatus('pending'); }
@@ -444,6 +445,20 @@
         else { setDbStatus('error', (err && err.message) || ''); }
         if (el.root && !el.root.hidden) { render(); }
       });
+    return dbSavePromise;
+  }
+  /* 지금 진행을 반드시 한 번 올리고, 그 사이 또 바뀐 게 있으면 다 올라갈 때까지 기다립니다 (랭킹 열기 전용) */
+  function dbPushAndWait() {
+    var pushed = false;
+    function step() {
+      if (dbSaveTimer) { clearTimeout(dbSaveTimer); dbSaveTimer = null; }
+      if (dbSaving) { return (dbSavePromise || Promise.resolve()).then(step); }
+      if (pushed && !dbDirty) { return Promise.resolve(); }
+      pushed = true;
+      return dbPushNow().then(step);
+    }
+    dbDirty = true;
+    return step();
   }
 
   /* ============================================================
@@ -1263,21 +1278,24 @@
     var body = $('#ipath-rank-body', el.sheet);
     if (body) { body.scrollTop = 0; }
     if (dbStatus === 'db' && hasToken()) {
-      dbPushNow();   /* 내 최신 기록을 먼저 올린 뒤 랭킹을 읽습니다 */
-      window.YM_DB.innerPathRanking(RANK_LIMIT).then(function (res) {
-        rankLoading = false;
-        if (res && res.ok) {
-          rankRows = (res.ranking || []).map(function (r, i) { return normalizeRankRow(r, i); });
-          rankMe = res.me ? normalizeRankRow(res.me, 0) : null;
-        } else { rankError = '응답이 올바르지 않아요'; }
-        if (rankOpen && el.sheet && !el.sheet.hidden) { el.sheet.innerHTML = buildRankHtml(); bindSheetClose(); }
-      }, function (err) {
-        rankLoading = false;
-        if (isRpcMissing(err)) { setDbStatus('pending'); }
-        rankError = (err && err.message) || '불러오지 못했어요';
-        if (rankOpen && el.sheet && !el.sheet.hidden) { el.sheet.innerHTML = buildRankHtml(); bindSheetClose(); }
-        if (el.root && !el.root.hidden) { render(); }
-      });
+      /* 내 최신 기록을 먼저 올린 뒤 랭킹을 읽습니다 (저장 중이면 그 저장이 끝난 다음) */
+      var fetchRank = function () {
+        window.YM_DB.innerPathRanking(RANK_LIMIT).then(function (res) {
+          rankLoading = false;
+          if (res && res.ok) {
+            rankRows = (res.ranking || []).map(function (r, i) { return normalizeRankRow(r, i); });
+            rankMe = res.me ? normalizeRankRow(res.me, 0) : null;
+          } else { rankError = '응답이 올바르지 않아요'; }
+          if (rankOpen && el.sheet && !el.sheet.hidden) { el.sheet.innerHTML = buildRankHtml(); bindSheetClose(); }
+        }, function (err) {
+          rankLoading = false;
+          if (isRpcMissing(err)) { setDbStatus('pending'); }
+          rankError = (err && err.message) || '불러오지 못했어요';
+          if (rankOpen && el.sheet && !el.sheet.hidden) { el.sheet.innerHTML = buildRankHtml(); bindSheetClose(); }
+          if (el.root && !el.root.hidden) { render(); }
+        });
+      };
+      dbPushAndWait().then(fetchRank);
     }
   }
 
