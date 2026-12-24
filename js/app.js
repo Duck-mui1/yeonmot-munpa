@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v910';
+var APP_BUILD_VER = 'v911';
 
 (function () {
   'use strict';
@@ -10177,9 +10177,9 @@ var APP_BUILD_VER = 'v910';
     if (!G.open({ sheet: openRates ? 'rates' : '' })) { toast('가호 뽑기 시뮬레이션을 열 수 없어요.'); }
   }
 
-  /* 🧘 내면의 길 시뮬레이션 (v899 · 운영진 미리보기 전용).
+  /* 🧘 내면의 길 시뮬레이션 (v899 · 운영진 미리보기 전용 · v911 계정 저장).
      v898 가호 뽑기와 같은 4중 차단: 카드 hidden + 이 함수의 권한 검사 + js/inner-path.js 내부의 YM_GACHA_ADMIN_CHECK(trialBlocked) 검사 + 체험판(?trial=1) 차단.
-     일반 문파원·체험판은 열리지 않으며, 서버·DB를 전혀 쓰지 않습니다. */
+     일반 문파원·체험판은 열리지 않습니다. v911 부터 진행을 Supabase(private.inner_path_states, 운영진 전용 게이트)에 저장하고 전투력(CP) 랭킹을 읽습니다. */
   function openInnerPathSim(openRates) {
     if (isTrialBrowse()) { trialMiniGameNotice(); return; }
     if (!isGachaAdmin()) {

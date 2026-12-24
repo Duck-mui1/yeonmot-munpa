@@ -1060,6 +1060,41 @@
       return withToken(function (t) { return rpc('dosul_settings_set', { p_token: t, p_state: state || {} }); });
     },
 
+    /* --- 🧘 내면의 길 계정 저장 · 전투력(CP) 랭킹 (v911) ---
+     *  서버: supabase/mig-innerpath-01.sql
+     *  마이그레이션 전(PGRST202)에는 이 기기(localStorage)에만 저장하고 「DB 테이블 적용 대기 중」 배지를 보여 줍니다.
+     *  inner_path_buy_currency 는 SQL 명세만 준비한 함수 — 지금은 어디서도 부르지 않습니다(구매 버튼은 안내만 · 서버 요청 0건).
+     */
+    innerPathStateGet: function () {
+      return withToken(function (t) { return rpc('inner_path_state_get', { p_token: t }); });
+    },
+    innerPathStateSet: function (state, combatPower, normalCount, rareCount, legendaryCount, statsSummary, usedSummary, openCount, rerollCount) {
+      return withToken(function (t) {
+        return rpc('inner_path_state_set', {
+          p_token: t,
+          p_state: state || {},
+          p_combat_power: Math.max(0, Math.floor(Number(combatPower) || 0)),
+          p_normal_count: Math.max(0, Math.floor(Number(normalCount) || 0)),
+          p_rare_count: Math.max(0, Math.floor(Number(rareCount) || 0)),
+          p_legendary_count: Math.max(0, Math.floor(Number(legendaryCount) || 0)),
+          p_stats_summary: statsSummary || {},
+          p_used_summary: usedSummary || {},
+          p_open_count: Math.max(0, Math.floor(Number(openCount) || 0)),
+          p_reroll_count: Math.max(0, Math.floor(Number(rerollCount) || 0))
+        });
+      });
+    },
+    innerPathRanking: function (limit) {
+      return withToken(function (t) {
+        return rpc('inner_path_ranking', { p_token: t, p_limit: Math.max(1, Math.min(100, Math.floor(Number(limit) || 50))) });
+      });
+    },
+    innerPathBuyCurrency: function (itemId, qty) {
+      return withToken(function (t) {
+        return rpc('inner_path_buy_currency', { p_token: t, p_item_id: String(itemId), p_qty: Math.max(1, Math.floor(Number(qty) || 1)) });
+      });
+    },
+
     /* --- 🔗 외부 체험 링크(게스트) ---
      *  게스트는 로그인 토큰이 없습니다. verify · submitScore · ranking 은 링크 토큰만으로 부르고,
      *  서버가 그 토큰의 기간·회수·허용 게임을 다시 확인합니다.

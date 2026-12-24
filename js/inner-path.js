@@ -1,9 +1,15 @@
-/* 연못 — 🧘 내면의 길 시뮬레이션 — v906
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v911
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
  *  · 운영진(문주·운영진·AI관리자) 미리보기 전용입니다. 문파원·체험판(?trial=1 · 체험 모드)에는 카드도, 화면도 열리지 않습니다.
- *  · 완전 클라이언트 사이드: Supabase·DB·서버 호출 0건. 진행·누적 통계만 이 기기 localStorage('ym.innerpath.v1')에 남습니다.
+ *  · v911 (2026-12-24): 「↺ 초기화」 버튼을 없앴습니다(진행은 계정에 계속 쌓입니다).
+ *    · 문파원 각자의 진행을 Supabase(private.inner_path_states)에 저장·불러오기 — RPC inner_path_state_get / inner_path_state_set.
+ *      SQL(supabase/mig-innerpath-01.sql)이 아직 적용되지 않았거나 로그인이 없으면 이 기기(localStorage)에만 저장하고 배지를 보여 줍니다.
+ *    · 🏆 랭킹 시트 — 전투력(CP) 순위. 전투력 = 현재 적용 중인 능력치(적용 효과 + 전설 완성 추가 효과) × 게임 원문 전투력 표 가중치(CP_WEIGHTS).
+ *      반올림 규칙은 미확인 추정. 상세보기에서 전설·희귀·일반 개수 / 사용 재화·개방·변경 횟수 / 스탯 합계를 펼쳐 봅니다.
+ *    · 보유 재화(balances)는 DB 응답의 balances 를 그대로 「N개 구매」 숫자에 연결합니다(DB 미적용이면 0개).
+ *      구매 버튼은 확정 가격(요혼석 1P · 천요석 10P · 금강 요혼석 10P)을 안내만 하고 서버 요청은 보내지 않습니다.
  *  · 원본 표 구조 그대로:
  *      종류 10개(장 8 + 길 2) × 21단계 = 석상 210개 · 슬롯 3 또는 5개
  *      1·11단계 = 풀 20xx (전설 100% 고정 1종, 옵션 변경 불가) / 2~20단계 = 풀 10xx / 21단계 = 풀 11xx (앞 20개 석상 전설 완성 시 개방)
@@ -42,6 +48,50 @@
   /* v904 — 「보유 재화」 칸은 포인트 구매 버튼(data-ipath-buy="재화id")입니다.
      아직 서버 포인트 연동 전이라 보유 수는 0으로 두고, 누르면 안내 문구만 띄웁니다(요청·저장·차감 없음). */
   var BUY_NOTICE = '포인트 구매 연동 준비 중이에요';
+
+  /* v911 — 전투력(CP) 가중치. 출처: 12/23 패치 FBData fbdataattributecombatpoint.csv (clean_after)
+     f3 = 고정 수치형 가중치. 내면의 길 옵션은 모두 고정 수치(+57 등)라 f3 만 사용합니다(f4 는 %형 — 내면의 길에 % 옵션 없음).
+     · 내면의 길 능력치 14종 중 12종은 같은 이름으로 표에 있습니다.
+     · PvPAttack · PvPDefence 는 표에 같은 이름이 없습니다(표에는 PvPAttackUp 1.5 · PvPDefenceUp 0.606 이라는 다른 키만 있음).
+       다른 키이므로 임의 매핑하지 않고 0(미확인)으로 둡니다. */
+  var CP_WEIGHTS = {
+    Attack: 3,
+    PvPAttack: 0,
+    Defence: 1.113,
+    PvPDefence: 0,
+    MaxHp: 0.459,
+    AutoRecoveryHp: 1.47,
+    Hit: 3.764,
+    Dodge: 1.296,
+    SkillBlock: 2.772,
+    CriticalUp: 5.646,
+    CriticalDown: 6.951,
+    PvPHit: 2.085,
+    PvPDodge: 0.063,
+    PvPSkillBlock: 2.022
+  };
+  var CP_UNKNOWN_KEYS = ['PvPAttack', 'PvPDefence'];   /* 원문 표에 같은 이름 없음 → 0 처리(미확인) */
+  var CP_ROUND = Math.round;                           /* 합산 후 반올림 — 반올림 규칙은 미확인 추정 */
+  /* v911 — 재화 포인트 가격 (준형 님 확정 12/24): 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P.
+     구매 RPC(inner_path_buy_currency)는 아직 준비 중 — 버튼은 안내만 띄우고 서버 요청 0건. */
+  var CURRENCY_PRICE_P = { '110000000': 1, '110000010': 10, '110000040': 10 };
+  var BALANCE_IDS = ['110000000', '110000010', '110000040'];
+  var RANK_LIMIT = 50;
+
+  /* v911 — 계정 저장 · 랭킹 상태 */
+  var balances = { '110000000': 0, '110000010': 0, '110000040': 0 };
+  var dbStatus = 'idle';       /* idle | checking | db | pending | local | error */
+  var dbMsg = '';
+  var dbPulling = false;
+  var dbSaving = false;
+  var dbDirty = false;
+  var dbSaveTimer = null;
+  var rankRows = null;         /* DB 랭킹 행 — 없으면 null (가짜 데이터 금지) */
+  var rankMe = null;
+  var rankLoading = false;
+  var rankError = '';
+  var rankDetail = null;       /* 상세보기 펼친 행 key */
+  var rankOpen = false;
 
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -159,13 +209,9 @@
       stat: { used: {}, rerolls: 0, opens: 0 }
     };
   }
-  function loadState() {
+  function normalizeState(o) {
     var st = freshState();
-    try {
-      var raw = window.localStorage.getItem(STORE_KEY);
-      if (!raw) { return st; }
-      var o = JSON.parse(raw);
-      if (!o || typeof o !== 'object') { return st; }
+    if (!o || typeof o !== 'object') { return st; }
       if (o.cur === 'c1' || o.cur === 'c2') { st.cur = o.cur; }
       if (o.sel && introById(String(o.sel))) { st.sel = String(o.sel); }
       st.page = Math.max(0, Math.min(4, Math.floor(Number(o.page) || 0)));
@@ -206,11 +252,198 @@
           st.st[k] = { s: slots, l: locks, r: Math.max(0, Math.floor(Number(src.r) || 0)) };
         });
       }
-    } catch (e) { return freshState(); }
     return st;
   }
-  function saveState() {
+  function loadState() {
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      if (!raw) { return freshState(); }
+      return normalizeState(JSON.parse(raw));
+    } catch (e) { return freshState(); }
+  }
+  function saveLocalOnly() {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 */ }
+  }
+  function saveState() {
+    saveLocalOnly();
+    scheduleDbPush();
+  }
+
+  /* ============================================================
+     v911 — 전투력(CP) · 개수 · 스탯 합계 · 사용 기록
+     ============================================================ */
+  function attrKeyOf(idx) { return (D.attrs[idx] && D.attrs[idx][0]) || ''; }
+  function attrKoByKey(key) {
+    for (var i = 0; i < D.attrs.length; i++) { if (D.attrs[i][0] === key) { return D.attrs[i][1] || key; } }
+    return key;
+  }
+  function sumAllEffects() {
+    var applied = {}, extra = {};
+    introsOrdered().forEach(function (it) {
+      for (var n = 1; n <= 21; n++) {
+        var rec = S.st[stepKey(it, n)];
+        if (!rec) { continue; }
+        rec.s.forEach(function (s) { applied[s[1]] = (applied[s[1]] || 0) + Number(s[2]); });
+        if (allLegendary(rec)) {
+          (stepOf(it, n).add || []).forEach(function (a) { extra[a[0]] = (extra[a[0]] || 0) + Number(a[1]); });
+        }
+      }
+    });
+    return { applied: applied, extra: extra };
+  }
+  function cpRawOf(obj) {
+    var raw = 0;
+    Object.keys(obj).forEach(function (k) {
+      var w = CP_WEIGHTS[attrKeyOf(Number(k))];
+      if (w) { raw += (Number(obj[k]) || 0) * w; }
+    });
+    return raw;
+  }
+  function computeCp() {
+    var sums = sumAllEffects();
+    var totals = {};
+    Object.keys(sums.applied).forEach(function (k) { totals[k] = (totals[k] || 0) + sums.applied[k]; });
+    Object.keys(sums.extra).forEach(function (k) { totals[k] = (totals[k] || 0) + sums.extra[k]; });
+    var counts = { normal: 0, rare: 0, legendary: 0 };
+    introsOrdered().forEach(function (it) {
+      for (var n = 1; n <= 21; n++) {
+        var rec = S.st[stepKey(it, n)];
+        if (!rec) { continue; }
+        rec.s.forEach(function (s) {
+          if (s[0] === 2) { counts.legendary += 1; }
+          else if (s[0] === 1) { counts.rare += 1; }
+          else { counts.normal += 1; }
+        });
+      }
+    });
+    var rawApplied = cpRawOf(sums.applied), rawExtra = cpRawOf(sums.extra);
+    var rawTotal = rawApplied + rawExtra;
+    /* DB 저장용 스탯 합계 — 키: 능력치 키(Attack 등) · 값: 적용+추가 합계. 전투력 기여가 큰 순. */
+    var summary = {};
+    Object.keys(totals).map(Number).filter(function (k) { return totals[k]; })
+      .sort(function (a, b) {
+        var ca = (totals[a] || 0) * (CP_WEIGHTS[attrKeyOf(a)] || 0);
+        var cb = (totals[b] || 0) * (CP_WEIGHTS[attrKeyOf(b)] || 0);
+        if (cb !== ca) { return cb - ca; }
+        return totals[b] - totals[a];
+      })
+      .forEach(function (k) { summary[attrKeyOf(k)] = Math.round(totals[k] * 100) / 100; });
+    var unknown = [];
+    Object.keys(totals).forEach(function (k) {
+      if (totals[k] && CP_UNKNOWN_KEYS.indexOf(attrKeyOf(Number(k))) >= 0) { unknown.push(attrKeyOf(Number(k))); }
+    });
+    var used = {};
+    Object.keys(S.stat.used || {}).forEach(function (id) {
+      var v = Math.floor(Number(S.stat.used[id]) || 0);
+      if (v > 0) { used[id] = v; }
+    });
+    return {
+      total: CP_ROUND(rawTotal), applied: CP_ROUND(rawApplied), extra: CP_ROUND(rawExtra),
+      raw: rawTotal, rawApplied: rawApplied, rawExtra: rawExtra,
+      normal: counts.normal, rare: counts.rare, legendary: counts.legendary,
+      totals: totals, summary: summary, unknown: unknown,
+      usedSummary: used,
+      openCount: Math.max(0, Math.floor(Number(S.stat.opens) || 0)),
+      rerollCount: Math.max(0, Math.floor(Number(S.stat.rerolls) || 0))
+    };
+  }
+
+  /* ============================================================
+     v911 — Supabase 계정 저장 · 랭킹 (RPC 없으면 이 기기에만 저장)
+     ============================================================ */
+  function isRpcMissing(err) {
+    var code = String((err && err.code) || '');
+    var msg = String((err && err.message) || '');
+    return code === 'PGRST202' || code === '404' || /Could not find the function|schema cache|does not exist/i.test(msg);
+  }
+  function isNoAuth(err) {
+    var code = String((err && err.code) || '');
+    return code === '28000' || code === '42501' || /로그인|권한|운영진/.test(String((err && err.message) || ''));
+  }
+  function hasToken() {
+    try { return !!(window.YM_DB && typeof window.YM_DB.token === 'function' && window.YM_DB.token()); } catch (e) { return false; }
+  }
+  function hasInnerPathDb() {
+    return !!(window.YM_DB && typeof window.YM_DB.innerPathStateGet === 'function');
+  }
+  function applyBalances(b) {
+    BALANCE_IDS.forEach(function (id) {
+      balances[id] = Math.max(0, Math.floor(Number(b && b[id]) || 0));
+    });
+  }
+  function dbBadgeText() {
+    if (dbStatus === 'checking') { return '☁ DB 확인 중…'; }
+    if (dbStatus === 'db') { return '☁ 계정에 저장됨'; }
+    if (dbStatus === 'pending') { return 'DB 테이블 적용 대기 중 · 이 기기에만 저장'; }
+    if (dbStatus === 'local') { return '이 기기에만 저장'; }
+    if (dbStatus === 'error') { return 'DB 연결 안 됨 · 이 기기에만 저장'; }
+    return '';
+  }
+  function renderDbBadge() {
+    var b = $('#ipath-db-badge');
+    if (!b) { return; }
+    var txt = dbBadgeText();
+    b.textContent = txt;
+    b.hidden = !txt;
+    b.setAttribute('data-state', dbStatus);
+    b.title = dbMsg || txt;
+  }
+  function setDbStatus(st, msg) {
+    dbStatus = st; dbMsg = msg || '';
+    renderDbBadge();
+  }
+  function dbPull() {
+    if (dbPulling || !S) { return; }
+    if (!hasToken()) { setDbStatus('local'); return; }
+    if (!hasInnerPathDb()) { setDbStatus('pending'); return; }
+    dbPulling = true;
+    setDbStatus('checking');
+    window.YM_DB.innerPathStateGet().then(function (res) {
+      dbPulling = false;
+      if (!res || res.ok !== true) { setDbStatus('error'); return; }
+      applyBalances(res.balances);
+      if (res.exists && res.state) {
+        S = normalizeState(res.state);
+        saveLocalOnly();
+        setDbStatus('db');
+        if (isAllowed() && el.root && !el.root.hidden) { render(); }
+      } else {
+        setDbStatus('db');
+        dbPushNow();
+        if (isAllowed() && el.root && !el.root.hidden) { render(); }
+      }
+    }, function (err) {
+      dbPulling = false;
+      if (isRpcMissing(err)) { setDbStatus('pending'); }
+      else if (isNoAuth(err)) { setDbStatus('local', (err && err.message) || ''); }
+      else { setDbStatus('error', (err && err.message) || ''); }
+      if (el.root && !el.root.hidden) { render(); }
+    });
+  }
+  function scheduleDbPush() {
+    if (dbStatus !== 'db') { return; }
+    dbDirty = true;
+    if (dbSaveTimer) { clearTimeout(dbSaveTimer); }
+    dbSaveTimer = setTimeout(function () { dbSaveTimer = null; dbPushNow(); }, 600);
+  }
+  function dbPushNow() {
+    if (dbStatus !== 'db' || !hasToken() || !S) { return; }
+    if (dbSaving) { dbDirty = true; return; }
+    dbSaving = true; dbDirty = false;
+    var snap = JSON.parse(JSON.stringify(S));
+    var cp = computeCp();
+    window.YM_DB.innerPathStateSet(snap, cp.total, cp.normal, cp.rare, cp.legendary, cp.summary, cp.usedSummary, cp.openCount, cp.rerollCount)
+      .then(function (res) {
+        dbSaving = false;
+        if (res && res.balances) { applyBalances(res.balances); }
+        if (dbDirty) { dbDirty = false; scheduleDbPush(); }
+      }, function (err) {
+        dbSaving = false;
+        if (isRpcMissing(err)) { setDbStatus('pending'); }
+        else if (isNoAuth(err)) { setDbStatus('local', (err && err.message) || ''); }
+        else { setDbStatus('error', (err && err.message) || ''); }
+        if (el.root && !el.root.hidden) { render(); }
+      });
   }
 
   /* ============================================================
@@ -536,6 +769,7 @@
     keys.forEach(function (k) { rows += '<div class="ipath__effrow"><span>' + esc(attrKo(k)) + '</span><b>' + (tab === 'extra' ? '+' : '') + fmtVal(obj[k]) + '</b></div>'; });
     var lc = 0;
     for (var k2 = 1; k2 <= 20; k2++) { if (allLegendary(S.st[stepKey(intro, k2)])) { lc += 1; } }
+    var cp = computeCp();
     el.effects.innerHTML =
       '<div class="ipath__effhead"><b>현재 적용 중인 능력치</b><span>· ' + esc(intro.name) + '</span></div>' +
       '<div class="ipath__efftabs" role="tablist">' +
@@ -543,7 +777,12 @@
         '<button type="button" role="tab" class="' + (tab === 'extra' ? 'is-on' : '') + '" data-ipath-efftab="extra" aria-selected="' + (tab === 'extra' ? 'true' : 'false') + '">추가 효과</button>' +
       '</div>' +
       '<div class="ipath__efflist" id="ipath-efflist">' + rows + '</div>' +
-      (tab === 'extra' ? '<div class="ipath__effnote">전설 완성 석상 ' + lc + '/20 누적</div>' : '');
+      (tab === 'extra' ? '<div class="ipath__effnote">전설 완성 석상 ' + lc + '/20 누적</div>' : '') +
+      '<div class="ipath__effcp" id="ipath-cp" title="게임 원문 전투력 표 가중치 기준 · 반올림 규칙은 미확인 추정">' +
+        '<span>전투력</span><b>+' + fmtNum(cp.total) + '</b>' +
+        '<small>적용 +' + fmtNum(cp.applied) + ' · 추가 +' + fmtNum(cp.extra) + '</small>' +
+      '</div>' +
+      '<div class="ipath__effcpnote">게임 원문 표 가중치 기준 · 반올림 규칙은 미확인 추정</div>';
   }
 
   function renderCounters(intro) {
@@ -630,10 +869,13 @@
       var c = curCost(step, ck);
       var id = c[0];
       var nm = itemLabel(id);
-      /* 서버 포인트 연동 전 — 보유 수는 0 (연동 뒤 이 자리에 서버 보유 개수를 꽂습니다) */
-      return '<button type="button" class="ipath__buy" data-ipath-buy="' + esc(id) + '" title="' + esc(nm) + ' 포인트로 구매" aria-label="' + esc(nm) + ' 0개 · 포인트로 구매">' +
+      /* v911 — DB 응답의 balances 를 그대로 꽂습니다. DB 미적용이면 0개 유지. */
+      var have = Math.max(0, Math.floor(Number(balances[id]) || 0));
+      var price = CURRENCY_PRICE_P[id];
+      var title = nm + ' 포인트로 구매' + (price ? ' (' + fmtNum(price) + 'P)' : '');
+      return '<button type="button" class="ipath__buy" data-ipath-buy="' + esc(id) + '" title="' + esc(title) + '" aria-label="' + esc(nm) + ' ' + fmtNum(have) + '개 · 포인트로 구매">' +
         '<span class="ipath__buytop">' + currIcon(id, 'ipath__buyico', 20) + '<span class="ipath__buyname">' + esc(nm) + '</span></span>' +
-        '<span class="ipath__buybot"><b class="ipath__buycnt">0</b><small>개</small><span class="ipath__buytag">구매</span></span>' +
+        '<span class="ipath__buybot"><b class="ipath__buycnt">' + fmtNum(have) + '</b><small>개</small><span class="ipath__buytag">구매</span></span>' +
       '</button>';
     }
     el.currrow.innerHTML =
@@ -745,6 +987,7 @@
     renderCounters(intro);
     renderDetail(intro);
     renderStats(intro);
+    renderDbBadge();
     if (autoRunning) {
       var ab = $('#ipath-auto-btn', el.detail);
       if (ab) { ab.classList.add('is-stop'); }
@@ -767,12 +1010,9 @@
     return { applied: applied, extra: extra };
   }
   function buildAllEffectsHtml() {
-    var applied = {}, extra = {};
-    introsOrdered().forEach(function (it) {
-      var e = sumEffects(it);
-      Object.keys(e.applied).forEach(function (k) { applied[k] = (applied[k] || 0) + e.applied[k]; });
-      Object.keys(e.extra).forEach(function (k) { extra[k] = (extra[k] || 0) + e.extra[k]; });
-    });
+    var sums = sumAllEffects();
+    var applied = sums.applied, extra = sums.extra;
+    var cp = computeCp();
     function tbl(obj) {
       var keys = Object.keys(obj).map(Number).filter(function (k) { return obj[k]; });
       if (!keys.length) { return '<tr><td colspan="2" class="ipath__effempty">없음</td></tr>'; }
@@ -780,22 +1020,24 @@
       return keys.map(function (k) { return '<tr><td>' + esc(attrKo(k)) + '</td><td><b>+' + fmtVal(obj[k]) + '</b></td></tr>'; }).join('');
     }
     return '<div class="gacha-sheet__head"><h3>📈 전체 적용 효과</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="닫기">×</button></div>' +
-      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>10개 길(석상 210개) 합산</b><br><span>적용 효과 = 개방한 모든 슬롯의 능력치 합 · 추가 효과 = 전설 완성 석상의 누적 합</span></div>' +
-      '<h4 class="gacha-sec">적용 효과</h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(applied) + '</tbody></table>' +
-      '<h4 class="gacha-sec">추가 효과 <span>전설 완성 석상 누적</span></h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(extra) + '</tbody></table>' +
+      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>10개 길(석상 210개) 합산 · 전투력 +' + fmtNum(cp.total) + '</b><br><span>적용 효과 = 개방한 모든 슬롯의 능력치 합 · 추가 효과 = 전설 완성 석상의 누적 합 · 게임 원문 표 가중치 기준 · 반올림 규칙은 미확인 추정</span></div>' +
+      '<h4 class="gacha-sec">적용 효과 <span>전투력 +' + fmtNum(cp.applied) + '</span></h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(applied) + '</tbody></table>' +
+      '<h4 class="gacha-sec">추가 효과 <span>전설 완성 석상 누적 · 전투력 +' + fmtNum(cp.extra) + '</span></h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(extra) + '</tbody></table>' +
       '</div>';
   }
   function buildHelpHtml() {
     function g(k) { return esc(D.guide[k] || '').replace(/\n/g, '<br>'); }
     return '<div class="gacha-sheet__head"><h3>❓ 내면의 길 안내</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="닫기">×</button></div>' +
-      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>문파 서버 호출 없는 시뮬레이터</b><br><span>12/23 패치 자료 그대로 · 이 기기에만 저장</span></div>' +
+      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>계정에 저장되는 시뮬레이터</b><br><span>12/23 패치 자료 그대로 · 문파원 각자의 진행은 문파 계정에 저장 · DB 적용 전에는 이 기기에만 저장</span></div>' +
       '<h4 class="gacha-sec">1. 내면의 길</h4><p class="gacha-note">' + g('Introspection_guide_1') + '</p>' +
       '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
       '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
-      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸은 포인트로 재화를 구매하는 버튼이에요 (지금은 연동 준비 중이라 눌러도 안내만 보여요)</p>' +
+      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸은 포인트로 재화를 구매하는 버튼이에요 — 확정 가격: 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P (구매 기능은 연동 준비 중이라 눌러도 안내만 보여요)<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
       '<p class="gacha-note">· 초석의 길 = 기개·성장·대좌·집중의 장 전설 석상 수 기준 — 1~20단계는 단계 × 4개(4·8·12 … 80개), 21단계는 앞 네 장 기본 20개씩 모두 전설<br>· 연마의 길 = 회심·무예·수양·통찰의 장 기준으로 같은 규칙 · 11단계부터는 금강 요혼석을 써요<br>· 일반 8개 장 = 1~20단계는 영기 수련 완료, 21단계는 그 장 기본 20개 전부 전설</p>' +
+      '<h4 class="gacha-sec">6. 랭킹 · 전투력(CP)</h4>' +
+      '<p class="gacha-note">· 전투력 = 현재 적용 중인 능력치(적용 효과 = 개방된 슬롯 합계 + 추가 효과 = 전설 완성 석상 누적) × 게임 원문 전투력 표 가중치<br>· 합산 후 반올림 · 반올림 규칙은 미확인 추정<br>· PvP 공격력 · PvP 방어력은 원문 표에 같은 이름이 없어 0으로 계산(미확인)<br>· 랭킹 시트의 「상세보기」에서 전설·희귀·일반 개수, 사용 재화·개방(사용) 횟수·옵션 변경 횟수, 적용 중인 스탯 합계를 볼 수 있어요<br>· 랭킹은 문파원 기록을 계정에 저장해 전투력 순으로 보여 줘요 (지금은 운영진 테스트 중)</p>' +
       '</div>';
   }
   function openCustomSheet(html) {
@@ -891,7 +1133,153 @@
     if (body) { body.scrollTop = 0; }
     sheetBuilt = true;
   }
-  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } }
+  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } rankOpen = false; rankDetail = null; }
+  function bindSheetClose() {
+    var close = $('#ipath-sheet-close', el.sheet);
+    if (close) { close.addEventListener('click', closeSheet); }
+  }
+
+  /* ============================================================
+     v911 — 🏆 랭킹 시트 (전투력 순위 · 상세보기)
+     ============================================================ */
+  function myNickname() {
+    try {
+      var sess = window.YM_DB && typeof window.YM_DB.session === 'function' ? window.YM_DB.session() : null;
+      if (sess && sess.member && sess.member.nickname) { return String(sess.member.nickname); }
+    } catch (e) { /* 로그인 정보 없음 */ }
+    return '나';
+  }
+  function localRankRow() {
+    var cp = computeCp();
+    return {
+      key: 'me', rank: null, nickname: myNickname(), combat_power: cp.total,
+      legendary_count: cp.legendary, rare_count: cp.rare, normal_count: cp.normal,
+      stats_summary: cp.summary, used_summary: cp.usedSummary,
+      open_count: cp.openCount, reroll_count: cp.rerollCount, is_me: true
+    };
+  }
+  function normalizeRankRow(r, i) {
+    r = r || {};
+    var isMe = r.is_me === true;
+    return {
+      key: isMe ? 'me' : ('r' + i),
+      rank: Math.floor(Number(r.rank) || 0) || null,
+      nickname: String(r.nickname || ''),
+      combat_power: Math.max(0, Math.floor(Number(r.combat_power) || 0)),
+      legendary_count: Math.max(0, Math.floor(Number(r.legendary_count) || 0)),
+      rare_count: Math.max(0, Math.floor(Number(r.rare_count) || 0)),
+      normal_count: Math.max(0, Math.floor(Number(r.normal_count) || 0)),
+      stats_summary: (r.stats_summary && typeof r.stats_summary === 'object') ? r.stats_summary : {},
+      used_summary: (r.used_summary && typeof r.used_summary === 'object') ? r.used_summary : {},
+      open_count: Math.max(0, Math.floor(Number(r.open_count) || 0)),
+      reroll_count: Math.max(0, Math.floor(Number(r.reroll_count) || 0)),
+      is_me: isMe
+    };
+  }
+  function statSummaryHtml(summary) {
+    var keys = Object.keys(summary || {}).filter(function (k) { return Number(summary[k]); });
+    if (!keys.length) { return '<div class="ipath__rkempty">적용 중인 능력치가 없어요</div>'; }
+    keys.sort(function (a, b) { return Number(summary[b]) - Number(summary[a]); });
+    return keys.map(function (k) {
+      var val = Number(summary[k]);
+      var known = Object.prototype.hasOwnProperty.call(CP_WEIGHTS, k) && CP_WEIGHTS[k] > 0;
+      return '<span class="ipath__rkstat"><span>' + esc(attrKoByKey(k)) + '</span><b>+' + fmtVal(val) + '</b>' + (known ? '' : '<i>가중치 미확인</i>') + '</span>';
+    }).join('');
+  }
+  function usedSummaryHtml(used) {
+    var keys = Object.keys(used || {}).filter(function (k) { return Number(used[k]) > 0; });
+    if (!keys.length) { return '<span class="ipath__rkusednone">사용 재화 없음</span>'; }
+    return keys.map(function (id) {
+      return '<span class="ipath__rkused">' + currIcon(id, 'ipath__ucico', 13) + esc(itemLabel(id)) + ' <b>' + fmtNum(used[id]) + '</b>개</span>';
+    }).join('');
+  }
+  function buildRankDetailHtml(row) {
+    return '<div class="ipath__rkdetail" hidden>' +
+      '<div class="ipath__rkcnts">' +
+        '<span class="ipath__rkchip ipath__rkchip--legend">전설 <b>' + fmtNum(row.legendary_count) + '</b>개</span>' +
+        '<span class="ipath__rkchip ipath__rkchip--rare">희귀 <b>' + fmtNum(row.rare_count) + '</b>개</span>' +
+        '<span class="ipath__rkchip ipath__rkchip--normal">일반 <b>' + fmtNum(row.normal_count) + '</b>개</span>' +
+        '<span class="ipath__rkchip ipath__rkchip--cp">전투력 <b>+' + fmtNum(row.combat_power) + '</b></span>' +
+      '</div>' +
+      '<div class="ipath__rkusedline">' +
+        '<span class="ipath__rklabel">사용 재화</span>' + usedSummaryHtml(row.used_summary) +
+        '<span class="ipath__rkcount">개방(사용) 횟수 <b>' + fmtNum(row.open_count) + '</b>회</span>' +
+        '<span class="ipath__rkcount">옵션 변경 횟수 <b>' + fmtNum(row.reroll_count) + '</b>회</span>' +
+      '</div>' +
+      '<div class="ipath__rklabel">적용 중인 스탯 합계 <small>기본 슬롯 + 전설 완성 추가 효과</small></div>' +
+      '<div class="ipath__rkstats">' + statSummaryHtml(row.stats_summary) + '</div>' +
+    '</div>';
+  }
+  function buildRankHtml() {
+    var cp = computeCp();
+    var meRow = localRankRow();
+    var rows = rankRows && rankRows.length ? rankRows : [meRow];
+    if (rankMe) {
+      meRow = normalizeRankRow(rankMe, 0); meRow.key = 'me'; meRow.is_me = true;
+    }
+    var html = '<div class="gacha-sheet__head"><h3>🏆 내면의 길 랭킹</h3>' +
+      '<button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="랭킹 닫기">×</button></div>' +
+      '<div class="gacha-sheet__body" id="ipath-rank-body">';
+    html += '<div class="ipath__ranksum" id="ipath-rank-me">' +
+      '<div class="ipath__ranksumtop"><span>내 기록</span><b>전투력 +' + fmtNum(meRow.combat_power) + '</b>' +
+        '<em>' + (meRow.rank ? (meRow.rank + '위') : '순위 —') + '</em></div>' +
+      '<div class="ipath__ranksumcnt">전설 ' + fmtNum(meRow.legendary_count) + '개 · 희귀 ' + fmtNum(meRow.rare_count) + '개 · 일반 ' + fmtNum(meRow.normal_count) + '개</div>' +
+      '<div class="ipath__ranksumnote">적용 +' + fmtNum(cp.applied) + ' · 추가 +' + fmtNum(cp.extra) + ' · 게임 원문 표 가중치 기준 · 반올림 규칙은 미확인 추정</div>' +
+      '</div>';
+    if (dbStatus === 'db') {
+      if (rankError) { html += '<div class="ipath__ranknotice">랭킹을 불러오지 못했어요: ' + esc(rankError) + '</div>'; }
+      else if (rankLoading || !rankRows) { html += '<div class="ipath__ranknotice">문파원 랭킹을 불러오는 중…</div>'; }
+    } else {
+      html += '<div class="ipath__ranknotice" id="ipath-rank-notice">DB 연결 후 전체 문파원 랭킹 표시' +
+        (dbStatus === 'pending' ? ' (DB 테이블 적용 대기 중)' : '') + '</div>';
+    }
+    html += '<div class="ipath__rklist" id="ipath-rank-list">';
+    rows.forEach(function (row, i) {
+      var key = row.key || ('r' + i);
+      html += '<div class="ipath__rkrow' + (row.is_me ? ' is-me' : '') + '" data-ipath-rk-row="' + esc(key) + '">' +
+        '<div class="ipath__rkmain">' +
+          '<span class="ipath__rkpos">' + (row.rank ? String(row.rank) : '—') + '</span>' +
+          '<span class="ipath__rkname">' + esc(row.nickname || '—') + '</span>' +
+          '<b class="ipath__rkscore">전투력 +' + fmtNum(row.combat_power) + '</b>' +
+          '<button type="button" class="ipath__rkmore" data-ipath-rank-detail="' + esc(key) + '" aria-expanded="false">상세보기</button>' +
+        '</div>' +
+        buildRankDetailHtml(row) +
+      '</div>';
+    });
+    html += '</div>';
+    if (dbStatus === 'db' && rankRows && rankRows.length) {
+      html += '<div class="ipath__rkfoot">문파원 ' + fmtNum(rankRows.length) + '명 기록 · 전투력 내림차순</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function openRankSheet() {
+    if (!isAllowed() || !el.sheet) { return; }
+    rankOpen = true; rankDetail = null; rankError = ''; rankRows = null; rankMe = null;
+    rankLoading = (dbStatus === 'db' && hasToken());
+    el.sheet.innerHTML = buildRankHtml();
+    el.sheet.hidden = false;
+    bindSheetClose();
+    var body = $('#ipath-rank-body', el.sheet);
+    if (body) { body.scrollTop = 0; }
+    if (dbStatus === 'db' && hasToken()) {
+      dbPushNow();   /* 내 최신 기록을 먼저 올린 뒤 랭킹을 읽습니다 */
+      window.YM_DB.innerPathRanking(RANK_LIMIT).then(function (res) {
+        rankLoading = false;
+        if (res && res.ok) {
+          rankRows = (res.ranking || []).map(function (r, i) { return normalizeRankRow(r, i); });
+          rankMe = res.me ? normalizeRankRow(res.me, 0) : null;
+        } else { rankError = '응답이 올바르지 않아요'; }
+        if (rankOpen && el.sheet && !el.sheet.hidden) { el.sheet.innerHTML = buildRankHtml(); bindSheetClose(); }
+      }, function (err) {
+        rankLoading = false;
+        if (isRpcMissing(err)) { setDbStatus('pending'); }
+        rankError = (err && err.message) || '불러오지 못했어요';
+        if (rankOpen && el.sheet && !el.sheet.hidden) { el.sheet.innerHTML = buildRankHtml(); bindSheetClose(); }
+        if (el.root && !el.root.hidden) { render(); }
+      });
+    }
+  }
 
   /* ============================================================
      열기 · 닫기 · 이벤트
@@ -911,7 +1299,8 @@
     el.counters = $('#ipath-counters');
     el.closeBtn = $('#inner-path-close');
     el.sheet = $('#ipath-sheet');
-    el.resetBtn = $('#ipath-reset-btn');
+    el.dbBadge = $('#ipath-db-badge');
+    el.rankBtn = $('#ipath-rank-btn');
     el.allBtn = $('#ipath-all-btn');
     el.helpBtn = $('#ipath-help-btn');
     el.skipAnim = $('#ipath-skip-anim');
@@ -977,7 +1366,12 @@
        나중에 이 자리에서 Supabase 포인트 조회·차감 RPC를 호출하도록 data-ipath-buy="재화id" 훅을 남겨 둡니다. */
     var buy = t.closest('[data-ipath-buy]');
     if (buy) {
-      flashMsg = BUY_NOTICE;
+      /* v911 — 구매 RPC(inner_path_buy_currency)는 아직 준비 중. 안내만 띄우고 서버 요청 0건.
+         확정 가격: 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P */
+      var bid = buy.getAttribute('data-ipath-buy');
+      var bnm = itemLabel(bid);
+      var bprice = CURRENCY_PRICE_P[bid];
+      flashMsg = BUY_NOTICE + (bprice ? ' (' + bnm + ' 1개 = ' + fmtNum(bprice) + 'P)' : '');
       render();
       return;
     }
@@ -1054,6 +1448,8 @@
         startAuto();
       } else if (a === 'rates') {
         openSheet();
+      } else if (a === 'rank') {
+        openRankSheet();
       }
       return;
     }
@@ -1075,17 +1471,23 @@
         render();
       });
     }
-    if (el.resetBtn) {
-      el.resetBtn.addEventListener('click', function () {
-        if (!isAllowed()) { close(); return; }
-        if (autoRunning) { autoStop = true; }
-        var sel = S ? S.sel : '101';
-        var cur = S ? S.cur : 'c1';
-        S = freshState(); S.sel = sel; S.cur = cur; S.selStep = 0;
-        reveal = null; slotFlash = null; slideDir = null; animOpen = false;
-        flashMsg = '초기화했어요';
-        sheetBuilt = false;
-        saveState(); render();
+    if (el.sheet) {
+      /* 랭킹 상세보기 펼침/접기 — 이벤트 위임 */
+      el.sheet.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) { return; }
+        var btn = t.closest('[data-ipath-rank-detail]');
+        if (!btn) { return; }
+        var key = btn.getAttribute('data-ipath-rank-detail');
+        var row = $('[data-ipath-rk-row="' + key + '"]', el.sheet);
+        var det = row ? $('.ipath__rkdetail', row) : null;
+        if (!det) { return; }
+        var willOpen = det.hidden;
+        det.hidden = !willOpen;
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        btn.textContent = willOpen ? '접기' : '상세보기';
+        rankDetail = willOpen ? key : null;
+        if (row && row.classList) { row.classList.toggle('is-open', willOpen); }
       });
     }
     document.addEventListener('keydown', function (e) {
@@ -1108,7 +1510,9 @@
     el.root.hidden = false;
     document.body.classList.add('is-game-open');
     window.YM_GAME_ACTIVE = true;
+    renderDbBadge();
     render();
+    dbPull();   /* v911 — 로그인 상태면 계정 저장본을 확인해 불러오기, 없으면 로컬 유지 */
     if (options.sheet === 'rates') { openSheet(); } else { closeSheet(); }
     if (el.scroll) { el.scroll.scrollTop = 0; }
     return true;
@@ -1150,7 +1554,12 @@
         saveState(); render();
       },
       setSkipAnim: function (v) { if (S) { S.skipAnim = !!v; saveState(); render(); } },
-      reveal: function () { return reveal; }
+      reveal: function () { return reveal; },
+      cp: function () { return computeCp(); },
+      db: function () { return { status: dbStatus, msg: dbMsg, balances: JSON.parse(JSON.stringify(balances)), rankOpen: rankOpen, rankDetail: rankDetail, rows: rankRows ? rankRows.length : 0 }; },
+      openRank: function () { openRankSheet(); },
+      dbPush: function () { dbPushNow(); },
+      dbPull: function () { dbPull(); }
     }
   };
 })();

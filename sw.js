@@ -414,6 +414,19 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 석상 개방·옵션 변경 버튼(모바일 34 → 50px, 제목 12.5px · 비용 9px) — 좌우 2열(.ipath__duo) 유지
      · index/sw/app 버전 v906 (오팅이 v905 용맹의 기운 계수 정정과 번호 충돌을 피해 v906으로 올림)
 
+   v911 (2026-12-24) — 🧘 내면의 길: 「↺ 초기화」 제거 · 문파원 계정 저장(Supabase) · 전투력(CP) 랭킹 + 상세보기
+     · js/inner-path.js: ↺ 초기화 버튼·확인 핸들러 제거 — 진행은 계정에 계속 쌓임
+     · 전투력(CP) = 현재 적용 중인 능력치(적용 효과 = 슬롯 합계 + 추가 효과 = 전설 완성 누적) × 게임 원문 전투력 표 가중치(CP_WEIGHTS · fbdataattributecombatpoint f3)
+       · 합산 후 반올림(Math.round) · 반올림 규칙은 미확인 추정 · PvPAttack·PvPDefence 는 원문 표에 같은 이름이 없어 0(미확인)
+       · 「현재 적용 중인 능력치」 창 아래 「전투력 +N (적용 +A · 추가 +B)」 표시
+     · 🏆 랭킹 시트: 내 기록 요약 · 문파원 목록(순위 · 닉네임 · 전투력 +N · 상세보기) · 상세보기 펼침(전설/희귀/일반 개수 · 사용 재화 · 개방(사용)·옵션 변경 횟수 · 적용 중인 스탯 합계)
+       · DB 미적용/미로그인이면 내 기록만 + 「DB 연결 후 전체 문파원 랭킹 표시」 (가짜 타인 데이터 없음) · 모달 뒤로가기는 기존 ipath-sheet 가드 사용
+     · 계정 저장: inner_path_state_get / inner_path_state_set / inner_path_ranking (supabase/mig-innerpath-01.sql — 운영진 전용 테스트 게이트 admin_only, 한 줄로 전체 공개)
+       · RPC 가 없으면(PGRST202) localStorage 폴백 + 「DB 테이블 적용 대기 중」 배지 · DB 의 balances 를 보유 구매 버튼 숫자에 연결(미적용이면 0개)
+     · 구매 버튼 안내에 확정 가격 표기 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P (구매 RPC 는 준비만 · 버튼 클릭 시 서버 요청 0건)
+     · js/db.js: innerPathStateGet · innerPathStateSet · innerPathRanking · innerPathBuyCurrency(준비만)
+     · supabase/mig-innerpath-01.sql 추가 — inner_path_states(state·combat_power·normal/rare/legendary_count·stats_summary·used_summary·open_count·reroll_count·balances 3종)
+     · index/sw/app 버전 v911 (오팅이 v907~v910 보존)
    v910 (2026-12-24) — 🐾 몹 드랍 머리 문구를 「이 몹이 주는 것」으로 다듬음(몹 이름은 위에 이미 있음)
      · index/sw/app 버전 v910
    v909 (2026-12-24) — 🏷️ 도감 사냥터 드랍표에 기준 표기: 사냥터 표 머리 「사냥터 전체 기준」 · 몹 표 머리 「이 몹 하나 기준」 (값은 그대로)
@@ -469,7 +482,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v910';
+var CACHE_NAME = 'yeonmot-munpa-v911';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
