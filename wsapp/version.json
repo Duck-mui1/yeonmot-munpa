@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "1.1.9",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.9.apk",
-  "note": "1.1.9 — 뒤로가기(취소)를 화면 단계별로 처리합니다: 사진 → 채팅방 → 방 목록 → 한 번 더 누르면 종료. 웹뷰 화면 이력에 기대지 않고 화면 쪽(window.wsBack)에 먼저 물어보도록 바꿔, 사진이나 채팅방에서 취소할 때 앱이 바로 꺼지던 문제를 고쳤습니다."
+  "versionCode": 21,
+  "versionName": "1.1.10",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.10.apk",
+  "note": "1.1.10 — 맨 위 띠에 있던 알림 알약과 버전 표기가 다시 보이게 했습니다. 알림은 켜짐/켜기로 상태가 보이고 누르면 꺼지고 켜집니다. 버전 표기(v1.1.10)는 누르면 업데이트를 확인합니다."
 }
