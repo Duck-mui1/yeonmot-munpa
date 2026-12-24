@@ -76,7 +76,7 @@
      v914 — 「보유」 버튼(data-ipath-buy)이 이 가격으로 inner_path_buy_currency 를 부릅니다. */
   var CURRENCY_PRICE_P = { '110000000': 1, '110000010': 10, '110000040': 10 };
   var BALANCE_IDS = ['110000000', '110000010', '110000040'];
-  var RANK_LIMIT = 50;
+  var RANK_LIMIT = 100;
 
   /* v911 — 계정 저장 · 랭킹 상태 */
   var balances = { '110000000': 0, '110000010': 0, '110000040': 0 };
@@ -758,8 +758,9 @@
         '<i aria-hidden="true">◆</i><span>' + esc(it.name) + '</span><small>' + done + '/20</small></button>';
     });
     el.tabs.innerHTML = html;
+    /* v917 — 목록이 한 화면에 다 들어오면 위치를 옮기지 않습니다(항상 첫 번째부터 보이게) */
     var onBtn = $('.ipath__chap.is-on', el.tabs);
-    if (onBtn && onBtn.scrollIntoView) { try { onBtn.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+    if (onBtn && onBtn.scrollIntoView && el.tabs.scrollWidth > el.tabs.clientWidth + 4) { try { onBtn.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
   }
 
   function statueKind(rec) {

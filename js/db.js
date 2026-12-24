@@ -1088,7 +1088,7 @@
     },
     innerPathRanking: function (limit) {
       return withToken(function (t) {
-        return rpc('inner_path_ranking', { p_token: t, p_limit: Math.max(1, Math.min(100, Math.floor(Number(limit) || 50))) });
+        return rpc('inner_path_ranking', { p_token: t, p_limit: Math.max(1, Math.min(200, Math.floor(Number(limit) || 50))) });
       });
     },
     innerPathBuyCurrency: function (currencyId, qty) {

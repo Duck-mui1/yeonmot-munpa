@@ -12332,8 +12332,8 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
     grid-template-areas: "top" "left" "stage" "detail" "curr" "stats" "bottom" "counters" "foot";
     padding: 6px 7px calc(8px + var(--safe-b)); gap: 6px;
   }
-  .ipath__left { flex-direction: row; overflow-x: auto; gap: 4px; padding: 2px 1px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .ipath__left::-webkit-scrollbar { display: none; }
+  .ipath__left { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 2px 1px 4px; overflow: visible; }
+  .ipath__chap { width: 100%; justify-content: center; gap: 3px; padding: 5px 2px; font-size: 9.5px; }
   .ipath__chap { flex: none; width: auto; padding: 5px 9px; border-radius: 999px; background: rgba(40, 26, 14, .85); border-color: rgba(214, 170, 96, .3); font-size: 10.5px; }
   .ipath__chap small { display: none; }
   .ipath__shrine { max-height: none; }
