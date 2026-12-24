@@ -927,7 +927,8 @@
   function renderCounters(intro) {
     if (!el.counters) { return; }
     var c = { none: 0, normal: 0, rare: 0, legend: 0, mixed: 0 };
-    for (var n = 1; n <= 20; n++) {
+    /* v927 — 장마다 석상은 21개입니다(21번째는 5칸). 예전에는 20까지만 세어 21번째 석상이 집계에서 빠졌습니다. */
+    for (var n = 1; n <= 21; n++) {
       var rec = S.st[stepKey(intro, n)];
       if (!rec) { c.none += 1; continue; }
       if (allLegendary(rec)) { c.legend += 1; continue; }
@@ -940,7 +941,7 @@
         if (hasL) { c.mixed += 1; } else if (rec.s.some(function (x) { return x[0] === 1; })) { c.rare += 1; } else { c.normal += 1; }
       }
     }
-    var pct = Math.round(c.legend / 20 * 100);
+    var pct = Math.round(c.legend / 21 * 100);
     el.counters.innerHTML =
       '<div class="ipath__cbar">개방 가능</div>' +
       '<div class="ipath__cgrid">' +
@@ -952,7 +953,7 @@
       '</div>' +
       '<div class="ipath__crate"><span>달성률</span><b>' + pct + '%</b></div>' +
       '<div class="ipath__cprog" role="img" aria-label="달성률 ' + pct + '%"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="ipath__cprogtxt">' + c.legend + '/20</div>';
+      '<div class="ipath__cprogtxt">' + c.legend + '/21</div>';
   }
 
   function slotRow(intro, n, step, rec, i) {
