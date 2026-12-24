@@ -3593,7 +3593,7 @@
       var o = S.override[id] || {};
       var cdv = o.cd > 0 ? o.cd : sk.cd;
       var ctv = o.ct > 0 ? o.ct : sk.ct;
-      var cv = o.c > 0 ? o.c : sk.c;
+      var cv = o.c > 0 ? o.c : baseCoeffOf(sk);
       return '<div class="ds-tune__row' + (sk.chain ? ' has-chain' : '') + '" data-tune-row="' + id + '">' +
         '<span class="ds-tune__name">' + ico(sk.id, 'ds-ico--tune', 16) + (i + 1) + '. ' + esc(sk.n) + chainBadge(sk.id) + '</span>' +
         '<label>쿨<input type="number" min="0.5" max="180" step="0.5" data-ov="cd" data-id="' + id + '" value="' + num(cdv, 1) + '"></label>' +
@@ -3972,13 +3972,22 @@
     if (!(d.atk > 0) || !(coeffPct > 0)) { return null; }
     return d.atk * (coeffPct / 100) * 0.1 * (1 + d.normal / 100) * (1 + (Number(linePct) || 0) / 100);
   }
-  function displayCoeffOf(sk) {
+  /* v938 — 돌파에 따라 원본 계수가 갈리는 도술(용맹의 기운)은 6돌파 이상일 때 c6 값을 씁니다.
+     돌파 선택이 6 미만이면 c, 6 이상이면 c6. 어느 기준인지 화면에 함께 적습니다. */
+  function transStepOf(sk) { return Math.max(0, Math.round(Number(S.trans[sk.id]) || 0)); }
+  function baseCoeffOf(sk) {
     var o = S.override[sk.id] || {};
-    var base = (Number(o.c) > 0) ? Number(o.c) : (Number(sk.c) || 0);
+    if (Number(o.c) > 0) { return Number(o.c); }
+    if (Number(sk.c6) > 0 && transStepOf(sk) >= 6) { return Number(sk.c6); }
+    return Number(sk.c) || 0;
+  }
+  function displayCoeffOf(sk) {
+    var base = baseCoeffOf(sk);
     var enh = C.enhanceBonus(enhLevelOf(sk.st), sk.id) || 0;
     var tr = C.transInfo(sk.id, S.trans[sk.id], S.tr6) || {};
     var trPct = Number(tr.dmgPct) || 0;
-    return { base: base, enh: enh, trans: trPct, coeff: base * (1 + enh / 100) * (1 + trPct / 100) };
+    var basis = (Number(sk.c6) > 0) ? (transStepOf(sk) >= 6 ? '6돌 기준' : '0~5돌 기준') : '';
+    return { base: base, enh: enh, trans: trPct, basis: basis, coeff: base * (1 + enh / 100) * (1 + trPct / 100) };
   }
   function dmgCellText(v) { return v == null ? '–' : group(Math.floor(v)); }
   function dmgCellCrit(v) {
@@ -4009,8 +4018,8 @@
       if (!sk) { return; }
       var dc = displayCoeffOf(sk);
       var on = !!(d.style && sk.st === d.style);
-      var sub = (dc.enh || dc.trans)
-        ? ('원본 ' + num(dc.base, 1) + '% · 강화 +' + num(dc.enh, 1) + '% · 돌파 +' + num(dc.trans, 1) + '%')
+      var sub = (dc.enh || dc.trans || dc.basis)
+        ? ((dc.basis ? dc.basis + ' · ' : '') + '원본 ' + num(dc.base, 1) + '% · 강화 +' + num(dc.enh, 1) + '% · 돌파 +' + num(dc.trans, 1) + '%')
         : '';
       if (on && linePct > 0) { sub = (sub ? sub + ' · ' : '') + '계열 +' + num(linePct, 2) + '% 적용'; }
       rows.push({ name: (i + 1) + '. ' + sk.n, coeff: dc.coeff, sub: sub, line: on ? linePct : 0 });
@@ -4133,7 +4142,7 @@
         ico(sk.id, 'ds-ico--pk', 36, true) +
         '<span class="ds-pk__body">' +
         '<span class="ds-pk__name">' + esc(sk.n) + '<em>' + esc(C.kindLabel(sk.k)) + '</em>' + gradeBadge(sk.id) + chainBadge(sk.id) + '</span>' +
-        '<span class="ds-pk__meta">' + esc(C.styleName(sk.st)) + ' · ' + num(sk.cd) + '초 · 시전 ' + num(sk.ct, 2) + '초 · ' + num(sk.c, 0) + '%' +
+        '<span class="ds-pk__meta">' + esc(C.styleName(sk.st)) + ' · ' + num(sk.cd) + '초 · 시전 ' + num(sk.ct, 2) + '초 · ' + num(baseCoeffOf(sk), 0) + '%' +
         (sk.chain ? ' · 연계 ' + esc(sk.chain.name) + ' ' + num(sk.chain.per[0], 0) + '%' : '') + '</span>' +
         '</span>' +
         '</button>';
