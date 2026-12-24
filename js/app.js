@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v918';
+var APP_BUILD_VER = 'v919';
 
 (function () {
   'use strict';
@@ -407,14 +407,22 @@ var APP_BUILD_VER = 'v918';
     var r = myRole();
     return r === 'admin' || r === 'officer' || r === 'ai_admin';
   }
-  /* 미니게임 목록의 「가호 뽑기 시뮬레이션」·「내면의 길 시뮬레이션」 카드는 기본 hidden — 운영진에게만 보이게 합니다. */
+  /* v919 — 내면의 길은 12/24 문파원 공개(서버 게이트 admin_only=false). 로그인한 문파원이면 누구나 보고 들어갈 수 있고,
+     체험판(?trial=1 · 체험 모드)과 로그인 전에는 열리지 않습니다. 가호 뽑기(운영진 미리보기)는 그대로 isGachaAdmin() 잠금입니다. */
+  function isInnerPathAllowed() {
+    if (!isLive() || trialLinkFromUrl()) { return false; }
+    if (document.body.classList.contains('is-trial') || document.body.classList.contains('is-trial-link')) { return false; }
+    return !!(S.me && S.me.id);
+  }
+  /* 미니게임 목록의 「가호 뽑기 시뮬레이션」 카드는 운영진에게만, 「내면의 길 시뮬레이션」 카드는 로그인한 문파원 모두에게 보이게 합니다. */
   function syncGachaCard() {
     var card = document.getElementById('gm-card-gacha');
     if (card) { card.hidden = !isGachaAdmin(); }
     var ip = document.getElementById('gm-card-innerpath');
-    if (ip) { ip.hidden = !isGachaAdmin(); }
+    if (ip) { ip.hidden = !isInnerPathAllowed(); }
   }
   window.YM_GACHA_ADMIN_CHECK = isGachaAdmin;
+  window.YM_INNERPATH_ALLOWED = isInnerPathAllowed;
   function myId() { return S.me ? S.me.id : null; }
   function myNick() { return S.me ? S.me.nickname : ''; }
   function myRole() { return S.me ? S.me.role : null; }
@@ -10182,14 +10190,14 @@ var APP_BUILD_VER = 'v918';
     if (!G.open({ sheet: openRates ? 'rates' : '' })) { toast('가호 뽑기 시뮬레이션을 열 수 없어요.'); }
   }
 
-  /* 🧘 내면의 길 시뮬레이션 (v899 · 운영진 미리보기 전용 · v911 계정 저장 · v914 포인트 구매).
-     v898 가호 뽑기와 같은 4중 차단: 카드 hidden + 이 함수의 권한 검사 + js/inner-path.js 내부의 YM_GACHA_ADMIN_CHECK(trialBlocked) 검사 + 체험판(?trial=1) 차단.
-     일반 문파원·체험판은 열리지 않습니다. v911 부터 진행을 Supabase(private.inner_path_states, 운영진 전용 게이트)에 저장하고 전투력(CP) 랭킹을 읽습니다. */
+  /* 🧘 내면의 길 시뮬레이션 (v899 · v911 계정 저장 · v914 포인트 구매 · v919 문파원 공개).
+     카드 hidden + 이 함수의 권한 검사 + js/inner-path.js 내부의 YM_INNERPATH_ALLOWED(trialBlocked) 검사 + 체험판(?trial=1) 차단.
+     v919 부터 로그인한 문파원은 누구나 들어갈 수 있고, 체험판·로그인 전에는 열리지 않습니다. v911 부터 진행을 Supabase(private.inner_path_states)에 저장하고 전투력(CP) 랭킹을 읽습니다. */
   function openInnerPathSim(openRates) {
-    if (isTrialBrowse()) { trialMiniGameNotice(); return; }
-    if (!isGachaAdmin()) {
+    if (isTrialBrowse() || trialLinkFromUrl()) { trialMiniGameNotice(); return; }
+    if (!isInnerPathAllowed()) {
       syncGachaCard();
-      toast('내면의 길 시뮬레이션은 운영진만 볼 수 있어요.');
+      toast('내면의 길은 문파원 로그인 후에 볼 수 있어요.');
       return;
     }
     var IP = window.YM_INNERPATH;
@@ -10302,7 +10310,7 @@ var APP_BUILD_VER = 'v918';
     if (which === 'mole') { openMole(); return; }
     if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
     if (which === 'gacha') { openGachaSim(); return; }   /* 🎰 가호 뽑기 시뮬레이터 (v898 · 운영진 미리보기 전용) */
-    if (which === 'innerpath') { openInnerPathSim(); return; }   /* 🧘 내면의 길 시뮬레이터 (v899 · 운영진 미리보기 전용) */
+    if (which === 'innerpath') { openInnerPathSim(); return; }   /* 🧘 내면의 길 시뮬레이터 (v919 문파원 공개) */
     if (which === 'pinball') { openPinball(); return; }   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 여는 아이템 당첨 */
   }
 
@@ -10339,7 +10347,7 @@ var APP_BUILD_VER = 'v918';
       e.stopPropagation();
       openGachaSim(true);
     });
-    /* 🧘 내면의 길 시뮬레이션 카드의 「확률표」 칩 (운영진 전용 검사는 openInnerPathSim 안) */
+    /* 🧘 내면의 길 시뮬레이션 카드의 「확률표」 칩 (로그인·체험판 검사는 openInnerPathSim 안) */
     document.addEventListener('click', function (e) {
       var ipr = e.target && e.target.closest ? e.target.closest('[data-innerpath-rates]') : null;
       if (!ipr) { return; }

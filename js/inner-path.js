@@ -2,7 +2,7 @@
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
- *  · 운영진(문주·운영진·AI관리자) 미리보기 전용입니다. 문파원·체험판(?trial=1 · 체험 모드)에는 카드도, 화면도 열리지 않습니다.
+ *  · v919 (2026-12-24): 문파원 공개 — 로그인한 문파원이면 누구나 들어갑니다. 체험판(?trial=1 · 체험 모드)과 로그인 전에는 카드도, 화면도 열리지 않습니다.
  *  · v911 (2026-12-24): 「↺ 초기화」 버튼을 없앴습니다(진행은 계정에 계속 쌓입니다).
  *    · 문파원 각자의 진행을 Supabase(private.inner_path_states)에 저장·불러오기 — RPC inner_path_state_get / inner_path_state_set.
  *      SQL(supabase/mig-innerpath-01.sql)이 아직 적용되지 않았거나 로그인이 없으면 이 기기(localStorage)에만 저장하고 배지를 보여 줍니다.
@@ -194,8 +194,9 @@
   }
 
   /* ============================================================
-     접근 제어 — 운영진(문주·운영진·AI관리자)만. 체험판은 무조건 차단.
-     app.js 가 window.YM_GACHA_ADMIN_CHECK = isGachaAdmin 를 꽂아 줍니다 (v898 과 동일한 4중 차단).
+     접근 제어 — v919 부터 로그인한 문파원 모두. 체험판·로그인 전은 무조건 차단.
+     app.js 가 window.YM_INNERPATH_ALLOWED = isInnerPathAllowed 를 꽂아 줍니다.
+     (가호 뽑기의 YM_GACHA_ADMIN_CHECK 는 운영진 전용 그대로입니다.)
      ============================================================ */
   function trialBlocked() {
     var b = document.body;
@@ -207,6 +208,7 @@
   function isAllowed() {
     if (trialBlocked()) { return false; }
     try {
+      if (typeof window.YM_INNERPATH_ALLOWED === 'function') { return window.YM_INNERPATH_ALLOWED() === true; }
       return typeof window.YM_GACHA_ADMIN_CHECK === 'function' && window.YM_GACHA_ADMIN_CHECK() === true;
     } catch (e) { return false; }
   }
@@ -758,9 +760,9 @@
         '<i aria-hidden="true">◆</i><span>' + esc(it.name) + '</span><small>' + done + '/20</small></button>';
     });
     el.tabs.innerHTML = html;
-    /* v917 — 목록이 한 화면에 다 들어오면 위치를 옮기지 않습니다(항상 첫 번째부터 보이게) */
-    var onBtn = $('.ipath__chap.is-on', el.tabs);
-    if (onBtn && onBtn.scrollIntoView && el.tabs.scrollWidth > el.tabs.clientWidth + 4) { try { onBtn.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+    /* v919 — 장 목록은 언제나 첫 번째 장부터 보이게 합니다. 선택한 장으로 스크롤해 목록 위치를 옮기지 않습니다. */
+    if (el.tabs.scrollLeft) { el.tabs.scrollLeft = 0; }
+    if (el.tabs.scrollTop) { el.tabs.scrollTop = 0; }
   }
 
   function statueKind(rec) {
@@ -1105,7 +1107,7 @@
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
       '<p class="gacha-note">· 초석의 길 = 기개·성장·대좌·집중의 장 전설 석상 수 기준 — 1~20단계는 단계 × 4개(4·8·12 … 80개), 21단계는 앞 네 장 기본 20개씩 모두 전설<br>· 연마의 길 = 회심·무예·수양·통찰의 장 기준으로 같은 규칙 · 11단계부터는 금강 요혼석을 써요<br>· 일반 8개 장 = 1~20단계는 영기 수련 완료, 21단계는 그 장 기본 20개 전부 전설</p>' +
       '<h4 class="gacha-sec">6. 랭킹 · 전투력(CP)</h4>' +
-      '<p class="gacha-note">· 전투력 = 현재 적용 중인 능력치(적용 효과 = 개방된 슬롯 합계 + 추가 효과 = 전설 완성 석상 누적) × 게임 원문 전투력 표 가중치<br>· 합산 후 반올림 · 반올림 규칙은 미확인 추정<br>· PvP 공격력 · PvP 방어력은 원문 표에 같은 이름이 없어 0으로 계산(미확인)<br>· 랭킹 시트의 「상세보기」에서 전설·희귀·일반 개수, 사용 재화·개방(사용) 횟수·옵션 변경 횟수, 적용 중인 스탯 합계를 볼 수 있어요<br>· 랭킹은 문파원 기록을 계정에 저장해 전투력 순으로 보여 줘요 (지금은 운영진 테스트 중)</p>' +
+      '<p class="gacha-note">· 전투력 = 현재 적용 중인 능력치(적용 효과 = 개방된 슬롯 합계 + 추가 효과 = 전설 완성 석상 누적) × 게임 원문 전투력 표 가중치<br>· 합산 후 반올림 · 반올림 규칙은 미확인 추정<br>· PvP 공격력 · PvP 방어력은 원문 표에 같은 이름이 없어 0으로 계산(미확인)<br>· 랭킹 시트의 「상세보기」에서 전설·희귀·일반 개수, 사용 재화·개방(사용) 횟수·옵션 변경 횟수, 적용 중인 스탯 합계를 볼 수 있어요<br>· 랭킹은 문파원 모두의 기록을 계정에 저장해 전투력 순으로 보여 줘요 · 기록이 없는 문파원은 전투력 0으로 함께 표시</p>' +
       '</div>';
   }
   /* ============================================================
@@ -1399,7 +1401,7 @@
     });
     html += '</div>';
     if (dbStatus === 'db' && rankRows && rankRows.length) {
-      html += '<div class="ipath__rkfoot">문파원 ' + fmtNum(rankRows.length) + '명 기록 · 전투력 내림차순</div>';
+      html += '<div class="ipath__rkfoot">문파원 ' + fmtNum(rankRows.length) + '명 전원 · 전투력 내림차순</div>';
     }
     html += '</div>';
     return html;

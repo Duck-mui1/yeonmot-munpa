@@ -12324,7 +12324,7 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
   100% { box-shadow: 0 0 0 0 rgba(255, 205, 90, 0); }
 }
 
-/* ---------- 모바일 (≤720px): 좌측 → 상단 가로 스크롤 탭, 감실 아래 좌우 2열(상세 | 현재 적용 중인 능력치) ---------- */
+/* ---------- 모바일 (≤720px): 좌측 → 상단 5칸×2줄 장 목록, 감실 아래 좌우 2열(상세 | 현재 적용 중인 능력치) ---------- */
 @media (max-width: 720px) {
   .ipath__panel.survival__panel { max-height: none; height: 100%; }
   .ipath__scroll {
@@ -12333,10 +12333,10 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
     padding: 6px 7px calc(8px + var(--safe-b)); gap: 6px;
   }
   .ipath__left { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 2px 1px 4px; overflow: visible; }
-  .ipath__chap { width: 100%; justify-content: center; gap: 3px; padding: 5px 1px; font-size: 9.5px; }
-  .ipath__chap span { overflow: hidden; text-overflow: ellipsis; }
+  /* v919 — 5칸 × 2줄(10개 장). 예전 규칙 두 개가 겹쳐 뒤 규칙(padding 9px·10.5px)이 앞 규칙을 덮어 360px에서 이름이 잘렸습니다 → 한 규칙으로 합칩니다. */
+  .ipath__chap { flex: none; width: 100%; justify-content: center; gap: 3px; padding: 5px 1px; border-radius: 999px; background: rgba(40, 26, 14, .85); border-color: rgba(214, 170, 96, .3); font-size: 10px; }
+  .ipath__chap span { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
   .ipath__chap i { font-size: 6px; }
-  .ipath__chap { flex: none; width: auto; padding: 5px 9px; border-radius: 999px; background: rgba(40, 26, 14, .85); border-color: rgba(214, 170, 96, .3); font-size: 10.5px; }
   .ipath__chap small { display: none; }
   .ipath__shrine { max-height: none; }
   .ipath__right { gap: 6px; }
