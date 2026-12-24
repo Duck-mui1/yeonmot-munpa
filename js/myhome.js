@@ -74,7 +74,9 @@
                           av_34: 1, av_35: 1, av_36: 1, av_37: 1, av_38: 1, av_39: 1, av_40: 1,
                           av_41: 1, av_42: 1, av_43: 1, av_44: 1, av_45: 1, av_46: 1, av_47: 1,
                           av_48: 1, av_49: 1, av_50: 1, av_51: 1,
-                          av_52: 1, av_53: 1, av_54: 1, av_55: 1, costume_xmas_f: 1, costume_xmas_m: 1 };
+                          av_52: 1, av_53: 1, av_54: 1, av_55: 1,
+                          av_56: 1, av_57: 1, av_58: 1, av_59: 1, av_60: 1, av_61: 1,
+                          costume_xmas_f: 1, costume_xmas_m: 1 };
   /* 상품 id 가 av_18 처럼 짧은 형태이거나 av_18_sakura 처럼 파일 이름 형태여도 같은 아바타로 봅니다 */
   function sittingKey(itemId) {
     var m = /^av_\d+/.exec(itemId || '');
@@ -1215,7 +1217,20 @@
     /* v78 — 상점: 위에서 「시즌 한정 / 상시 판매」 탭으로 나누고, 한 페이지에 6개(2열 × 3줄)씩 보여줍니다.
        탭 안 순서는 v77 그대로(세트 → 방 배경 · 아바타 · 가구 · 잡화 · 반려동물 → 기타) */
     var PER_PAGE = 6;
-    var active = items.filter(function (it) { return it.active !== false; });
+    /* v948 — 시즌 한정은 판매 기간(한국 날짜 기준) 안에만 보여 줍니다. 서버 myhome_purchase 와 같은 기준이라
+       기간이 지난 아이템을 눌렀을 때 「지금은 판매하지 않는 상품」 오류가 나지 않습니다.
+       이미 가진 아이템은 기간이 지나도 보관함에서 꾸미기·착용을 할 수 있게 그대로 보여 줍니다. */
+    function kstDayStart(v) { return v ? Date.parse(String(v).slice(0, 10) + 'T00:00:00+09:00') : null; }
+    function onSaleNow(it) {
+      if (it.active === false) { return false; }
+      if (!it.is_limited) { return true; }
+      var now = Date.now();
+      var from = kstDayStart(it.sale_start), to = kstDayStart(it.sale_end);
+      if (from !== null && now < from) { return false; }
+      if (to !== null && now >= to + 86400000) { return false; }   /* sale_end 날짜까지 판매 */
+      return true;
+    }
+    var active = items.filter(function (it) { return owned[it.id] ? true : onSaleNow(it); });
     if (M.shopTab !== 'regular') { M.shopTab = 'limited'; }
     var tabItems = active.filter(function (it) { return !!it.is_limited === (M.shopTab === 'limited'); });
     /* v86 — 상시 판매에만 2단 분류 칩(개수 배지). 시즌 한정은 칩 없이 전체 */
@@ -1325,7 +1340,7 @@
     call.then(function (r) {
       var msg = '샀어요! 🎉 (' + fmtP(r && r.price || 0) + ')';
       if (r && r.skipped) { msg += ' — 이미 가진 구성품 ' + r.skipped + '개는 건너뛰었어요'; }
-      if (r && r.auto_placed > 0) { msg += ' — 방도 크리스마스 방으로 꾸며졌어요 🎄'; }
+      if (r && r.auto_placed > 0) { msg += ' — 방도 세트에 맞게 꾸며졌어요'; }
       M.toast(msg);
       return refreshAll();
     }).catch(showErr);
@@ -1344,9 +1359,9 @@
 
   /* 한 회차 200장의 고정 구성(규칙). 서버 판정과 같은 값이에요. */
   var LOTTERY_POOL = [
-    { tier: 1, label: '1등', name: '크리스마스 홈 세트', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
-    { tier: 2, label: '2등', name: '크리스마스 배경', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
-    { tier: 3, label: '3등', name: '크리스마스 코스튬 (남·여 중 직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
+    { tier: 1, label: '1등', name: '겨울 온천 홈 세트 (두 세트 중 직접 선택)', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
+    { tier: 2, label: '2등', name: '겨울 온천 빈 방 (두 방 중 직접 선택)', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
+    { tier: 3, label: '3등', name: '겨울 온천 아바타 (여섯 중 직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
     { tier: 4, label: '4등', name: '500P 반환', cnt: 40, pct: '20%', cls: 'mhl-tier--4' },
     { tier: 5, label: '5등', name: '100P 위로상', cnt: 60, pct: '30%', cls: 'mhl-tier--5' },
     { tier: 0, label: '미당첨', name: '다음 기회에', cnt: 90, pct: '45%', cls: 'mhl-tier--miss' }
@@ -1356,7 +1371,7 @@
     '복권은 1장 1,000P예요. 한 번에 1장씩만 뽑을 수 있고, 뽑는 순간 바로 결과를 확인하는 즉석 복권이에요.',
     '한 회차에 200장이 준비돼요. 회차마다 한 주에 5장까지 살 수 있고, 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.',
     '1등·2등·3등이 모두 나오면 그 회차는 판매가 종료되고 새 회차가 바로 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.',
-    '4등(500P)·5등(100P)은 당첨 즉시 포인트로 돌려받아요. 1~3등 아이템도 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 직접 골라요.',
+    '4등(500P)·5등(100P)은 당첨 즉시 포인트로 돌려받아요. 1~3등 아이템도 당첨 즉시 받아요. 1등은 홈 세트 두 가지, 2등은 빈 방 두 가지, 3등은 아바타 여섯 가지 중 당첨 화면에서 하나를 직접 골라요.',
     '복권은 할인 대상이 아니에요 (1장 1,000P 고정).',
     '새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요.',
     '1~3등 당첨자는 회차별로 이 페이지에서 누구나 볼 수 있어요.',
@@ -1367,7 +1382,7 @@
     ['복권은 어떻게 뽑나요?', '위 「복권 뽑기」에서 회차를 고르고 [1장 뽑기]를 누르면 바로 추첨돼요. 1장에 1,000P예요.'],
     ['한 주에 몇 장까지 살 수 있나요?', '회차마다 한 주에 5장까지예요. 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.'],
     ['새 회차는 언제 열리나요?', '1·2·3등이 모두 나오면 그 회차가 마감되고 바로 새 회차가 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.'],
-    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 골라 받아요.'],
+    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 1·2·3등은 당첨 화면에서 원하는 것으로 하나 골라 받아요.'],
     ['당첨자는 어디서 확인하나요?', '이 페이지 아래 「회차별 당첨자」에서 1~3등 당첨자를 누구나 볼 수 있어요.']
   ];
 
@@ -1377,13 +1392,13 @@
     return null;
   }
 
-  /* 복권 메뉴 분리 (이벤트 복권, draft): 🎄 크리스마스 복권(기존, 상시 판매) / 🎁 이벤트 복권(운영진이 지급, 당첨 5,000~30,000P) */
+  /* 복권 메뉴 분리: ♨️ 겨울 온천 복권(상시 판매) / 🎁 이벤트 복권(운영진이 지급, 당첨 5,000~30,000P) */
   function renderLottery() {
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
     if (M.lotteryKind === 'event') { renderEventLottery(wrap); } else { renderXmasLottery(); }
     wrap.insertAdjacentHTML('afterbegin', '<div class="mhl-kind" role="tablist">' +
-      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">🎄 크리스마스 복권</button>' +
+      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">♨️ 겨울 온천 복권</button>' +
       '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? ' is-on' : '') + '" data-lkind="event" role="tab">🎁 이벤트 복권</button></div>');
     $$('[data-lkind]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.lotteryKind = b.getAttribute('data-lkind'); renderLottery(); });
@@ -1400,7 +1415,7 @@
   function evExpired(r) { return !r.drawn_at && (r.expired === true || (r.expires_at && Date.parse(r.expires_at) <= Date.now())); }
   function renderEventLottery(wrap) {
     wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
-      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 정해진 기간 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 경품(큰 복권 5,000~30,000P, 작은 복권 500~3,000P, 아이템 복권은 정해진 아이템 중 하나)이 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 정해진 기간 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 경품(큰 복권 5,000~30,000P, 작은 복권 500~3,000P, 아이템 복권은 정해진 아이템 중 하나)이 바로 지급돼요. 겨울 온천 복권과는 별개예요.</p>' +
       '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
     function paint(rows) {
       var box = $('#mh-ev-list'); if (!box) { return; }
@@ -1438,8 +1453,8 @@
     wrap.innerHTML =
       /* v735: 탭 이름과 겹치는 eyebrow를 빼고, 히어로 통계는 중복을 덜어 한 줄로 정리 */
       '<section class="mhl-hero">' +
-        '<h3 class="mhl-hero__title">🎄 크리스마스 포인트 복권</h3>' +
-        '<p class="mhl-hero__desc">12월 한 달, 연못에 띄워 보내는 크리스마스 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
+        '<h3 class="mhl-hero__title">♨️ 겨울 온천 포인트 복권</h3>' +
+        '<p class="mhl-hero__desc">겨울 한정, 연못에 띄워 보내는 온천 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
         '<div class="mhl-hero__stats">' +
           '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩 · 회차별 주 5장</span></div>' +
           '<div class="mhl-stat"><span class="mhl-stat__label">한 회차 구성</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
@@ -1492,7 +1507,7 @@
           return '<details class="mhl-faq__item"><summary>' + esc(f[0]) + '</summary><p>' + esc(f[1]) + '</p></details>';
         }).join('') + '</div>' +
       '</section>' +
-      '<p class="mhl-footer">크리스마스 포인트 복권 · 연못 — 도깨비의 세계</p>';
+      '<p class="mhl-footer">겨울 온천 포인트 복권 · 연못 — 도깨비의 세계</p>';
     $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
     if (M.draws) { showDraw(M.draws); }
     paintLotteryBalance();
@@ -1647,7 +1662,7 @@
     if (r.tier == null) {
       html = '<p class="mh-draw mh-draw--lose">꽝! 아쉬워요 😢 다음 기회에…</p>';
     } else if (r.pending) {
-      html = '<p class="mh-draw">🎉 ' + esc(TIER_LABEL[r.tier] || (r.tier + '등')) + ' 당첨! 받을 코스튬을 골라 주세요:</p>' +
+      html = '<p class="mh-draw">🎉 ' + esc(TIER_LABEL[r.tier] || (r.tier + '등')) + ' 당첨! 받을 경품을 골라 주세요:</p>' +
         '<div class="mh-draw__choices">' +
         (r.choices || []).map(function (c) {
           var it = M.catalog[c] || {};
@@ -1765,7 +1780,7 @@
     ['문파 컨텐츠', '500P / 회', '직접 참여만 해당돼요 (분신 참여 제외)'],
     ['미니게임 달성 보상', '500~2,500P', '게임별 주 1회 · 점수 구간별 500 / 1,000 / 1,500 / 2,000 / 2,500P · 게임이 끝나고 10분 뒤 지급돼요\n누적 총액이고, 단계가 오르면 이미 받은 금액을 뺀 차액을 지급해요\n경단 3만 / 5만 / 10만 / 15만 / 30만+\n신수팡 5,000 / 7,000 / 8,000 / 10,000 / 15,000+\n신수모아 2만 / 4만 / 7만 / 10만 / 15만+\n생존기 10 / 20 / 30 / 40 / 50초+\n오리 대모험 초당점수 30 / 40 / 50 / 60 / 100+'],
     ['미니게임 랭킹 보상', '1,000~600P', '게임별 주간 1~5위 1,000 / 900 / 800 / 700 / 600P · 월요일 00:00부터 일요일 자정까지의 기록을 집계해요 · 월요일 새벽 4시에 지급돼요'],
-    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 크리스마스 홈 세트\n2등 크리스마스 배경\n3등 크리스마스 코스튬 (남·여 한복 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n중복된 상품에 당첨되면 상점가로 환급해 드려요']
+    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 겨울 온천 홈 세트 (두 세트 중 직접 선택)\n2등 겨울 온천 빈 방 (두 방 중 직접 선택)\n3등 겨울 온천 아바타 (여섯 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n중복된 상품에 당첨되면 상점가로 환급해 드려요']
   ];
 
   function openCriteria() {
@@ -1851,8 +1866,8 @@
   /* 상점 카드 미리보기 그림 — 회원용 카드와 체험용 카드가 같이 씁니다 (정적, DB 조회 없음) */
   function shopCardRows() {
     var sc = function (src, nm) { return '<figure class="mh-shopcard__it"><img src="./assets/myhome/' + src + '" alt=""><figcaption>' + nm + '</figcaption></figure>'; };
-    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.webp', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
-      '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.webp', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
+    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_56_onsen_bunny_pink.webp', '겨울 온천') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
+      '<div class="mh-shopcard__row">' + sc('rooms/bg_30_onsen_attic.webp', '겨울 온천 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
   }
 
   /* 체험(미로그인) 마이홈의 읽기 전용 상점 카드 — 정적 정보만, 버튼은 가입 안내 토스트 (혜민 승인 A안) */
