@@ -721,6 +721,10 @@
       var t6h = (tr.t6on && sk.h6) ? sk.h6 : 0;
       var skH = t6h || sk.h;
       var skC = (tr.t6on && sk.c6) ? sk.c6 : sk.c;
+      /* v941 — 6돌파 문구(_t) 값이 이미 그 도술의 6돌파 「피해량 N% 증가」를 반영한 도술(c6opt)은
+         같은 %를 한 번 더 더하지 않습니다(집중 연타 291.0 × 1.6 = 465.8 처럼 c6 = c × (1 + N%)).
+         다른 6돌파 옵션(맞은 인원·속박 등 tr.extra)은 종전대로 따로 더합니다. */
+      var d6eff = (sk.c6opt && tr.t6on && sk.c6) ? 0 : tr.d6;
       var coeffBase = o.c > 0 ? o.c : skC;
       /* 디버프 — 이 도술이 받는 조건부 추가 피해(db) · 거는 디버프(dbI) · 비공개 수치(unk) */
       var db = sk.db || null;
@@ -733,11 +737,11 @@
          환산하므로, 여기 고정 +% 에서는 빼 둡니다(레이드 계산은 그대로) */
       var trExtra = (tr.extra || 0) - (config.hunt ? (tr.focusD || 0) : 0);
       /* tr.mul — 누적 돌파 피해와 6돌파 피해를 곱으로 합치는 도술(황천의 부름: 게임 증강 화면 0강·50강 값으로 확인) */
-      var trMul = tr.mul ? (1 + tr.dmgPct / 100) * (1 + (tr.d6 + trExtra) / 100)
-                         : 1 + (tr.dmgPct + tr.d6 + trExtra) / 100;
+      var trMul = tr.mul ? (1 + tr.dmgPct / 100) * (1 + (d6eff + trExtra) / 100)
+                         : 1 + (tr.dmgPct + d6eff + trExtra) / 100;
       /* 조건부 돌파 옵션(요기범람 +50%) — 그 상태에서만 곱합니다 */
-      var trMulCond = tr.mul ? (1 + tr.dmgPct / 100) * (1 + (tr.d6 + trExtra + (tr.extraCond || 0)) / 100)
-                             : 1 + (tr.dmgPct + tr.d6 + trExtra + (tr.extraCond || 0)) / 100;
+      var trMulCond = tr.mul ? (1 + tr.dmgPct / 100) * (1 + (d6eff + trExtra + (tr.extraCond || 0)) / 100)
+                             : 1 + (tr.dmgPct + d6eff + trExtra + (tr.extraCond || 0)) / 100;
       var condRatio = trMul > 0 ? trMulCond / trMul : 1;
       /* 궁극기 = 상시 피해 + 궁극기 피해(화살촉 3개) / 저격 일반 도술 = 상시 피해 × 저격 +45% / 그 밖 = 상시 피해 */
       var styleMul = (sk.st === 'snipe' && sk.k !== 'ult') ? dmgMul * snipeDmgMul : dmgMul;
@@ -810,7 +814,7 @@
         enh: enhLv, enhPct: enhPct,
         gearPct: gearPct, gearAllPct: gearAllPct, gearStylePct: gearStylePct,
         trans: tr.step, transDmgPct: tr.dmgPct, transCd: tr.cdSec,
-        tr6: tr.t6on, tr6Pct: tr.d6, tr6Text: tr.t6, hasTrans: tr.has,
+        tr6: tr.t6on, tr6Pct: d6eff, tr6Text: tr.t6, hasTrans: tr.has,
         tr6Extra: trExtra, tr6ExtraCond: tr.extraCond || 0, tr6Opts: tr.opts, sp: isSpecial(sk.id), grade: gradeOf(sk.id),
         /* 사냥 계산용 — 한 번에 맞히는 최대 대상 수 · 「적을수록 증가」 값 */
         tgt: huntTargets(sk.id, tr.step), focusD: tr.focusD || 0,

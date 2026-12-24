@@ -1359,7 +1359,9 @@
     var on = t.t6on;
     var rows = '';
     if (t.d6) {
-      rows += '<li class="ds-six__li is-calc"><span>피해량 +' + num(t.d6, 0) + '%</span><em>계산 반영</em></li>';
+      /* v941 — 6돌파 문구 값이 이 %를 이미 품고 있는 도술(c6opt)은 계수 자체가 바뀌므로 그렇게 적습니다 */
+      rows += '<li class="ds-six__li is-calc"><span>피해량 +' + num(t.d6, 0) + '%</span><em>' +
+        (sk.c6opt ? '계수에 포함' : '계산 반영') + '</em></li>';
     }
     t.opts.forEach(function (o) {
       if (o.calc) {
