@@ -102,6 +102,15 @@
   var buyBusy = false;
   var buyError = '';
 
+  /* v915 — 🧾 재화 획득 로그 시트 (요혼석·천요석·금강 요혼석만 · 포인트 내역과 분리) */
+  var LOG_PAGE = 10;
+  var logOpen = false;
+  var logRows = null;        /* null = 아직 못 받음 */
+  var logTotal = 0;
+  var logNotice = '';        /* 서버가 내려 주는 안내 한 줄 — 화면에 하드코딩하지 않음 */
+  var logBusy = false;
+  var logError = '';
+
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -1098,9 +1107,90 @@
       '<p class="gacha-note">· 전투력 = 현재 적용 중인 능력치(적용 효과 = 개방된 슬롯 합계 + 추가 효과 = 전설 완성 석상 누적) × 게임 원문 전투력 표 가중치<br>· 합산 후 반올림 · 반올림 규칙은 미확인 추정<br>· PvP 공격력 · PvP 방어력은 원문 표에 같은 이름이 없어 0으로 계산(미확인)<br>· 랭킹 시트의 「상세보기」에서 전설·희귀·일반 개수, 사용 재화·개방(사용) 횟수·옵션 변경 횟수, 적용 중인 스탯 합계를 볼 수 있어요<br>· 랭킹은 문파원 기록을 계정에 저장해 전투력 순으로 보여 줘요 (지금은 운영진 테스트 중)</p>' +
       '</div>';
   }
+  /* ============================================================
+     v915 — 🧾 재화 획득 로그 시트
+     ============================================================ */
+  function logRowHtml(r) {
+    var d = Math.floor(Number(r && r.delta) || 0);
+    var sign = d > 0 ? '+' : (d < 0 ? '−' : '');
+    var when = String((r && r.at) || '').replace('T', ' ').slice(5, 16);
+    return '<li class="ipath__logrow">' +
+      '<span class="ipath__logwhen">' + esc(when) + '</span>' +
+      '<span class="ipath__logwhy">' + esc((r && r.reason_label) || '기타') + '</span>' +
+      '<span class="ipath__logname">' + esc((r && r.currency_name) || '재화') + '</span>' +
+      '<b class="ipath__logdelta' + (d < 0 ? ' is-minus' : '') + '">' + sign + fmtNum(Math.abs(d)) + '</b>' +
+      '</li>';
+  }
+  function logSheetBodyHtml() {
+    var html = '<div class="gacha-sheet__head"><h3>🧾 재화 획득 로그</h3>' +
+        '<button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="재화 획득 로그 닫기">×</button></div>' +
+      '<div class="gacha-sheet__body" id="ipath-log-body">';
+    if (logNotice) { html += '<p class="ipath__lognotice">' + esc(logNotice) + '</p>'; }
+    if (logError) { html += '<p class="ipath__buyerr" role="alert">' + esc(logError) + '</p>'; }
+    if (logRows === null) {
+      html += '<p class="gacha-note">불러오는 중…</p>';
+    } else if (!logRows.length) {
+      html += '<p class="gacha-note">아직 재화를 받은 기록이 없어요.</p>';
+    } else {
+      html += '<ul class="ipath__loglist">' + logRows.map(logRowHtml).join('') + '</ul>';
+      if (logRows.length < logTotal) {
+        html += '<button type="button" class="ipath__logmore" data-ipath-logmore="1"' + (logBusy ? ' disabled' : '') + '>' +
+          (logBusy ? '불러오는 중…' : '더 보기 (' + fmtNum(logRows.length) + ' / ' + fmtNum(logTotal) + ')') + '</button>';
+      }
+    }
+    return html + '</div>';
+  }
+  function renderLogSheet() {
+    if (!el.sheet || !logOpen) { return; }
+    el.sheet.innerHTML = logSheetBodyHtml();
+    bindSheetClose();
+    var more = $('[data-ipath-logmore]', el.sheet);
+    if (more) { more.addEventListener('click', function () { loadLog(true); }); }
+  }
+  function loadLog(more) {
+    if (logBusy) { return; }
+    if (!window.YM_DB || typeof window.YM_DB.innerPathCurrencyLog !== 'function') {
+      logRows = []; logError = '지금은 기록을 볼 수 없어요. 잠시 뒤 다시 열어 주세요.';
+      renderLogSheet(); return;
+    }
+    var offset = (more && logRows) ? logRows.length : 0;
+    logBusy = true; logError = '';
+    if (!more) { logRows = null; }
+    renderLogSheet();
+    window.YM_DB.innerPathCurrencyLog(LOG_PAGE, offset).then(function (res) {
+      logBusy = false;
+      if (!res || res.ok !== true) {
+        logError = '기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.';
+        if (logRows === null) { logRows = []; }
+        if (logOpen) { renderLogSheet(); }
+        return;
+      }
+      logTotal = Math.max(0, Number(res.total) || 0);
+      if (typeof res.notice === 'string' && res.notice) { logNotice = res.notice; }
+      var rows = Array.isArray(res.rows) ? res.rows : [];
+      logRows = (more && logRows) ? logRows.concat(rows) : rows;
+      if (logOpen) { renderLogSheet(); }
+    }, function () {
+      logBusy = false;
+      logError = '기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.';
+      if (logRows === null) { logRows = []; }
+      if (logOpen) { renderLogSheet(); }
+    });
+  }
+  function openLogSheet() {
+    if (!isAllowed() || !el.sheet) { return; }
+    if (!hasToken()) { flashMsg = '로그인 후 재화 기록을 볼 수 있어요.'; render(); return; }
+    buySheetOpen = false; buyError = '';
+    rankOpen = false; rankDetail = null;
+    logOpen = true; logRows = null; logTotal = 0; logError = ''; logBusy = false;
+    renderLogSheet();
+    el.sheet.hidden = false;
+    loadLog(false);
+  }
+
   function openCustomSheet(html) {
     if (!isAllowed() || !el.sheet) { return; }
-    buySheetOpen = false; buyError = '';
+    buySheetOpen = false; buyError = ''; logOpen = false; logError = '';
     el.sheet.innerHTML = html;
     el.sheet.hidden = false;
     var close = $('#ipath-sheet-close', el.sheet);
@@ -1193,7 +1283,7 @@
     if (body) { body.scrollTop = 0; }
     sheetBuilt = true;
   }
-  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } rankOpen = false; rankDetail = null; buySheetOpen = false; buyError = ''; }
+  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } rankOpen = false; rankDetail = null; buySheetOpen = false; buyError = ''; logOpen = false; logError = ''; logBusy = false; }
   function bindSheetClose() {
     var close = $('#ipath-sheet-close', el.sheet);
     if (close) { close.addEventListener('click', closeSheet); }
@@ -1404,7 +1494,7 @@
     if (!isAllowed() || !el.sheet) { return; }
     if (!CURRENCY_PRICE_P[id]) { return; }
     if (!hasToken()) { flashMsg = '로그인 후 포인트로 구매할 수 있어요.'; render(); return; }
-    buySheetOpen = true; rankOpen = false; rankDetail = null;
+    buySheetOpen = true; rankOpen = false; rankDetail = null; logOpen = false; logError = '';
     buyId = id; buyQty = 1; buyError = ''; buyBusy = false;
     renderBuySheet();
     el.sheet.hidden = false;
@@ -1477,6 +1567,7 @@
     el.dbBadge = $('#ipath-db-badge');
     el.rankBtn = $('#ipath-rank-btn');
     el.allBtn = $('#ipath-all-btn');
+    el.logBtn = $('#ipath-log-btn');
     el.helpBtn = $('#ipath-help-btn');
     el.skipAnim = $('#ipath-skip-anim');
     if (el.skipAnim && S) { el.skipAnim.checked = !!S.skipAnim; }
@@ -1631,6 +1722,7 @@
     if (el.closeBtn) { el.closeBtn.addEventListener('click', close); }
     if (el.root) { el.root.addEventListener('click', onClick); }
     if (el.allBtn) { el.allBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildAllEffectsHtml()); }); }
+    if (el.logBtn) { el.logBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openLogSheet(); }); }
     if (el.helpBtn) { el.helpBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildHelpHtml()); }); }
     if (el.skipAnim) {
       el.skipAnim.addEventListener('change', function () {

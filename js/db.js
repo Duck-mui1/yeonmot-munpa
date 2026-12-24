@@ -1100,6 +1100,16 @@
         });
       });
     },
+    /* v915 — 🧾 재화 획득 로그 (요혼석·천요석·금강 요혼석만 · 포인트 장부와 분리 · 본인 것만) */
+    innerPathCurrencyLog: function (limit, offset) {
+      return withToken(function (t) {
+        return rpc('inner_path_currency_log', {
+          p_token: t,
+          p_limit: Math.max(1, Math.min(100, Math.floor(Number(limit) || 10))),
+          p_offset: Math.max(0, Math.floor(Number(offset) || 0))
+        });
+      });
+    },
 
     /* --- 🔗 외부 체험 링크(게스트) ---
      *  게스트는 로그인 토큰이 없습니다. verify · submitScore · ranking 은 링크 토큰만으로 부르고,

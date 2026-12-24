@@ -414,6 +414,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 석상 개방·옵션 변경 버튼(모바일 34 → 50px, 제목 12.5px · 비용 9px) — 좌우 2열(.ipath__duo) 유지
      · index/sw/app 버전 v906 (오팅이 v905 용맹의 기운 계수 정정과 번호 충돌을 피해 v906으로 올림)
 
+   v915 (2026-12-24) — 🧾 내면의 길: 「재화 획득 로그」 버튼 + 기록 시트 (준형님 12:33~12:36 지시)
+     · 하단 「전체 적용 효과」 줄 맨 오른쪽에 「재화 획득 로그」 버튼 추가
+     · 누르면 본인 재화 기록 시트 — 최근 10줄 · 「더 보기」로 10줄씩 더 (포인트 내역과 같은 방식)
+       · 줄 표기: 날짜 · 무엇으로(출석체크/구매/운영진 지급/기타) · 재화 이름(요혼석·천요석·금강 요혼석) · +N/−N
+       · 시트 맨 위 안내 한 줄은 서버가 내려 줌 — 문구 「출석시 요혼석 250 천요석 25」(준형님 지정 · 지급량을 바꾸면 문구도 함께 바뀜) · 출석 화면에는 넣지 않음
+     · DB: private.inner_path_currency_log 신설 — 재화 칸이 바뀌면 자동 기록(출석체크·구매·운영진 지급 모두) · 포인트 장부와 완전 분리
+     · DB: public.inner_path_currency_log(p_token, p_limit, p_offset) 조회 함수(본인 것만) · 지급량·안내 문구는 private.inner_path_settings 한 곳에서 관리
+     · js/db.js: innerPathCurrencyLog 추가 · index/css/inner-path.js 화면 연결
    v914 (2026-12-24) — 🪙 내면의 길: 포인트로 재화 구매(inner_path_buy_currency) + 보유 재화·포인트 잔액 연동 (오팅이 v912 몹 드랍표·v913 낙화의 전장과 번호가 겹쳐 v914로 올림)
      · js/db.js: innerPathBuyCurrency 시그니처를 서버 함수에 맞춤 — inner_path_buy_currency(p_token, p_currency, p_qty) (p_currency = 재화 번호 정수 · p_qty 1~99)
      · js/inner-path.js: 「보유」 버튼 클릭 → 구매 시트(수량 −/+ 스테퍼 · 1개/10개/최대 · 총액 · 내 포인트·보유 표시) → 구매 확인 시 실제 RPC 호출
@@ -491,7 +499,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v914';
+var CACHE_NAME = 'yeonmot-munpa-v915';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
