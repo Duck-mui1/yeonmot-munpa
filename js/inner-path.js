@@ -355,16 +355,18 @@
     var totals = {};
     Object.keys(sums.applied).forEach(function (k) { totals[k] = (totals[k] || 0) + sums.applied[k]; });
     Object.keys(sums.extra).forEach(function (k) { totals[k] = (totals[k] || 0) + sums.extra[k]; });
+    /* v923 — 등급 개수는 칸이 아니라 석상을 셉니다(준형님 13:33: 개방 23회인데 전설 70개로 보임).
+       · 석상 하나 = 3칸. 세 칸이 모두 전설이면 그 석상이 전설(게임 화면에서 동상이 전설색으로 변함).
+       · 전설이 아닌 석상 중 희귀 칸이 하나라도 있으면 희귀, 없으면 일반.
+       · 그래서 전설 + 희귀 + 일반 = 개방한 석상 수. */
     var counts = { normal: 0, rare: 0, legendary: 0 };
     introsOrdered().forEach(function (it) {
       for (var n = 1; n <= 21; n++) {
         var rec = S.st[stepKey(it, n)];
-        if (!rec) { continue; }
-        rec.s.forEach(function (s) {
-          if (s[0] === 2) { counts.legendary += 1; }
-          else if (s[0] === 1) { counts.rare += 1; }
-          else { counts.normal += 1; }
-        });
+        if (!rec || !rec.s || !rec.s.length) { continue; }
+        if (allLegendary(rec)) { counts.legendary += 1; continue; }
+        if (rec.s.some(function (x) { return x[0] === 1; })) { counts.rare += 1; }
+        else { counts.normal += 1; }
       }
     });
     var rawApplied = cpRawOf(sums.applied), rawExtra = cpRawOf(sums.extra);
@@ -488,9 +490,8 @@
       if (!res || res.ok !== true) { setDbStatus('error'); return; }
       applyBalances(res.balances);
       refreshPoints(false);
-      var srvReset = res.reset_at ? Date.parse(res.reset_at) : 0;
-      var mineAt = localSavedAt();
-      if (srvReset && mineAt && mineAt < srvReset) { resetLocalProgress(); }
+      /* v923 — 서버가 초기화 시각을 알려 줘도 기기 기록을 스스로 지우지 않습니다.
+         (v922에서는 여기서 기기 기록을 비웠는데, 잘못된 초기화 때 문파원 기록이 함께 사라질 수 있었습니다.) */
       if (res.exists && res.state) {
         S = normalizeState(res.state);
         saveLocalOnly();
@@ -526,10 +527,9 @@
       .then(function (res) {
         dbSaving = false;
         if (res && res.reset === true) {
-          /* 초기화 시각보다 오래된 저장 → 서버가 거절했습니다. 이 기기도 비우고 화면을 다시 그립니다. */
-          resetLocalProgress();
+          /* v923 — 서버가 저장을 받지 않아도 기기 기록은 지우지 않습니다. 알리기만 합니다. */
           setDbStatus('db');
-          flashMsg = '내면의 길이 초기화되어 처음부터 시작해요.';
+          flashMsg = '지금은 계정에 저장되지 않았어요. 잠시 뒤 다시 시도해 주세요.';
           if (isAllowed() && el.root && !el.root.hidden) { render(); }
           return;
         }
@@ -1397,9 +1397,9 @@
   function buildRankDetailHtml(row) {
     return '<div class="ipath__rkdetail" hidden>' +
       '<div class="ipath__rkcnts">' +
-        '<span class="ipath__rkchip ipath__rkchip--legend">전설 <b>' + fmtNum(row.legendary_count) + '</b>개</span>' +
-        '<span class="ipath__rkchip ipath__rkchip--rare">희귀 <b>' + fmtNum(row.rare_count) + '</b>개</span>' +
-        '<span class="ipath__rkchip ipath__rkchip--normal">일반 <b>' + fmtNum(row.normal_count) + '</b>개</span>' +
+        '<span class="ipath__rkchip ipath__rkchip--legend">전설 석상 <b>' + fmtNum(row.legendary_count) + '</b>개</span>' +
+        '<span class="ipath__rkchip ipath__rkchip--rare">희귀 석상 <b>' + fmtNum(row.rare_count) + '</b>개</span>' +
+        '<span class="ipath__rkchip ipath__rkchip--normal">일반 석상 <b>' + fmtNum(row.normal_count) + '</b>개</span>' +
         '<span class="ipath__rkchip ipath__rkchip--cp">전투력 <b>+' + fmtNum(row.combat_power) + '</b></span>' +
       '</div>' +
       '<div class="ipath__rkusedline">' +
@@ -1424,7 +1424,7 @@
     html += '<div class="ipath__ranksum" id="ipath-rank-me">' +
       '<div class="ipath__ranksumtop"><span>내 기록</span><b>전투력 +' + fmtNum(meRow.combat_power) + '</b>' +
         '<em>' + (meRow.rank ? (meRow.rank + '위') : '순위 —') + '</em></div>' +
-      '<div class="ipath__ranksumcnt">전설 ' + fmtNum(meRow.legendary_count) + '개 · 희귀 ' + fmtNum(meRow.rare_count) + '개 · 일반 ' + fmtNum(meRow.normal_count) + '개</div>' +
+      '<div class="ipath__ranksumcnt">전설 석상 ' + fmtNum(meRow.legendary_count) + '개 · 희귀 석상 ' + fmtNum(meRow.rare_count) + '개 · 일반 석상 ' + fmtNum(meRow.normal_count) + '개</div>' +
       '<div class="ipath__ranksumnote">적용 +' + fmtNum(cp.applied) + ' · 추가 +' + fmtNum(cp.extra) + ' · 게임 원문 표 가중치 기준 · 반올림 규칙은 미확인 추정</div>' +
       '</div>';
     if (dbStatus === 'db') {
