@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v942';
+var APP_BUILD_VER = 'v943';
 
 (function () {
   'use strict';
@@ -948,6 +948,14 @@ var APP_BUILD_VER = 'v942';
      서버 값이 all 이면 모든 문파원, owner 이면 지정한 계정(준형 님)만 새 화면을 봅니다.
      값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
   function applyUiPreview() {
+    /* 개발용: 내 컴퓨터에서만(localhost) 주소 뒤에 ?ui2=1 을 붙이면 새 화면을 켜서 볼 수 있습니다. */
+    var host = String(location.hostname || '');
+    if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
+      document.documentElement.classList.add('ui2');
+      if (location.search.indexOf('dark=1') >= 0) { document.documentElement.classList.add('ui2-dark'); }
+      S.ui2 = true;
+      return;
+    }
     if (!DB.uiPreview) { return; }
     DB.uiPreview().then(function (r) {
       var on = !!(r && (r.mode === 'all' || (r.mode === 'owner' && r.mine)));

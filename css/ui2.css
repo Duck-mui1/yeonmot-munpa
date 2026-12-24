@@ -1,11 +1,111 @@
-/* v942 — 새 디자인 미리보기(스위치가 켜진 계정에만 적용됩니다)
-   html.ui2 가 붙었을 때만 동작하고, 스위치가 꺼져 있으면 예전 화면 그대로입니다.
-   지금은 색·여백 값을 변수로만 잡아 둔 상태입니다(화면은 아직 그대로).
-   화면별 새 구성은 이어서 이 파일과 js/ui2.js 에 채웁니다. */
+/* =========================================================================
+   v943 — 문파앱 새 디자인 미리보기 (A안 「맑은 연못」)
+   · 스위치(서버 ui_preview)가 켜진 계정에만 html.ui2 가 붙고, 그때만 이 파일이 동작합니다.
+     꺼진 문파원 화면은 지금 그대로입니다.
+   · 색·글자 값은 오즈가 준 A안 1차 구현 값입니다(2026-12-24 23:24 토론방).
+     값을 바꿀 때는 이 파일의 변수만 고치면 됩니다. 화면 구조·기능은 건드리지 않습니다.
+   · 밝기는 폰 설정을 따릅니다(prefers-color-scheme). 앱 안에 따로 밝기 선택을 두지 않습니다.
+   ========================================================================= */
+
 html.ui2 {
-  --ui2-ink: #2f3a34;
-  --ui2-sub: #7c8a80;
-  --ui2-line: #ece6d8;
-  --ui2-paper: #fffdf8;
-  --ui2-gap: 18px;
+  /* 밝을 때 */
+  --ui2-bg: #EEF6F3;
+  --ui2-surface: #FFFFFF;
+  --ui2-surface-2: #E3F0EB;
+  --ui2-text: #1E2E2A;
+  --ui2-muted: #5F746C;
+  --ui2-line: #D6E4DE;
+  --ui2-accent: #2E8B74;
+  --ui2-accent-strong: #1F6F5C;
+  --ui2-accent-soft: #D9EDE4;
+  --ui2-on-accent: #FFFFFF;
+
+  /* 앱이 쓰는 기존 변수에 그대로 연결 */
+  --abyss: var(--ui2-bg);
+  --deep: var(--ui2-surface-2);
+  --pond: var(--ui2-surface);
+  --pond-2: var(--ui2-surface-2);
+  --card: var(--ui2-surface);
+  --card-solid: var(--ui2-surface);
+  --jade: var(--ui2-accent);
+  --jade-soft: var(--ui2-accent-strong);
+  --lotus: var(--ui2-accent-strong);
+  --lotus-soft: var(--ui2-accent);
+  --gold: var(--ui2-accent);
+  --gold-soft: var(--ui2-accent-strong);
+  --ink: var(--ui2-text);
+  --ink-dim: var(--ui2-text);
+  --muted: var(--ui2-muted);
+  --line: var(--ui2-line);
+  --line-cool: var(--ui2-line);
+  --shadow: 0 6px 18px rgba(30, 46, 42, .06);
 }
+
+/* 어두울 때 — 폰 설정 따라가기 */
+@media (prefers-color-scheme: dark) {
+  html.ui2 {
+    --ui2-bg: #0F1B18;
+    --ui2-surface: #182622;
+    --ui2-surface-2: #1F312B;
+    --ui2-text: #E8F2EE;
+    --ui2-muted: #A8BDB4;
+    --ui2-line: #2A3F38;
+    --ui2-accent: #5CC2A6;
+    --ui2-accent-strong: #7AD1B8;
+    --ui2-accent-soft: #234238;
+    --ui2-on-accent: #0F1B18;
+    --shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  }
+}
+/* 개발 확인용(내 컴퓨터에서 ?ui2=1&dark=1 일 때만) — 위 어두울 때와 같은 값 */
+html.ui2.ui2-dark {
+  --ui2-bg: #0F1B18;
+  --ui2-surface: #182622;
+  --ui2-surface-2: #1F312B;
+  --ui2-text: #E8F2EE;
+  --ui2-muted: #A8BDB4;
+  --ui2-line: #2A3F38;
+  --ui2-accent: #5CC2A6;
+  --ui2-accent-strong: #7AD1B8;
+  --ui2-accent-soft: #234238;
+  --ui2-on-accent: #0F1B18;
+  --shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+
+html.ui2 body {
+  background: var(--ui2-bg);
+  color: var(--ui2-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* 글자 크기 — 「조금 작게, 한눈에 많이」 */
+html.ui2 h1 { font-size: 20px; line-height: 1.3; font-weight: 700; }
+html.ui2 h2 { font-size: 15px; line-height: 1.35; font-weight: 700; }
+html.ui2 h3 { font-size: 15px; line-height: 1.35; font-weight: 700; }
+html.ui2 .section__title { font-size: 15px; line-height: 1.35; }
+html.ui2 small, html.ui2 .muted, html.ui2 .hint { font-size: 12px; line-height: 1.4; }
+
+/* 카드 — 여백 12px · 카드 사이 10px · 모서리 16px, 테두리는 얇게 */
+html.ui2 .card,
+html.ui2 .section,
+html.ui2 .notice,
+html.ui2 .home-brief {
+  border-radius: 16px;
+}
+html.ui2 .notice { background: var(--ui2-surface); border: 1px solid var(--ui2-line); }
+html.ui2 .section + .section { margin-top: 10px; }
+
+/* 누르는 자리는 최소 44px 유지 */
+html.ui2 .tab,
+html.ui2 .btn,
+html.ui2 .chip { min-height: 44px; }
+
+/* 탭 — 선택된 것만 강조색 글자 + 연한 알약 바탕 */
+html.ui2 .tab { font-size: 11px; line-height: 1.2; color: var(--ui2-muted); }
+html.ui2 .tab.is-active { color: var(--ui2-accent); }
+html.ui2 .tab.is-active::after { background: var(--ui2-accent-soft); }
+
+/* 강조색은 행동이 있는 곳에만 */
+html.ui2 .btn--primary { background: var(--ui2-accent); color: var(--ui2-on-accent); }
+html.ui2 .btn--ghost { color: var(--ui2-accent-strong); border-color: var(--ui2-line); }
