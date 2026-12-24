@@ -1087,6 +1087,11 @@
         });
       });
     },
+    innerPathSpendCurrency: function (currencyId, qty) {
+      return withToken(function (t) {
+        return rpc('inner_path_spend_currency', { p_token: t, p_currency: Number(currencyId), p_qty: Math.max(1, Math.floor(Number(qty) || 1)) });
+      });
+    },
     innerPathRanking: function (limit) {
       return withToken(function (t) {
         return rpc('inner_path_ranking', { p_token: t, p_limit: Math.max(1, Math.min(200, Math.floor(Number(limit) || 50))) });

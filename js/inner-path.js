@@ -573,9 +573,30 @@
     if (lockedCount > 0) { return base * Math.pow(2, lockedCount); }
     return base;
   }
+  /* v924 — 재화를 실제로 냅니다(준형님 12/24: 「실제 문파앱 포인트를 써서 하는 식」).
+     보유에서 먼저 빼고, 모자라면 진행하지 않습니다. 서버에도 같은 양을 빼도록 알립니다. */
   function pay(step, curKey, amount) {
     var id = costItemId(step, curKey);
+    var have = Math.max(0, Math.floor(Number(balances[id]) || 0));
+    if (have < amount) {
+      flashMsg = currLabel(id) + '이(가) 모자라요. ' + fmtNum(amount - have) + '개 더 필요해요.';
+      return false;
+    }
+    balances[id] = have - amount;
     S.stat.used[id] = (S.stat.used[id] || 0) + amount;
+    spendOnServer(id, amount);
+    return true;
+  }
+  function spendOnServer(id, amount) {
+    if (!window.YM_DB || !window.YM_DB.innerPathSpendCurrency) { return; }
+    window.YM_DB.innerPathSpendCurrency(id, amount).then(function (res) {
+      if (res && res.balances) { applyBalances(res.balances); }
+      if (isAllowed() && el.root && !el.root.hidden) { render(); }
+    }, function (err) {
+      flashMsg = (err && err.message) ? String(err.message).replace(/^.*?재화가 모자라요.*$/, '재화가 모자라요.') : '재화가 모자라요.';
+      dbPull();
+      if (isAllowed() && el.root && !el.root.hidden) { render(); }
+    });
   }
   function lockedCountOf(rec) { return rec.l.reduce(function (x, y) { return x + y; }, 0); }
   function isOpened(intro, n) { return !!S.st[stepKey(intro, n)]; }
@@ -634,8 +655,9 @@
     if (S.st[key]) { return false; }
     var gr = gateReason(intro, step);
     if (gr) { flashMsg = gr; return false; }
+    if (costPending(intro)) { flashMsg = '이 장은 비용을 확인하는 중이라 아직 열 수 없어요.'; return false; }
     var amount = costAmount(step, S.cur, 0);
-    pay(step, S.cur, amount);
+    if (!pay(step, S.cur, amount)) { return false; }
     var slots = rollAll(step);
     S.st[key] = { s: slots, l: slots.map(function () { return 0; }), r: 0 };
     S.stat.opens += 1;
@@ -649,8 +671,9 @@
     if (!rec) { return false; }
     if (isFixedPool(step)) { flashMsg = '이 석상은 전설 100% 고정 · 옵션 변경 불가예요.'; return false; }
     var lc = lockedCountOf(rec);
+    if (costPending(intro)) { flashMsg = '이 장은 비용을 확인하는 중이라 아직 바꿀 수 없어요.'; return false; }
     var amount = costAmount(step, S.cur, lc);
-    pay(step, S.cur, amount);
+    if (!pay(step, S.cur, amount)) { return false; }
     var ps = poolSlots(step);
     for (var i = 0; i < rec.s.length; i++) {
       if (!rec.l[i]) { rec.s[i] = rollSlot(ps[i]); }
