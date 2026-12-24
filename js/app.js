@@ -1754,6 +1754,9 @@ var APP_BUILD_VER = 'v948';
         icon: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.2 8.7 16.2 12l-6 3.3z" fill="currentColor"/>' },
       { target: 'sec-coupons', label: '쿠폰', count: S.coupons.length,
         icon: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5v1.9a1.9 1.9 0 0 0 0 3.7v1.9A1.5 1.5 0 0 1 18.5 17h-13A1.5 1.5 0 0 1 4 15.5v-1.9a1.9 1.9 0 0 0 0-3.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.2v5.6" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.4 1.8" stroke-linecap="round"/>' },
+      /* v948: 탭에서 계산기를 빼더라도 홈에서 들어갈 길은 남깁니다 (준형 님: 계산기는 앱 핵심 기능) */
+      { target: 'tab-dosul', label: '계산기', count: 0, noCount: true,
+        icon: '<rect x="5" y="3.4" width="14" height="17.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 7.6h7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.6 12h1.4M11.3 12h1.4M14 12h1.4M8.6 15.4h1.4M11.3 15.4h1.4M14 15.4h1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
       /* v735: 자리비움 개수는 아래 「문파원 자리비움」 섹션 머리에만 표시합니다 */
       { target: 'sec-absences', label: '자리비움', count: S.absences.length, noCount: true,
         icon: '<path d="M15.6 4.7a8 8 0 1 0 3.7 12.4 6.3 6.3 0 0 1-3.7-12.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' }
@@ -1989,6 +1992,8 @@ var APP_BUILD_VER = 'v948';
   /** 바로가기 → 해당 섹션으로 부드럽게 스크롤 · 잠깐 테두리로 알려 줍니다 */
   function jumpToSection(btn) {
     var jump = btn.getAttribute('data-jump');
+    /* v948: 「계산기」처럼 탭으로 바로 가는 바로가기 */
+    if (jump && jump.indexOf('tab-') === 0) { switchTab(jump.slice(4)); return; }
     var segOf = { 'sec-pinned': 'rec', 'sec-events': 'events', 'sec-guides': 'guides' };
     if (segOf[jump]) {
       /* v81: 기록 · 일정 · 공략은 컨텐츠 탭으로 */
