@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v912';
+var APP_BUILD_VER = 'v913';
 
 (function () {
   'use strict';
@@ -5205,21 +5205,26 @@ var APP_BUILD_VER = 'v912';
     var rowsMode = (list.length === 1 && list[0].rows && list[0].rows.length);
     if (rowsMode) {
       html += '<div class="zone-rows">';
-      list[0].rows.forEach(function (m) {
+      list[0].rows.forEach(function (m, ri) {
         var meta = [];
         if (m.pw) { meta.push('전투력 ' + gearNum(m.pw)); }
         if (m.sc) { meta.push(m.sc + '점'); }
         if (!m.pw && m.hp !== null && m.hp !== undefined) {
           meta.push('체 ' + gearNum(m.hp) + (m.atk === null || m.atk === undefined ? '' : ' · 공 ' + gearNum(m.atk)));
         }
-        html += '<div class="zone-row">' +
+        /* v913 (준형님 12/24): 이 화면도 다른 사냥터처럼 몹을 누르면 그 몹이 주는 것이 나오게 */
+        var rowOn = sel && sel.z === CODEX.fieldZone && sel.g === 0 && sel.l === 0 && sel.i === ri;
+        html += '<button type="button" class="zone-row' + (rowOn ? ' is-on' : '') + '" data-zone-mon-name="0:0:' + ri + '" aria-label="' + esc(m.n) + '">' +
           (m.ic ? '<img class="zone-row__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="28" height="28">'
                 : '<span class="zone-row__ic zone-row__ic--none">' + esc((m.n || '?').slice(0, 1)) + '</span>') +
           '<span class="zone-row__name">' + esc(m.n) + '</span>' +
           '<span class="zone-row__meta">' + esc(meta.join(' · ')) + '</span>' +
-          '</div>';
+          '</button>';
       });
       html += '</div>';
+      var rowSel = (sel && sel.z === CODEX.fieldZone && sel.g === 0 && sel.l === 0 && list[0].rows[sel.i]) ? list[0].rows[sel.i].n : '';
+      html += '<p class="zone-set__name">' + (rowSel ? esc(rowSel) : '몹을 누르면 그 몹이 주는 것이 나옵니다.') + '</p>';
+      if (rowSel) { html += monDropHtml(rowSel); }
     }
     /* v781 (준형님 12/21): 지역 상세 순서 — 제목 → 지도 → 지도 조작 → 종족별 몹 아이콘 → 안내문 → 능력치.
        지도는 hunt-profit.js가 제목(head) 바로 뒤에 붙이고, 안내문은 아래 빈 칸(data-zone-notes)에 들어갑니다. */

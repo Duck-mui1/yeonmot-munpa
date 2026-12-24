@@ -8125,6 +8125,8 @@ body.pb-fs-open { overflow: hidden; }
 /* v595 낙화의 전장·심처 — 화면에서 확인한 몬스터 목록(이름 · 전투력 · 점수) */
 .zone-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .zone-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(30, 36, 54, 0.018); }
+button.zone-row { width: 100%; text-align: left; border: 1px solid transparent; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.zone-row.is-on { border-color: rgba(200, 169, 106, 0.9); background: rgba(200, 169, 106, 0.12); }
 .zone-row__ic { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; flex: 0 0 28px; }
 .zone-row__ic--none { display: inline-flex; align-items: center; justify-content: center; background: rgba(30, 36, 54, 0.036); font-size: 13px; color: #1e2436; }
 .zone-row__name { flex: 1 1 auto; font-size: 14px; }
