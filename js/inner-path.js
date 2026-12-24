@@ -31,7 +31,8 @@
   /* 「전설까지 자동」 잠금 (2026-12-24 준형 님 요청). 추후 해제할 때 이 값만 false 로 바꿉니다. */
   var AUTO_LOCKED = true;
   var SLOT_PER_PAGE = 5;
-  var INTRO_ORDER = ['101', '201', '301', '401', '501', '601', '801', '901', '701', '1001'];
+  /* v931 — 장 순서(준형님 12/24: 초석의 길을 집중의 장 뒤로). 장이 나오는 모든 곳이 이 한 곳을 씁니다. */
+  var INTRO_ORDER = ['101', '201', '301', '401', '701', '501', '601', '801', '901', '1001'];
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
