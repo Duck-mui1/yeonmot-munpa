@@ -1098,11 +1098,14 @@
       });
     },
     innerPathBuyCurrency: function (currencyId, qty) {
+      /* v926 — 한 번에 살 수 있는 양(준형님 12/24): 요혼석 1,000개 · 천요석 100개 · 금강 요혼석 100개 */
+      var cid = Math.floor(Number(currencyId) || 0);
+      var lim = (cid === 110000000) ? 1000 : 100;
       return withToken(function (t) {
         return rpc('inner_path_buy_currency', {
           p_token: t,
-          p_currency: Math.floor(Number(currencyId) || 0),
-          p_qty: Math.max(1, Math.min(99, Math.floor(Number(qty) || 1)))
+          p_currency: cid,
+          p_qty: Math.max(1, Math.min(lim, Math.floor(Number(qty) || 1)))
         });
       });
     },
