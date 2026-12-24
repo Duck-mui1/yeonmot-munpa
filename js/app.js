@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v907';
+var APP_BUILD_VER = 'v908';
 
 (function () {
   'use strict';
@@ -5114,6 +5114,33 @@ var APP_BUILD_VER = 'v907';
     return html;
   }
 
+  /* v908 (준형님 12/24 지시): 사냥터 상세에서 몹을 고르면 그 몹이 주는 것을 보여 줍니다.
+     자료 = 게임 클라이언트 표(fbdatadropitemgroup)에서 뽑은 몹별 드랍. 확률은 한 마리 잡았을 때이고,
+     묶음 확률을 그 묶음의 서로 다른 아이템 수로 나눈 값입니다. 사냥터 단위 드랍표는 그대로 둡니다. */
+  function monDropHtml(name) {
+    var D = (typeof window !== 'undefined' && window.CODEX_MON_DROP) || null;
+    if (!D || !name) { return ''; }
+    var rows = D.mobs && D.mobs[name];
+    var head = '<div class="drop-block drop-block--mon"><p class="drop-cap">' + esc(name) + '이(가) 주는 것';
+    if (!rows || !rows.length) {
+      return head + ' · 확률 자료 확인 중</p></div>';
+    }
+    var html = head + ' · ' + rows.length + '종 · 확률은 한 마리 잡았을 때입니다.</p>' +
+      '<div class="drop-list">';
+    rows.forEach(function (r) {
+      var it = D.items[r[0]] || {};
+      var p = Number(r[2]) || 0;
+      html += '<div class="drop-row">' +
+        (it.i ? '<img class="drop-row__ic" src="./assets/drop/' + esc(it.i) + '.webp" alt="" loading="lazy" width="30" height="30">' : '<span class="drop-row__ic drop-row__ic--none">?</span>') +
+        '<span class="drop-row__name">' + esc(it.n || '?') + (it.g ? '<em class="drop-row__grade">' + esc(it.g) + '</em>' : '') + '</span>' +
+        '<span class="drop-row__q">' + esc(r[1]) + '개</span>' +
+        '<span class="drop-row__p">' + (p < 0.0001 ? '0.000' : p.toFixed(4)) + '%</span>' +
+        '</div>';
+    });
+    html += '</div><p class="drop-cap">사냥터 전체 드랍표는 위쪽에 있고, 여기는 고른 몹 한 마리 기준입니다.</p></div>';
+    return html;
+  }
+
   /* v893 (준형님 12/23 16:57): 사냥터를 고르면 맵이 먼저 보이고, 그 아래에 아이템 드랍표가 옵니다. */
   function dropTableHtml(zoneId) {
     var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
@@ -5219,6 +5246,7 @@ var APP_BUILD_VER = 'v907';
       });
       html += '</div>';
       html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
+      if (selText) { html += monDropHtml(selText); }
     }
     html += '<div class="zone-notes" data-zone-notes></div>';
     if (!rowsMode) {
