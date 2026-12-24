@@ -193,3 +193,27 @@ html.ui2 .screen__sub, html.ui2 .muted, html.ui2 .hint { color: var(--ui2-muted)
 
 /* 홈에서 마이홈으로 가는 입구 — 크게 */
 html.ui2 #home-body .myhome__roombtn { border-radius: 16px; border-color: var(--ui2-line) !important; box-shadow: none !important; }
+
+/* =========================================================================
+   v945 — 홈에서 흰 칸·안 보이는 글자 마무리 (2026-12-24)
+   ========================================================================= */
+html.ui2 #home-body .myhome__act {
+  background: var(--ui2-surface) !important;
+  border: 1px solid var(--ui2-line) !important;
+  box-shadow: none !important;
+}
+html.ui2 #home-body .myhome__act-k,
+html.ui2 #home-body .myhome__act-v { color: var(--ui2-text) !important; }
+html.ui2 #home-body .shortcut__label,
+html.ui2 #home-body .shortcut__text { color: var(--ui2-text) !important; }
+html.ui2 #home-body .notice-more,
+html.ui2 #home-body .today__more {
+  background: var(--ui2-surface-2) !important; color: var(--ui2-muted) !important; border-color: var(--ui2-line) !important;
+}
+html.ui2 .btn--ghost, html.ui2 #home-body .btn--ghost {
+  background: var(--ui2-surface) !important; color: var(--ui2-accent-strong) !important; border: 1px solid var(--ui2-line) !important;
+}
+html.ui2 #home-body .pill, html.ui2 .pill, html.ui2 .chip, html.ui2 .tag {
+  background: var(--ui2-surface-2) !important; color: var(--ui2-text) !important; border-color: var(--ui2-line) !important;
+}
+html.ui2 #home-body .notice__head, html.ui2 #home-body .notice-item { background: var(--ui2-surface) !important; border-color: var(--ui2-line) !important; }
