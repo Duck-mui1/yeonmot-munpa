@@ -75,6 +75,9 @@
   /* 재화 포인트 가격 (준형 님 확정 12/24): 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P.
      v914 — 「보유」 버튼(data-ipath-buy)이 이 가격으로 inner_path_buy_currency 를 부릅니다. */
   var CURRENCY_PRICE_P = { '110000000': 1, '110000010': 10, '110000040': 10 };
+  /* v925 — 한 번에 살 수 있는 양(준형님 12/24): 요혼석 1,000개 · 천요석 100개 · 금강 요혼석 100개 */
+  var CURRENCY_BUY_MAX = { '110000000': 1000, '110000010': 100, '110000040': 100 };
+  function buyLimitOf(id) { return CURRENCY_BUY_MAX[id] || 100; }
   var BALANCE_IDS = ['110000000', '110000010', '110000040'];
   var RANK_LIMIT = 100;
 
@@ -579,7 +582,7 @@
     var id = costItemId(step, curKey);
     var have = Math.max(0, Math.floor(Number(balances[id]) || 0));
     if (have < amount) {
-      flashMsg = currLabel(id) + '이(가) 모자라요. ' + fmtNum(amount - have) + '개 더 필요해요.';
+      flashMsg = currLabel(id) + '이 모자라요. ' + fmtNum(amount - have) + '개 더 필요해요.';
       return false;
     }
     balances[id] = have - amount;
@@ -1172,7 +1175,7 @@
       '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
       '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
-      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸을 누르면 포인트로 재화를 살 수 있어요 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P · 한 번에 1~99개<br>· 구매한 재화는 「보유」 수량에 바로 반영되고, 출석체크(오늘의 물결) 하루 첫 출석에 요혼석 250개 · 천요석 25개를 받아요<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
+      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸을 누르면 포인트로 재화를 살 수 있어요 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P · 한 번에 요혼석 1,000개 · 천요석 100개 · 금강 요혼석 100개까지<br>· 구매한 재화는 「보유」 수량에 바로 반영되고, 출석체크(오늘의 물결) 하루 첫 출석에 요혼석 250개 · 천요석 25개를 받아요<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
       '<p class="gacha-note">· 게임 클라이언트 표의 장 해금 조건은 하나입니다 — 「이전 4개 장의 전설 석상 20개 보유 시 해금」(표 값 20)<br>· 전설 석상 = 한 석상의 3줄이 모두 전설일 때 1개로 셉니다<br>· 단계별 해금 숫자는 표에 없어 표시하지 않습니다<br>· 장마다 20·40·80·160 같은 네 숫자가 있지만 칸 이름이 없어 일반·희귀·영웅·전설 대응은 미확인<br>· 어느 네 장을 세는지는 초석의 길(기개·성장·대좌·집중)과 연마의 길(회심·무예·수양·통찰)만 확인 · 나머지 장과 장 7·장 10 조건, 장 5~10 재화 값은 미확인</p>' +
       '<h4 class="gacha-sec">6. 랭킹 · 전투력(CP)</h4>' +
@@ -1514,12 +1517,13 @@
      ============================================================ */
   function buyMaxQty() {
     var price = CURRENCY_PRICE_P[buyId] || 1;
+    var lim = buyLimitOf(buyId);
     if (pointsBal === null) { return 1; }
-    return Math.max(1, Math.min(99, Math.floor(pointsBal / price)));
+    return Math.max(1, Math.min(lim, Math.floor(pointsBal / price)));
   }
   function clampBuyQty(q) {
     var n = Math.floor(Number(q) || 1);
-    return Math.max(1, Math.min(99, n));
+    return Math.max(1, Math.min(buyLimitOf(buyId), n));
   }
   function buySheetBodyHtml() {
     var id = buyId;
@@ -1545,7 +1549,7 @@
           '<span class="ipath__buysteplabel">수량</span>' +
           '<button type="button" class="ipath__buyqbtn" data-ipath-buyqty="-1" aria-label="1개 줄이기"' + (qty <= 1 || buyBusy ? ' disabled' : '') + '>−</button>' +
           '<b class="ipath__buyqnum" id="ipath-buy-qty">' + fmtNum(qty) + '<small>개</small></b>' +
-          '<button type="button" class="ipath__buyqbtn" data-ipath-buyqty="1" aria-label="1개 늘리기"' + (qty >= 99 || buyBusy ? ' disabled' : '') + '>+</button>' +
+          '<button type="button" class="ipath__buyqbtn" data-ipath-buyqty="1" aria-label="1개 늘리기"' + (qty >= buyLimitOf(id) || buyBusy ? ' disabled' : '') + '>+</button>' +
         '</div>' +
         '<div class="ipath__buychips">' +
           '<button type="button" class="ipath__buychip' + (qty === 1 ? ' is-on' : '') + '" data-ipath-buyqty-set="1"' + (buyBusy ? ' disabled' : '') + '>1개</button>' +
@@ -1556,7 +1560,7 @@
         (buyError ? '<p class="ipath__buyerr" id="ipath-buy-err" role="alert">' + esc(buyError) + '</p>' : '') +
         '<button type="button" class="ipath__buyok" id="ipath-buy-confirm" data-ipath-buy-confirm="1"' + (buyBusy ? ' disabled' : '') + '>' +
           (buyBusy ? '구매하는 중…' : (fmtNum(total) + 'P로 ' + fmtNum(qty) + '개 구매하기')) + '</button>' +
-        '<p class="gacha-note">· 한 번에 1개부터 99개까지 살 수 있어요.<br>· 포인트는 문파 포인트에서 차감되고 포인트 내역에 「내면의 길 재화 구매」로 남아요.<br>· 구매한 재화는 「보유」 칸에 바로 반영돼요. 출석체크 하루 첫 출석에는 요혼석 250개 · 천요석 25개를 받아요.</p>' +
+        '<p class="gacha-note">· 한 번에 요혼석 1,000개 · 천요석 100개 · 금강 요혼석 100개까지 살 수 있어요.<br>· 포인트는 문파 포인트에서 차감되고 포인트 내역에 「내면의 길 재화 구매」로 남아요.<br>· 구매한 재화는 「보유」 칸에 바로 반영돼요. 출석체크 하루 첫 출석에는 요혼석 250개 · 천요석 25개를 받아요.</p>' +
       '</div>';
   }
   function renderBuySheet() {
