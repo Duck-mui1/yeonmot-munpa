@@ -201,18 +201,29 @@
   var COST_PENDING = { '701': 1, '1001': 1 };
   function costPending(intro) { return !!(intro && COST_PENDING[String(intro.id)]); }
 
+  /* v931 — 해금 조건은 초석의 길(701)에만 붙습니다(준형님 12/24).
+     · 초석의 길 석상 1~5 = 이전 4개 장(기개·성장·대좌·집중)에서 모은 전설 석상 4 · 8 · 12 · 16 · 20개
+     · 6단계 이후는 확인된 문구가 없어 조건을 표시하지 않습니다
+     · 회심의 장부터 뒤 장들의 조건은 준형님 확인 중이라, 지금 붙어 있는 연마의 길(1001) 안내만 그대로 둡니다. */
+  var UNLOCK_STEPS = [4, 8, 12, 16, 20];
   function unlockInfo(intro, step) {
-    var grp = GROUP4[intro.id];
-    if (grp) {
+    var id = String(intro.id);
+    if (id === '701') {
+      var n = (step && step.n) ? step.n : 1;
+      var need = UNLOCK_STEPS[n - 1];
+      if (!need) { return null; }
       return {
-        txt: '이전 4개 장(' + GROUP4_NAMES[intro.id] + ')의 전설 석상 ' + UNLOCK_NEED + '개 보유 시 해금 · 근거: 게임 클라이언트 표',
-        cur: legendCountOf(grp), need: UNLOCK_NEED
+        txt: '이전 4개 장(' + GROUP4_NAMES['701'] + ')의 전설 석상 ' + need + '개 보유 시 해금',
+        cur: legendCountOf(GROUP4['701']), need: need
       };
     }
-    return {
-      txt: '이전 4개 장의 전설 석상 ' + UNLOCK_NEED + '개 보유 시 해금 · 근거: 게임 클라이언트 표 · 어느 네 장을 세는지는 미확인',
-      cur: -1, need: UNLOCK_NEED
-    };
+    if (id === '1001') {
+      return {
+        txt: '이전 4개 장(' + GROUP4_NAMES['1001'] + ')의 전설 석상 ' + UNLOCK_NEED + '개 보유 시 해금 · 근거: 게임 클라이언트 표',
+        cur: legendCountOf(GROUP4['1001']), need: UNLOCK_NEED
+      };
+    }
+    return null;
   }
 
   /* ============================================================
@@ -1068,7 +1079,9 @@
     html += '<div class="ipath__dmeta">연구: ' + esc(intro.research || '—') + '</div>';
     /* v903 — 해금 조건 안내(표시만 · 클릭/체험은 막지 않음) */
     var ui = unlockInfo(intro, step);
-    html += '<p class="ipath__unlock">🔓 <b>해금 조건</b> ' + esc(ui.txt) + (ui.cur >= 0 ? ' <em>· 지금 ' + fmtNum(ui.cur) + '개</em>' : '') + '</p>';
+    if (ui) {
+      html += '<p class="ipath__unlock">🔓 <b>해금 조건</b> ' + esc(ui.txt) + (ui.cur >= 0 ? ' <em>· 지금 ' + fmtNum(ui.cur) + '개</em>' : '') + '</p>';
+    }
 
     html += '<div class="ipath__slots">';
     for (var i = 0; i < step.slots; i++) { html += slotRow(intro, n, step, rec, i); }
@@ -1191,7 +1204,7 @@
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
       '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸을 누르면 포인트로 재화를 살 수 있어요 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P · 한 번에 요혼석 1,000개 · 천요석 100개 · 금강 요혼석 100개까지<br>· 구매한 재화는 「보유」 수량에 바로 반영되고, 출석체크(오늘의 물결) 하루 첫 출석에 요혼석 250개 · 천요석 25개를 받아요<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
-      '<p class="gacha-note">· 게임 클라이언트 표의 장 해금 조건은 하나입니다 — 「이전 4개 장의 전설 석상 20개 보유 시 해금」(표 값 20)<br>· 전설 석상 = 한 석상의 3줄이 모두 전설일 때 1개로 셉니다<br>· 단계별 해금 숫자는 표에 없어 표시하지 않습니다<br>· 장마다 20·40·80·160 같은 네 숫자가 있지만 칸 이름이 없어 일반·희귀·영웅·전설 대응은 미확인<br>· 어느 네 장을 세는지는 초석의 길(기개·성장·대좌·집중)과 연마의 길(회심·무예·수양·통찰)만 확인 · 나머지 장과 장 7·장 10 조건, 장 5~10 재화 값은 미확인</p>' +
+      '<p class="gacha-note">· 초석의 길 해금 조건 — 이전 4개 장(기개·성장·대좌·집중)에서 모은 전설 석상 4 · 8 · 12 · 16 · 20개로 석상 1~5가 하나씩 열립니다<br>· 전설 석상 = 한 석상의 칸이 모두 전설일 때 1개로 셉니다(21번째 석상은 5칸 전부)<br>· 초석의 길 6단계 이후, 회심의 장부터 뒤 장들의 해금 조건은 확인 중입니다<br>· 장 7·장 10의 개방 재화 값은 확인 중입니다</p>' +
       '<h4 class="gacha-sec">6. 랭킹 · 전투력(CP)</h4>' +
       '<p class="gacha-note">· 전투력 = 현재 적용 중인 능력치(적용 효과 = 개방된 슬롯 합계 + 추가 효과 = 전설 완성 석상 누적) × 게임 원문 전투력 표 가중치<br>· 합산 후 반올림 · 반올림 규칙은 미확인 추정<br>· PvP 공격력 · PvP 방어력은 원문 표에 같은 이름이 없어 0으로 계산(미확인)<br>· 랭킹 시트의 「상세보기」에서 전설·희귀·일반 개수, 사용 재화·개방(사용) 횟수·옵션 변경 횟수, 적용 중인 스탯 합계를 볼 수 있어요<br>· 랭킹은 문파원 모두의 기록을 계정에 저장해 전투력 순으로 보여 줘요 · 기록이 없는 문파원은 전투력 0으로 함께 표시</p>' +
       '</div>';
@@ -1355,7 +1368,7 @@
       (costPending(intro)
         ? '<p class="gacha-note">· 이 단계 비용: 확인 중 (이 장의 표 값이 앞 장 복사본으로 보여 확정 전입니다)</p>'
         : '<p class="gacha-note">· 이 단계 비용(' + currIcon(curCost(step, S.cur)[0], 'ipath__cico', 12) + ' ' + currLabel(curCost(step, S.cur)[0]) + '): ' + fmtNum(curCost(step, S.cur)[1]) + '개 · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>') +
-      '<p class="gacha-note">· 🔓 해금 조건: ' + esc(unlockInfo(intro, step).txt) + '</p>';
+      (unlockInfo(intro, step) ? '<p class="gacha-note">· 🔓 해금 조건: ' + esc(unlockInfo(intro, step).txt) + '</p>' : '');
     html += '</div>';
     return html;
   }
