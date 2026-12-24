@@ -407,6 +407,8 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · js/hunt2d.js: 강타 영력 100에서 천벌(1040080) 시전 시 [강압] 15초 — 강타 도술 10종(1040010·11·12·13·20·30·40·50·60·70 · 궁극기 제외) 원형 반경·직사각 폭 +2m(판정·대상 수·FX 반경 동일) · 유지 중 영력 소모 없음(100 유지, NoConsumeMechanicGauge) → 종료 시 영력 0(MechanicGaugeClearOnRemove) · 궁극기 제외 도술 쿨 초기화 유지 · 오른쪽 위 활성 버프 칩에 「강압 · 강타 범위 +2m」(icon_buff_smash_oppression) 표시 · 좌하단 강타 영력 HUD 에 강압 남은 초 표시
      · js/dosul-calc.js: 1D 레이드·자사 시뮬레이터도 같은 강압 규칙(발동 시 15초 유지·종료 시 영력 0)으로 통일 · 영력 100 유지 동안 3단계 피해 +10%가 이어짐
      · js/dosul-data.js: 강타 신식 흐름·토글 문구를 클라 원문(15초 동안 강타 도술의 원형 공격 반경과 직사각 공격 폭이 2m 증가)으로 정정
+   v902 (2026-12-24) — 🧘 내면의 길 확률표·전체 적용 효과 시트 글자 대비 수정
+     · .ipath__panel .gacha__sheet 에 진한 글자색(#2c2620)을 지정 — 상위 패널의 밝은 글자색(#efdfc0)을 상속해 크림색 시트 위 표 글자가 흐릿하던 문제 해결(표·수치·확률이 또렷하게)
    v901 (2026-12-24) — 🧘 내면의 길 UI 4가지 수정 + 화면의 내부 코드·개발 메모 정리 + 모달 뒤로가기
      · 감실(석상 슬롯) 세로 높이 축소(모바일·데스크톱), 선택 테두리도 석상에 맞게 컴팩트
      · 「전설까지 자동」 버튼 잠금(AUTO_LOCKED · disabled + 🔒 잠금 중 · startAuto 차단, 추후 해제 가능)
@@ -431,7 +433,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v901';
+var CACHE_NAME = 'yeonmot-munpa-v902';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

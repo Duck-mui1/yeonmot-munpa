@@ -12189,7 +12189,7 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 .ipath__allbtn:active { transform: scale(.96); }
 .ipath__skip { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: #d9c7a2; cursor: pointer; user-select: none; }
 .ipath__skip input { width: 15px; height: 15px; accent-color: #d9ac54; margin: 0; }
-.ipath__panel .gacha__sheet { border-radius: 14px; }
+.ipath__panel .gacha__sheet { border-radius: 14px; color: #2c2620; }
 
 /* ---------- 모션 — 최초 개방 연출 · 옵션 변경 플립 · 페이지 슬라이드 ---------- */
 @keyframes ipShake {
