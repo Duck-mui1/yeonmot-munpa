@@ -4,7 +4,7 @@
      꺼진 문파원 화면은 지금 그대로입니다.
    · 색·글자 값은 오즈가 준 A안 1차 구현 값입니다(2026-12-24 23:24 토론방).
      값을 바꿀 때는 이 파일의 변수만 고치면 됩니다. 화면 구조·기능은 건드리지 않습니다.
-   · 밝기는 폰 설정을 따릅니다(prefers-color-scheme). 앱 안에 따로 밝기 선택을 두지 않습니다.
+   · v946: 어두운 화면은 쓰지 않습니다. 폰 설정과 상관없이 항상 밝은 화면 하나입니다(준형 님 12/25 지시).
    ========================================================================= */
 
 html.ui2 {
@@ -41,37 +41,7 @@ html.ui2 {
   --shadow: 0 6px 18px rgba(30, 46, 42, .06);
 }
 
-/* 어두울 때 — 폰 설정 따라가기 */
-@media (prefers-color-scheme: dark) {
-  html.ui2 {
-    --ui2-bg: #0F1B18;
-    --ui2-surface: #182622;
-    --ui2-surface-2: #1F312B;
-    --ui2-text: #E8F2EE;
-    --ui2-muted: #A8BDB4;
-    --ui2-line: #2A3F38;
-    --ui2-accent: #5CC2A6;
-    --ui2-accent-strong: #7AD1B8;
-    --ui2-accent-soft: #234238;
-    --ui2-on-accent: #0F1B18;
-    --shadow: 0 6px 18px rgba(0, 0, 0, .35);
-  }
-}
-/* 개발 확인용(내 컴퓨터에서 ?ui2=1&dark=1 일 때만) — 위 어두울 때와 같은 값 */
-html.ui2.ui2-dark {
-  --ui2-bg: #0F1B18;
-  --ui2-surface: #182622;
-  --ui2-surface-2: #1F312B;
-  --ui2-text: #E8F2EE;
-  --ui2-muted: #A8BDB4;
-  --ui2-line: #2A3F38;
-  --ui2-accent: #5CC2A6;
-  --ui2-accent-strong: #7AD1B8;
-  --ui2-accent-soft: #234238;
-  --ui2-on-accent: #0F1B18;
-  --shadow: 0 6px 18px rgba(0, 0, 0, .35);
-}
-
+/* v946 — 다크모드 없이 밝은 화면 하나로만 (준형 님 2026-12-25 지시: 어두운 화면이 초창기 앱 같다) */
 html.ui2 body {
   background: var(--ui2-bg);
   color: var(--ui2-text);
