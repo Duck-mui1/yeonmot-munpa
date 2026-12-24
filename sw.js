@@ -414,6 +414,8 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 석상 개방·옵션 변경 버튼(모바일 34 → 50px, 제목 12.5px · 비용 9px) — 좌우 2열(.ipath__duo) 유지
      · index/sw/app 버전 v906 (오팅이 v905 용맹의 기운 계수 정정과 번호 충돌을 피해 v906으로 올림)
 
+   v910 (2026-12-24) — 🐾 몹 드랍 머리 문구를 「이 몹이 주는 것」으로 다듬음(몹 이름은 위에 이미 있음)
+     · index/sw/app 버전 v910
    v909 (2026-12-24) — 🏷️ 도감 사냥터 드랍표에 기준 표기: 사냥터 표 머리 「사냥터 전체 기준」 · 몹 표 머리 「이 몹 하나 기준」 (값은 그대로)
      · index/sw/app 버전 v909
    v908 (2026-12-24) — 🐾 도감 사냥터: 몹을 고르면 그 몹이 주는 것을 보여 줍니다(아이템·개수·확률).
@@ -467,7 +469,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v909';
+var CACHE_NAME = 'yeonmot-munpa-v910';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

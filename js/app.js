@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v909';
+var APP_BUILD_VER = 'v910';
 
 (function () {
   'use strict';
@@ -5121,7 +5121,7 @@ var APP_BUILD_VER = 'v909';
     var D = (typeof window !== 'undefined' && window.CODEX_MON_DROP) || null;
     if (!D || !name) { return ''; }
     var rows = D.mobs && D.mobs[name];
-    var head = '<div class="drop-block drop-block--mon"><p class="drop-cap">' + esc(name) + '이(가) 주는 것';
+    var head = '<div class="drop-block drop-block--mon"><p class="drop-cap">이 몹이 주는 것';
     if (!rows || !rows.length) {
       return head + ' · 확률 자료 확인 중</p></div>';
     }
