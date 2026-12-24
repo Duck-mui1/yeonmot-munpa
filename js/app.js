@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v908';
+var APP_BUILD_VER = 'v909';
 
 (function () {
   'use strict';
@@ -5100,7 +5100,7 @@ var APP_BUILD_VER = 'v908';
       d.m.forEach(function (m) { html += '<span class="drop-mon">' + esc(m) + '</span>'; });
       html += '</div>';
     }
-    html += '<p class="drop-cap">드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>';
+    html += '<p class="drop-cap">사냥터 전체 기준 · 드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>';
     html += '<div class="drop-list">';
     d.d.forEach(function (it) {
       html += '<div class="drop-row">' +
@@ -5125,7 +5125,8 @@ var APP_BUILD_VER = 'v908';
     if (!rows || !rows.length) {
       return head + ' · 확률 자료 확인 중</p></div>';
     }
-    var html = head + ' · ' + rows.length + '종 · 확률은 한 마리 잡았을 때입니다.</p>' +
+    var html = head + ' · ' + rows.length + '종</p>' +
+      '<p class="drop-cap">이 몹 하나 기준 · 확률은 한 마리 잡았을 때입니다.</p>' +
       '<div class="drop-list">';
     rows.forEach(function (r) {
       var it = D.items[r[0]] || {};
@@ -5137,7 +5138,7 @@ var APP_BUILD_VER = 'v908';
         '<span class="drop-row__p">' + (p < 0.0001 ? '0.000' : p.toFixed(4)) + '%</span>' +
         '</div>';
     });
-    html += '</div><p class="drop-cap">사냥터 전체 드랍표는 위쪽에 있고, 여기는 고른 몹 한 마리 기준입니다.</p></div>';
+    html += '</div></div>';
     return html;
   }
 
@@ -5152,7 +5153,7 @@ var APP_BUILD_VER = 'v908';
     /* v895 (준형님 12/23 17:26): 수익계산기와 같은 순서(분류 묶음 → 확률 높은 순)와 같은 크기로 적습니다. */
     if (rows && rows.length) {
       var html = '<div class="drop-block">' +
-        '<p class="drop-cap">드랍 ' + rows.length + '종 · 확률은 한 마리당 확률입니다.</p>' +
+        '<p class="drop-cap">사냥터 전체 기준 · 드랍 ' + rows.length + '종 · 확률은 한 마리당 확률입니다.</p>' +
         '<table class="ds-hunt__tbl hp-tbl drop-tbl"><thead><tr><th>아이템</th><th>분류</th><th>개수</th><th>확률</th></tr></thead><tbody>';
       var lastCls = null;
       rows.forEach(function (r) {
@@ -5167,7 +5168,7 @@ var APP_BUILD_VER = 'v908';
     }
     if (!d || !d.d || !d.d.length) { return ''; }
     var html2 = '<div class="drop-block">' +
-      '<p class="drop-cap">드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>' +
+      '<p class="drop-cap">사냥터 전체 기준 · 드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>' +
       '<div class="drop-list">';
     d.d.forEach(function (it) {
       html2 += '<div class="drop-row">' +
