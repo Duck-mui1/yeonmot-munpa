@@ -873,7 +873,7 @@
     html += '<h4 class="gacha-sec">4. 안내</h4>' +
       '<p class="gacha-note">· ' + esc(D.guide.Introspection_guide_1 || '').replace(/\n/g, '<br>· ') + '</p>' +
       '<p class="gacha-note">· 잠금 1·2·3·4줄 비용은 기본의 2·4·8·16배예요. 잠금이 늘수록 다음 변경 비용도 함께 올라가요.</p>' +
-      '<p class="gacha-note">· 이 단계 비용(' + currLabel(curCost(step, S.cur)[0]) + '): ' + fmtNum(curCost(step, S.cur)[1]) + '개 · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>' +
+      '<p class="gacha-note">· 이 단계 비용(' + currIcon(curCost(step, S.cur)[0], 'ipath__cico', 12) + ' ' + currLabel(curCost(step, S.cur)[0]) + '): ' + fmtNum(curCost(step, S.cur)[1]) + '개 · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>' +
       '<p class="gacha-note">· 🔓 해금 조건: ' + esc(unlockInfo(intro, step).txt) + '</p>';
     html += '</div>';
     return html;
