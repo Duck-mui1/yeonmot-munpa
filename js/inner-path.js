@@ -180,17 +180,35 @@
     for (var n = 1; n <= 20; n++) { if (S && allLegendary(S.st[stepKey(it, n)])) { c += 1; } }
     return c;
   }
+  /* v920 — 해금 조건을 게임 클라이언트 표 값으로 (준형님 13:39 · 부모 확인)
+     · 표 문구는 하나뿐: 「이전 4개 장의 전설 석상 20개 보유 시 해금」 — 값 20
+       근거: fbdatastringintrospection 행 221·289 · fbdatapcintrospection f6
+     · 전설 석상 = 한 석상의 3줄이 모두 전설이면 1개
+     · 단계별 숫자(단계 × 4)는 표에 없어 쓰지 않습니다.
+     · 어느 네 장을 세는지는 초석의 길(701)·연마의 길(1001)만 확인됨 → 그 두 곳만 현재 개수 표시, 나머지는 미확인 */
+  var UNLOCK_NEED = 20;
+  function legendCountOf(ids) {
+    var c = 0;
+    ids.forEach(function (id) { c += basicLegendCount(id); });
+    return c;
+  }
+  /* v920 — 장7(초석의 길)·장10(연마의 길) 행은 앞 장 값이 그대로 복사된 자리표시로 보임(연구 id도 장1·장5와 겹침)
+     → 값이 확정될 때까지 비용을 화면에 숫자로 쓰지 않고 「확인 중」으로 둡니다. */
+  var COST_PENDING = { '701': 1, '1001': 1 };
+  function costPending(intro) { return !!(intro && COST_PENDING[String(intro.id)]); }
+
   function unlockInfo(intro, step) {
-    var n = step.n;
     var grp = GROUP4[intro.id];
     if (grp) {
-      var need = n === 21 ? 80 : n * 4;
-      var cur = 0;
-      grp.forEach(function (id) { cur += basicLegendCount(id); });
-      return { txt: '앞 네 장(' + GROUP4_NAMES[intro.id] + ') 전설 ' + need + '개' + (n === 21 ? ' — 기본 20개씩 모두 전설' : ''), cur: cur, need: need };
+      return {
+        txt: '이전 4개 장(' + GROUP4_NAMES[intro.id] + ')의 전설 석상 ' + UNLOCK_NEED + '개 보유 시 해금 · 근거: 게임 클라이언트 표',
+        cur: legendCountOf(grp), need: UNLOCK_NEED
+      };
     }
-    if (n === 21) { return { txt: '이 장 기본 20개 모두 전설', cur: basicLegendCount(intro.id), need: 20 }; }
-    return { txt: '영기 수련 완료', cur: -1, need: 0 };
+    return {
+      txt: '이전 4개 장의 전설 석상 ' + UNLOCK_NEED + '개 보유 시 해금 · 근거: 게임 클라이언트 표 · 어느 네 장을 세는지는 미확인',
+      cur: -1, need: UNLOCK_NEED
+    };
   }
 
   /* ============================================================
@@ -995,7 +1013,10 @@
     var lockNote = fixed ? '옵션 변경 불가 (전설 100% 고정 1종)' :
       ('잠금 0줄 ' + fmtNum(curCost(step, S.cur)[1]) + ' · ' + arr.map(function (v, idx) { return (idx + 1) + '줄 ' + fmtNum(v); }).join(' · '));
     /* v903 준형 님: 윗줄 [아이콘] 요혼석 10개(한 줄, 현재 잠금 수 반영) · 아랫줄 작은 글씨 잠금 0줄 10 · 1줄 20 … */
-    var costAmt = '<span class="ipath__costamt">' + currIcon(cid, 'ipath__cico', 14) + '<b>' + currLabel(cid) + ' ' + fmtNum(cost) + '개</b></span>';
+    var costAmt = costPending(intro)
+      ? '<span class="ipath__costamt"><b>확인 중</b></span>'
+      : '<span class="ipath__costamt">' + currIcon(cid, 'ipath__cico', 14) + '<b>' + currLabel(cid) + ' ' + fmtNum(cost) + '개</b></span>';
+    if (costPending(intro)) { lockNote = '비용 확인 중'; }
     if (fixed && rec) {
       html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costrow"><span class="ipath__costlabel">전설 고정</span>' + costAmt + '</span><small>이미 개방된 고정 석상 · 옵션 변경 불가 (전설 100% 1종)</small></p>';
     } else {
@@ -1105,7 +1126,7 @@
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
       '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸을 누르면 포인트로 재화를 살 수 있어요 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P · 한 번에 1~99개<br>· 구매한 재화는 「보유」 수량에 바로 반영되고, 출석체크(오늘의 물결) 하루 첫 출석에 요혼석 250개 · 천요석 25개를 받아요<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
-      '<p class="gacha-note">· 초석의 길 = 기개·성장·대좌·집중의 장 전설 석상 수 기준 — 1~20단계는 단계 × 4개(4·8·12 … 80개), 21단계는 앞 네 장 기본 20개씩 모두 전설<br>· 연마의 길 = 회심·무예·수양·통찰의 장 기준으로 같은 규칙 · 11단계부터는 금강 요혼석을 써요<br>· 일반 8개 장 = 1~20단계는 영기 수련 완료, 21단계는 그 장 기본 20개 전부 전설</p>' +
+      '<p class="gacha-note">· 게임 클라이언트 표의 장 해금 조건은 하나입니다 — 「이전 4개 장의 전설 석상 20개 보유 시 해금」(표 값 20)<br>· 전설 석상 = 한 석상의 3줄이 모두 전설일 때 1개로 셉니다<br>· 단계별 해금 숫자는 표에 없어 표시하지 않습니다<br>· 장마다 20·40·80·160 같은 네 숫자가 있지만 칸 이름이 없어 일반·희귀·영웅·전설 대응은 미확인<br>· 어느 네 장을 세는지는 초석의 길(기개·성장·대좌·집중)과 연마의 길(회심·무예·수양·통찰)만 확인 · 나머지 장과 장 7·장 10 조건, 장 5~10 재화 값은 미확인</p>' +
       '<h4 class="gacha-sec">6. 랭킹 · 전투력(CP)</h4>' +
       '<p class="gacha-note">· 전투력 = 현재 적용 중인 능력치(적용 효과 = 개방된 슬롯 합계 + 추가 효과 = 전설 완성 석상 누적) × 게임 원문 전투력 표 가중치<br>· 합산 후 반올림 · 반올림 규칙은 미확인 추정<br>· PvP 공격력 · PvP 방어력은 원문 표에 같은 이름이 없어 0으로 계산(미확인)<br>· 랭킹 시트의 「상세보기」에서 전설·희귀·일반 개수, 사용 재화·개방(사용) 횟수·옵션 변경 횟수, 적용 중인 스탯 합계를 볼 수 있어요<br>· 랭킹은 문파원 모두의 기록을 계정에 저장해 전투력 순으로 보여 줘요 · 기록이 없는 문파원은 전투력 0으로 함께 표시</p>' +
       '</div>';
@@ -1266,7 +1287,9 @@
     html += '<h4 class="gacha-sec">4. 안내</h4>' +
       '<p class="gacha-note">· ' + esc(D.guide.Introspection_guide_1 || '').replace(/\n/g, '<br>· ') + '</p>' +
       '<p class="gacha-note">· 잠금 1·2·3·4줄 비용은 기본의 2·4·8·16배예요. 잠금이 늘수록 다음 변경 비용도 함께 올라가요.</p>' +
-      '<p class="gacha-note">· 이 단계 비용(' + currIcon(curCost(step, S.cur)[0], 'ipath__cico', 12) + ' ' + currLabel(curCost(step, S.cur)[0]) + '): ' + fmtNum(curCost(step, S.cur)[1]) + '개 · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>' +
+      (costPending(intro)
+        ? '<p class="gacha-note">· 이 단계 비용: 확인 중 (이 장의 표 값이 앞 장 복사본으로 보여 확정 전입니다)</p>'
+        : '<p class="gacha-note">· 이 단계 비용(' + currIcon(curCost(step, S.cur)[0], 'ipath__cico', 12) + ' ' + currLabel(curCost(step, S.cur)[0]) + '): ' + fmtNum(curCost(step, S.cur)[1]) + '개 · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>') +
       '<p class="gacha-note">· 🔓 해금 조건: ' + esc(unlockInfo(intro, step).txt) + '</p>';
     html += '</div>';
     return html;
