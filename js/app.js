@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v906';
+var APP_BUILD_VER = 'v907';
 
 (function () {
   'use strict';
@@ -3869,6 +3869,9 @@ var APP_BUILD_VER = 'v906';
     highNote: '20회차부터 개방 재료가 금강요혼석으로 바뀝니다.'
   };
   function ydOpenMatName(n) { return (n + 1) <= 19 ? YD_MAT.low : YD_MAT.high; }
+  /* v906 (2026-12-24): 연단 등급 범위 — 하급 Lv.1~100 · 중급 Lv.101~200 · 상급 Lv.201~300 (클라이언트 표 기준) */
+  function ydTierName(n) { return (n + 1) <= 10 ? '하급 연단고' : ((n + 1) <= 20 ? '중급 연단고' : '상급 연단고'); }
+  function ydTierRange(n) { return (n + 1) <= 10 ? 'Lv.1~100' : ((n + 1) <= 20 ? 'Lv.101~200' : 'Lv.201~300'); }
   function ydOpenMatSummary() {
     var lb = YEONDAN.lb || [];
     var a = 0, b = 0;
@@ -3923,7 +3926,8 @@ var APP_BUILD_VER = 'v906';
     html += '<div class="menu-card"><h3 class="menu-card__title">' + (canOpen ? '다음 개방에서 바뀌는 능력치' : (openMax + '개방 능력치')) + '</h3>' +
       '<p class="screen__sub" style="margin:0 0 6px">' + (canOpen
         ? ((N + 1) + '회차 개방 후 값입니다. 앞 숫자는 지금 ' + N + '개방 값이고, 괄호는 오르는 만큼입니다.')
-        : ('개방 값은 회차마다 그 값으로 바뀌고 더하지 않습니다. 괄호는 직전 개방보다 오르는 만큼입니다.')) + '</p>';
+        : ('개방 값은 회차마다 그 값으로 바뀌고 더하지 않습니다. 괄호는 직전 개방보다 오르는 만큼입니다.')) +
+      ' <span class="yd-est">개방 능력치가 누적 표시값인지는 클라이언트 표에 표기가 없어 추정입니다.</span></p>';
     YEONDAN.names.forEach(function (nm, i) {
       var v = showVals[i] == null ? null : Math.round(showVals[i] * 100) / 100;
       var pv = prevVals[i] == null ? null : Math.round(prevVals[i] * 100) / 100;
@@ -3938,9 +3942,9 @@ var APP_BUILD_VER = 'v906';
 
     /* (3-2) 능력치 1레벨당 (steps 표 값) */
     var gr = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? (YEONDAN.groups[0].rows[N] || {}) : {};
-    var tierNm = (N + 1) <= 10 ? '하급 연단고' : ((N + 1) <= 20 ? '중급 연단고' : '상급 연단고');
+    var tierNm = ydTierName(N) + ' · ' + ydTierRange(N);
     html += '<div class="menu-card"><h3 class="menu-card__title">능력치 1레벨당 오르는 값</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">Lv.' + lo + '~' + (lo + 9) + ' 구간에서 한 칸 오를 때입니다.</p>';
+      '<p class="screen__sub" style="margin:0 0 6px">Lv.' + lo + '~' + (lo + 9) + ' 구간에서 한 칸 오를 때입니다. 클라이언트 표에 단위 표기가 없어, 이 값이 레벨마다 오르는 값인지 구간 합계인지는 추정입니다.</p>';
     YEONDAN.names.forEach(function (nm, i) {
       var g = YEONDAN.groups[i] || YEONDAN.groups[0];
       var row = (g && g.rows) ? (g.rows[N] || {}) : {};
@@ -4218,7 +4222,8 @@ var APP_BUILD_VER = 'v906';
 
   function renderYeondanTable() {
     var first = YEONDAN.groups[0] && YEONDAN.groups[0].rows ? YEONDAN.groups[0].rows : [];
-    var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 칸 하나는 Lv 하나 기준입니다.</p>';
+    var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 칸 하나는 Lv 하나 기준입니다.</p>' +
+      '<p class="screen__sub" style="margin:0 0 8px">등급 범위는 하급 Lv.1~100 · 중급 Lv.101~200 · 상급 Lv.201~300입니다. 클라이언트 표에 단위 표기가 없어, 성장 값이 레벨마다 오르는 값인지 구간 합계인지와 개방 능력치가 누적 표시값인지는 추정입니다.</p>';
     var lbLen = (YEONDAN.lb || []).length || (first.length - 1);
     for (var n = 0; n <= lbLen; n++) {
       var lo = n * 10 + 1, hi = n * 10 + 10;
@@ -4228,7 +4233,7 @@ var APP_BUILD_VER = 'v906';
         var r = g.rows[n] || {};
         return '<span class="yd-row__at"><i>' + esc(g.name) + '</i> +' + (r.attr == null ? '?' : ydpNum(r.attr)) + '</span>';
       }).join('');
-      var matNm = (n + 1) <= 10 ? '하급 연단고' : ((n + 1) <= 20 ? '중급 연단고' : '상급 연단고');
+      var matNm = ydTierName(n);
       var mat = (base.count === null || base.count === undefined) ? '미확인' : (matNm + ' ' + ydpNum(base.count) + '개');
       var coin = (base.cost === null || base.cost === undefined) ? '미확인' : ydpNum(base.cost);
       /* v711 (준형님 12/18): 각 행에 그 회차 개방 비용을 같이 적습니다. */

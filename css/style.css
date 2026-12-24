@@ -9553,6 +9553,8 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 #codex-body .yd-costline--total { padding: 0 16px 12px; font-size: 12.5px; }
 
 .yd-matnote { margin: 8px 0 6px; padding: 7px 12px; border-radius: 10px; background: #f1ece1; color: #7a602a; font-size: 11.5px; font-weight: 700; }
+.yd-est { display: block; margin-top: 5px; font-size: 11px; color: #8a6a2e; font-weight: 600; }
+
 /* v717: 숙제 세부 목록 펼치기 */
 .hw__sub { margin: 4px 0 8px 14px; padding-left: 10px; border-left: 2px solid #e3dccb; }
 .hw__subhead { margin: 6px 0 4px; font-size: 11.5px; font-weight: 700; color: #7a602a; }
