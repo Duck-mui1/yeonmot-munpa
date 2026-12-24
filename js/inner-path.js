@@ -908,6 +908,9 @@
       }
     }
     var tab = S.effTab === 'extra' ? 'extra' : 'applied';
+    var cp = computeCp();
+    var _ra = cpRawOf(applied), _re = cpRawOf(extra);
+    var introCp = { applied: CP_ROUND(_ra), extra: CP_ROUND(_re), total: CP_ROUND(_ra + _re) };
     var obj = tab === 'extra' ? extra : applied;
     var keys = Object.keys(obj).map(Number).filter(function (k) { return obj[k]; });
     keys.sort(function (a, b) { return obj[b] - obj[a]; });
@@ -925,8 +928,13 @@
       '</div>' +
       '<div class="ipath__efflist" id="ipath-efflist">' + rows + '</div>' +
       (tab === 'extra' ? '<div class="ipath__effnote">전설 완성 석상 ' + lc + '/20 누적</div>' : '') +
-      '<div class="ipath__effcp" id="ipath-cp" title="게임 원문 전투력 표 가중치 기준 · 반올림 규칙은 미확인 추정">' +
-        '<span>전투력</span><b>+' + fmtNum(cp.total) + '</b>' +
+      /* v929 — 위 줄은 지금 고른 장의 전투력, 아래 줄은 전체 전투력. 두 줄 모두 전투력 · 적용 · 추가를 같은 모양으로 적습니다. */
+      '<div class="ipath__effcp" id="ipath-cp-intro" title="지금 고른 장의 전투력 · 전체와 같은 계산 기준">' +
+        '<span>' + esc(intro.name) + '</span><b>+' + fmtNum(introCp.total) + '</b>' +
+        '<small>적용 +' + fmtNum(introCp.applied) + ' · 추가 +' + fmtNum(introCp.extra) + '</small>' +
+      '</div>' +
+      '<div class="ipath__effcp" id="ipath-cp" title="모든 장을 합친 전투력 · 게임 원문 전투력 표 가중치 기준 · 반올림 규칙은 미확인 추정">' +
+        '<span>전체 전투력</span><b>+' + fmtNum(cp.total) + '</b>' +
         '<small>적용 +' + fmtNum(cp.applied) + ' · 추가 +' + fmtNum(cp.extra) + '</small>' +
       '</div>' +
       '<div class="ipath__effcpnote">게임 원문 표 가중치 기준 · 반올림 규칙은 미확인 추정</div>';
