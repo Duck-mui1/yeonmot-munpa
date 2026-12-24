@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v941';
+var APP_BUILD_VER = 'v942';
 
 (function () {
   'use strict';
@@ -944,6 +944,19 @@ var APP_BUILD_VER = 'v941';
     });
   }
 
+  /* v942 — 새 디자인 미리보기 스위치.
+     서버 값이 all 이면 모든 문파원, owner 이면 지정한 계정(준형 님)만 새 화면을 봅니다.
+     값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
+  function applyUiPreview() {
+    if (!DB.uiPreview) { return; }
+    DB.uiPreview().then(function (r) {
+      var on = !!(r && (r.mode === 'all' || (r.mode === 'owner' && r.mine)));
+      var root = document.documentElement;
+      if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
+      S.ui2 = on;
+    }, function () { document.documentElement.classList.remove('ui2'); });
+  }
+
   function loadLiveAll() {
     return DB.overview().then(function (data) {
       S.clan = data.clan;
@@ -988,6 +1001,7 @@ var APP_BUILD_VER = 'v941';
     }).then(function () {
       S.notices = (S.noticeRows || []).map(mapNotice);
       S.ready = true;
+      applyUiPreview();
     });
   }
 

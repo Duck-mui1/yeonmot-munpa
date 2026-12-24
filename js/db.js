@@ -375,6 +375,11 @@
         .then(function (res) { writeSession(null); return res; });
     },
     /** 관리자가 PIN 을 초기화한 계정의 첫 로그인 — 임시 PIN 을 현재 PIN 으로 넘겨 새 PIN 으로 바꿉니다 */
+    /* v942 — 새 디자인 미리보기 스위치(서버 값). mode: off | owner | all, mine: 이 계정이 미리보기 대상인지 */
+    uiPreview: function () {
+      return withToken(function (t) { return rpc('ui_preview_get', { p_token: t }); })
+        .catch(function () { return { mode: 'off', mine: false }; });
+    },
     changePin: function (currentPin, newPin) {
       return withToken(function (t) { return rpc('change_pin', { p_token: t, p_current_pin: currentPin, p_new_pin: newPin }); });
     },
