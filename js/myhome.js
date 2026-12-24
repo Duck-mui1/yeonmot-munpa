@@ -1400,7 +1400,7 @@
   function evExpired(r) { return !r.drawn_at && (r.expired === true || (r.expires_at && Date.parse(r.expires_at) <= Date.now())); }
   function renderEventLottery(wrap) {
     wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
-      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 받은 날부터 7일 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 경품(큰 복권 5,000~30,000P, 작은 복권 500~3,000P, 아이템 복권은 정해진 아이템 중 하나)이 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 정해진 기간 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 경품(큰 복권 5,000~30,000P, 작은 복권 500~3,000P, 아이템 복권은 정해진 아이템 중 하나)이 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
       '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
     function paint(rows) {
       var box = $('#mh-ev-list'); if (!box) { return; }

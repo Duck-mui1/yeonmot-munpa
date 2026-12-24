@@ -366,7 +366,7 @@
       if (api.eventGrant) {
         var ev = st.ev, nMem = d.members.length, one = ev.member && ev.member !== 'ALL';
         h += '<section class="adm__card"><h3><b>3</b> 이벤트 복권 지급</h3>' +
-          '<p class="adm__note">이벤트 복권을 지급해요. 받은 날부터 7일 안에 열어야 하고, 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
+          '<p class="adm__note">이벤트 복권을 지급해요. 정해진 기간 안에 열어야 하고, 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
           '<label class="adm__lbl">지급 대상</label><select id="adm-evm"><option value="ALL"' + (one ? '' : ' selected') + '>가입 회원 전체 (' + nMem + '명)</option>' +
           d.members.map(function (m) { return '<option value="' + esc(m.id) + '"' + (ev.member === m.id ? ' selected' : '') + '>' + esc(m.nickname) + '</option>'; }).join('') + '</select>' +
           '<label class="adm__lbl">복권 종류</label><select id="adm-evk"><option value="big"' + (ev.kind === 'small' ? '' : ' selected') + '>큰 복권 (5,000~30,000P, 1,000P 단위)</option><option value="small"' + (ev.kind === 'small' ? ' selected' : '') + '>작은 복권 (500~3,000P, 500P 단위)</option></select>' +
