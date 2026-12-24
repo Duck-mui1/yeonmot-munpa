@@ -948,21 +948,28 @@ var APP_BUILD_VER = 'v948';
      서버 값이 all 이면 모든 문파원, owner 이면 지정한 계정(준형 님)만 새 화면을 봅니다.
      값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
   function applyUiPreview() {
+    /* v948: 스위치가 켜지면 홈을 그 자리에서 다시 그립니다.
+       (예전에는 스위치가 켜져도 홈을 다시 그리기 전까지 예전 카드가 남아 있었습니다) */
+    function apply(on) {
+      var root = document.documentElement;
+      var changed = root.classList.contains('ui2') !== !!on;
+      if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
+      S.ui2 = !!on;
+      if (changed && S.ready && typeof renderHome === 'function') {
+        var scr = document.getElementById('screen-home');
+        if (!scr || !scr.hidden) { renderHome(); }
+      }
+    }
     /* 개발용: 내 컴퓨터에서만(localhost) 주소 뒤에 ?ui2=1 을 붙이면 새 화면을 켜서 볼 수 있습니다. */
     var host = String(location.hostname || '');
     if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
-      document.documentElement.classList.add('ui2');
-      if (location.search.indexOf('dark=1') >= 0) { document.documentElement.classList.add('ui2-dark'); }
-      S.ui2 = true;
+      apply(true);
       return;
     }
     if (!DB.uiPreview) { return; }
     DB.uiPreview().then(function (r) {
-      var on = !!(r && (r.mode === 'all' || (r.mode === 'owner' && r.mine)));
-      var root = document.documentElement;
-      if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
-      S.ui2 = on;
-    }, function () { document.documentElement.classList.remove('ui2'); });
+      apply(!!(r && (r.mode === 'all' || (r.mode === 'owner' && r.mine))));
+    }, function () { apply(false); });
   }
 
   function loadLiveAll() {
@@ -1056,6 +1063,16 @@ var APP_BUILD_VER = 'v948';
      ============================================================ */
   function init() {
     buildFireflies();
+
+    /* v948 개발용: 내 컴퓨터(localhost)에서 주소 뒤에 ?ui2=1 을 붙이면 데이터를 불러오기 전에
+       바로 새 화면으로 그립니다. (실제 서비스 주소에서는 아무 일도 없습니다) */
+    (function () {
+      var host = String(location.hostname || '');
+      if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
+        document.documentElement.classList.add('ui2');
+        S.ui2 = true;
+      }
+    })();
 
     /* 🔗 외부 체험 링크(?guest=TOKEN) — 문파 자료를 하나도 불러오지 않고 체험 화면만 그립니다. */
     var guestToken = guestTokenFromUrl();
@@ -1826,6 +1843,8 @@ var APP_BUILD_VER = 'v948';
   }
   /* 숙제 체크·서버 동기화·만귀비경 명단이 바뀌면 홈 마이홈 카드의 요약 글도 함께 갱신 */
   function updateMhCardSummary() {
+    var strip = document.querySelector('[data-ui2-hw]');
+    if (strip) { strip.textContent = mhCardSummary('hw'); }
     var card = $('#myhome-card');
     if (!card) { return; }
     $$('[data-mh-sum]', card).forEach(function (el) {
@@ -1853,6 +1872,9 @@ var APP_BUILD_VER = 'v948';
    * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 줍니다.
    */
   function myHomeCard() {
+    /* v948 — A안 「맑은 연못」: 미리보기 스위치가 켜진 계정에서는 마이홈을 홈의 주인공으로 크게 보여 줍니다.
+       스위치가 꺼진 문파원 화면은 지금 그대로입니다. */
+    if (S.ui2) { return myHomeCardBig(); }
     /* v187: 「체험 모드로 둘러보기」(body.is-trial)에서만 크리스마스 세트 방 위에 버니 산타 아바타를
        오른쪽 구석에 세워 보여 줍니다. 실제 문파원(isLive)은 아래에서 renderCard()가 본인 방을 그리고,
        ?trial=1 외부 체험 링크는 is-trial 이 붙지 않으므로 둘 다 그대로입니다. */
@@ -1888,6 +1910,53 @@ var APP_BUILD_VER = 'v948';
       '</div>' +
       '<button type="button" class="myhome__collapse" id="myhome-collapse" aria-label="작게 접기">' +
       '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>접기</button>' +
+      '</section>';
+  }
+
+  /* v948 — A안 홈: 마이홈 카드를 16:10으로 크게. 방을 작은 썸네일로 줄이지 않고,
+     아래쪽에 이름·배지와 「내 방 꾸미기」「놀러 가기」 버튼을 얹습니다. */
+  function myHomeCardBig() {
+    var trial = isTrialBrowse();
+    var me = S.me || {};
+    var nick = me.nickname || '내 방';
+    var lvl = (me.level != null && me.level !== '') ? ('Lv.' + me.level) : '';
+    var side = '';
+    [{ kind: 'notice', label: '공지' }, { kind: 'hw', label: '숙제' }, { kind: 'mg', label: '만귀비경' }].forEach(function (a) {
+      side += '<button type="button" class="myhome__act" data-mh-act="' + a.kind + '">' +
+        '<span class="myhome__act-k">' + a.label + '</span>' +
+        '<span class="myhome__act-v" data-mh-sum="' + a.kind + '">' + esc(mhCardSummary(a.kind)) + '</span>' +
+        '</button>';
+    });
+    return '<section class="myhome myhome--big' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈">' +
+      '<button type="button" class="myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
+      '<span class="myhome__room" data-room-slot>' +
+      (trial
+        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.webp" width="800" height="600" alt="연못 마이홈" loading="lazy" decoding="async">'
+        : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" alt="연못 마이홈" loading="lazy" decoding="async">') +
+      '</span>' +
+      '<span class="myhome__veil" aria-hidden="true"></span>' +
+      '<span class="myhome__meta">' +
+      '<span class="myhome__nick">' + esc(nick) + '</span>' +
+      (lvl ? '<span class="myhome__lv">' + esc(lvl) + '</span>' : '') +
+      '</span>' +
+      '</button>' +
+      '<div class="myhome__cta">' +
+      '<button type="button" class="myhome__btn myhome__btn--main" data-mh-go="room">내 방 꾸미기</button>' +
+      '<button type="button" class="myhome__btn" data-mh-go="visit">놀러 가기</button>' +
+      '</div>' +
+      '<div class="myhome__side" id="myhome-side" hidden>' + side + '</div>' +
+      '</section>';
+  }
+
+  /* v948 — A안 「오늘 한 줄」: 출석 · 포인트 · 숙제 3칸 얇은 띠. 출석 칸은 그대로 눌러서 남길 수 있습니다. */
+  function todayStrip(wave) {
+    var hw = mhCardSummary('hw');
+    return '<section class="home-brief ui2-strip" id="home-brief" aria-label="오늘 한 줄">' +
+      '<div class="ui2-strip__cell ui2-strip__cell--wave">' + waveBar(wave) + '</div>' +
+      (canSeePoints()
+        ? '<div class="ui2-strip__cell"><span class="ui2-strip__k">포인트</span><span class="pt-chip">💰 <b data-points>–</b></span></div>'
+        : '') +
+      '<div class="ui2-strip__cell"><span class="ui2-strip__k">숙제</span><span class="ui2-strip__v" data-ui2-hw>' + esc(hw) + '</span></div>' +
       '</section>';
   }
 
@@ -3004,21 +3073,30 @@ var APP_BUILD_VER = 'v948';
     /* v735: 상단 대문 배너는 상단바에 합쳐(슬로건·문파원 배지) 홈 첫 화면이 바로 오늘의 문파컨텐츠로 시작합니다 */
     paintTopbarHome(clan);
 
-    /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
-    html += todayBar();
-
-    /* 시안처럼 문파컨텐츠와 통계 사이에 마이홈 카드 (v691: 높이만 컴팩트하게 유지) */
-    html += myHomeCard();
+    /* v948 — A안: 마이홈 카드가 맨 위, 그 아래 오늘 한 줄 · 바로가기 · 공지 순서.
+       미리보기 스위치가 꺼진 계정은 예전 순서(오늘의 문파컨텐츠 → 마이홈 카드) 그대로입니다. */
+    if (S.ui2) {
+      html += myHomeCard();
+      html += todayStrip(wave);
+    } else {
+      /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
+      html += todayBar();
+      /* 시안처럼 문파컨텐츠와 통계 사이에 마이홈 카드 (v691: 높이만 컴팩트하게 유지) */
+      html += myHomeCard();
+    }
 
     /* v740: 마이홈 카드 바로 아래 만귀비경 파티 현황 (파티가 있을 때만 내용이 채워집니다) */
     html += '<div id="mg-home"></div>';
+    if (S.ui2) { html += todayBar(); }   /* v948 A안: 오늘의 문파컨텐츠는 공지 아래로 */
 
     /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
        v693 — 준형님 지시: 숫자 요약 줄(오늘의 물결 · 이번 주 출석 · 새 문파원)은 빼고
               「오늘의 물결 남기기」 버튼과 포인트 배지만 한 줄로 남깁니다 */
-    html += '<section class="home-brief" id="home-brief" aria-label="오늘의 문파 현황">' +
-      '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>' +
-      '</section>';
+    if (!S.ui2) {
+      html += '<section class="home-brief" id="home-brief" aria-label="오늘의 문파 현황">' +
+        '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>' +
+        '</section>';
+    }
 
     /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 */
     html += shortcutBar();
@@ -3278,6 +3356,19 @@ var APP_BUILD_VER = 'v948';
         }
         if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
         switchTab('myhome');
+      });
+      /* v948 A안 큰 카드: 「내 방 꾸미기」·「놀러 가기」 */
+      $$('[data-mh-go]', myHomeEl).forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var go = btn.getAttribute('data-mh-go');
+          if (go === 'visit') {
+            if (window.YM_MYHOME && window.YM_MYHOME.visitRandom) { window.YM_MYHOME.visitRandom(); switchTab('myhome'); }
+            return;
+          }
+          if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
+          switchTab('myhome');
+        });
       });
       var mhCollapse = $('#myhome-collapse');
       if (mhCollapse) {

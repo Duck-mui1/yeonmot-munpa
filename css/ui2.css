@@ -187,3 +187,115 @@ html.ui2 #home-body .pill, html.ui2 .pill, html.ui2 .chip, html.ui2 .tag {
   background: var(--ui2-surface-2) !important; color: var(--ui2-text) !important; border-color: var(--ui2-line) !important;
 }
 html.ui2 #home-body .notice__head, html.ui2 #home-body .notice-item { background: var(--ui2-surface) !important; border-color: var(--ui2-line) !important; }
+
+/* =========================================================================
+   v948 — A안 「맑은 연못」 홈: 마이홈이 메인 (미리보기 스위치가 켜진 계정에만)
+   ========================================================================= */
+html.ui2 #home-body .myhome--big {
+  margin: 10px 14px;
+  border-radius: 16px;
+  background: var(--ui2-surface) !important;
+  border: 1px solid var(--ui2-line) !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+html.ui2 #home-body .myhome--big .myhome__row { display: block !important; }
+html.ui2 #home-body .myhome--big .myhome__roombtn {
+  display: block; width: 100%; padding: 0; border: 0; background: none;
+  position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 0;
+  box-shadow: none !important;
+}
+html.ui2 #home-body .myhome--big .myhome__room {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+}
+html.ui2 #home-body .myhome--big .myhome__room .mh-stage,
+html.ui2 #home-body .myhome--big .myhome__room img {
+  width: 100% !important; height: 100% !important; object-fit: cover;
+}
+html.ui2 #home-body .myhome--big .myhome__veil {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+  background: linear-gradient(to top, rgba(10, 22, 18, .62), rgba(10, 22, 18, 0));
+  display: block !important;
+}
+html.ui2 #home-body .myhome__meta {
+  position: absolute; left: 14px; bottom: 12px; z-index: 2;
+  display: flex; align-items: center; gap: 8px;
+}
+html.ui2 #home-body .myhome__nick { color: #fff; font-size: 16px; font-weight: 700; line-height: 1.25; }
+html.ui2 #home-body .myhome__lv {
+  color: #fff; font-size: 12px; line-height: 1.2; padding: 3px 8px;
+  background: rgba(255, 255, 255, .22); border-radius: 999px;
+}
+html.ui2 #home-body .myhome__cta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding: 10px 12px 12px; background: var(--ui2-surface) !important;
+}
+html.ui2 #home-body .myhome__btn {
+  min-height: 44px; border-radius: 12px; font-size: 13px; font-weight: 700;
+  border: 1px solid var(--ui2-line) !important; background: var(--ui2-surface-2) !important;
+  color: var(--ui2-text) !important;
+}
+html.ui2 #home-body .myhome__btn--main {
+  background: var(--ui2-accent) !important; border-color: var(--ui2-accent) !important;
+  color: var(--ui2-on-accent) !important;
+}
+html.ui2 #home-body .myhome--big .myhome__side,
+html.ui2 #home-body .myhome--big .myhome__collapse { display: none !important; }
+
+/* 오늘 한 줄 — 출석 · 포인트 · 숙제 3칸 얇은 띠 */
+html.ui2 #home-body .ui2-strip {
+  display: flex; align-items: stretch;
+  margin: 0 14px 10px; padding: 4px 2px;
+  min-height: 56px; border-radius: 14px;
+  background: var(--ui2-surface) !important; border: 1px solid var(--ui2-line) !important;
+}
+html.ui2 #home-body .ui2-strip__cell {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; min-height: 44px; padding: 0 4px;
+}
+html.ui2 #home-body .ui2-strip__cell + .ui2-strip__cell { border-left: 1px solid var(--ui2-line); }
+html.ui2 #home-body .ui2-strip__k { font-size: 12px; line-height: 1.2; color: var(--ui2-muted) !important; }
+html.ui2 #home-body .ui2-strip__v { font-size: 13px; line-height: 1.25; color: var(--ui2-text) !important; text-align: center; }
+html.ui2 #home-body .ui2-strip .wave-btn--bar {
+  min-height: 40px; padding: 2px 6px; font-size: 12px;
+  background: var(--ui2-accent-soft) !important; color: var(--ui2-accent-strong) !important;
+  border: 0 !important; box-shadow: none !important;
+}
+html.ui2 #home-body .ui2-strip .pt-chip {
+  background: var(--ui2-accent-soft) !important; color: var(--ui2-accent-strong) !important;
+  border: 0 !important; font-size: 13px;
+}
+
+/* 바로가기 — 4열 격자 */
+html.ui2 #home-body .shortcuts {
+  display: grid !important; grid-template-columns: repeat(4, 1fr);
+  gap: 8px; margin: 0 14px 10px; padding: 0 !important; background: none !important;
+}
+html.ui2 #home-body .shortcut {
+  flex-direction: column !important; align-items: center; gap: 4px;
+  padding: 10px 4px !important; min-height: 76px;
+  border-radius: 14px; background: var(--ui2-surface) !important;
+  border: 1px solid var(--ui2-line) !important; box-shadow: none !important;
+}
+html.ui2 #home-body .shortcut__label { font-size: 12px; }
+
+/* 공지 — 최신 1~2줄만 */
+html.ui2 #home-body .notice__summary {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* v948 A안 탭 5개 — 놀이·내방은 미리보기 스위치가 켜진 계정에만 보입니다 */
+.tab--ui2 { display: none !important; }
+html.ui2 .tab--ui2 { display: flex !important; }
+html.ui2 .tabbar { grid-template-columns: repeat(5, 1fr) !important; }
+html.ui2 .tab { color: var(--ui2-muted) !important; border-radius: 14px; }
+html.ui2 .tab.is-active {
+  color: var(--ui2-accent-strong) !important;
+  background: var(--ui2-accent-soft) !important;
+}
+html.ui2 .tab.is-active::after { display: none !important; }
+html.ui2 .tabbar {
+  background: var(--ui2-surface) !important;
+  border-top: 1px solid var(--ui2-line) !important;
+}
