@@ -1,4 +1,4 @@
-/* 연못 — 🧘 내면의 길 시뮬레이션 — v901
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v903
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
@@ -8,10 +8,10 @@
  *      종류 10개(장 8 + 길 2) × 21단계 = 석상 210개 · 슬롯 3 또는 5개
  *      1·11단계 = 풀 20xx (전설 100% 고정 1종, 옵션 변경 불가) / 2~20단계 = 풀 10xx / 21단계 = 풀 11xx (앞 20개 석상 전설 완성 시 개방)
  *      확률 = 가중치 / 1,000,000 × 100 (각 (풀,슬롯) 합 1,000,000)
- *      비용: 단계별 재화1(요혼석 110000000 · 110000040 은 이름 미확인) / 재화2(천요석 110000010) 원시값 f10·f13(기본) · f11·f14(잠금 1·2·3·4줄 = 2·4·8·16배)
+ *      비용: 단계별 재화1(요혼석 110000000 · 수양·통찰·연마 11단계~ 금강 요혼석 110000040) / 재화2(천요석 110000010) 원시값 f10·f13(기본) · f11·f14(잠금 1·2·3·4줄 = 2·4·8·16배)
  *      잠금: 마지막 남은 한 줄은 잠글 수 없음. 잠글수록 비용 2배·4배·8배·16배
  *      추가 효과(add_attr): 모든 슬롯을 전설로 맞춘 석상의 단계별 add_attr 를 누적 합산
- *    미확인(추정 금지): step f5(701·1001)·f6(1·11단계)·비용 배열 f11/f14 용도·재화 110000040 이름 → 원시값 그대로/미확인 안내
+ *    미확인(추정 금지): step f5(701·1001)·f6(1·11단계) → 화면에는 쓰지 않음. 해금 조건은 표시 전용 안내
  */
 (function () {
   'use strict';
@@ -39,6 +39,8 @@
   var autoStop = false;
   var autoTimer = null;
   var flashMsg = '';
+  /* v903 — 「보유 재화」 칸에 지금 적어 둔 값(이 화면 안에서만 유지 · 저장 안 함 · 자동 차감 없음). key = 재화 id, value = 입력한 글자 그대로 */
+  var holdDraft = {};
 
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -75,11 +77,11 @@
   function gradeName(g) { return D.gradeKo[D.grades[g]] || String(g); }
   function gradeKey(g) { return (D.grades[g] || '').toLowerCase(); }
   function attrKo(idx) { return (D.attrs[idx] && D.attrs[idx][1]) || ('#' + idx); }
-  /* 이름이 비어 있는 재화는 내부 번호 대신 쉬운 이름으로 표시합니다 */
+  /* 이름이 비어 있던 재화(110000040)는 원본 표 확인 결과 「금강 요혼석」입니다 */
   function itemName(id) {
     var it = D.items[id];
     if (it && it.name) { return it.name; }
-    if (String(id) === '110000040') { return '미지의 재화'; }
+    if (String(id) === '110000040') { return '금강 요혼석'; }
     return '';
   }
   function itemLabel(id) { return itemName(id) || '미지의 재화'; }
@@ -91,8 +93,35 @@
   }
   function currLabel(id) {
     var nm = itemName(id);
-    if (!nm) { return '<span class="ipath__unknown">미지의 재화</span>'; }
+    if (!nm) { return '<span class="ipath__unknown">' + esc(itemLabel(id)) + '</span>'; }
     return esc(nm);
+  }
+
+  /* ============================================================
+     해금 조건 안내 (v903) — 표시용
+     · 초석의 길(701) = 앞 네 장(기개·성장·대좌·집중) 전설 석상 수: 1~20단계 단계×4개, 21단계 앞 네 장 기본 20개씩 모두 전설
+     · 연마의 길(1001) = 앞 네 장(회심·무예·수양·통찰) 전설 석상 수: 같은 규칙
+     · 그 외 8개 장 = 1~20단계 영기 수련 완료, 21단계 그 장 기본 20개 전부 전설
+     ============================================================ */
+  var GROUP4 = { '701': ['101', '201', '301', '401'], '1001': ['501', '601', '801', '901'] };
+  var GROUP4_NAMES = { '701': '기개·성장·대좌·집중의 장', '1001': '회심·무예·수양·통찰의 장' };
+  function basicLegendCount(introId) {
+    var it = introById(introId), c = 0;
+    if (!it) { return 0; }
+    for (var n = 1; n <= 20; n++) { if (S && allLegendary(S.st[stepKey(it, n)])) { c += 1; } }
+    return c;
+  }
+  function unlockInfo(intro, step) {
+    var n = step.n;
+    var grp = GROUP4[intro.id];
+    if (grp) {
+      var need = n === 21 ? 80 : n * 4;
+      var cur = 0;
+      grp.forEach(function (id) { cur += basicLegendCount(id); });
+      return { txt: '앞 네 장(' + GROUP4_NAMES[intro.id] + ') 전설 ' + need + '개' + (n === 21 ? ' — 기본 20개씩 모두 전설' : ''), cur: cur, need: need };
+    }
+    if (n === 21) { return { txt: '이 장 기본 20개 모두 전설', cur: basicLegendCount(intro.id), need: 20 }; }
+    return { txt: '영기 수련 완료', cur: -1, need: 0 };
   }
 
   /* ============================================================
@@ -583,17 +612,40 @@
   function renderCurrency(step) {
     if (!el.currrow) { return; }
     if (!step) { el.currrow.innerHTML = ''; return; }
+    /* v903 준형 님: 윗줄 [아이콘] 요혼석 10개(한 줄) · 아랫줄 작은 글씨 잠금 20/40/80/160.
+       옆에 다른 칸을 나란히 얹을 수 있게 .ipath__currpane 을 flex 자식으로 둡니다. */
     function btn(key) {
       var c = curCost(step, key);
       var id = c[0];
       var on = S.cur === key;
+      var locks = (c[2] || []).map(fmtNum).join('/');
       return '<button type="button" class="ipath__cur' + (on ? ' is-on' : '') + '" data-ipath-cur="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        currIcon(id, 'ipath__curico', 16) +
-        '<span class="ipath__curtxt">' + currLabel(id) + '<small>기본 ' + fmtNum(c[1]) + ' · 잠금 ' + (c[2] || []).map(fmtNum).join('/') + '</small></span>' +
+        currIcon(id, 'ipath__curico', 14) +
+        '<span class="ipath__curtxt"><b>' + currLabel(id) + ' ' + fmtNum(c[1]) + '개</b>' +
+        (locks ? '<small>잠금 ' + locks + '</small>' : '') + '</span>' +
       '</button>';
     }
-    el.currrow.innerHTML = '<span class="ipath__currlabel">재화</span>' + btn('c1') + btn('c2') +
-      '<span class="ipath__currhint">두 재화 모두 같은 확률로 뽑혀요</span>';
+    function hold(ck) {
+      var c = curCost(step, ck);
+      var id = c[0];
+      var nm = itemLabel(id);
+      var dv = holdDraft[id];
+      var val = (dv === undefined || dv === null) ? '' : String(dv);
+      return '<label class="ipath__holditem" title="' + esc(nm) + ' 보유 개수">' + currIcon(id, 'ipath__holdico', 13) +
+        '<span class="ipath__holdname">' + esc(nm) + '</span>' +
+        '<input class="ipath__holdin" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="' + esc(val) + '" data-ipath-hold="' + esc(id) + '" aria-label="' + esc(nm) + ' 보유 개수">' +
+      '</label>';
+    }
+    el.currrow.innerHTML =
+      '<div class="ipath__currpane">' +
+        '<span class="ipath__currlabel">재화</span>' +
+        '<div class="ipath__currs">' + btn('c1') + btn('c2') + '</div>' +
+        '<span class="ipath__currhint">두 재화 모두 같은 확률로 뽑혀요</span>' +
+      '</div>' +
+      '<div class="ipath__holdpane">' +
+        '<span class="ipath__holdlabel">보유</span>' +
+        hold('c1') + hold('c2') +
+      '</div>';
   }
 
   function renderDetail(intro) {
@@ -619,6 +671,9 @@
       '<span class="ipath__dpool">' + step.slots + '슬롯' + (fixed ? ' · 전설 고정' : '') + '</span>' +
       '<button type="button" class="ipath__dclose" data-ipath-deselect="1" aria-label="패널 닫기">×</button></div>';
     html += '<div class="ipath__dmeta">연구: ' + esc(intro.research || '—') + '</div>';
+    /* v903 — 해금 조건 안내(표시만 · 클릭/체험은 막지 않음) */
+    var ui = unlockInfo(intro, step);
+    html += '<p class="ipath__unlock">🔓 <b>해금 조건</b> ' + esc(ui.txt) + (ui.cur >= 0 ? ' <em>· 지금 ' + fmtNum(ui.cur) + '개</em>' : '') + '</p>';
 
     html += '<div class="ipath__slots">';
     for (var i = 0; i < step.slots; i++) { html += slotRow(intro, n, step, rec, i); }
@@ -627,13 +682,14 @@
     var costTxt = rec ? '옵션 변경' : '석상 개방';
     var lockNote = fixed ? '옵션 변경 불가 (전설 100% 고정 1종)' :
       ('잠금 0줄 ' + fmtNum(curCost(step, S.cur)[1]) + ' · ' + arr.map(function (v, idx) { return (idx + 1) + '줄 ' + fmtNum(v); }).join(' · '));
+    /* v903 준형 님: 윗줄 [아이콘] 요혼석 10개(한 줄, 현재 잠금 수 반영) · 아랫줄 작은 글씨 잠금 0줄 10 · 1줄 20 … */
+    var costAmt = '<span class="ipath__costamt">' + currIcon(cid, 'ipath__cico', 14) + '<b>' + currLabel(cid) + ' ' + fmtNum(cost) + '개</b></span>';
     if (fixed && rec) {
-      html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costlabel">전설 고정</span><b>' + currLabel(cid) + ' ' + fmtNum(cost) + '</b><small>이미 개방된 고정 석상 · 옵션 변경 불가 (전설 100% 1종)</small></p>';
+      html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costrow"><span class="ipath__costlabel">전설 고정</span>' + costAmt + '</span><small>이미 개방된 고정 석상 · 옵션 변경 불가 (전설 100% 1종)</small></p>';
     } else {
-      html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costlabel">' + costTxt + '</span>' + currIcon(cid, 'ipath__cico', 16) +
-        '<b>' + currLabel(cid) + ' ' + fmtNum(cost) + '</b>' +
+      html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costrow"><span class="ipath__costlabel">' + costTxt + '</span>' + costAmt +
         (lc ? '<span class="ipath__lockmult">잠금 ' + lc + '줄 → ×' + Math.pow(2, lc) + '</span>' : '') +
-        '<small>' + lockNote + '</small></p>';
+        '</span><small>' + lockNote + '</small></p>';
     }
     if (gate) { html += '<p class="ipath__gate" id="ipath-gate">🔒 ' + esc(gate) + '</p>'; }
 
@@ -737,7 +793,9 @@
       '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
       '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
-      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 (수양의 장·통찰의 장 등 일부는 다른 재화를 써요)</p>' +
+      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸은 적어 둔 개수를 메모하는 칸이에요 (자동 차감 없음)</p>' +
+      '<h4 class="gacha-sec">5. 해금 조건</h4>' +
+      '<p class="gacha-note">· 초석의 길 = 기개·성장·대좌·집중의 장 전설 석상 수 기준 — 1~20단계는 단계 × 4개(4·8·12 … 80개), 21단계는 앞 네 장 기본 20개씩 모두 전설<br>· 연마의 길 = 회심·무예·수양·통찰의 장 기준으로 같은 규칙 · 11단계부터는 금강 요혼석을 써요<br>· 일반 8개 장 = 1~20단계는 영기 수련 완료, 21단계는 그 장 기본 20개 전부 전설</p>' +
       '</div>';
   }
   function openCustomSheet(html) {
@@ -807,7 +865,8 @@
     html += '<h4 class="gacha-sec">4. 안내</h4>' +
       '<p class="gacha-note">· ' + esc(D.guide.Introspection_guide_1 || '').replace(/\n/g, '<br>· ') + '</p>' +
       '<p class="gacha-note">· 잠금 1·2·3·4줄 비용은 기본의 2·4·8·16배예요. 잠금이 늘수록 다음 변경 비용도 함께 올라가요.</p>' +
-      '<p class="gacha-note">· 이 단계 비용(현재 재화): 기본 ' + fmtNum(curCost(step, S.cur)[1]) + ' · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>';
+      '<p class="gacha-note">· 이 단계 비용(' + currLabel(curCost(step, S.cur)[0]) + '): ' + fmtNum(curCost(step, S.cur)[1]) + '개 · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>' +
+      '<p class="gacha-note">· 🔓 해금 조건: ' + esc(unlockInfo(intro, step).txt) + '</p>';
     html += '</div>';
     return html;
   }
@@ -990,6 +1049,16 @@
     bound = true;
     if (el.closeBtn) { el.closeBtn.addEventListener('click', close); }
     if (el.root) { el.root.addEventListener('click', onClick); }
+    /* v903 — 보유 재화 칸: 적어 둔 숫자는 다시 그려도 남아 있게 이 화면 안에서만 기억합니다(저장·차감 없음) */
+    if (el.currrow) {
+      el.currrow.addEventListener('input', function (e) {
+        var t = e.target;
+        if (!t || !t.getAttribute) { return; }
+        var hid = t.getAttribute('data-ipath-hold');
+        if (!hid) { return; }
+        if (t.value === '') { delete holdDraft[hid]; } else { holdDraft[hid] = String(t.value); }
+      });
+    }
     if (el.allBtn) { el.allBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildAllEffectsHtml()); }); }
     if (el.helpBtn) { el.helpBtn.addEventListener('click', function () { if (!isAllowed()) { close(); return; } openCustomSheet(buildHelpHtml()); }); }
     if (el.skipAnim) {
