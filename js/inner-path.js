@@ -1028,9 +1028,9 @@
 
     html += '<div class="ipath__acts">';
     if (!rec) {
-      html += '<button type="button" class="gacha-btn ipath__act ipath__act--open" id="ipath-open-btn" data-ipath-act="open"' + (gate ? ' disabled' : '') + '><span class="gacha-btn__label">석상 개방</span><small>' + currIcon(cid, '', 12) + fmtNum(cost) + '</small></button>';
+      html += '<button type="button" class="gacha-btn ipath__act ipath__act--open" id="ipath-open-btn" data-ipath-act="open"' + (gate ? ' disabled' : '') + '><span class="gacha-btn__label">석상 개방</span><small>' + (costPending(intro) ? '확인 중' : currIcon(cid, '', 12) + fmtNum(cost)) + '</small></button>';
     } else if (!fixed) {
-      html += '<button type="button" class="gacha-btn ipath__act ipath__act--reroll" id="ipath-reroll-btn" data-ipath-act="reroll"><span class="gacha-btn__label">옵션 변경</span><small>' + currIcon(cid, '', 12) + fmtNum(cost) + '</small></button>';
+      html += '<button type="button" class="gacha-btn ipath__act ipath__act--reroll" id="ipath-reroll-btn" data-ipath-act="reroll"><span class="gacha-btn__label">옵션 변경</span><small>' + (costPending(intro) ? '확인 중' : currIcon(cid, '', 12) + fmtNum(cost)) + '</small></button>';
       html += '<button type="button" class="gacha-btn ipath__act ipath__act--auto' + (AUTO_LOCKED ? ' is-locked' : '') + '" id="ipath-auto-btn" data-ipath-act="auto"' + ((AUTO_LOCKED || allLegendary(rec)) ? ' disabled aria-disabled="true"' : '') + '><span class="gacha-btn__label">' + (autoRunning ? '⏹ 중지' : (AUTO_LOCKED ? '🔒 전설까지 자동' : '전설까지 자동')) + '</span><small>' + (autoRunning ? '누르면 멈춤' : (AUTO_LOCKED ? '잠금 중' : '상한 ' + fmtNum(AUTO_CAP) + '회')) + '</small></button>';
     } else {
       html += '<button type="button" class="gacha-btn ipath__act" disabled><span class="gacha-btn__label">전설 고정</span><small>옵션 변경 불가</small></button>';
