@@ -299,8 +299,21 @@
       return normalizeState(JSON.parse(raw));
     } catch (e) { return freshState(); }
   }
+  /* v922 — 이 기기에 저장한 시각. 서버가 「초기화 시각보다 오래된 저장」을 거절하는 데 씁니다. */
+  function localSavedAt() {
+    try { var v = Number(window.localStorage.getItem(STORE_KEY + '.at')); return isFinite(v) && v > 0 ? v : 0; }
+    catch (e) { return 0; }
+  }
   function saveLocalOnly() {
-    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 */ }
+    try {
+      window.localStorage.setItem(STORE_KEY, JSON.stringify(S));
+      window.localStorage.setItem(STORE_KEY + '.at', String(Date.now()));
+    } catch (e) { /* 저장 불가 */ }
+  }
+  /* v922 — 서버가 「초기화 이전 저장」이라고 하면 이 기기 진행을 비우고 처음부터 시작합니다. */
+  function resetLocalProgress() {
+    S = freshState();
+    saveLocalOnly();
   }
   function saveState() {
     saveLocalOnly();
@@ -475,6 +488,9 @@
       if (!res || res.ok !== true) { setDbStatus('error'); return; }
       applyBalances(res.balances);
       refreshPoints(false);
+      var srvReset = res.reset_at ? Date.parse(res.reset_at) : 0;
+      var mineAt = localSavedAt();
+      if (srvReset && mineAt && mineAt < srvReset) { resetLocalProgress(); }
       if (res.exists && res.state) {
         S = normalizeState(res.state);
         saveLocalOnly();
@@ -505,9 +521,18 @@
     dbSaving = true; dbDirty = false;
     var snap = JSON.parse(JSON.stringify(S));
     var cp = computeCp();
-    dbSavePromise = window.YM_DB.innerPathStateSet(snap, cp.total, cp.normal, cp.rare, cp.legendary, cp.summary, cp.usedSummary, cp.openCount, cp.rerollCount)
+    var clientAt = new Date(localSavedAt() || Date.now()).toISOString();
+    dbSavePromise = window.YM_DB.innerPathStateSet(snap, cp.total, cp.normal, cp.rare, cp.legendary, cp.summary, cp.usedSummary, cp.openCount, cp.rerollCount, clientAt)
       .then(function (res) {
         dbSaving = false;
+        if (res && res.reset === true) {
+          /* 초기화 시각보다 오래된 저장 → 서버가 거절했습니다. 이 기기도 비우고 화면을 다시 그립니다. */
+          resetLocalProgress();
+          setDbStatus('db');
+          flashMsg = '내면의 길이 초기화되어 처음부터 시작해요.';
+          if (isAllowed() && el.root && !el.root.hidden) { render(); }
+          return;
+        }
         if (res && res.balances) { applyBalances(res.balances); }
         if (dbDirty) { dbDirty = false; dbPushNow(); }
       }, function (err) {

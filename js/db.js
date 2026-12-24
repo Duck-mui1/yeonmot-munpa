@@ -1070,7 +1070,7 @@
     innerPathStateGet: function () {
       return withToken(function (t) { return rpc('inner_path_state_get', { p_token: t }); });
     },
-    innerPathStateSet: function (state, combatPower, normalCount, rareCount, legendaryCount, statsSummary, usedSummary, openCount, rerollCount) {
+    innerPathStateSet: function (state, combatPower, normalCount, rareCount, legendaryCount, statsSummary, usedSummary, openCount, rerollCount, clientAt) {
       return withToken(function (t) {
         return rpc('inner_path_state_set', {
           p_token: t,
@@ -1082,7 +1082,8 @@
           p_stats_summary: statsSummary || {},
           p_used_summary: usedSummary || {},
           p_open_count: Math.max(0, Math.floor(Number(openCount) || 0)),
-          p_reroll_count: Math.max(0, Math.floor(Number(rerollCount) || 0))
+          p_reroll_count: Math.max(0, Math.floor(Number(rerollCount) || 0)),
+          p_client_at: clientAt || null
         });
       });
     },

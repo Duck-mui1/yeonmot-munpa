@@ -414,6 +414,9 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 석상 개방·옵션 변경 버튼(모바일 34 → 50px, 제목 12.5px · 비용 9px) — 좌우 2열(.ipath__duo) 유지
      · index/sw/app 버전 v906 (오팅이 v905 용맹의 기운 계수 정정과 번호 충돌을 피해 v906으로 올림)
 
+   v922 (2026-12-24) — 🧘 초기화가 되살아나지 않게 막는 안전장치
+     · 서버: inner_path_settings.reset_at 추가. inner_path_state_set 이 초기화 시각보다 오래된 저장(또는 시각 없는 저장)을 받지 않고 {reset:true} 로 돌려줍니다. state_get 이 reset_at 을 함께 내려줍니다.
+     · 앱: 이 기기 저장 시각을 함께 보내고, 서버가 reset:true 로 답하면 그 기기 진행을 비우고 화면을 다시 그립니다.
    v921 (2026-12-24) — 🧘 장7·장10 개방·옵션 변경 버튼의 비용 숫자도 「확인 중」으로 가림(앞 장 복사본 값이 버튼에 남아 있던 것)
    v920 (2026-12-24) — 🧘 내면의 길 해금 조건을 게임 클라이언트 표 값으로 (준형님 13:39)
      · 표 문구 하나: 「이전 4개 장의 전설 석상 20개 보유 시 해금」 — 값 20 (fbdatastringintrospection 행 221·289 · fbdatapcintrospection f6)
@@ -517,7 +520,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v921';
+var CACHE_NAME = 'yeonmot-munpa-v922';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
