@@ -414,6 +414,15 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 석상 개방·옵션 변경 버튼(모바일 34 → 50px, 제목 12.5px · 비용 9px) — 좌우 2열(.ipath__duo) 유지
      · index/sw/app 버전 v906 (오팅이 v905 용맹의 기운 계수 정정과 번호 충돌을 피해 v906으로 올림)
 
+   v914 (2026-12-24) — 🪙 내면의 길: 포인트로 재화 구매(inner_path_buy_currency) + 보유 재화·포인트 잔액 연동 (오팅이 v912 몹 드랍표·v913 낙화의 전장과 번호가 겹쳐 v914로 올림)
+     · js/db.js: innerPathBuyCurrency 시그니처를 서버 함수에 맞춤 — inner_path_buy_currency(p_token, p_currency, p_qty) (p_currency = 재화 번호 정수 · p_qty 1~99)
+     · js/inner-path.js: 「보유」 버튼 클릭 → 구매 시트(수량 −/+ 스테퍼 · 1개/10개/최대 · 총액 · 내 포인트·보유 표시) → 구매 확인 시 실제 RPC 호출
+       · 성공: 서버가 준 balances(yohon/cheonyo/geumgang)로 「보유」 숫자 · balance 로 포인트 잔액(상단 칩 💰 · 앱 [data-points]) 갱신 · 성공 안내(남은 포인트) · 구매 시트 닫힘
+       · 실패: 서버 메시지 그대로 표시(예: 포인트가 부족해요. (5개 · 5P 필요)) · PGRST202/미로그인은 안전 안내 + 콘솔 오류 없음
+     · inner_path_state_get / state_set 응답 balances 두 모양(재화 번호 키 · yohon/cheonyo/geumgang 키) 모두 「보유」에 연결(미적용이면 0개)
+     · 안내 문구 정리: 「연동 준비 중」 제거 — 요혼석 1P · 천요석 10P · 금강 요혼석 10P 유지 · 하루 첫 출석에 요혼석 250개 · 천요석 25개 지급 안내
+     · js/app.js: 포인트 내역 사유에 「내면의 길 재화 구매」(inner_path_buy) 추가
+     · index/sw/app 버전 v914 (오팅이 v912·v913·2단계 DB 커밋 8b7eed6 보존)
    v911 (2026-12-24) — 🧘 내면의 길: 「↺ 초기화」 제거 · 문파원 계정 저장(Supabase) · 전투력(CP) 랭킹 + 상세보기
      · js/inner-path.js: ↺ 초기화 버튼·확인 핸들러 제거 — 진행은 계정에 계속 쌓임
      · 전투력(CP) = 현재 적용 중인 능력치(적용 효과 = 슬롯 합계 + 추가 효과 = 전설 완성 누적) × 게임 원문 전투력 표 가중치(CP_WEIGHTS · fbdataattributecombatpoint f3)
@@ -424,7 +433,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 계정 저장: inner_path_state_get / inner_path_state_set / inner_path_ranking (supabase/mig-innerpath-01.sql — 운영진 전용 테스트 게이트 admin_only, 한 줄로 전체 공개)
        · RPC 가 없으면(PGRST202) localStorage 폴백 + 「DB 테이블 적용 대기 중」 배지 · DB 의 balances 를 보유 구매 버튼 숫자에 연결(미적용이면 0개)
      · 구매 버튼 안내에 확정 가격 표기 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P (구매 RPC 는 준비만 · 버튼 클릭 시 서버 요청 0건)
-     · js/db.js: innerPathStateGet · innerPathStateSet · innerPathRanking · innerPathBuyCurrency(준비만)
+     · js/db.js: innerPathStateGet · innerPathStateSet · innerPathRanking · innerPathBuyCurrency(준비만 · v914 연결)
      · supabase/mig-innerpath-01.sql 추가 — inner_path_states(state·combat_power·normal/rare/legendary_count·stats_summary·used_summary·open_count·reroll_count·balances 3종)
      · index/sw/app 버전 v911 (오팅이 v907~v910 보존)
    v910 (2026-12-24) — 🐾 몹 드랍 머리 문구를 「이 몹이 주는 것」으로 다듬음(몹 이름은 위에 이미 있음)
@@ -482,7 +491,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
  */
-var CACHE_NAME = 'yeonmot-munpa-v913';
+var CACHE_NAME = 'yeonmot-munpa-v914';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',

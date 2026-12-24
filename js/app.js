@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v913';
+var APP_BUILD_VER = 'v914';
 
 (function () {
   'use strict';
@@ -424,7 +424,7 @@ var APP_BUILD_VER = 'v913';
     return isLive() && (!POINTS_STAFF_ONLY || myRole() === 'admin' || myRole() === 'officer');
   }
   function fmtPoints(n) { return String(Number(n) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' P'; }
-  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상', pinball_prize: '핀볼 경품', pinball_dup_item: '핀볼 중복 아이템 환급' };
+  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상', pinball_prize: '핀볼 경품', pinball_dup_item: '핀볼 중복 아이템 환급', inner_path_buy: '내면의 길 재화 구매' };
   /* v488 (준형님 12/14 08:30 지시): 포인트 내역에 '무엇으로 받았는지'를 적는다.
      원장의 reason·ref 만 읽어서 문구를 만들고 새로 저장하지 않는다. 사유를 모르면 추측하지 않는다. */
   var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', mole: '연못 두더지 뿅', battle: '연못배틀보글' };
@@ -10182,7 +10182,7 @@ var APP_BUILD_VER = 'v913';
     if (!G.open({ sheet: openRates ? 'rates' : '' })) { toast('가호 뽑기 시뮬레이션을 열 수 없어요.'); }
   }
 
-  /* 🧘 내면의 길 시뮬레이션 (v899 · 운영진 미리보기 전용 · v911 계정 저장).
+  /* 🧘 내면의 길 시뮬레이션 (v899 · 운영진 미리보기 전용 · v911 계정 저장 · v914 포인트 구매).
      v898 가호 뽑기와 같은 4중 차단: 카드 hidden + 이 함수의 권한 검사 + js/inner-path.js 내부의 YM_GACHA_ADMIN_CHECK(trialBlocked) 검사 + 체험판(?trial=1) 차단.
      일반 문파원·체험판은 열리지 않습니다. v911 부터 진행을 Supabase(private.inner_path_states, 운영진 전용 게이트)에 저장하고 전투력(CP) 랭킹을 읽습니다. */
   function openInnerPathSim(openRates) {

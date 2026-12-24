@@ -12892,3 +12892,62 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
   .ipath__rkmore { padding: 3px 5px; font-size: 8.5px; }
   .ipath__rkstats { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   v914 — 🪙 내면의 길: 포인트 잔액 칩 · 재화 구매 시트
+   ========================================================= */
+.ipath__ptchip {
+  flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 999px;
+  font-size: 8.5px; font-weight: 800; line-height: 1.5; color: #ffe1a8; background: rgba(20, 12, 6, .55);
+  border: 1px solid rgba(214, 170, 96, .45); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.ipath__ptchip[hidden] { display: none; }
+.ipath__ptchip b { font-size: 10.5px; font-weight: 900; color: #ffd98a; }
+
+.ipath__buyhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.ipath__buyitem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ipath__buyitem b { font-size: 15px; font-weight: 900; color: #5a3c08; white-space: nowrap; }
+.ipath__buybigico { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.ipath__buyprice { flex: none; font-size: 11px; font-weight: 800; color: #7a4f0a; white-space: nowrap; }
+.ipath__buyinfo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin: 0 2px 8px; font-size: 10.5px; color: #5e5442; }
+.ipath__buyinfoitem b { font-size: 12px; font-weight: 900; color: #2c2620; font-variant-numeric: tabular-nums; }
+.ipath__buystep { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 8px; }
+.ipath__buysteplabel { font-size: 10.5px; font-weight: 800; color: #7a6a52; }
+.ipath__buyqbtn {
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(170, 140, 80, .6);
+  background: linear-gradient(180deg, #fffaf0, #f3e6c8); color: #4a3410; font-size: 20px; font-weight: 900; line-height: 1;
+}
+.ipath__buyqbtn:active { transform: scale(.96); }
+.ipath__buyqbtn:disabled { opacity: .4; }
+.ipath__buyqnum {
+  min-width: 72px; padding: 6px 10px; border-radius: 12px; text-align: center;
+  font-size: 20px; font-weight: 900; color: #2c2620; font-variant-numeric: tabular-nums;
+  background: #fff; border: 1px solid rgba(170, 145, 110, .45);
+}
+.ipath__buyqnum small { margin-left: 2px; font-size: 11px; font-weight: 800; color: #7a6a52; }
+.ipath__buychips { display: flex; gap: 5px; justify-content: center; margin: 0 0 10px; }
+.ipath__buychip {
+  padding: 6px 12px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+  border: 1px solid rgba(170, 145, 110, .5); background: #fffdf9; color: #4a3f33;
+}
+.ipath__buychip.is-on { background: linear-gradient(180deg, #f4d98f, #d9ac54); border-color: rgba(170, 125, 45, .8); color: #2a1a08; }
+.ipath__buychip:disabled { opacity: .5; }
+.ipath__buytotal {
+  display: flex; align-items: baseline; justify-content: center; gap: 5px; margin: 0 0 9px; padding: 8px;
+  border-radius: 12px; background: linear-gradient(180deg, #fff7e2, #f7e9c6); border: 1px solid rgba(190, 150, 75, .55);
+  font-size: 11px; font-weight: 800; color: #7a5b2a;
+}
+.ipath__buytotal b { font-size: 18px; font-weight: 900; color: #6f4406; font-variant-numeric: tabular-nums; }
+.ipath__buytotal small { font-size: 10px; font-weight: 700; color: #7a6a52; }
+.ipath__buyerr {
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 11px; font-size: 11px; font-weight: 800; line-height: 1.5;
+  color: #7a1f10; background: #fde7e0; border: 1px solid rgba(200, 90, 60, .55); word-break: keep-all;
+}
+.ipath__buyok {
+  width: 100%; min-height: 52px; padding: 10px 12px; border-radius: 14px; margin: 0 0 8px;
+  font-size: 14px; font-weight: 900; color: #2a1a08;
+  background: linear-gradient(180deg, #f4d98f, #d9ac54); border: 1px solid rgba(170, 125, 45, .85);
+  box-shadow: 0 4px 12px rgba(160, 110, 30, .25);
+}
+.ipath__buyok:active { transform: scale(.98); }
+.ipath__buyok:disabled { opacity: .55; }

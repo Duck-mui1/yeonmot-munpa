@@ -1060,10 +1060,12 @@
       return withToken(function (t) { return rpc('dosul_settings_set', { p_token: t, p_state: state || {} }); });
     },
 
-    /* --- 🧘 내면의 길 계정 저장 · 전투력(CP) 랭킹 (v911) ---
-     *  서버: supabase/mig-innerpath-01.sql
+    /* --- 🧘 내면의 길 계정 저장 · 전투력(CP) 랭킹 · 재화 구매 (v914) ---
+     *  서버: supabase/mig-innerpath-01.sql · supabase/mig-innerpath-02-db.sql
      *  마이그레이션 전(PGRST202)에는 이 기기(localStorage)에만 저장하고 「DB 테이블 적용 대기 중」 배지를 보여 줍니다.
-     *  inner_path_buy_currency 는 SQL 명세만 준비한 함수 — 지금은 어디서도 부르지 않습니다(구매 버튼은 안내만 · 서버 요청 0건).
+     *  inner_path_buy_currency(p_token, p_currency, p_qty) — 인자 이름은 서버 함수 정의(mig-innerpath-02-db.sql)와 같아야 합니다.
+     *    p_currency = 재화 번호(정수) 110000000 요혼석 1P · 110000010 천요석 10P · 110000040 금강 요혼석 10P · p_qty 1~99
+     *    → { ok, currency, qty, price, total, balance(남은 포인트), balances{ yohon, cheonyo, geumgang } }
      */
     innerPathStateGet: function () {
       return withToken(function (t) { return rpc('inner_path_state_get', { p_token: t }); });
@@ -1089,9 +1091,13 @@
         return rpc('inner_path_ranking', { p_token: t, p_limit: Math.max(1, Math.min(100, Math.floor(Number(limit) || 50))) });
       });
     },
-    innerPathBuyCurrency: function (itemId, qty) {
+    innerPathBuyCurrency: function (currencyId, qty) {
       return withToken(function (t) {
-        return rpc('inner_path_buy_currency', { p_token: t, p_item_id: String(itemId), p_qty: Math.max(1, Math.floor(Number(qty) || 1)) });
+        return rpc('inner_path_buy_currency', {
+          p_token: t,
+          p_currency: Math.floor(Number(currencyId) || 0),
+          p_qty: Math.max(1, Math.min(99, Math.floor(Number(qty) || 1)))
+        });
       });
     },
 

@@ -1,4 +1,4 @@
-/* 연못 — 🧘 내면의 길 시뮬레이션 — v911
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v914
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
@@ -9,7 +9,10 @@
  *    · 🏆 랭킹 시트 — 전투력(CP) 순위. 전투력 = 현재 적용 중인 능력치(적용 효과 + 전설 완성 추가 효과) × 게임 원문 전투력 표 가중치(CP_WEIGHTS).
  *      반올림 규칙은 미확인 추정. 상세보기에서 전설·희귀·일반 개수 / 사용 재화·개방·변경 횟수 / 스탯 합계를 펼쳐 봅니다.
  *    · 보유 재화(balances)는 DB 응답의 balances 를 그대로 「N개 구매」 숫자에 연결합니다(DB 미적용이면 0개).
- *      구매 버튼은 확정 가격(요혼석 1P · 천요석 10P · 금강 요혼석 10P)을 안내만 하고 서버 요청은 보내지 않습니다.
+ *  · v914 (2026-12-24): 🪙 포인트로 재화 구매 — 「보유」 버튼을 누르면 수량(1~99) 시트가 열리고
+ *      inner_path_buy_currency(p_token, p_currency, p_qty) 를 실제로 부릅니다. 확정 가격: 요혼석 1P · 천요석 10P · 금강 요혼석 10P.
+ *      성공하면 서버가 준 balances 로 「보유」·balance 로 포인트 잔액(상단 칩 · [data-points])을 갱신하고, 실패하면 서버 메시지를 그대로 보여 줍니다.
+ *      출석체크(오늘의 물결) 하루 첫 출석에는 서버가 요혼석 250개 · 천요석 25개를 자동 지급합니다(프론트 추가 호출 없음).
  *  · 원본 표 구조 그대로:
  *      종류 10개(장 8 + 길 2) × 21단계 = 석상 210개 · 슬롯 3 또는 5개
  *      1·11단계 = 풀 20xx (전설 100% 고정 1종, 옵션 변경 불가) / 2~20단계 = 풀 10xx / 21단계 = 풀 11xx (앞 20개 석상 전설 완성 시 개방)
@@ -45,9 +48,6 @@
   var autoStop = false;
   var autoTimer = null;
   var flashMsg = '';
-  /* v904 — 「보유 재화」 칸은 포인트 구매 버튼(data-ipath-buy="재화id")입니다.
-     아직 서버 포인트 연동 전이라 보유 수는 0으로 두고, 누르면 안내 문구만 띄웁니다(요청·저장·차감 없음). */
-  var BUY_NOTICE = '포인트 구매 연동 준비 중이에요';
 
   /* v911 — 전투력(CP) 가중치. 출처: 12/23 패치 FBData fbdataattributecombatpoint.csv (clean_after)
      f3 = 고정 수치형 가중치. 내면의 길 옵션은 모두 고정 수치(+57 등)라 f3 만 사용합니다(f4 는 %형 — 내면의 길에 % 옵션 없음).
@@ -72,8 +72,8 @@
   };
   var CP_UNKNOWN_KEYS = ['PvPAttack', 'PvPDefence'];   /* 원문 표에 같은 이름 없음 → 0 처리(미확인) */
   var CP_ROUND = Math.round;                           /* 합산 후 반올림 — 반올림 규칙은 미확인 추정 */
-  /* v911 — 재화 포인트 가격 (준형 님 확정 12/24): 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P.
-     구매 RPC(inner_path_buy_currency)는 아직 준비 중 — 버튼은 안내만 띄우고 서버 요청 0건. */
+  /* 재화 포인트 가격 (준형 님 확정 12/24): 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P.
+     v914 — 「보유」 버튼(data-ipath-buy)이 이 가격으로 inner_path_buy_currency 를 부릅니다. */
   var CURRENCY_PRICE_P = { '110000000': 1, '110000010': 10, '110000040': 10 };
   var BALANCE_IDS = ['110000000', '110000010', '110000040'];
   var RANK_LIMIT = 50;
@@ -93,6 +93,14 @@
   var rankError = '';
   var rankDetail = null;       /* 상세보기 펼친 행 key */
   var rankOpen = false;
+
+  /* v914 — 🪙 재화 구매 시트 · 포인트 잔액 */
+  var pointsBal = null;        /* 마지막으로 서버에서 받은 내 포인트 잔액 (null = 아직 모름 — 숫자를 지어내지 않음) */
+  var buySheetOpen = false;
+  var buyId = null;
+  var buyQty = 1;
+  var buyBusy = false;
+  var buyError = '';
 
   function esc(v) {
     return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -367,10 +375,44 @@
   function hasInnerPathDb() {
     return !!(window.YM_DB && typeof window.YM_DB.innerPathStateGet === 'function');
   }
+  /* v914 — DB 응답 balances 는 두 모양을 모두 받습니다.
+     · inner_path_state_get / state_set → { "110000000": yohon, "110000010": cheonyo, "110000040": geumgang }
+     · inner_path_buy_currency → { yohon, cheonyo, geumgang } */
   function applyBalances(b) {
+    var nameOf = { yohon: '110000000', cheonyo: '110000010', geumgang: '110000040' };
     BALANCE_IDS.forEach(function (id) {
-      balances[id] = Math.max(0, Math.floor(Number(b && b[id]) || 0));
+      var v;
+      if (b && b[id] !== undefined && b[id] !== null) { v = b[id]; }
+      else if (b) {
+        Object.keys(nameOf).forEach(function (k) { if (nameOf[k] === id && b[k] !== undefined && b[k] !== null) { v = b[k]; } });
+      }
+      balances[id] = Math.max(0, Math.floor(Number(v) || 0));
     });
+  }
+  /* v914 — 포인트 잔액 표시: 상단 칩(#ipath-pt-chip) · 앱의 [data-points] 자리(홈 포인트 칩·마이홈)까지 같은 값으로 갱신 */
+  function setPointsBal(n) {
+    var v = Math.floor(Number(n));
+    if (!isFinite(v) || v < 0) { return; }
+    pointsBal = v;
+    var chip = $('#ipath-pt-chip');
+    var num = $('#ipath-pt-bal');
+    if (num) { num.textContent = fmtNum(v); }
+    if (chip) { chip.hidden = false; }
+    try {
+      var els = document.querySelectorAll('[data-points]');
+      for (var i = 0; i < els.length; i++) { els[i].textContent = fmtNum(v) + ' P'; }
+    } catch (e) { /* 앱 바깥 화면이 없어도 무시 */ }
+  }
+  /* 서버에서 내 포인트 잔액만 읽기(읽기 전용 myhome_my_points). 실패하면 조용히 넘어가고 구매 응답의 balance 로 채웁니다. */
+  function refreshPoints(rerenderBuy) {
+    if (!hasToken()) { return; }
+    if (!window.YM_DB || !window.YM_DB.myhome || typeof window.YM_DB.myhome.myPoints !== 'function') { return; }
+    window.YM_DB.myhome.myPoints(1, 0).then(function (r) {
+      if (r && r.balance !== undefined && r.balance !== null) {
+        setPointsBal(r.balance);
+        if (rerenderBuy && buySheetOpen && !buyBusy) { renderBuySheet(); }
+      }
+    }, function () { /* 잔액 조회 실패는 조용히 — 구매 시 서버가 정확한 잔액을 돌려줍니다 */ });
   }
   function dbBadgeText() {
     if (dbStatus === 'checking') { return '☁ DB 확인 중…'; }
@@ -403,6 +445,7 @@
       dbPulling = false;
       if (!res || res.ok !== true) { setDbStatus('error'); return; }
       applyBalances(res.balances);
+      refreshPoints(false);
       if (res.exists && res.state) {
         S = normalizeState(res.state);
         saveLocalOnly();
@@ -867,9 +910,9 @@
   function renderCurrency(step) {
     if (!el.currrow) { return; }
     if (!step) { el.currrow.innerHTML = ''; return; }
-    /* v906 준형 님: 재화 선택·보유 구매 버튼을 손가락으로 누르기 좋은 2줄 카드형(높이 48~56px)으로 확대.
+    /* v914 준형 님: 재화 선택·보유 구매 버튼을 손가락으로 누르기 좋은 2줄 카드형(높이 48~56px)으로 확대.
        · 재화 선택(.ipath__cur): 1줄 [아이콘] 이름 · 2줄 개수(10개/1개/7개 — 잠금 배수 20/40/80/160 은 표기하지 않음)
-       · 보유·구매(.ipath__buy): 1줄 [아이콘] 이름 · 2줄 0개 + [구매] 배지 — 누르면 안내만(서버 포인트 연동 전 · data-ipath-buy="재화id"). */
+       · 보유·구매(.ipath__buy): 1줄 [아이콘] 이름 · 2줄 보유 개수 + [구매] 배지 — 누르면 포인트 구매 시트(v914 · data-ipath-buy="재화id"). */
     function btn(key) {
       var c = curCost(step, key);
       var id = c[0];
@@ -884,7 +927,7 @@
       var c = curCost(step, ck);
       var id = c[0];
       var nm = itemLabel(id);
-      /* v911 — DB 응답의 balances 를 그대로 꽂습니다. DB 미적용이면 0개 유지. */
+      /* v914 — DB 응답의 balances 를 그대로 꽂습니다. DB 미적용이면 0개 유지. */
       var have = Math.max(0, Math.floor(Number(balances[id]) || 0));
       var price = CURRENCY_PRICE_P[id];
       var title = nm + ' 포인트로 구매' + (price ? ' (' + fmtNum(price) + 'P)' : '');
@@ -1048,7 +1091,7 @@
       '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
       '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
-      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸은 포인트로 재화를 구매하는 버튼이에요 — 확정 가격: 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P (구매 기능은 연동 준비 중이라 눌러도 안내만 보여요)<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
+      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 · 수양의 장·통찰의 장과 연마의 길 11단계부터는 금강 요혼석을 써요 · 두 재화는 같은 확률로 뽑혀요<br>· 「보유」 칸을 누르면 포인트로 재화를 살 수 있어요 — 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P · 한 번에 1~99개<br>· 구매한 재화는 「보유」 수량에 바로 반영되고, 출석체크(오늘의 물결) 하루 첫 출석에 요혼석 250개 · 천요석 25개를 받아요<br>· 진행은 「↺ 초기화」 없이 계정에 계속 쌓여요</p>' +
       '<h4 class="gacha-sec">5. 해금 조건</h4>' +
       '<p class="gacha-note">· 초석의 길 = 기개·성장·대좌·집중의 장 전설 석상 수 기준 — 1~20단계는 단계 × 4개(4·8·12 … 80개), 21단계는 앞 네 장 기본 20개씩 모두 전설<br>· 연마의 길 = 회심·무예·수양·통찰의 장 기준으로 같은 규칙 · 11단계부터는 금강 요혼석을 써요<br>· 일반 8개 장 = 1~20단계는 영기 수련 완료, 21단계는 그 장 기본 20개 전부 전설</p>' +
       '<h4 class="gacha-sec">6. 랭킹 · 전투력(CP)</h4>' +
@@ -1057,6 +1100,7 @@
   }
   function openCustomSheet(html) {
     if (!isAllowed() || !el.sheet) { return; }
+    buySheetOpen = false; buyError = '';
     el.sheet.innerHTML = html;
     el.sheet.hidden = false;
     var close = $('#ipath-sheet-close', el.sheet);
@@ -1138,6 +1182,7 @@
   function openSheet() {
     if (!isAllowed()) { return; }
     if (!el.sheet) { return; }
+    buySheetOpen = false; buyError = '';
     var intro = selectedIntro();
     var n = selectedStepNo(intro) || (S.page * SLOT_PER_PAGE + 1);
     el.sheet.innerHTML = buildSheetHtml(intro, n);
@@ -1148,7 +1193,7 @@
     if (body) { body.scrollTop = 0; }
     sheetBuilt = true;
   }
-  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } rankOpen = false; rankDetail = null; }
+  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } rankOpen = false; rankDetail = null; buySheetOpen = false; buyError = ''; }
   function bindSheetClose() {
     var close = $('#ipath-sheet-close', el.sheet);
     if (close) { close.addEventListener('click', closeSheet); }
@@ -1270,6 +1315,7 @@
   }
   function openRankSheet() {
     if (!isAllowed() || !el.sheet) { return; }
+    buySheetOpen = false; buyError = '';
     rankOpen = true; rankDetail = null; rankError = ''; rankRows = null; rankMe = null;
     rankLoading = (dbStatus === 'db' && hasToken());
     el.sheet.innerHTML = buildRankHtml();
@@ -1297,6 +1343,117 @@
       };
       dbPushAndWait().then(fetchRank);
     }
+  }
+
+  /* ============================================================
+     v914 — 🪙 재화 구매 시트 (inner_path_buy_currency)
+     ============================================================ */
+  function buyMaxQty() {
+    var price = CURRENCY_PRICE_P[buyId] || 1;
+    if (pointsBal === null) { return 1; }
+    return Math.max(1, Math.min(99, Math.floor(pointsBal / price)));
+  }
+  function clampBuyQty(q) {
+    var n = Math.floor(Number(q) || 1);
+    return Math.max(1, Math.min(99, n));
+  }
+  function buySheetBodyHtml() {
+    var id = buyId;
+    var nm = itemLabel(id);
+    var price = CURRENCY_PRICE_P[id] || 1;
+    var have = Math.max(0, Math.floor(Number(balances[id]) || 0));
+    var qty = buyQty;
+    var total = price * qty;
+    var ptsTxt = pointsBal === null ? '–' : fmtNum(pointsBal) + ' P';
+    var maxQty = buyMaxQty();
+    return '<div class="gacha-sheet__head"><h3>🪙 ' + esc(nm) + ' 구매</h3>' +
+        '<button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="구매 닫기">×</button></div>' +
+      '<div class="gacha-sheet__body" id="ipath-buy-body">' +
+        '<div class="gacha-ratebox ipath__buyhead">' +
+          '<span class="ipath__buyitem">' + currIcon(id, 'ipath__buybigico', 22) + '<b>' + esc(nm) + '</b></span>' +
+          '<span class="ipath__buyprice">1개 = ' + fmtNum(price) + 'P</span>' +
+        '</div>' +
+        '<div class="ipath__buyinfo">' +
+          '<span class="ipath__buyinfoitem">내 포인트 <b id="ipath-buy-pts">' + esc(ptsTxt) + '</b></span>' +
+          '<span class="ipath__buyinfoitem">보유 <b id="ipath-buy-have">' + fmtNum(have) + '개</b></span>' +
+        '</div>' +
+        '<div class="ipath__buystep">' +
+          '<span class="ipath__buysteplabel">수량</span>' +
+          '<button type="button" class="ipath__buyqbtn" data-ipath-buyqty="-1" aria-label="1개 줄이기"' + (qty <= 1 || buyBusy ? ' disabled' : '') + '>−</button>' +
+          '<b class="ipath__buyqnum" id="ipath-buy-qty">' + fmtNum(qty) + '<small>개</small></b>' +
+          '<button type="button" class="ipath__buyqbtn" data-ipath-buyqty="1" aria-label="1개 늘리기"' + (qty >= 99 || buyBusy ? ' disabled' : '') + '>+</button>' +
+        '</div>' +
+        '<div class="ipath__buychips">' +
+          '<button type="button" class="ipath__buychip' + (qty === 1 ? ' is-on' : '') + '" data-ipath-buyqty-set="1"' + (buyBusy ? ' disabled' : '') + '>1개</button>' +
+          '<button type="button" class="ipath__buychip' + (qty === 10 ? ' is-on' : '') + '" data-ipath-buyqty-set="10"' + (buyBusy ? ' disabled' : '') + '>10개</button>' +
+          '<button type="button" class="ipath__buychip' + (qty === maxQty && qty > 1 ? ' is-on' : '') + '" data-ipath-buyqty-set="max"' + (buyBusy ? ' disabled' : '') + '>최대</button>' +
+        '</div>' +
+        '<div class="ipath__buytotal">총 <b id="ipath-buy-total">' + fmtNum(total) + 'P</b><small>' + esc(nm) + ' ' + fmtNum(qty) + '개</small></div>' +
+        (buyError ? '<p class="ipath__buyerr" id="ipath-buy-err" role="alert">' + esc(buyError) + '</p>' : '') +
+        '<button type="button" class="ipath__buyok" id="ipath-buy-confirm" data-ipath-buy-confirm="1"' + (buyBusy ? ' disabled' : '') + '>' +
+          (buyBusy ? '구매하는 중…' : (fmtNum(total) + 'P로 ' + fmtNum(qty) + '개 구매하기')) + '</button>' +
+        '<p class="gacha-note">· 한 번에 1개부터 99개까지 살 수 있어요.<br>· 포인트는 문파 포인트에서 차감되고 포인트 내역에 「내면의 길 재화 구매」로 남아요.<br>· 구매한 재화는 「보유」 칸에 바로 반영돼요. 출석체크 하루 첫 출석에는 요혼석 250개 · 천요석 25개를 받아요.</p>' +
+      '</div>';
+  }
+  function renderBuySheet() {
+    if (!el.sheet || !buySheetOpen) { return; }
+    el.sheet.innerHTML = buySheetBodyHtml();
+    bindSheetClose();
+  }
+  function openBuySheet(id) {
+    if (!isAllowed() || !el.sheet) { return; }
+    if (!CURRENCY_PRICE_P[id]) { return; }
+    if (!hasToken()) { flashMsg = '로그인 후 포인트로 구매할 수 있어요.'; render(); return; }
+    buySheetOpen = true; rankOpen = false; rankDetail = null;
+    buyId = id; buyQty = 1; buyError = ''; buyBusy = false;
+    renderBuySheet();
+    el.sheet.hidden = false;
+    refreshPoints(true);   /* 잔액을 새로 받아 시트에 반영 (못 받으면 지금 알고 있는 값 유지) */
+  }
+  function confirmBuy() {
+    if (!buySheetOpen || buyBusy) { return; }
+    if (!window.YM_DB || typeof window.YM_DB.innerPathBuyCurrency !== 'function') {
+      buyError = '지금은 구매할 수 없어요. 잠시 뒤 다시 열어 주세요.';
+      renderBuySheet(); return;
+    }
+    var id = buyId, qty = buyQty;
+    buyBusy = true; buyError = '';
+    renderBuySheet();
+    window.YM_DB.innerPathBuyCurrency(id, qty).then(function (res) {
+      buyBusy = false;
+      if (!res || res.ok !== true) {
+        buyError = '구매 결과를 확인하지 못했어요. 포인트와 보유 재화를 다시 확인해 주세요.';
+        if (buySheetOpen) { renderBuySheet(); }
+        return;
+      }
+      if (res.balances) { applyBalances(res.balances); }
+      if (res.balance !== undefined && res.balance !== null) { setPointsBal(res.balance); }
+      var nm = itemLabel(id);
+      var spent = (res.total !== undefined && res.total !== null) ? Number(res.total) : ((CURRENCY_PRICE_P[id] || 1) * qty);
+      flashMsg = '구매 완료 · ' + nm + ' ' + fmtNum(qty) + '개 (-' + fmtNum(spent) + 'P)' +
+        (pointsBal === null ? '' : ' · 남은 포인트 ' + fmtNum(pointsBal) + 'P');
+      var wasOpen = buySheetOpen;
+      buySheetOpen = false; buyError = ''; buyQty = 1;
+      if (wasOpen && el.sheet) { el.sheet.hidden = true; }
+      if (el.root && !el.root.hidden) { render(); }
+    }, function (err) {
+      buyBusy = false;
+      var msg = (err && err.message) ? String(err.message) : '구매하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      if (isRpcMissing(err)) {
+        setDbStatus('pending');
+        msg = '서버 구매 기능이 아직 준비되지 않았어요. 잠시 뒤 다시 시도해 주세요.';
+      } else if (isNoAuth(err)) {
+        msg = '로그인 후 포인트로 구매할 수 있어요.';
+      }
+      buyError = msg;
+      flashMsg = msg;
+      if (buySheetOpen) {
+        renderBuySheet();
+        if (el.root && !el.root.hidden) { render(); }
+      } else {
+        if (el.root && !el.root.hidden) { render(); }
+      }
+    });
   }
 
   /* ============================================================
@@ -1380,17 +1537,12 @@
       flashMsg = '';
       saveState(); render(); return;
     }
-    /* v904 — 보유 재화 구매 버튼: 아직 서버 포인트 연동 전이라 아무 요청도 보내지 않고 안내만 띄웁니다.
-       나중에 이 자리에서 Supabase 포인트 조회·차감 RPC를 호출하도록 data-ipath-buy="재화id" 훅을 남겨 둡니다. */
+    /* v914 — 보유 재화 구매 버튼: 포인트로 재화를 사는 시트를 열고 inner_path_buy_currency 로 실제 구매합니다. */
     var buy = t.closest('[data-ipath-buy]');
     if (buy) {
-      /* v911 — 구매 RPC(inner_path_buy_currency)는 아직 준비 중. 안내만 띄우고 서버 요청 0건.
-         확정 가격: 요혼석 1개 = 1P · 천요석 1개 = 10P · 금강 요혼석 1개 = 10P */
       var bid = buy.getAttribute('data-ipath-buy');
-      var bnm = itemLabel(bid);
-      var bprice = CURRENCY_PRICE_P[bid];
-      flashMsg = BUY_NOTICE + (bprice ? ' (' + bnm + ' 1개 = ' + fmtNum(bprice) + 'P)' : '');
-      render();
+      flashMsg = '';
+      openBuySheet(bid);
       return;
     }
     var pg = t.closest('[data-ipath-page]');
@@ -1490,6 +1642,30 @@
       });
     }
     if (el.sheet) {
+      /* v914 — 구매 시트: 수량 스테퍼 · 1/10/최대 퀵버튼 · 구매 확인 (이벤트 위임) */
+      el.sheet.addEventListener('click', function (e) {
+        var t = e.target;
+        if (!t || !t.closest) { return; }
+        if (!buySheetOpen) { return; }
+        var q = t.closest('[data-ipath-buyqty]');
+        if (q) {
+          if (buyBusy) { return; }
+          buyQty = clampBuyQty(buyQty + (Math.floor(Number(q.getAttribute('data-ipath-buyqty')) || 0)));
+          buyError = '';
+          renderBuySheet();
+          return;
+        }
+        var qs = t.closest('[data-ipath-buyqty-set]');
+        if (qs) {
+          if (buyBusy) { return; }
+          var setTo = qs.getAttribute('data-ipath-buyqty-set');
+          buyQty = (setTo === 'max') ? buyMaxQty() : clampBuyQty(Number(setTo) || 1);
+          buyError = '';
+          renderBuySheet();
+          return;
+        }
+        if (t.closest('[data-ipath-buy-confirm]')) { confirmBuy(); return; }
+      });
       /* 랭킹 상세보기 펼침/접기 — 이벤트 위임 */
       el.sheet.addEventListener('click', function (e) {
         var t = e.target;
@@ -1575,6 +1751,9 @@
       reveal: function () { return reveal; },
       cp: function () { return computeCp(); },
       db: function () { return { status: dbStatus, msg: dbMsg, balances: JSON.parse(JSON.stringify(balances)), rankOpen: rankOpen, rankDetail: rankDetail, rows: rankRows ? rankRows.length : 0 }; },
+      points: function () { return pointsBal; },
+      buy: function () { return { open: buySheetOpen, id: buyId, qty: buyQty, busy: buyBusy, error: buyError, max: buyId ? buyMaxQty() : null }; },
+      openBuy: function (id) { openBuySheet(id); },
       openRank: function () { openRankSheet(); },
       dbPush: function () { dbPushNow(); },
       dbPull: function () { dbPull(); }
