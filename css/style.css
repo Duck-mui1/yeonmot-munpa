@@ -11912,6 +11912,11 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 .ipath__act--auto { background: linear-gradient(135deg, #f4d98f, #dfb35c 60%, #d3a248); border-color: rgba(170, 125, 45, .8); color: #2f2208; }
 .ipath__act--auto.is-stop { background: linear-gradient(180deg, #f6dede, #e9b9b9); border-color: rgba(170, 80, 80, .75); color: #4a1a1a; }
 .ipath__act:disabled { opacity: .5; }
+.ipath__act--auto.is-locked, .ipath__act--auto:disabled.is-locked {
+  background: linear-gradient(180deg, #4a4136, #39312a); border-color: rgba(170, 150, 120, .5); color: #b7ab96;
+  filter: grayscale(.45); opacity: .85; cursor: not-allowed; box-shadow: none;
+}
+.ipath__act--auto.is-locked small { color: #a99d88; }
 .ipath__addnote { margin: 0 1px 5px; font-size: 9px; color: #6b5a42; line-height: 1.45; word-break: keep-all; }
 .ipath__addnote b { color: #7a4f0a; }
 .ipath__flash {
@@ -11983,7 +11988,9 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
     "detail detail detail"
     "curr  curr  curr"
     "stats stats stats"
-    "bottom bottom bottom";
+    "bottom bottom bottom"
+    "counters counters counters"
+    "foot  foot  foot";
   align-items: start;
 }
 .ipath__scroll::-webkit-scrollbar { display: none; }
@@ -12030,7 +12037,7 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 .ipath__arrow--down-row { display: flex; justify-content: center; width: 100%; }
 
 .ipath__shrine {
-  position: relative; width: 100%; aspect-ratio: 328 / 246; max-height: 330px;
+  position: relative; width: 100%; aspect-ratio: 328 / 196; max-height: 270px;
   border-radius: 8px; overflow: hidden;
   border: 3px solid #2c1a0e;
   background:
@@ -12042,14 +12049,14 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 .ipath__statues {
   position: relative; z-index: 2; width: 100%; height: 100%;
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 1%; align-items: end;
-  padding-top: 14%;
+  padding-top: 6%;
 }
 .ipath__shrine-wipe { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; z-index: 1;
   background: linear-gradient(180deg, rgba(58, 32, 18, .0), rgba(40, 22, 12, .92)); pointer-events: none; }
 
 .ipath__stue {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  gap: 1px; padding: 0; border: 0; background: none; min-width: 0; height: 100%;
+  gap: 1px; padding: 2px 0; border: 0; background: none; min-width: 0; height: auto; align-self: end;
 }
 .ipath__stue-no {
   display: inline-flex; align-items: center; gap: 2px; font-size: 7.5px; font-weight: 800; line-height: 1.5;
@@ -12076,9 +12083,9 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
   background: linear-gradient(180deg, rgba(48, 30, 16, .92), rgba(28, 17, 10, .92));
   border: 1px solid rgba(214, 170, 96, .3);
 }
-.ipath__effhead { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; margin-bottom: 5px; }
-.ipath__effhead b { font-size: 11px; color: #f4e5c2; }
-.ipath__effhead span { font-size: 8px; color: #a8905e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ipath__effhead { display: flex; align-items: baseline; justify-content: flex-start; gap: 4px; margin-bottom: 5px; flex-wrap: nowrap; min-width: 0; }
+.ipath__effhead b { font-size: 11px; color: #f4e5c2; white-space: nowrap; flex: none; }
+.ipath__effhead span { font-size: 9px; color: #a8905e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ipath__efftabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 2px; border-radius: 999px; background: rgba(12, 8, 4, .7); margin-bottom: 6px; }
 .ipath__efftabs button { padding: 4px 4px; border-radius: 999px; border: 0; background: transparent; color: #c9b48a; font-size: 10px; font-weight: 800; }
 .ipath__efftabs button.is-on { background: linear-gradient(180deg, #f6ecd2, #e3d2ab); color: #2b1c0d; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
@@ -12089,7 +12096,7 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 .ipath__effnote { margin-top: 4px; font-size: 8px; color: #a8905e; }
 
 .ipath__counters {
-  padding: 8px; border-radius: 10px;
+  grid-area: counters; padding: 8px; border-radius: 10px;
   background: linear-gradient(180deg, rgba(48, 30, 16, .92), rgba(28, 17, 10, .92));
   border: 1px solid rgba(214, 170, 96, .3);
 }
@@ -12173,6 +12180,7 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 
 /* 하단 — 전체 적용 효과 · 연출 넘기기 체크박스 */
 .ipath__bottom { grid-area: bottom; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ipath__foot { grid-area: foot; margin: 0; font-size: 8.5px; color: #a8905e; line-height: 1.45; word-break: keep-all; }
 .ipath__allbtn {
   padding: 7px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 900; color: #2a1a0c;
   background: linear-gradient(180deg, #f3e7cb, #d8c49a); border: 1px solid rgba(255, 244, 210, .7);
@@ -12181,7 +12189,6 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
 .ipath__allbtn:active { transform: scale(.96); }
 .ipath__skip { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: #d9c7a2; cursor: pointer; user-select: none; }
 .ipath__skip input { width: 15px; height: 15px; accent-color: #d9ac54; margin: 0; }
-.ipath__foot { flex: 1 1 100%; margin: 0; font-size: 8.5px; color: #a8905e; line-height: 1.45; word-break: keep-all; }
 .ipath__panel .gacha__sheet { border-radius: 14px; }
 
 /* ---------- 모션 — 최초 개방 연출 · 옵션 변경 플립 · 페이지 슬라이드 ---------- */
@@ -12256,7 +12263,7 @@ body.is-trial-link #gm-card-innerpath { display: none !important; }
   .ipath__panel.survival__panel { max-height: none; height: 100%; }
   .ipath__scroll {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "top" "left" "stage" "right" "detail" "curr" "stats" "bottom";
+    grid-template-areas: "top" "left" "stage" "right" "detail" "curr" "stats" "bottom" "counters" "foot";
     padding: 6px 7px calc(8px + var(--safe-b)); gap: 6px;
   }
   .ipath__left { flex-direction: row; overflow-x: auto; gap: 4px; padding: 2px 1px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }

@@ -347,7 +347,7 @@
       '<span>' + esc(D.pityNote) + '</span></div>';
 
     html += '<h4 class="gacha-sec">1. 등급별 확률 <span>가중치 합 100,000 기준</span></h4>' +
-      '<table class="gacha-tbl"><thead><tr><th>등급</th><th>거래가능</th><th>귀속(_Bind)</th><th>합계 가중치</th><th>등급 확률</th></tr></thead><tbody>';
+      '<table class="gacha-tbl"><thead><tr><th>등급</th><th>거래가능</th><th>귀속</th><th>합계 가중치</th><th>등급 확률</th></tr></thead><tbody>';
     D.gradeOrder.forEach(function (g) { html += gradeRow(g); });
     var wT = 0, wB = 0;
     D.grades.forEach(function (x) { wT += x.wTradable; wB += x.wBind; });
@@ -375,7 +375,7 @@
       var txt = q ? (q.qty[0] === q.qty[1] ? (q.qty[0] + ' (고정)') : (q.qty[0] + ' ~ ' + q.qty[1])) : '';
       html += '<tr><td>' + esc(gradeKo(g)) + '</td><td>' + esc(txt) + '</td><td>' + esc(txt) + '</td></tr>';
     });
-    html += '</tbody></table><p class="gacha-note">' + esc(D.qtyNote) + '</p>';
+    html += '</tbody></table><p class="gacha-note">수량은 최소~최대 범위에서 균등하게 뽑히며, 전설은 100개 고정이에요.</p>';
 
     html += '<h4 class="gacha-sec">4. 개별 확률 200종 <span>등급 × 거래여부 8개 그룹 · 각 25종</span></h4>';
     D.gradeOrder.forEach(function (g) {
@@ -395,10 +395,10 @@
     });
 
     html += '<h4 class="gacha-sec">5. 안내 · 출처</h4>' +
-      '<p class="gacha-note">· ' + esc(D.bindNote) + '</p>' +
-      '<p class="gacha-note">· ' + esc(D.pityNote) + '</p>' +
-      '<p class="gacha-note">· ' + esc(D.sourceNote) + '</p>' +
-      '<p class="gacha-note">· 개별 200종 확률의 합은 표 기준 100.000%입니다(원본 소수 반올림으로 합이 100.0000001%가 될 수 있음).</p>';
+      '<p class="gacha-note">· 거래 가능한 조각과 귀속 조각으로 나뉘어요.</p>' +
+      '<p class="gacha-note">· 가호 소환에는 천장·누적 마일리지·뽑기 레벨별 확률 변화 규칙이 없어요.</p>' +
+      '<p class="gacha-note">· 12/23 패치 자료 기준이에요.</p>' +
+      '<p class="gacha-note">· 개별 200종 확률의 합은 표 기준 100.000%입니다(소수 반올림 때문에 합이 100%와 아주 조금 다를 수 있어요).</p>';
     html += '</div>';
     return html;
   }

@@ -1,4 +1,4 @@
-/* 연못 — 🧘 내면의 길 시뮬레이션 — v899
+/* 연못 — 🧘 내면의 길 시뮬레이션 — v901
  *
  *  · 12/23 패치 FBData(fbdatapcintrospection·step·attr·addattr·config·stringintrospection)를 그대로 옮긴 시뮬레이터입니다.
  *    데이터: js/inner-path-data.js (work_patch1223/build_innerpath_data.py 가 원본 JSON에서 자동 생성 · 98/98 그룹 가중치 합 1,000,000 검산 PASS)
@@ -19,6 +19,8 @@
   var D = window.YM_INNERPATH_DATA;
   var STORE_KEY = 'ym.innerpath.v1';
   var AUTO_CAP = 2000;
+  /* 「전설까지 자동」 잠금 (2026-12-24 준형 님 요청). 추후 해제할 때 이 값만 false 로 바꿉니다. */
+  var AUTO_LOCKED = true;
   var SLOT_PER_PAGE = 5;
   var INTRO_ORDER = ['101', '201', '301', '401', '501', '601', '801', '901', '701', '1001'];
 
@@ -73,8 +75,14 @@
   function gradeName(g) { return D.gradeKo[D.grades[g]] || String(g); }
   function gradeKey(g) { return (D.grades[g] || '').toLowerCase(); }
   function attrKo(idx) { return (D.attrs[idx] && D.attrs[idx][1]) || ('#' + idx); }
-  function itemName(id) { var it = D.items[id]; return (it && it.name) ? it.name : ''; }
-  function itemLabel(id) { return itemName(id) || ('미확인 재화 ' + id); }
+  /* 이름이 비어 있는 재화는 내부 번호 대신 쉬운 이름으로 표시합니다 */
+  function itemName(id) {
+    var it = D.items[id];
+    if (it && it.name) { return it.name; }
+    if (String(id) === '110000040') { return '미지의 재화'; }
+    return '';
+  }
+  function itemLabel(id) { return itemName(id) || '미지의 재화'; }
   function itemIcon(id) { var it = D.items[id]; return (it && it.icon) ? it.icon : ''; }
   function currIcon(id, cls, size) {
     var ic = itemIcon(id);
@@ -83,7 +91,7 @@
   }
   function currLabel(id) {
     var nm = itemName(id);
-    if (!nm) { return '<span class="ipath__unknown">미확인 재화(' + esc(id) + ')</span>'; }
+    if (!nm) { return '<span class="ipath__unknown">미지의 재화</span>'; }
     return esc(nm);
   }
 
@@ -302,6 +310,7 @@
   function sleep(ms) { return new Promise(function (res) { autoTimer = setTimeout(res, ms); }); }
 
   function startAuto() {
+    if (AUTO_LOCKED) { flashMsg = '전설까지 자동은 잠겨 있어요.'; render(); return; }
     if (autoRunning) { autoStop = true; return; }
     var intro = selectedIntro();
     var n = selectedStepNo(intro);
@@ -504,7 +513,7 @@
         '<button type="button" role="tab" class="' + (tab === 'extra' ? 'is-on' : '') + '" data-ipath-efftab="extra" aria-selected="' + (tab === 'extra' ? 'true' : 'false') + '">추가 효과</button>' +
       '</div>' +
       '<div class="ipath__efflist" id="ipath-efflist">' + rows + '</div>' +
-      (tab === 'extra' ? '<div class="ipath__effnote">전설 완성 석상 ' + lc + '/20 누적 (add_attr)</div>' : '');
+      (tab === 'extra' ? '<div class="ipath__effnote">전설 완성 석상 ' + lc + '/20 누적</div>' : '');
   }
 
   function renderCounters(intro) {
@@ -562,7 +571,7 @@
     return '<div class="ipath__slot' + (locked ? ' is-locked' : '') + fl + ' g--' + gradeKey(g) + '">' +
       '<span class="ipath__slotno">' + (i + 1) + '</span>' +
       '<span class="ipath__gradebadge g--' + gradeKey(g) + '">' + esc(gradeName(g)) + '</span>' +
-      '<span class="ipath__slotbody"><b>' + esc(attrKo(rec.s[i][1])) + ' <em>+' + fmtVal(rec.s[i][2]) + '</em></b><small>' + esc(D.attrs[rec.s[i][1]][0]) + '</small></span>' +
+      '<span class="ipath__slotbody"><b>' + esc(attrKo(rec.s[i][1])) + ' <em>+' + fmtVal(rec.s[i][2]) + '</em></b></span>' +
       lockBtn +
     '</div>';
   }
@@ -584,7 +593,7 @@
       '</button>';
     }
     el.currrow.innerHTML = '<span class="ipath__currlabel">재화</span>' + btn('c1') + btn('c2') +
-      '<span class="ipath__currhint">천요석 = 단계별 원시 수량(f13/f14) · 확률은 두 재화 동일 · 801·901 재화 110000040 은 이름 미확인</span>';
+      '<span class="ipath__currhint">두 재화 모두 같은 확률로 뽑혀요</span>';
   }
 
   function renderDetail(intro) {
@@ -607,9 +616,9 @@
     var html = ''; 
 
     html += '<div class="ipath__dhead"><b>' + esc(intro.name) + ' ' + n + '단계</b>' +
-      '<span class="ipath__dpool">풀 ' + esc(step.pool) + ' · ' + step.slots + '슬롯' + (fixed ? ' · 전설 고정' : '') + '</span>' +
+      '<span class="ipath__dpool">' + step.slots + '슬롯' + (fixed ? ' · 전설 고정' : '') + '</span>' +
       '<button type="button" class="ipath__dclose" data-ipath-deselect="1" aria-label="패널 닫기">×</button></div>';
-    html += '<div class="ipath__dmeta">연구: ' + esc(intro.research || '—') + (step.f6 ? ' · f6 원시값 <code>' + esc(step.f6) + '</code> (의미 미확인)' : '') + (step.f5 ? ' · f5 원시값 <code>' + esc(step.f5) + '</code> (의미 미확인)' : '') + '</div>';
+    html += '<div class="ipath__dmeta">연구: ' + esc(intro.research || '—') + '</div>';
 
     html += '<div class="ipath__slots">';
     for (var i = 0; i < step.slots; i++) { html += slotRow(intro, n, step, rec, i); }
@@ -617,7 +626,7 @@
 
     var costTxt = rec ? '옵션 변경' : '석상 개방';
     var lockNote = fixed ? '옵션 변경 불가 (전설 100% 고정 1종)' :
-      ('잠금 0줄 ' + fmtNum(curCost(step, S.cur)[1]) + ' · ' + arr.map(function (v, idx) { return (idx + 1) + '줄 ' + fmtNum(v); }).join(' · ') + ' <span>(f11/f14 원시값)</span>');
+      ('잠금 0줄 ' + fmtNum(curCost(step, S.cur)[1]) + ' · ' + arr.map(function (v, idx) { return (idx + 1) + '줄 ' + fmtNum(v); }).join(' · '));
     if (fixed && rec) {
       html += '<p class="ipath__cost" id="ipath-cost"><span class="ipath__costlabel">전설 고정</span><b>' + currLabel(cid) + ' ' + fmtNum(cost) + '</b><small>이미 개방된 고정 석상 · 옵션 변경 불가 (전설 100% 1종)</small></p>';
     } else {
@@ -633,7 +642,7 @@
       html += '<button type="button" class="gacha-btn ipath__act ipath__act--open" id="ipath-open-btn" data-ipath-act="open"' + (gate ? ' disabled' : '') + '><span class="gacha-btn__label">석상 개방</span><small>' + currIcon(cid, '', 12) + fmtNum(cost) + '</small></button>';
     } else if (!fixed) {
       html += '<button type="button" class="gacha-btn ipath__act ipath__act--reroll" id="ipath-reroll-btn" data-ipath-act="reroll"><span class="gacha-btn__label">옵션 변경</span><small>' + currIcon(cid, '', 12) + fmtNum(cost) + '</small></button>';
-      html += '<button type="button" class="gacha-btn ipath__act ipath__act--auto" id="ipath-auto-btn" data-ipath-act="auto"' + (allLegendary(rec) ? ' disabled' : '') + '><span class="gacha-btn__label">' + (autoRunning ? '⏹ 중지' : '전설까지 자동') + '</span><small>' + (autoRunning ? '누르면 멈춤' : '상한 ' + fmtNum(AUTO_CAP) + '회') + '</small></button>';
+      html += '<button type="button" class="gacha-btn ipath__act ipath__act--auto' + (AUTO_LOCKED ? ' is-locked' : '') + '" id="ipath-auto-btn" data-ipath-act="auto"' + ((AUTO_LOCKED || allLegendary(rec)) ? ' disabled aria-disabled="true"' : '') + '><span class="gacha-btn__label">' + (autoRunning ? '⏹ 중지' : (AUTO_LOCKED ? '🔒 전설까지 자동' : '전설까지 자동')) + '</span><small>' + (autoRunning ? '누르면 멈춤' : (AUTO_LOCKED ? '잠금 중' : '상한 ' + fmtNum(AUTO_CAP) + '회')) + '</small></button>';
     } else {
       html += '<button type="button" class="gacha-btn ipath__act" disabled><span class="gacha-btn__label">전설 고정</span><small>옵션 변경 불가</small></button>';
     }
@@ -714,21 +723,21 @@
       keys.sort(function (a, b) { return obj[b] - obj[a]; });
       return keys.map(function (k) { return '<tr><td>' + esc(attrKo(k)) + '</td><td><b>+' + fmtVal(obj[k]) + '</b></td></tr>'; }).join('');
     }
-    return '<div class="gacha-sheet__head"><h3>📈 전체 적용 효과</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" aria-label="닫기">×</button></div>' +
-      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>10개 길(석상 210개) 합산</b><br><span>적용 효과 = 개방한 모든 슬롯의 능력치 합 · 추가 효과 = 전설 완성 석상의 add_attr 누적 합</span></div>' +
+    return '<div class="gacha-sheet__head"><h3>📈 전체 적용 효과</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="닫기">×</button></div>' +
+      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>10개 길(석상 210개) 합산</b><br><span>적용 효과 = 개방한 모든 슬롯의 능력치 합 · 추가 효과 = 전설 완성 석상의 누적 합</span></div>' +
       '<h4 class="gacha-sec">적용 효과</h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(applied) + '</tbody></table>' +
-      '<h4 class="gacha-sec">추가 효과 <span>add_attr 누적</span></h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(extra) + '</tbody></table>' +
+      '<h4 class="gacha-sec">추가 효과 <span>전설 완성 석상 누적</span></h4><table class="gacha-tbl"><thead><tr><th>능력치</th><th>합계</th></tr></thead><tbody>' + tbl(extra) + '</tbody></table>' +
       '</div>';
   }
   function buildHelpHtml() {
     function g(k) { return esc(D.guide[k] || '').replace(/\n/g, '<br>'); }
-    return '<div class="gacha-sheet__head"><h3>❓ 내면의 길 안내</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" aria-label="닫기">×</button></div>' +
-      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>문파 서버 호출 없는 시뮬레이터</b><br><span>12/23 패치 FBData 표 그대로 · 이 기기에만 저장</span></div>' +
+    return '<div class="gacha-sheet__head"><h3>❓ 내면의 길 안내</h3><button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="닫기">×</button></div>' +
+      '<div class="gacha-sheet__body"><div class="gacha-ratebox"><b>문파 서버 호출 없는 시뮬레이터</b><br><span>12/23 패치 자료 그대로 · 이 기기에만 저장</span></div>' +
       '<h4 class="gacha-sec">1. 내면의 길</h4><p class="gacha-note">' + g('Introspection_guide_1') + '</p>' +
       '<h4 class="gacha-sec">2. 슬롯 재설정</h4><p class="gacha-note">' + g('Introspection_guide_2') + '</p>' +
       '<h4 class="gacha-sec">3. 슬롯 등급 추가 효과</h4><p class="gacha-note">' + g('Introspection_guide_3') + '</p>' +
       '<h4 class="gacha-sec">4. 시뮬레이터 규칙</h4>' +
-      '<p class="gacha-note">· 1·11단계 = 풀 20xx (전설 100% 고정 1종 · 옵션 변경 불가)<br>· 2~20단계 = 풀 10xx (일반 65% · 희귀 30% · 전설 5%)<br>· 21단계 = 풀 11xx (같은 길 앞 20개 석상 모두 전설 완성 시 개방)<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배 (원시 배열 f11/f14), 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석(110000000) / 천요석(110000010) · 801·901 재화 110000040 이름은 미확인<br>· 미확인 원시값: f5(701·1001) · f6(1·11단계) · f11/f14 용도</p>' +
+      '<p class="gacha-note">· 1·11단계 = 전설 100% 고정 1종 (옵션 변경 불가)<br>· 2~20단계 = 일반 65% · 희귀 30% · 전설 5%<br>· 21단계 = 일반 65% · 희귀 30% · 전설 5% · 같은 길 앞 20개 석상 모두 전설 완성 시 개방<br>· 잠금 = 1·2·3·4줄 비용 2·4·8·16배, 마지막 한 줄은 잠글 수 없음<br>· 재화 = 요혼석 / 천요석 (수양의 장·통찰의 장 등 일부는 다른 재화를 써요)</p>' +
       '</div>';
   }
   function openCustomSheet(html) {
@@ -754,18 +763,16 @@
     var ps = poolSlots(step);
     var fixed = isFixedPool(step);
     var html = '<div class="gacha-sheet__head"><h3>📊 ' + esc(intro.name) + ' ' + n + '단계 확률표</h3>' +
-      '<button type="button" class="gacha-sheet__close" id="ipath-sheet-close" aria-label="확률표 닫기">×</button></div>' +
+      '<button type="button" class="gacha-sheet__close" id="ipath-sheet-close" data-sheet-close="1" aria-label="확률표 닫기">×</button></div>' +
       '<div class="gacha-sheet__body" id="ipath-sheet-body">';
 
-    html += '<div class="gacha-ratebox"><b>확률 풀 ' + esc(step.pool) + ' · ' + step.slots + '슬롯' + (fixed ? ' · 전설 100% 고정' : '') + '</b><br>' +
-      '<span>확률% = 가중치 / 1,000,000 × 100 · 각 슬롯 가중치 합 1,000,000 → 합계 100.000%</span><br>' +
-      '<span>12/23 패치 FBData 원본 표 그대로 (98/98 그룹 가중치 합 검산 PASS)</span>' +
-      (step.f6 ? '<br><span>f6 원시값 <code>' + esc(step.f6) + '</code> — 의미 미확인</span>' : '') +
-      (step.f5 ? '<br><span>f5 원시값 <code>' + esc(step.f5) + '</code> — 의미 미확인</span>' : '') +
+    html += '<div class="gacha-ratebox"><b>' + esc(intro.name) + ' ' + n + '단계 · ' + step.slots + '슬롯' + (fixed ? ' · 전설 100% 고정' : '') + '</b><br>' +
+      '<span>슬롯마다 등급·옵션 확률의 합계가 100.000%가 되도록 표시했어요.</span><br>' +
+      '<span>12/23 패치 자료 기준</span>' +
       '</div>';
 
-    html += '<h4 class="gacha-sec">1. 슬롯별 등급 확률 <span>원시 가중치 합 1,000,000</span></h4>' +
-      '<table class="gacha-tbl"><thead><tr><th>슬롯</th><th>일반 (Normal)</th><th>희귀 (Rare)</th><th>전설 (Legendary)</th><th>합계</th></tr></thead><tbody>';
+    html += '<h4 class="gacha-sec">1. 슬롯별 등급 확률 <span>가중치 합 1,000,000</span></h4>' +
+      '<table class="gacha-tbl"><thead><tr><th>슬롯</th><th>일반</th><th>희귀</th><th>전설</th><th>합계</th></tr></thead><tbody>';
     for (var i = 0; i < step.slots; i++) {
       var gs = gradeSummaryForSlot(ps[i]);
       var row = '<tr><td>' + (i + 1) + '번</td>';
@@ -787,19 +794,19 @@
       var wsum = 0;
       items.forEach(function (it) {
         wsum += it[3];
-        html += '<tr><td>' + esc(attrKo(it[0])) + ' <small>' + esc(D.attrs[it[0]][0]) + '</small></td><td>' + fmtVal(it[1]) + '</td>' +
+        html += '<tr><td>' + esc(attrKo(it[0])) + '</td><td>' + fmtVal(it[1]) + '</td>' +
           '<td>' + esc(gradeName(it[2])) + '</td><td>' + fmtNum(it[3]) + '</td><td><b>' + fmtPct(pctOf(it[3])) + '%</b></td></tr>';
       });
       html += '<tr class="is-total"><td>합계</td><td>—</td><td>—</td><td>' + fmtNum(wsum) + '</td><td>100.000%</td></tr>';
       html += '</tbody></table></div></details>';
     }
 
-    html += '<h4 class="gacha-sec">3. 이 단계 추가 효과 (add_attr)</h4>' +
+    html += '<h4 class="gacha-sec">3. 이 단계 추가 효과</h4>' +
       '<p class="gacha-note">모든 슬롯 등급을 전설로 설정한 석상 개수에 따라 누적 제공 — 이 석상: <b>' + esc(addAttrText(step)) + '</b></p>';
 
-    html += '<h4 class="gacha-sec">4. 안내 · 출처</h4>' +
+    html += '<h4 class="gacha-sec">4. 안내</h4>' +
       '<p class="gacha-note">· ' + esc(D.guide.Introspection_guide_1 || '').replace(/\n/g, '<br>· ') + '</p>' +
-      '<p class="gacha-note">· 비용: 기본 f10/f13 · 잠금 1·2·3·4줄 f11/f14 배열 원시값(2·4·8·16배). 배열 f11/f14 의 용도·step f5(701·1001)·f6(1·11단계)·재화 110000040 이름은 원본 표에 라벨이 없어 미확인으로 둡니다.</p>' +
+      '<p class="gacha-note">· 잠금 1·2·3·4줄 비용은 기본의 2·4·8·16배예요. 잠금이 늘수록 다음 변경 비용도 함께 올라가요.</p>' +
       '<p class="gacha-note">· 이 단계 비용(현재 재화): 기본 ' + fmtNum(curCost(step, S.cur)[1]) + ' · 잠금 ' + (curCost(step, S.cur)[2] || []).map(fmtNum).join(' / ') + '</p>';
     html += '</div>';
     return html;
