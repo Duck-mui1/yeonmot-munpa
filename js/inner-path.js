@@ -13,6 +13,8 @@
  *      inner_path_buy_currency(p_token, p_currency, p_qty) 를 실제로 부릅니다. 확정 가격: 요혼석 1P · 천요석 10P · 금강 요혼석 10P.
  *      성공하면 서버가 준 balances 로 「보유」·balance 로 포인트 잔액(상단 칩 · [data-points])을 갱신하고, 실패하면 서버 메시지를 그대로 보여 줍니다.
  *      출석체크(오늘의 물결) 하루 첫 출석에는 서버가 요혼석 250개 · 천요석 25개를 자동 지급합니다(프론트 추가 호출 없음).
+ *  · v935 (2026-12-24): 「옵션 변경」을 누를 때 잠그지 않은 전설 옵션이 1줄 이상 있으면 재화를 쓰기 전에 앱 안 확인 팝업을 띄웁니다.
+ *      (전설 옵션이 모두 잠겨 있거나 전설이 없으면 팝업 없이 바로 변경 · 취소·바깥 클릭·Escape·뒤로가기는 팝업만 닫음)
  *  · 원본 표 구조 그대로:
  *      종류 10개(장 8 + 길 2) × 21단계 = 석상 210개 · 슬롯 3 또는 5개
  *      1·11단계 = 풀 20xx (전설 100% 고정 1종, 옵션 변경 불가) / 2~20단계 = 풀 10xx / 21단계 = 풀 11xx (앞 20개 석상 전설 완성 시 개방)
@@ -105,6 +107,9 @@
   var buyQty = 1;
   var buyBusy = false;
   var buyError = '';
+
+  /* v935 — ⚠️ 옵션 변경 확인 팝업 (잠그지 않은 전설 옵션이 있을 때만) */
+  var rerollConfirm = null;    /* { introId, n, slots: [{idx, slot}] } — null 이면 팝업 닫힘 */
 
   /* v915 — 🧾 재화 획득 로그 시트 (요혼석·천요석·금강 요혼석만 · 포인트 내역과 분리) */
   var LOG_PAGE = 10;
@@ -1286,6 +1291,7 @@
   function openLogSheet() {
     if (!isAllowed() || !el.sheet) { return; }
     if (!hasToken()) { flashMsg = '로그인 후 재화 기록을 볼 수 있어요.'; render(); return; }
+    dropRerollConfirm();
     buySheetOpen = false; buyError = '';
     rankOpen = false; rankDetail = null;
     logOpen = true; logRows = null; logTotal = 0; logError = ''; logBusy = false;
@@ -1296,6 +1302,7 @@
 
   function openCustomSheet(html) {
     if (!isAllowed() || !el.sheet) { return; }
+    dropRerollConfirm();
     buySheetOpen = false; buyError = ''; logOpen = false; logError = '';
     el.sheet.innerHTML = html;
     el.sheet.hidden = false;
@@ -1380,6 +1387,7 @@
   function openSheet() {
     if (!isAllowed()) { return; }
     if (!el.sheet) { return; }
+    dropRerollConfirm();
     buySheetOpen = false; buyError = '';
     var intro = selectedIntro();
     var n = selectedStepNo(intro) || (S.page * SLOT_PER_PAGE + 1);
@@ -1391,7 +1399,11 @@
     if (body) { body.scrollTop = 0; }
     sheetBuilt = true;
   }
-  function closeSheet() { if (el.sheet) { el.sheet.hidden = true; } rankOpen = false; rankDetail = null; buySheetOpen = false; buyError = ''; logOpen = false; logError = ''; logBusy = false; }
+  function closeSheet() {
+    if (el.sheet) { el.sheet.hidden = true; el.sheet.classList.remove('is-confirm'); }
+    rerollConfirm = null;
+    rankOpen = false; rankDetail = null; buySheetOpen = false; buyError = ''; logOpen = false; logError = ''; logBusy = false;
+  }
   function bindSheetClose() {
     var close = $('#ipath-sheet-close', el.sheet);
     if (close) { close.addEventListener('click', closeSheet); }
@@ -1513,6 +1525,7 @@
   }
   function openRankSheet() {
     if (!isAllowed() || !el.sheet) { return; }
+    dropRerollConfirm();
     buySheetOpen = false; buyError = '';
     rankOpen = true; rankDetail = null; rankError = ''; rankRows = null; rankMe = null;
     rankLoading = (dbStatus === 'db' && hasToken());
@@ -1603,6 +1616,7 @@
     if (!isAllowed() || !el.sheet) { return; }
     if (!CURRENCY_PRICE_P[id]) { return; }
     if (!hasToken()) { flashMsg = '로그인 후 포인트로 구매할 수 있어요.'; render(); return; }
+    dropRerollConfirm();
     buySheetOpen = true; rankOpen = false; rankDetail = null; logOpen = false; logError = '';
     buyId = id; buyQty = 1; buyError = ''; buyBusy = false;
     renderBuySheet();
@@ -1653,6 +1667,92 @@
         if (el.root && !el.root.hidden) { render(); }
       }
     });
+  }
+
+  /* ============================================================
+     v935 — ⚠️ 옵션 변경 확인 팝업 (잠그지 않은 전설 옵션이 있을 때만)
+     ------------------------------------------------------------
+     · 「옵션 변경」 버튼을 누른 순간, 잠그지 않은 전설 옵션(rec.s[i][0] === 2 && rec.l[i] !== 1)이
+       1줄 이상 있으면 재화를 차감하거나 doReroll 을 부르기 전에 이 팝업을 띄웁니다.
+     · 전설 옵션이 모두 잠겨 있으면 변경해도 그대로이므로 팝업 없이 바로 변경합니다.
+     · 취소 · 바깥(백드롭) 클릭 · Escape · 뒤로가기(data-sheet-close)는 팝업만 닫고 아무것도 바꾸지 않습니다.
+     ============================================================ */
+  function unlockedLegendSlots(rec) {
+    var out = [];
+    if (!rec || !rec.s) { return out; }
+    for (var i = 0; i < rec.s.length; i++) {
+      if (rec.l[i] !== 1 && rec.s[i] && rec.s[i][0] === 2) { out.push({ idx: i, slot: rec.s[i] }); }
+    }
+    return out;
+  }
+  function buildRerollConfirmHtml() {
+    var rc = rerollConfirm;
+    if (!rc) { return ''; }
+    var intro = introById(rc.introId);
+    var chips = '';
+    rc.slots.forEach(function (it) {
+      chips += '<li class="ipath__cfchip">' +
+        '<span class="ipath__cfno">' + (it.idx + 1) + '번 줄</span>' +
+        '<span class="ipath__cfgrade">전설</span>' +
+        '<b>' + esc(attrKo(it.slot[1])) + ' <em>+' + esc(fmtVal(it.slot[2])) + '</em></b>' +
+        '</li>';
+    });
+    return '<div class="ipath__confirm" role="alertdialog" aria-modal="true" aria-labelledby="ipath-cf-title" aria-describedby="ipath-cf-desc">' +
+        '<div class="ipath__cfhead"><span class="ipath__cfico" aria-hidden="true">⚠️</span><h3 id="ipath-cf-title">전설 옵션이 있어요</h3></div>' +
+        '<p class="ipath__cfsub">' + esc(intro ? intro.name : '') + ' ' + rc.n + '단계</p>' +
+        '<p class="ipath__cfdesc" id="ipath-cf-desc">잠그지 않은 전설 옵션이 <b>' + rc.slots.length + '줄</b> 있어요.<br>지금 옵션 변경을 하면 전설 옵션이 바뀔 수 있어요. 그대로 변경할까요?</p>' +
+        '<ul class="ipath__cflist">' + chips + '</ul>' +
+        '<div class="ipath__cfacts">' +
+          '<button type="button" class="ipath__cfcancel" data-ipath-cf-cancel="1" data-sheet-close="1">취소</button>' +
+          '<button type="button" class="ipath__cfok" data-ipath-cf-ok="1">옵션 변경</button>' +
+        '</div>' +
+      '</div>';
+  }
+  function openRerollConfirm(intro, n, slots) {
+    if (!isAllowed() || !el.sheet || !intro || !slots || !slots.length) { return; }
+    buySheetOpen = false; buyError = ''; rankOpen = false; rankDetail = null; logOpen = false; logError = ''; logBusy = false;
+    rerollConfirm = { introId: intro.id, n: n, slots: slots };
+    el.sheet.classList.add('is-confirm');
+    el.sheet.innerHTML = buildRerollConfirmHtml();
+    el.sheet.hidden = false;
+    var ok = $('[data-ipath-cf-ok]', el.sheet);
+    if (ok && ok.focus) { try { ok.focus(); } catch (e) { /* 포커스 실패는 무시 */ } }
+  }
+  function dropRerollConfirm() {
+    rerollConfirm = null;
+    if (el.sheet) { el.sheet.classList.remove('is-confirm'); }
+  }
+  function confirmReroll() {
+    var rc = rerollConfirm;
+    if (!rc) { return; }
+    var intro = introById(rc.introId);
+    var n = rc.n;
+    dropRerollConfirm();
+    if (el.sheet) { el.sheet.hidden = true; el.sheet.innerHTML = ''; }
+    if (!intro || !S.st[stepKey(intro, n)]) { return; }
+    runReroll(intro, n);
+  }
+  function runReroll(intro, n) {
+    flashMsg = '';
+    var prevRec = S.st[stepKey(intro, n)];
+    var oldGrades = prevRec ? prevRec.s.map(function (x) { return x[0]; }) : [];
+    if (doReroll(intro, n)) {
+      var rec2 = S.st[stepKey(intro, n)];
+      var flip = [], leg = [], gotLeg = false;
+      for (var si = 0; si < rec2.s.length; si++) {
+        var isLocked = rec2.l[si] === 1;
+        flip.push(isLocked ? 0 : 1);
+        var became = !isLocked && rec2.s[si][0] === 2 && oldGrades[si] !== 2;
+        leg.push(became ? 1 : 0);
+        if (became) { gotLeg = true; }
+      }
+      slotFlash = { key: stepKey(intro, n), flip: flip, legend: leg };
+      flashMsg = gotLeg ? '✦ 전설 옵션 등장!' : '옵션 변경 완료';
+      render();
+      setTimeout(function () { slotFlash = null; }, 700);
+    } else {
+      render();
+    }
   }
 
   /* ============================================================
@@ -1796,23 +1896,13 @@
         if (autoRunning || !n2) { return; }
         flashMsg = '';
         var prevRec = S.st[stepKey(intro, n2)];
-        var oldGrades = prevRec ? prevRec.s.map(function (x) { return x[0]; }) : [];
-        if (doReroll(intro, n2)) {
-          var rec2 = S.st[stepKey(intro, n2)];
-          var flip = [], leg = [], gotLeg = false;
-          for (var si = 0; si < rec2.s.length; si++) {
-            var isLocked = rec2.l[si] === 1;
-            flip.push(isLocked ? 0 : 1);
-            var became = !isLocked && rec2.s[si][0] === 2 && oldGrades[si] !== 2;
-            leg.push(became ? 1 : 0);
-            if (became) { gotLeg = true; }
-          }
-          slotFlash = { key: stepKey(intro, n2), flip: flip, legend: leg };
-          flashMsg = gotLeg ? '✦ 전설 옵션 등장!' : '옵션 변경 완료';
+        var freeLegends = prevRec ? unlockedLegendSlots(prevRec) : [];
+        if (freeLegends.length) {
+          /* v935 — 잠그지 않은 전설 옵션이 있으면 재화 차감 전에 확인 팝업 */
           render();
-          setTimeout(function () { slotFlash = null; }, 700);
+          openRerollConfirm(intro, n2, freeLegends);
         } else {
-          render();
+          runReroll(intro, n2);
         }
       } else if (a === 'auto') {
         startAuto();
@@ -1866,6 +1956,15 @@
           return;
         }
         if (t.closest('[data-ipath-buy-confirm]')) { confirmBuy(); return; }
+      });
+      /* v935 — 옵션 변경 확인 팝업: 확정 · 취소 · 바깥(백드롭) 클릭 */
+      el.sheet.addEventListener('click', function (e) {
+        if (!rerollConfirm) { return; }
+        var t = e.target;
+        if (!t || !t.closest) { return; }
+        if (t.closest('[data-ipath-cf-ok]')) { confirmReroll(); return; }
+        if (t.closest('[data-ipath-cf-cancel]')) { closeSheet(); return; }
+        if (t === el.sheet) { closeSheet(); return; }
       });
       /* 랭킹 상세보기 펼침/접기 — 이벤트 위임 */
       el.sheet.addEventListener('click', function (e) {
@@ -1954,6 +2053,7 @@
       db: function () { return { status: dbStatus, msg: dbMsg, balances: JSON.parse(JSON.stringify(balances)), rankOpen: rankOpen, rankDetail: rankDetail, rows: rankRows ? rankRows.length : 0 }; },
       points: function () { return pointsBal; },
       buy: function () { return { open: buySheetOpen, id: buyId, qty: buyQty, busy: buyBusy, error: buyError, max: buyId ? buyMaxQty() : null }; },
+      confirm: function () { return rerollConfirm ? { introId: rerollConfirm.introId, n: rerollConfirm.n, slots: rerollConfirm.slots.map(function (it) { return { idx: it.idx, slot: it.slot.slice() }; }) } : null; },
       openBuy: function (id) { openBuySheet(id); },
       openRank: function () { openRankSheet(); },
       dbPush: function () { dbPushNow(); },

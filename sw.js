@@ -519,8 +519,9 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 머리말 주석이 v869 항목 앞에서 일찍 닫혀 sw.js 전체가 문법 오류였습니다 — v869 이후 새 워커가 아예 설치되지 못해 기기가 옛 워커에 그대로 남았습니다. 주석을 바로잡았습니다.
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
+   v935 (2026-12-24) — 🧘 내면의 길: 「옵션 변경」 누를 때 잠그지 않은 전설 옵션이 있으면 확인 팝업(⚠️ 전설 옵션이 있어요) · 취소·바깥 클릭·Escape·뒤로가기는 팝업만 닫음 · 전설이 모두 잠겼거나 없으면 팝업 없이 바로 변경
  */
-var CACHE_NAME = 'yeonmot-munpa-v934';
+var CACHE_NAME = 'yeonmot-munpa-v935';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
