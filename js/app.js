@@ -1952,9 +1952,12 @@ var APP_BUILD_VER = 'v948';
     var trial = isTrialBrowse();
     var me = S.me || {};
     var nick = me.nickname || '내 방';
-    /* 오즈 결정(12/25 00:21): 실제 성장 값이 아닌 Lv.0 은 빼고, 데이터에 있는 직책·칭호만 씁니다 */
-    var roleRaw = String(me.roleLabel || me.role || '').trim();
-    var badge = (roleRaw && roleRaw !== '문파원') ? roleRaw : '';
+    /* 오즈 결정(12/25 00:21): 실제 성장 값이 아닌 Lv.0 은 빼고, 데이터에 있는 직책만 씁니다.
+       값은 회원 정보의 role 하나이고, 화면에는 ROLE_LABEL 로 한국어 이름을 씁니다.
+       일반 문파원·체험은 이름만 나옵니다. */
+    var roleKey = String(me.role || '').trim();
+    var roleTxt = ROLE_LABEL[roleKey] || (roleKey === '문주' || roleKey === '운영진' || roleKey === 'AI관리자' ? roleKey : '');
+    var badge = (roleTxt && roleTxt !== '문파원' && roleTxt !== '체험') ? roleTxt : '';
     var side = '';
     [{ kind: 'notice', label: '공지' }, { kind: 'hw', label: '숙제' }, { kind: 'mg', label: '만귀비경' }].forEach(function (a) {
       side += '<button type="button" class="myhome__act" data-mh-act="' + a.kind + '">' +
