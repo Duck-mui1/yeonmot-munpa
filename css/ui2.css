@@ -299,3 +299,16 @@ html.ui2 .tabbar {
   background: var(--ui2-surface) !important;
   border-top: 1px solid var(--ui2-line) !important;
 }
+
+/* v948 A안 상단 바 — 높이 52px, 오른쪽 알약만 남기고 게임 버튼은 탭으로 옮겨 숨깁니다 */
+html.ui2 .topbar {
+  min-height: 52px; padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px !important;
+  background: var(--ui2-surface) !important; border-bottom: 1px solid var(--ui2-line) !important;
+}
+html.ui2 .topbar__games .topbar__game:not(.topbar__game--exit) { display: none !important; }
+html.ui2 .topbar__home { display: flex; align-items: center; gap: 8px; }
+html.ui2 .topbar__motto { font-size: 12px; color: var(--ui2-muted) !important; }
+html.ui2 .topbar__pills .pill,
+html.ui2 .topbar__pills .topbar__pill { font-size: 11px; }
+html.ui2 .topbar__motto { display: none !important; }
+html.ui2 .topbar__home { min-height: 0; margin-top: -2px; }
