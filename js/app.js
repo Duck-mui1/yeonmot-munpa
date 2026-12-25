@@ -3132,7 +3132,9 @@ var APP_BUILD_VER = 'v948';
 
     /* v740: 마이홈 카드 바로 아래 만귀비경 파티 현황 (파티가 있을 때만 내용이 채워집니다) */
     html += '<div id="mg-home"></div>';
-    if (S.ui2) { html += todayBar(); }   /* v948 A안: 오늘의 문파컨텐츠는 공지 아래로 */
+    /* v948 A안 확정 순서: 상단 바 → 마이홈 카드 → 오늘 한 줄 → 바로가기 → 공지 → 오늘 콘텐츠
+       (오늘 콘텐츠는 공지 뒤에 붙여야 해서 아래에서 마지막에 더합니다) */
+    var ui2TodayHtml = S.ui2 ? todayBar() : '';
 
     /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
        v693 — 준형님 지시: 숫자 요약 줄(오늘의 물결 · 이번 주 출석 · 새 문파원)은 빼고
@@ -3362,6 +3364,7 @@ var APP_BUILD_VER = 'v948';
           '<p>입력한 닉네임과 기록은 이 기기에만 저장돼요.</p>') +
       '</div></section>';
 
+    if (S.ui2) { html += ui2TodayHtml; }
     $('#home-body').innerHTML = html;
     paintPoints(); loadPoints();
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
