@@ -1266,6 +1266,14 @@
     M.shopPage = Math.max(0, Math.min(pages - 1, M.shopPage || 0));
     var nLim = active.filter(function (it) { return !!it.is_limited; }).length;
     var html = (M.showPoints ? '<p class="mh-bal">내 포인트 <b data-points>–</b></p>' : '');
+    /* v962 V2.001(html.ui2): 상점 버튼 하나로 들어오므로 「시즌 상점 / 상시 판매」 전환은 상점 화면 안 서브탭 */
+    if (isUi2()) {
+      var regOn = M.shopTab === 'regular';
+      html = '<div class="mh-shop__sub" role="tablist" aria-label="상점 구분">' +
+        '<button type="button" class="mh-shop__subt' + (regOn ? '' : ' is-active') + '" data-shoptab="limited" role="tab" aria-selected="' + (!regOn) + '">🎄 시즌 상점</button>' +
+        '<button type="button" class="mh-shop__subt' + (regOn ? ' is-active' : '') + '" data-shoptab="regular" role="tab" aria-selected="' + regOn + '">🛍️ 상시 판매</button>' +
+        '</div>' + html;
+    }
     if (M.shopTab === 'regular') {
       html += '<div class="mh-shop__chips">' + CHIPS.map(function (c) {
         var n = regularItems.filter(function (it) { return inChip(it, c); }).length;
@@ -1724,9 +1732,22 @@
 
   /* ---------- 뼈대 ---------- */
 
+  /* v962 V2.001(html.ui2 전용): 내방 맨 위 버튼을 「내 가방 · 복권 · 상점 · 마이 포인트」 4개로.
+     상점 안의 「시즌 상점 / 상시 판매」는 버튼 줄 아래 상점 화면 안 서브탭으로 내립니다(renderShop).
+     일반 화면(html.ui2 OFF)은 v961 그대로 — 내 가방·복권(+보유 포인트) 3버튼과 상점 묶음 탭입니다. */
+  function isUi2() { return document.documentElement.classList.contains('ui2'); }
   /* v103: 상단 버튼(마이홈/포인트 샵)별 탭 3칸. 보유 포인트는 운영진 한정(M.showPoints, 서버도 판정) */
   function tabDefs() {
     if (visiting()) { return [{ k: 'room', l: '🏠 방문 중' }]; }   // 방문 중에는 복권·보유 포인트·상점 탭 숨김
+    if (isUi2()) {
+      var t4 = [
+        { k: 'room', l: '🧺 내 가방' },
+        { k: 'lottery', l: '🎟️ 복권' },
+        { k: 'shop', l: '🛍️ 상점' }
+      ];
+      if (M.showPoints) { t4.push({ k: 'points', l: '💰 마이 포인트' }); }
+      return t4;
+    }
     var t = M.group === 'shop' ? [
       { k: 'shop-limited', l: '🎄 시즌 상점' },
       { k: 'shop-regular', l: '🛍️ 상시 판매' }
@@ -1738,6 +1759,10 @@
     return t;
   }
   function curTab() {
+    if (isUi2()) {
+      if (M.sub === 'shop') { return 'shop'; }
+      return M.sub === 'lottery' || M.sub === 'points' ? M.sub : 'room';
+    }
     if (M.group === 'shop') {
       if (M.sub === 'points') { return 'points'; }
       return M.shopTab === 'regular' ? 'shop-regular' : 'shop-limited';
@@ -1769,7 +1794,7 @@
     M.body.innerHTML =
       '<div class="mh-page">' +
       v2ProfileCard() +
-      '<nav class="mh-tabs" role="tablist" aria-label="마이홈 메뉴">' +
+      '<nav class="mh-tabs' + (isUi2() ? ' mh-tabs--ui2' : '') + '" role="tablist" aria-label="마이홈 메뉴">' +
       tabDefs().map(function (t) { return '<button type="button" class="mh-tab" data-mh="' + t.k + '" role="tab">' + t.l + '</button>'; }).join('') +
       '</nav>' +
       '<div id="mh-room" class="mh-panel"></div>' +
@@ -1794,6 +1819,19 @@
 
   function pickTab(k) {
     M.fromList = false;
+    if (isUi2()) {
+      /* v962: 4버튼 줄 — 「상점」은 상점 화면을 바로 열고 시즌/상시는 그 안 서브탭으로 고릅니다 */
+      if (k === 'shop') { M.group = 'shop'; M.sub = 'shop'; M.shopPage = 0; switchSub('shop'); return; }
+      M.group = 'home';
+      if (k === 'room') {
+        M.sub = 'room'; M.drawerOpen = true; switchSub('room');
+        if (M.tutorial && !M.tutorial.saving) { M.toast('튜토리얼을 마치면 열려요'); }
+        return;
+      }
+      M.sub = k;
+      switchSub(M.sub);
+      return;
+    }
     if (k === 'shop-limited') { M.sub = 'shop'; M.shopTab = 'limited'; M.shopPage = 0; M.shopCat = 'all'; }
     else if (k === 'shop-regular') { M.sub = 'shop'; M.shopTab = 'regular'; M.shopPage = 0; M.shopCat = 'all'; }
     else if (k === 'room') { M.sub = 'room'; M.drawerOpen = true; }

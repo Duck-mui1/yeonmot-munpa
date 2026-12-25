@@ -1,4 +1,7 @@
 /* =========================================================================
+   v962 — V2.001(html.ui2 전용): 내방 맨 위 버튼을 4개(🧺 내 가방 · 🎟️ 복권 · 🛍️ 상점 · 💰 마이 포인트)로 —
+          버튼이 4개가 되어도 한 줄에 들어가게 글자를 조금 줄이고(.mh-tabs--ui2), 상점 안 「시즌 상점 / 상시 판매」
+          서브탭(.mh-shop__sub)을 버튼 줄과 같은 결로 새로 꾸밉니다. 일반 화면(html.ui2 OFF)은 그대로.
    v961 — V2.001(html.ui2 전용): 「문파원 자리비움」을 홈에서 빼고 문파원 화면 안(문파원 통계 바로 아래)으로 옮김 —
           기존 .absence/.absences 스타일을 그대로 써서 새 CSS 규칙은 없습니다. 일반 화면(html.ui2 OFF)은 그대로.
    v949 — V2.001 「맑은 연못 점토 3D」 (미리보기 스위치 html.ui2 가 붙은 계정에만)
@@ -848,6 +851,17 @@ html.ui2 .mh-tab.is-active {
   border-color: var(--v2-accent) !important;
   color: var(--v2-accent-strong) !important;
 }
+/* v962 — 내방 상단 버튼 4개(내 가방·복권·상점·마이 포인트)가 좁은 폰에서도 한 줄에 들어가게 */
+html.ui2 .mh-tabs--ui2 { gap: 5px; }
+html.ui2 .mh-tabs--ui2 .mh-tab { padding: 8px 2px; font-size: 12.5px; letter-spacing: -0.3px; white-space: nowrap; }
+/* v962 — 상점 화면 안 「시즌 상점 / 상시 판매」 서브탭 (버튼 줄과 같은 결) */
+html.ui2 .mh-shop__sub { display: flex; gap: 6px; margin-bottom: 10px; }
+html.ui2 .mh-shop__subt {
+  flex: 1; min-height: 38px; padding: 6px 4px; cursor: pointer;
+  border-radius: 14px; border: 1px solid var(--v2-line); background: #fff;
+  color: var(--v2-muted); font-size: 13px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap;
+}
+html.ui2 .mh-shop__subt.is-active { background: var(--v2-soft); border-color: var(--v2-accent); color: var(--v2-accent-strong); }
 html.ui2 .mh-stage { border-radius: 20px; border-color: #E6F1EC; }
 html.ui2 .mh-btn {
   border-radius: 16px;
