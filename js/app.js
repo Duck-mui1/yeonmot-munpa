@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v957';
+var APP_BUILD_VER = 'v958';
 
 (function () {
   'use strict';
@@ -2064,42 +2064,46 @@ var APP_BUILD_VER = 'v957';
   /* v957: V2.001 홈 — 마이홈 방은 처음엔 접어 둡니다(위쪽이 깔끔하고 한 화면에 들어오도록).
      바로가기 「마이홈」 첫 탭 = 홈에서 마이홈 방을 펼침 · 펼친 상태에서 「마이홈」을 다시 누르거나
      펼쳐진 방을 누르면(2번째 탭) 마이홈 꾸미기 화면으로 갑니다(기존 handler 그대로).
-     펼친 방 머리 오른쪽 위 「접기」로 다시 접을 수 있습니다. */
+     펼친 방 머리 오른쪽 위 「접기」로 다시 접을 수 있습니다.
+     v958 (준형 님 12-25 22:43): 마이홈 방 카드는 바로가기 8칸 카드 **바로 아래**(「마이홈」 버튼 자리)에서
+     펼쳐지고 접힙니다 — 공지 1줄·오늘 카드·바로가기 8칸은 그대로 자리에 있고, 펼침/접힘 어느 쪽도
+     자동 스크롤(scrollIntoView)을 하지 않습니다(화면 위치 그대로). */
   var V2_MH_OPEN = false;
+  var v2MhCloseTimer = 0;
   function v2MyHomeGoRoom() {
     V2_MH_OPEN = false;
+    if (v2MhCloseTimer) { window.clearTimeout(v2MhCloseTimer); v2MhCloseTimer = 0; }
     if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
     switchTab('myhome');
   }
-  function v2MyHomeSetOpen(open, scroll) {
+  function v2MyHomeSetOpen(open) {
     V2_MH_OPEN = !!open;
     var card = document.getElementById('myhome-card');
     var btn = document.querySelector('.v2-sc__btn[data-jump="v2-myhome"]');
     if (card) {
+      if (v2MhCloseTimer) { window.clearTimeout(v2MhCloseTimer); v2MhCloseTimer = 0; }
+      card.classList.remove('is-in', 'is-out');
       if (V2_MH_OPEN) {
         card.hidden = false;
-        card.classList.remove('is-in');
         void card.offsetWidth;
         card.classList.add('is-in');
+      } else if (!card.hidden) {
+        /* v958: 접을 때도 제자리에서 부드럽게 사라진 뒤 hidden — 스크롤은 건드리지 않습니다 */
+        card.classList.add('is-out');
+        v2MhCloseTimer = window.setTimeout(function () {
+          v2MhCloseTimer = 0;
+          if (!V2_MH_OPEN) {
+            card.hidden = true;
+            card.classList.remove('is-out');
+          }
+        }, 200);
       } else {
         card.hidden = true;
-        card.classList.remove('is-in');
       }
     }
     if (btn) {
       btn.classList.toggle('is-open', V2_MH_OPEN);
       btn.setAttribute('aria-expanded', V2_MH_OPEN ? 'true' : 'false');
-    }
-    if (scroll) {
-      if (V2_MH_OPEN) {
-        var pond = document.getElementById('v2-pond');
-        if (card) {
-          card.style.scrollMarginTop = ((pond ? pond.getBoundingClientRect().height : 0) + 10) + 'px';
-          if (card.scrollIntoView) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        }
-      } else if (btn && btn.scrollIntoView) {
-        btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
     }
   }
 
@@ -2248,7 +2252,7 @@ var APP_BUILD_VER = 'v957';
     /* v957: 「마이홈」 첫 탭 = 홈에서 마이홈 방 펼침 · 펼친 상태에서 다시 탭 = 마이홈 꾸미기 화면 */
     if (jump === 'v2-myhome') {
       if (V2_MH_OPEN) { v2MyHomeGoRoom(); }
-      else { v2MyHomeSetOpen(true, true); }
+      else { v2MyHomeSetOpen(true); }
       return;
     }
     /* v957: 「품앗이」 = 만귀비경 품앗이 모달 (홈 품앗이 카드·컨텐츠와 같은 기존 handler) */
@@ -3353,13 +3357,16 @@ var APP_BUILD_VER = 'v957';
     /* v949 V2.001: 미리보기 스위치가 켜진 계정은 새 홈 배치
        v952: 점토 연못 배너(+문파원·톱니 줄) → 공지 1줄 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → (기존 섹션들)
        v957: 마이홈 카드는 기본 접힘(hidden) — 바로가기 「마이홈」 첫 탭에 펼침 · 다시 탭(또는 펼친 방) = 마이홈 꾸미기 화면 · 「접기」로 다시 접기
+       v958: 마이홈 카드 자리를 오늘 카드 뒤 · 바로가기 8칸 카드 바로 아래로 — 「마이홈」 버튼 자리에서 펼쳐지고 접힘(자동 스크롤 없음)
        (v952 홈에서는 v951 상단바를 접습니다 — 배너가 「연못 문파」 제목 자리를 대신해 글씨가 두 번 나오지 않습니다)
        스위치가 꺼진 계정은 예전 화면 그대로입니다. */
     if (S.ui2) {
       /* v954: 배너(#v2-pond)는 #home-body 바로 아래 첫 자식 — sticky 가 홈 스크롤 전체(#home-body) 높이 동안 맨 위에 붙도록
          .v2-home-top 바깥에 둡니다. 문파원·톱니는 배너 안으로 들어가고 그 아래 공지 1줄부터 이어집니다. */
       html += v2PondBanner(clan);
-      html += '<div class="v2-home-top">' + v2NoticeLine() + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + '</div>';
+      /* v958: 마이홈 카드(#myhome-card)는 바로가기 8칸 카드 **바로 아래**에 둡니다 — 「마이홈」 버튼 자리에서
+         펼쳐지고 접히며, 위의 공지 1줄·오늘 카드·바로가기 8칸은 펼침/접힘에 흔들리지 않습니다. */
+      html += '<div class="v2-home-top">' + v2NoticeLine() + v2TodayCard() + v2ShortcutBar() + v2MyHomeCard(wave) + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();
@@ -3710,7 +3717,7 @@ var APP_BUILD_VER = 'v957';
       if (v2MhFold) {
         v2MhFold.addEventListener('click', function (e) {
           e.stopPropagation();
-          v2MyHomeSetOpen(false, true);
+          v2MyHomeSetOpen(false);
         });
       }
       /* 오른쪽 3버튼 — 공지: 공지 섹션으로 · 숙제: 컨텐츠 → 숙제 탭 · 만귀비경: 컨텐츠 → 만귀비경 탭 */
