@@ -1399,7 +1399,7 @@
     if (!wrap) { return; }
     if (M.lotteryKind === 'event') { renderEventLottery(wrap); } else { renderXmasLottery(); }
     wrap.insertAdjacentHTML('afterbegin', '<div class="mhl-kind" role="tablist">' +
-      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">🎄 크리스마스 복권</button>' +
+      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">♨️ 겨울 온천 복권</button>' +
       '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? ' is-on' : '') + '" data-lkind="event" role="tab">🎁 이벤트 복권</button></div>');
     $$('[data-lkind]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.lotteryKind = b.getAttribute('data-lkind'); renderLottery(); });
@@ -1454,8 +1454,8 @@
     wrap.innerHTML =
       /* v735: 탭 이름과 겹치는 eyebrow를 빼고, 히어로 통계는 중복을 덜어 한 줄로 정리 */
       '<section class="mhl-hero">' +
-        '<h3 class="mhl-hero__title">🎄 크리스마스 포인트 복권</h3>' +
-        '<p class="mhl-hero__desc">12월 한 달, 연못에 띄워 보내는 크리스마스 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
+        '<h3 class="mhl-hero__title">♨️ 겨울 온천 복권</h3>' +
+        '<p class="mhl-hero__desc">눈 내리는 창밖, 김 오르는 온천. 올겨울 마이홈은 따뜻하게 쉬어 가요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
         '<div class="mhl-hero__stats">' +
           '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩 · 회차별 주 5장</span></div>' +
           '<div class="mhl-stat"><span class="mhl-stat__label">한 회차 구성</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
@@ -1508,7 +1508,7 @@
           return '<details class="mhl-faq__item"><summary>' + esc(f[0]) + '</summary><p>' + esc(f[1]) + '</p></details>';
         }).join('') + '</div>' +
       '</section>' +
-      '<p class="mhl-footer">크리스마스 포인트 복권 · 연못 — 도깨비의 세계</p>';
+      '<p class="mhl-footer">겨울 온천 복권 · 연못 — 도깨비의 세계</p>';
     $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
     if (M.draws) { showDraw(M.draws); }
     paintLotteryBalance();
