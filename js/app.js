@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v951';
+var APP_BUILD_VER = 'v952';
 
 (function () {
   'use strict';
@@ -2125,6 +2125,22 @@ var APP_BUILD_VER = 'v951';
     return html;
   }
 
+  /* v952: 홈 맨 위 점토 연못 배너(오즈 그림, 연꽃·「연못 문파」·오리) + 그 아래 얇은 줄(문파원 수 · 톱니).
+     홈에서는 상단바를 접으므로(v2001.css) 제목·톱니·문파원 칩은 여기서 보여 줍니다.
+     문파원 수는 clan.member_count 실데이터이고, 톱니는 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 갑니다. */
+  function v2PondBanner(clan) {
+    var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
+    return '<div class="v2-pond" id="v2-pond">' +
+        '<img class="v2-pond__img" src="./assets/v2/pond-banner.webp" alt="연못 문파" width="1170" height="330" decoding="async">' +
+      '</div>' +
+      '<div class="v2-pond-bar">' +
+        '<span class="v2-pond__pill" id="v2-pond-members" aria-label="문파원 수">문파원 <b>' + count + '</b></span>' +
+        '<button type="button" class="topbar__gear v2-pond__gear" id="v2-home-gear" aria-label="내 정보 · 설정">' +
+          '<img class="topbar__gear-img" src="./assets/v2/header-gear.png" alt="" width="30" height="30" decoding="async">' +
+        '</button>' +
+      '</div>';
+  }
+
   function v2NoticeLine() {
     var top = (S.notices || [])[0];
     var title = top ? top.title : '아직 공지가 없어요';
@@ -2225,8 +2241,8 @@ var APP_BUILD_VER = 'v951';
     if (pills) {
       /* v949 V2.001: 문파 Lv.·문파원 수 칩 (실제 값) — 스위치가 꺼진 문파원은 예전 알약 그대로 */
       if (S.ui2) {
-        pills.innerHTML = (clan && clan.level ? '<span class="pill pill--gold">문파 Lv.' + esc(clan.level) + '</span>' : '') +
-          (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + '</span>' : '');
+        /* v952: V2.001 홈은 점토 배너 아래 줄에서 문파원 수(실데이터)만 보여 줍니다 (문파 Lv. 칩 없음) */
+        pills.innerHTML = (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + '</span>' : '');
       } else {
         pills.innerHTML = (clan && clan.level ? '<span class="pill pill--gold">문파 레벨 ' + esc(clan.level) + '</span>' : '') +
           (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + ' / ' + fmtNum(clan.capacity) + '</span>' : '');
@@ -3274,10 +3290,11 @@ var APP_BUILD_VER = 'v951';
     paintTopbarHome(clan);
 
     /* v949 V2.001: 미리보기 스위치가 켜진 계정은 새 홈 배치
-       v951: 상단 바 → 공지 1줄 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → (기존 섹션들)
+       v952: 점토 연못 배너(+문파원·톱니 줄) → 공지 1줄 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → (기존 섹션들)
+       (v952 홈에서는 v951 상단바를 접습니다 — 배너가 「연못 문파」 제목 자리를 대신해 글씨가 두 번 나오지 않습니다)
        스위치가 꺼진 계정은 예전 화면 그대로입니다. */
     if (S.ui2) {
-      html += '<div class="v2-home-top">' + v2NoticeLine() + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + '</div>';
+      html += '<div class="v2-home-top">' + v2PondBanner(clan) + v2NoticeLine() + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();
@@ -3520,6 +3537,9 @@ var APP_BUILD_VER = 'v951';
 
     if (S.ui2) { html += ui2TodayHtml; }
     $('#home-body').innerHTML = html;
+    /* v952: 점토 배너 아래 톱니 — 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 */
+    var v2HomeGear = $('#v2-home-gear');
+    if (v2HomeGear) { v2HomeGear.addEventListener('click', function () { switchTab('me'); }); }
     paintPoints(); loadPoints();
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();

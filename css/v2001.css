@@ -124,6 +124,59 @@ html.ui2 .topbar__pills { flex: none; }
 /* 홈이 아닌 화면에서는 칩 줄을 접어 상단 바를 52px 정도로 */
 html.ui2 body:not([data-tab-now="home"]) #topbar-home { display: none !important; }
 html.ui2 body:not([data-tab-now="home"]) .topbar { padding-bottom: 8px !important; }
+/* v952 — 홈(html.ui2) 맨 위 점토 연못 배너 (오즈 그림: 연꽃 · 「연못 문파」 · 흰 오리)
+   · 홈에서는 v951 상단바(로고·연못 문파 글씨·문파원 칩·물결 장식)를 접습니다 — 배너에 「연못 문파」 점토 글씨가 있어
+     제목이 두 번 나오지 않게 하고, 문파원 수(실데이터)와 톱니는 배너 바로 아래 얇은 줄에 둡니다.
+   · 홈이 아닌 탭은 v951 상단바(로고 + 연못 문파 + 톱니) 그대로입니다. */
+html.ui2 body[data-tab-now="home"] .topbar { display: none !important; }
+html.ui2 body[data-tab-now="home"] #screen-home { padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important; }
+html.ui2 body[data-tab-now="home"] .v2-home-top { padding-top: 0; }
+html.ui2 .v2-pond {
+  position: relative;
+  border-radius: var(--v2-radius);
+  overflow: hidden;
+  aspect-ratio: 1170 / 330;
+  background: #DCEBE4;
+  border: 1px solid #DDEDE6;
+  box-shadow: 0 5px 0 #CFE4DB, 0 10px 18px rgba(30, 46, 42, .06);
+}
+html.ui2 .v2-pond__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.ui2 .v2-pond-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -4px;
+  min-height: 40px;
+}
+html.ui2 .v2-pond__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--v2-line);
+  color: var(--v2-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #DBEAE4;
+}
+html.ui2 .v2-pond__pill b { font-weight: 800; color: var(--v2-accent-strong); font-variant-numeric: tabular-nums; }
+html.ui2 .v2-pond__gear { display: inline-flex; flex: none; margin-left: auto; }
+html.ui2 .topbar__gear .topbar__gear-img { display: block !important; width: 30px; height: 30px; object-fit: contain; }
+html.ui2 .v2-pond__gear .topbar__gear-img { pointer-events: none; }
 
 /* -------------------------------------------------------------------------
    하단 탭 4개 — 홈 · 도감 · 놀이 · 내방 (한 줄 고정)
