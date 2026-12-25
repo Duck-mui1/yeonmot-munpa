@@ -339,3 +339,48 @@ html.ui2 #home-body .today__none { display: flex; align-items: center; gap: 6px;
 html.ui2 #home-body .today__none-ico { font-size: 14px; color: var(--ui2-muted); }
 html.ui2 #home-body .ui2-strip__cell:last-child .ui2-strip__v { font-size: 12px; font-weight: 600; color: var(--ui2-text) !important; }
 html.ui2 #home-body .ui2-strip__cell--wave .wave-btn--bar { background: transparent !important; }
+
+/* =========================================================================
+   시안 B — 살짝 입체(3D) 느낌. 준형 님 12/25 09:33 "우리 분위기에 3d 느낌을 조금"
+   주소에 ?d3d=1 로만 켜집니다(서비스 화면 영향 없음). 색은 A안 그대로.
+   ========================================================================= */
+html.ui2.ui2-d3d #home-body .myhome--big {
+  box-shadow: 0 10px 24px rgba(20, 46, 38, .12), inset 0 1px 0 rgba(255, 255, 255, .9) !important;
+}
+html.ui2.ui2-d3d #home-body .myhome__btn {
+  box-shadow: 0 3px 0 var(--ui2-line), 0 6px 14px rgba(20, 46, 38, .08) !important;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+html.ui2.ui2-d3d #home-body .myhome__btn--main {
+  box-shadow: 0 3px 0 var(--ui2-accent-strong), 0 8px 18px rgba(31, 111, 92, .22) !important;
+}
+html.ui2.ui2-d3d #home-body .myhome__btn:active {
+  transform: translateY(2px); box-shadow: 0 1px 0 var(--ui2-line) !important;
+}
+html.ui2.ui2-d3d #home-body .myhome__btn--main:active {
+  box-shadow: 0 1px 0 var(--ui2-accent-strong) !important;
+}
+html.ui2.ui2-d3d #home-body .ui2-strip {
+  box-shadow: 0 6px 16px rgba(20, 46, 38, .07), inset 0 1px 0 rgba(255, 255, 255, .85) !important;
+}
+html.ui2.ui2-d3d #home-body .ui2-strip__cell--wave {
+  box-shadow: 0 2px 0 rgba(31, 111, 92, .28), inset 0 1px 0 rgba(255, 255, 255, .7) !important;
+}
+html.ui2.ui2-d3d #home-body .ui2-strip__cell:last-child,
+html.ui2.ui2-d3d #home-body .ui2-strip__cell--pt {
+  box-shadow: 0 2px 0 var(--ui2-line), inset 0 1px 0 rgba(255, 255, 255, .7) !important;
+}
+html.ui2.ui2-d3d #home-body .shortcut {
+  box-shadow: 0 4px 0 var(--ui2-line), 0 8px 16px rgba(20, 46, 38, .07) !important;
+}
+html.ui2.ui2-d3d #home-body .shortcut:active {
+  transform: translateY(2px); box-shadow: 0 2px 0 var(--ui2-line) !important;
+}
+html.ui2.ui2-d3d #home-body .shortcut__icon {
+  box-shadow: 0 2px 0 var(--ui2-line), inset 0 1px 0 rgba(255, 255, 255, .8) !important;
+}
+html.ui2.ui2-d3d #home-body .notice__head {
+  box-shadow: 0 3px 0 var(--ui2-line) !important;
+}
+html.ui2.ui2-d3d .tabbar { box-shadow: 0 -6px 18px rgba(20, 46, 38, .07) !important; }
+html.ui2.ui2-d3d .tab.is-active { box-shadow: 0 2px 0 var(--ui2-line), inset 0 1px 0 rgba(255,255,255,.8); }

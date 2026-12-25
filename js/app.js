@@ -1084,6 +1084,8 @@ var APP_BUILD_VER = 'v948';
       if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
         document.documentElement.classList.add('ui2');
         S.ui2 = true;
+        /* 시안 확인용: ?d3d=1 이면 살짝 입체감을 준 변형으로 그립니다 (서비스 화면에는 영향 없음) */
+        if (location.search.indexOf('d3d=1') >= 0) { document.documentElement.classList.add('ui2-d3d'); }
       }
     })();
 
