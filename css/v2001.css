@@ -1558,3 +1558,9 @@ html.ui2 .ds-sec .ds-preset {
   box-shadow: 0 3px 0 var(--v2-lip) !important;
 }
 html.ui2 .ds-sec .ds-btn { background: #F4FAF7 !important; border: 1px solid #E3EFE9 !important; }
+
+/* v968 보완 — 모달(#modal 바텀시트) 안의 .privacy 안내 상자도 흰-안-흰 대신 연민트로 */
+html.ui2 #modal .privacy {
+  background: #F4FAF7 !important;
+  border: 1px solid #E3EFE9 !important;
+}
