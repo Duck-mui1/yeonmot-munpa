@@ -1,6 +1,6 @@
 {
-  "versionCode": 23,
-  "versionName": "1.1.12",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.12.apk",
-  "note": "1.1.12 — 최근 앱에서 카드를 지우거나 모두 닫기를 해도 앱이 완전히 정리됩니다. 태스크만 사라지고 프로세스가 남아 그 카드를 다시 눌렀을 때 「앱을 열지 못했어요」가 뜨던 문제를 고쳤습니다(서비스 stopWithTask + onTaskRemoved 정리)."
+  "versionCode": 24,
+  "versionName": "1.1.13",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.13.apk",
+  "note": "1.1.13 — 1.1.12에서 알림이 멈추던 문제를 되돌렸습니다. 앱을 닫아도 새 글 알림이 다시 옵니다. 화면 자동 복구(1.1.11)는 그대로입니다."
 }
