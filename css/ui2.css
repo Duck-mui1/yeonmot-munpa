@@ -288,7 +288,7 @@ html.ui2 #home-body .notice__summary {
 /* v948 A안 탭 5개 — 놀이·내방은 미리보기 스위치가 켜진 계정에만 보입니다 */
 .tab--ui2 { display: none !important; }
 html.ui2 .tab--ui2 { display: flex !important; }
-html.ui2 .tabbar { grid-template-columns: repeat(4, 1fr) !important; }
+html.ui2 .tabbar { grid-template-columns: repeat(5, 1fr) !important; }
 .tab--ui2-hide { display: none !important; }
 html.ui2 .tab { color: var(--ui2-muted) !important; border-radius: 14px; }
 html.ui2 .tab.is-active {

@@ -949,7 +949,7 @@ var APP_BUILD_VER = 'V2.001';
      값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
   /* v948 A안: 하단 탭에서 숙제(컨텐츠)·계산기를 숨깁니다 — 둘 다 홈에서 들어갑니다 */
   function applyUi2Tabs(on) {
-    ['contents', 'dosul'].forEach(function (tk) {
+    ['contents', 'dosul', 'members'].forEach(function (tk) {
       var b = document.querySelector('.tab[data-tab="' + tk + '"]');
       if (b) { b.classList.toggle('tab--ui2-hide', !!on); }
     });
