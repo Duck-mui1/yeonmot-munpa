@@ -1157,7 +1157,9 @@
   function renderShop() {
     var wrap = $('#mh-shop');
     if (!wrap) { return; }
-    var items = Object.keys(M.catalog).map(function (k) { return M.catalog[k]; });
+    /* v963 — 비매품(active:false)은 상점 목록에 내지 않습니다. 이미 받은 케이크 등은 M.catalog·보관함·내 방에 그대로 남습니다. */
+    var items = Object.keys(M.catalog).map(function (k) { return M.catalog[k]; })
+      .filter(function (it) { return it && it.active !== false; });
     if (!items.length) {
       wrap.innerHTML = '<p class="mh-empty">상점을 불러오는 중이에요…</p>';
       return;
