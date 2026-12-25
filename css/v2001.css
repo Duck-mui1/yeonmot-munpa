@@ -125,24 +125,23 @@ html.ui2 .topbar__pills { flex: none; }
 html.ui2 body:not([data-tab-now="home"]) #topbar-home { display: none !important; }
 html.ui2 body:not([data-tab-now="home"]) .topbar { padding-bottom: 8px !important; }
 /* v952 — 홈(html.ui2) 맨 위 점토 연못 배너 (오즈 그림: 연꽃 · 「연못 문파」 · 흰 오리)
-   · 홈에서는 v951 상단바(로고·연못 문파 글씨·문파원 칩·물결 장식)를 접습니다 — 배너에 「연못 문파」 점토 글씨가 있어
-     제목이 두 번 나오지 않게 하고, 문파원 수(실데이터)와 톱니는 배너 바로 아래 얇은 줄에 둡니다.
-   · 홈이 아닌 탭은 v951 상단바(로고 + 연못 문파 + 톱니) 그대로입니다.
-   v953 — 배너를 홈 상단 머리띠처럼 화면(셸) 맨 위·좌우 가장자리까지 꽉 채우고 모서리는 각지게(0):
-     · #screen-home 의 위·좌우 여백을 0으로 빼고, .v2-home-top 안쪽 여백(모바일 16px / PC 26px)을 배너만 음수 여백으로 빠져나옵니다.
-     · 배너 말고 홈 내용(문파원·톱니 줄 → 공지 → 마이홈 → 오늘 → 바로가기 → 아래 섹션)은
-       예전처럼 모바일은 좌우 16px, PC는 max-width 1000(섹션 1052) 안에서 가운데 정렬입니다. */
+   v953 — 배너를 홈 상단 머리띠처럼 화면(셸) 맨 위·좌우 가장자리까지 꽉 채우고 모서리는 각지게(0).
+   v954 — 배너를 홈 스크롤 맨 위에 고정(sticky)하고, 문파원 알약·톱니를 배너 안으로 옮김:
+     · #v2-pond 는 #home-body 바로 아래 첫 자식 — 스크롤 상자(#screen-home) 전체 높이 동안 top:0 에 붙어 있습니다.
+     · 문파원 N 알약 = 배너 안 왼쪽 아래(연꽃 아래 연잎 위) / 톱니 = 배너 안 오른쪽 위(흰 오리 머리 위 갈대 자리).
+     · 배너 아래 얇은 줄(.v2-pond-bar)은 없앰 → 공지 1줄이 12px 여백으로 바로 이어집니다.
+     · 홈이 아닌 탭(도감·놀이·내방·내정보…)의 상단바는 같은 점토 연못 그림을 얇은 머리띠로 (아래 v954 비홈 규칙). */
 html.ui2 body[data-tab-now="home"] .topbar { display: none !important; }
 html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 26px !important; }
 html.ui2 body[data-tab-now="home"] #home-body { max-width: none; }
-html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 0 16px 2px; }
-html.ui2 body[data-tab-now="home"] .v2-home-top > :not(#v2-pond) {
+html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 12px 16px 2px; }
+html.ui2 body[data-tab-now="home"] .v2-home-top > * {
   width: 100%;
   max-width: 1000px;
   margin-left: auto;
   margin-right: auto;
 }
-html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top) {
+html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top):not(#v2-pond) {
   width: 100%;
   max-width: 1052px;
   margin-left: auto;
@@ -150,33 +149,19 @@ html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top) {
   padding-left: 16px;
   padding-right: 16px;
 }
+/* v954 — 배너: 셸 가장자리까지 꽉 채우고 각진 모서리 · 홈을 스크롤해도 맨 위에 붙어 있음 (모달 z 90 · 탭바 z 6 아래) */
 html.ui2 .v2-pond {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  display: block;
+  width: 100%;
   border-radius: 0;
   overflow: hidden;
   aspect-ratio: 1170 / 330;
   background: #DCEBE4;
   border: 0;
   box-shadow: none;
-}
-/* 아래쪽 `.v2-home-top > * { margin: 0 }` 보다 세게 — 배너만 좌우 여백 밖으로 빠져나와 셸 가장자리까지 */
-html.ui2 .v2-home-top > #v2-pond {
-  width: auto;
-  max-width: none;
-  margin: 0 -16px;
-}
-@media (min-width: 620px) {
-  html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 34px !important; }
-  html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 0 26px 2px; }
-  html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top) { padding-left: 26px; padding-right: 26px; }
-  html.ui2 .v2-home-top > #v2-pond { margin: 0 -26px; }
-  /* PC 넓은 화면: 셸 창 모서리 둥글림(34px)·위/좌우 1px 테두리가 배너 가장자리에 끼지 않게 홈에서만 각지게 + 위·좌우 테두리 0 */
-  html.ui2 body[data-tab-now="home"] .shell {
-    border-radius: 0;
-    border-top-width: 0;
-    border-left-width: 0;
-    border-right-width: 0;
-  }
 }
 html.ui2 .v2-pond__img {
   display: block;
@@ -188,33 +173,151 @@ html.ui2 .v2-pond__img {
   user-select: none;
   -webkit-user-select: none;
 }
-html.ui2 .v2-pond-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: -4px;
-  min-height: 40px;
-}
+/* v954 — 문파원 N 알약: 배너 안 왼쪽 아래(연꽃 아래 연잎 위) · 살짝 비치는 크림 바탕으로 글씨가 또렷하게 */
 html.ui2 .v2-pond__pill {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
+  gap: 4px;
+  padding: 3px 10px 4px;
   border-radius: 999px;
-  background: #fff;
-  border: 1px solid var(--v2-line);
+  background: rgba(255, 252, 244, .86);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, .74);
   color: var(--v2-ink);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
   white-space: nowrap;
-  box-shadow: 0 2px 0 #DBEAE4;
+  box-shadow: 0 1px 0 rgba(30, 46, 42, .14), 0 3px 8px rgba(30, 46, 42, .10);
 }
 html.ui2 .v2-pond__pill b { font-weight: 800; color: var(--v2-accent-strong); font-variant-numeric: tabular-nums; }
-html.ui2 .v2-pond__gear { display: inline-flex; flex: none; margin-left: auto; }
+/* v954 — 톱니: 배너 안 오른쪽 위(흰 오리 머리 위 갈대 자리) · 34px 동그란 크림 단추 + 넉넉한 누름 영역(::after) */
 html.ui2 .topbar__gear .topbar__gear-img { display: block !important; width: 30px; height: 30px; object-fit: contain; }
-html.ui2 .v2-pond__gear .topbar__gear-img { pointer-events: none; }
+html.ui2 .v2-pond__gear {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .82);
+  background: rgba(255, 253, 246, .9);
+  box-shadow: 0 1px 0 rgba(30, 46, 42, .16), 0 3px 8px rgba(30, 46, 42, .14);
+}
+html.ui2 .v2-pond__gear::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+html.ui2 .v2-pond__gear:active { transform: translateY(1px); }
+html.ui2 .v2-pond__gear .topbar__gear-img { pointer-events: none; width: 24px; height: 24px; }
+
+/* v954 — 홈이 아닌 탭(도감·놀이·내방·내정보…): 상단바를 홈 배너와 같은 오즈 점토 연못 그림의 얇은 머리띠로
+   · 높이 모바일 64px / PC 78px · 셸 좌우 가장자리까지 꽉 채우고 각진 모서리 · 앱 머리띠라 스크롤과 상관없이 맨 위에 고정
+   · 바탕은 같은 그림을 꽉 채워 흐리게(cover), 그 위 가운데에 같은 그림을 높이에 맞춰 선명하게(auto 100%) —
+     어느 화면 폭에서도 「연못 문파」 점토 글씨가 잘리지 않고 또렷하게 읽힙니다. */
+html.ui2 body:not([data-tab-now="home"]) .topbar {
+  position: relative;
+  z-index: 6;
+  overflow: hidden;
+  height: 64px;
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  min-height: 0 !important;
+  padding: env(safe-area-inset-top, 0px) 10px 0 0 !important;
+  align-items: center;
+  background: #D8E9E2 !important;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .topbar::before,
+html.ui2 body:not([data-tab-now="home"]) .topbar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+html.ui2 body:not([data-tab-now="home"]) .topbar::before {
+  z-index: 0;
+  background: url("../assets/v2/pond-banner.webp") center 70% / cover no-repeat;
+  filter: blur(10px) saturate(1.04);
+  transform: scale(1.12);
+}
+html.ui2 body:not([data-tab-now="home"]) .topbar::after {
+  z-index: 1;
+  background: url("../assets/v2/pond-banner.webp") center / auto 100% no-repeat;
+}
+html.ui2 body:not([data-tab-now="home"]) .topbar > * { position: relative; z-index: 2; }
+html.ui2 body:not([data-tab-now="home"]) .topbar__row { height: 100%; min-width: 0; gap: 0; }
+html.ui2 body:not([data-tab-now="home"]) .topbar__games { margin-left: 0; }
+/* 겹치는 「연못 문파」 제목·로고는 숨기고, 왼쪽 넓은 누름 영역은 새로고침 그대로 (버전 글자만 왼쪽 아래 작게) */
+html.ui2 body:not([data-tab-now="home"]) .topbar__brand-btn {
+  flex: 0 0 auto;
+  width: 72px;
+  align-self: stretch;
+  display: flex !important;
+  align-items: flex-end;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0 0 5px 12px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+html.ui2 body:not([data-tab-now="home"]) .topbar__brand { display: none; }
+html.ui2 body:not([data-tab-now="home"]) .topbar__text strong { font-size: 0; letter-spacing: 0; line-height: 1; }
+html.ui2 body:not([data-tab-now="home"]) .topbar__text strong .ui2-only { display: none !important; }
+html.ui2 body:not([data-tab-now="home"]) .topbar__ver {
+  display: inline-block;
+  margin-left: 0;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #406156;
+  opacity: .8;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
+}
+/* 톱니는 오른쪽 가운데 — 누르면 내 정보(설정) 화면 (switchTab('me') 그대로) */
+html.ui2 body:not([data-tab-now="home"]) .topbar__gear {
+  flex: none;
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 253, 246, .92);
+  border: 1px solid rgba(255, 255, 255, .82);
+  box-shadow: 0 1px 0 rgba(30, 46, 42, .16), 0 3px 8px rgba(30, 46, 42, .14);
+}
+@media (min-width: 620px) {
+  html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 34px !important; }
+  html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 14px 26px 2px; }
+  html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top):not(#v2-pond) { padding-left: 26px; padding-right: 26px; }
+  html.ui2 .v2-pond__pill { left: 18px; bottom: 18px; gap: 6px; padding: 6px 16px 7px; font-size: 16px; }
+  html.ui2 .v2-pond__pill b { font-size: 17px; }
+  html.ui2 .v2-pond__gear { right: 18px; top: 18px; width: 54px; height: 54px; }
+  html.ui2 .v2-pond__gear .topbar__gear-img { width: 38px; height: 38px; }
+  /* PC 넓은 화면: 셸 창 모서리 둥글림(34px)·위/좌우 1px 테두리가 점토 머리띠 가장자리에 끼지 않게 전체 각지게 + 위·좌우 테두리 0 */
+  html.ui2 .shell {
+    border-radius: 0;
+    border-top-width: 0;
+    border-left-width: 0;
+    border-right-width: 0;
+  }
+  html.ui2 body:not([data-tab-now="home"]) .topbar { height: 78px; height: calc(78px + env(safe-area-inset-top, 0px)); padding-right: 16px !important; }
+  html.ui2 body:not([data-tab-now="home"]) .topbar__brand-btn { width: 92px; padding: 0 0 8px 18px; }
+  html.ui2 body:not([data-tab-now="home"]) .topbar__ver { font-size: 11px; }
+  html.ui2 body:not([data-tab-now="home"]) .topbar__gear { width: 46px; height: 46px; }
+}
 
 /* -------------------------------------------------------------------------
    하단 탭 4개 — 홈 · 도감 · 놀이 · 내방 (한 줄 고정)
@@ -387,7 +490,7 @@ html.ui2 .v2-mh__label {
   position: absolute;
   top: 12px;
   left: 12px;
-  z-index: 5;
+  z-index: 1;
   padding: 5px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, .94);
@@ -397,7 +500,7 @@ html.ui2 .v2-mh__label {
   line-height: 1.2;
   box-shadow: 0 2px 0 rgba(30, 46, 42, .08);
 }
-html.ui2 .v2-mh__foot { position: absolute; right: 10px; bottom: 10px; z-index: 6; }
+html.ui2 .v2-mh__foot { position: absolute; right: 10px; bottom: 10px; z-index: 2; }
 html.ui2 .v2-mh__foot .wave-btn {
   display: inline-flex;
   align-items: center;

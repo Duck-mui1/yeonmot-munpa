@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v953';
+var APP_BUILD_VER = 'v954';
 
 (function () {
   'use strict';
@@ -2125,19 +2125,18 @@ var APP_BUILD_VER = 'v953';
     return html;
   }
 
-  /* v952: 홈 맨 위 점토 연못 배너(오즈 그림, 연꽃·「연못 문파」·오리) + 그 아래 얇은 줄(문파원 수 · 톱니).
+  /* v952: 홈 맨 위 점토 연못 배너(오즈 그림, 연꽃·「연못 문파」·오리) + 문파원 수 · 톱니.
      v953: 배너는 상단 머리띠처럼 셸 맨 위·좌우 가장자리까지 꽉 채우고 각진 모서리(배치는 v2001.css).
-     홈에서는 상단바를 접으므로(v2001.css) 제목·톱니·문파원 칩은 여기서 보여 줍니다.
+     v954: 문파원 알약·톱니를 배너 안으로 옮기고(왼쪽 아래 · 오른쪽 위), 배너는 홈 스크롤 맨 위에 고정(sticky).
+       배너는 #home-body 바로 아래 첫 자식이라 홈을 끝까지 스크롤해도 맨 위에 붙어 있습니다.
      문파원 수는 clan.member_count 실데이터이고, 톱니는 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 갑니다. */
   function v2PondBanner(clan) {
     var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
     return '<div class="v2-pond" id="v2-pond">' +
         '<img class="v2-pond__img" src="./assets/v2/pond-banner.webp" alt="연못 문파" width="1170" height="330" decoding="async">' +
-      '</div>' +
-      '<div class="v2-pond-bar">' +
         '<span class="v2-pond__pill" id="v2-pond-members" aria-label="문파원 수">문파원 <b>' + count + '</b></span>' +
         '<button type="button" class="topbar__gear v2-pond__gear" id="v2-home-gear" aria-label="내 정보 · 설정">' +
-          '<img class="topbar__gear-img" src="./assets/v2/header-gear.png" alt="" width="30" height="30" decoding="async">' +
+          '<img class="topbar__gear-img" src="./assets/v2/header-gear.png" alt="" width="24" height="24" decoding="async">' +
         '</button>' +
       '</div>';
   }
@@ -3295,7 +3294,10 @@ var APP_BUILD_VER = 'v953';
        (v952 홈에서는 v951 상단바를 접습니다 — 배너가 「연못 문파」 제목 자리를 대신해 글씨가 두 번 나오지 않습니다)
        스위치가 꺼진 계정은 예전 화면 그대로입니다. */
     if (S.ui2) {
-      html += '<div class="v2-home-top">' + v2PondBanner(clan) + v2NoticeLine() + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + '</div>';
+      /* v954: 배너(#v2-pond)는 #home-body 바로 아래 첫 자식 — sticky 가 홈 스크롤 전체(#home-body) 높이 동안 맨 위에 붙도록
+         .v2-home-top 바깥에 둡니다. 문파원·톱니는 배너 안으로 들어가고 그 아래 공지 1줄부터 이어집니다. */
+      html += v2PondBanner(clan);
+      html += '<div class="v2-home-top">' + v2NoticeLine() + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();
@@ -3538,7 +3540,7 @@ var APP_BUILD_VER = 'v953';
 
     if (S.ui2) { html += ui2TodayHtml; }
     $('#home-body').innerHTML = html;
-    /* v952: 점토 배너 아래 톱니 — 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 */
+    /* v952: 점토 배너 안 톱니 — 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 (v954 배너 안 오른쪽 위) */
     var v2HomeGear = $('#v2-home-gear');
     if (v2HomeGear) { v2HomeGear.addEventListener('click', function () { switchTab('me'); }); }
     paintPoints(); loadPoints();
