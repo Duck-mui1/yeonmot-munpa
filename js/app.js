@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v955';
+var APP_BUILD_VER = 'v956';
 
 (function () {
   'use strict';
@@ -2130,6 +2130,8 @@ var APP_BUILD_VER = 'v955';
      v954: 문파원 알약·톱니를 배너 안으로 옮기고(왼쪽 아래 · 오른쪽 위), 배너는 홈 스크롤 맨 위에 고정(sticky).
        배너는 #home-body 바로 아래 첫 자식이라 홈을 끝까지 스크롤해도 맨 위에 붙어 있습니다.
      v955: 오즈의 새 수평 정렬 배너(연꽃·「연못 문파」·흰 오리)로 교체 · 2200×474 슬림 띠(모바일 84px 높이) · 비홈 탭도 같은 배너.
+     v956: 문파원 N 알약을 배너 오른쪽 톱니 바로 아래로(오른쪽 정렬) · 왼쪽 아래에 비홈 탭과 같은 작은 버전 글자(v956 = 새로고침 버튼) ·
+           배너 빈 곳을 누르면 비홈 탭의 버전 글자/#refresh-app-btn 과 똑같은 새로고침(알약·톱니·버전 글자는 각자 동작하고 배너로 퍼지지 않음).
      문파원 수는 clan.member_count 실데이터이고, 톱니는 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 갑니다. */
   function v2PondBanner(clan) {
     var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
@@ -2139,6 +2141,7 @@ var APP_BUILD_VER = 'v955';
         '<button type="button" class="topbar__gear v2-pond__gear" id="v2-home-gear" aria-label="내 정보 · 설정">' +
           '<img class="topbar__gear-img" src="./assets/v2/header-gear.png" alt="" width="24" height="24" decoding="async">' +
         '</button>' +
+        '<button type="button" class="v2-pond__ver" id="v2-pond-ver" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">' + esc(APP_BUILD_VER) + '</button>' +
       '</div>';
   }
 
@@ -3541,9 +3544,24 @@ var APP_BUILD_VER = 'v955';
 
     if (S.ui2) { html += ui2TodayHtml; }
     $('#home-body').innerHTML = html;
-    /* v952: 점토 배너 안 톱니 — 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 (v955 배너 안 오른쪽 위) */
+    /* v952: 점토 배너 안 톱니 — 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 (v956 배너 안 오른쪽 위)
+       v956: 톱니·문파원 알약·버전 글자는 각자 동작하고 배너로 퍼지지 않음(stopPropagation).
+             배너 빈 곳·버전 글자를 누르면 비홈 탭의 새로고침(#refresh-app-btn)과 똑같은 handler 를 그대로 부릅니다. */
     var v2HomeGear = $('#v2-home-gear');
-    if (v2HomeGear) { v2HomeGear.addEventListener('click', function () { switchTab('me'); }); }
+    if (v2HomeGear) { v2HomeGear.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) { ev.stopPropagation(); } switchTab('me'); }); }
+    var v2PondMembers = $('#v2-pond-members');
+    if (v2PondMembers) { v2PondMembers.addEventListener('click', function (ev) { ev.stopPropagation(); }); }
+    var v2PondVer = $('#v2-pond-ver');
+    if (v2PondVer) { v2PondVer.addEventListener('click', function (ev) { ev.stopPropagation(); var rb = $('#refresh-app-btn'); if (rb) { rb.click(); } }); }
+    var v2PondEl = $('#v2-pond');
+    if (v2PondEl) {
+      v2PondEl.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('#v2-home-gear, #v2-pond-members, #v2-pond-ver')) { return; }
+        var rb = $('#refresh-app-btn');
+        if (rb) { rb.click(); }
+      });
+    }
     paintPoints(); loadPoints();
     $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();

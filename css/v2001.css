@@ -94,20 +94,22 @@ html.ui2 .topbar__gear {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  border: 1px solid var(--v2-line);
-  background: #fff;
+  border: 0;
+  background: transparent;
   color: var(--v2-accent-strong);
-  box-shadow: 0 3px 0 #DBEAE4;
+  box-shadow: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-html.ui2 .topbar__gear:active { transform: translateY(2px); box-shadow: 0 1px 0 #DBEAE4; }
+html.ui2 .topbar__gear:active { transform: translateY(1px); box-shadow: none; }
 html.ui2 .topbar__games { margin-left: auto; }
 /* v951 — 상단 점토 그림: 로고(연꽃+노란 오리) · 톱니 단추 · 물결 장식 */
 html.ui2 .topbar__brand > svg { display: none !important; }
 html.ui2 .topbar__brand .topbar__mark-img { display: block !important; width: 38px; height: 38px; object-fit: contain; }
 html.ui2 #ui2-gear > svg { display: none !important; }
-html.ui2 #ui2-gear .topbar__gear-img { display: block !important; width: 30px; height: 30px; object-fit: contain; }
+/* v956 — 아이콘 크기는 홈 배너 톱니와 비홈 머리띠 톱니가 같은 값(모바일 22px · PC 36px)을 씁니다.
+   (#ui2-gear ID 선택자가 크기를 따로 정해 비홈 톱니만 30px 로 남던 불일치를 없앰) */
+html.ui2 #ui2-gear .topbar__gear-img { display: block !important; object-fit: contain; }
 html.ui2 .topbar__wave {
   display: block !important;
   margin-left: auto;
@@ -133,7 +135,11 @@ html.ui2 body:not([data-tab-now="home"]) .topbar { padding-bottom: 8px !importan
        연꽃·글씨·오리가 어느 폭에서도 안 잘립니다.
      · 홈 배너(#v2-pond)와 홈이 아닌 탭의 머리띠(.topbar)가 같은 그림 · 같은 높이 · 같은 크롭(cover center)을 씁니다 —
        비홈 탭도 가운데 작은 그림 + 흐린 양옆 확장 없이 꽉 찬 선명한 배너(각진 모서리 · 가장자리까지 · 맨 위 고정).
-     · 문파원 N 알약 = 배너 안 왼쪽 아래 / 톱니 = 배너 안 오른쪽 위 (연꽃 · 글씨 · 오리를 가리지 않는 크기 · 자리). */
+     · 문파원 N 알약 = 배너 안 왼쪽 아래 / 톱니 = 배너 안 오른쪽 위 (연꽃 · 글씨 · 오리를 가리지 않는 크기 · 자리).
+   v956 — 문파원 N 알약을 오른쪽 톱니 바로 아래(오른쪽 정렬)로 옮기고 왼쪽 아래에 비홈 탭과 같은 버전 글자(v956)를 둡니다 —
+     · 알약: 모바일 right 6·top 41·글자 10px(흰 오리 얼굴·머리 위를 지나지 않음) / PC right 16·top 69·글자 13px.
+     · 버전 글자(v2-pond__ver): 왼쪽 아래, 비홈 .topbar__ver 와 같은 자리·같은 글자 모양 — 누르면 새로고침.
+     · 톱니: 홈·비홈 같은 크기(모바일 32px 상자·22px 아이콘 / PC 50px·36px) · 같은 오른쪽 위 자리 · 뒤의 흰 원판·테두리·그림자 없음. */
 html.ui2 body[data-tab-now="home"] .topbar { display: none !important; }
 html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 26px !important; }
 html.ui2 body[data-tab-now="home"] #home-body { max-width: none; }
@@ -176,31 +182,61 @@ html.ui2 .v2-pond__img {
   user-select: none;
   -webkit-user-select: none;
 }
-/* v955 — 문파원 N 알약: 배너 안 왼쪽 아래 · 연꽃 꼭짓점 아래 연잎 위에 걸쳐 연꽃잎은 안 가리는 크기·자리 (v955 슬림 84px 기준) */
+/* v956 — 문파원 N 알약: 배너 오른쪽, 톱니 바로 아래에 오른쪽 정렬(톱니 아래 3px) · 흰 오리의 얼굴·머리는 가리지 않는 폭/자리
+   (v955까지 왼쪽 아래 → 오른쪽 아래로 이동. 왼쪽 아래는 v956 버전 글자 자리로 비웁니다) */
 html.ui2 .v2-pond__pill {
   position: absolute;
-  left: 5px;
-  bottom: 1px;
+  right: 6px;
+  top: 41px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 0 6px;
+  gap: 2px;
+  padding: 0 3px;
   border-radius: 999px;
   background: rgba(255, 252, 244, .86);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, .74);
   color: var(--v2-ink);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
   box-shadow: 0 1px 0 rgba(30, 46, 42, .14), 0 3px 8px rgba(30, 46, 42, .10);
 }
 html.ui2 .v2-pond__pill b { font-weight: 800; color: var(--v2-accent-strong); font-variant-numeric: tabular-nums; }
-/* v954 — 톱니: 배너 안 오른쪽 위(흰 오리 머리 위 갈대 자리) · 34px 동그란 크림 단추 + 넉넉한 누름 영역(::after) */
-html.ui2 .topbar__gear .topbar__gear-img { display: block !important; width: 30px; height: 30px; object-fit: contain; }
+/* v956 — 홈 배너 왼쪽 아래 버전 글자(누르면 새로고침) — 비홈 머리띠 왼쪽 아래 v956 과 같은 자리·같은 글자 모양 */
+html.ui2 .v2-pond__ver {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 64px;
+  height: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0 0 4px 12px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #406156;
+  opacity: .8;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* v956 — 톱니: 홈 배너·비홈 머리띠 모두 같은 크기·같은 오른쪽 위 자리, 뒤의 흰 동그란 판/테두리/그림자 없이 톱니 그림만 */
+html.ui2 .topbar__gear .topbar__gear-img { display: block !important; object-fit: contain; }
 html.ui2 .v2-pond__gear {
   position: absolute;
   right: 6px;
@@ -214,13 +250,19 @@ html.ui2 .v2-pond__gear {
   margin: 0;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, .82);
-  background: rgba(255, 253, 246, .9);
-  box-shadow: 0 1px 0 rgba(30, 46, 42, .16), 0 3px 8px rgba(30, 46, 42, .14);
+  border: 0;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 html.ui2 .v2-pond__gear::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 html.ui2 .v2-pond__gear:active { transform: translateY(1px); }
-html.ui2 .v2-pond__gear .topbar__gear-img { pointer-events: none; width: 22px; height: 22px; }
+html.ui2 .v2-pond__gear .topbar__gear-img,
+html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img {
+  pointer-events: none;
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px rgba(15, 60, 50, .32));
+}
 
 /* v955 — 홈이 아닌 탭(도감·놀이·내방·내정보·계산기…): 상단바를 홈 배너와 똑같은 점토 연못 배너로
    · 홈 #v2-pond 와 같은 그림 · 같은 높이(모바일 84px, PC clamp 120~172px) · 같은 크롭(center / cover) · 셸 가장자리까지 · 각진 모서리
@@ -296,12 +338,11 @@ html.ui2 body:not([data-tab-now="home"]) .topbar__gear {
   margin: 0;
   width: 32px;
   height: 32px;
-  background: rgba(255, 253, 246, .9);
-  border: 1px solid rgba(255, 255, 255, .82);
-  box-shadow: 0 1px 0 rgba(30, 46, 42, .16), 0 3px 8px rgba(30, 46, 42, .14);
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 html.ui2 body:not([data-tab-now="home"]) .topbar__gear::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
-html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width: 22px; height: 22px; }
 @media (min-width: 620px) {
   html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 34px !important; }
   html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 14px 26px 2px; }
@@ -309,10 +350,12 @@ html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width
   /* v955 PC(620px 이상): 홈 배너·비홈 머리띠 같은 높이 — 셸 1100 폭에서 172px, 좁을 때는 비율에 맞춰 줄어듦 */
   html.ui2 .v2-pond { height: clamp(120px, 15.6vw, 172px); }
   html.ui2 body:not([data-tab-now="home"]) .topbar { aspect-ratio: auto; height: clamp(120px, 15.6vw, 172px); height: calc(clamp(120px, 15.6vw, 172px) + env(safe-area-inset-top, 0px)); }
-  html.ui2 .v2-pond__pill { left: 12px; bottom: 4px; gap: 4px; padding: 2px 9px 2px; font-size: 13px; }
+  html.ui2 .v2-pond__pill { right: 16px; top: 69px; gap: 4px; padding: 2px 9px 2px; font-size: 13px; }
   html.ui2 .v2-pond__pill b { font-size: 14px; }
   html.ui2 .v2-pond__gear { right: 16px; top: 16px; width: 50px; height: 50px; }
-  html.ui2 .v2-pond__gear .topbar__gear-img { width: 36px; height: 36px; }
+  html.ui2 .v2-pond__gear .topbar__gear-img,
+  html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width: 36px; height: 36px; }
+  html.ui2 .v2-pond__ver { width: 80px; padding: 0 0 6px 18px; font-size: 11px; }
   /* PC 넓은 화면: 셸 창 모서리 둥글림(34px)·위/좌우 1px 테두리가 점토 머리띠 가장자리에 끼지 않게 전체 각지게 + 위·좌우 테두리 0 */
   html.ui2 .shell {
     border-radius: 0;
@@ -323,7 +366,6 @@ html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width
   html.ui2 body:not([data-tab-now="home"]) .topbar__brand-btn { width: 80px; padding: 0 0 6px 18px; }
   html.ui2 body:not([data-tab-now="home"]) .topbar__ver { font-size: 11px; }
   html.ui2 body:not([data-tab-now="home"]) .topbar__gear { right: 16px; top: calc(env(safe-area-inset-top, 0px) + 16px); width: 50px; height: 50px; }
-  html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width: 36px; height: 36px; }
 }
 
 /* -------------------------------------------------------------------------
