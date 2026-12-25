@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v966';
+var APP_BUILD_VER = 'v967';
 
 (function () {
   'use strict';
@@ -64,6 +64,7 @@ var APP_BUILD_VER = 'v966';
     guides: [],
     guideOpen: false,
     couponOpen: false,     // v692: 홈 쿠폰 섹션 — 기본 숨김, 바로가기 「쿠폰」으로 펼침
+    couponModalOpen: false, // v967: 미리보기(html.ui2) 바로가기 「쿠폰」 팝업 창(품앗이 창과 같은 .pc__ 모달)
     absences: [],
     absUpcomingOpen: false, // v966: 미리보기(html.ui2) 문파원 화면 「예정」 자리비움 카드 접기/펼치기 상태
     members: [],
@@ -2219,7 +2220,8 @@ var APP_BUILD_VER = 'v966';
     }
   }
 
-  /** v692: 쿠폰 섹션 펼치기/접기 — 홈 바로가기 「쿠폰」과 섹션 안 「접기」 버튼이 함께 씁니다 */
+  /** v692: 쿠폰 섹션 펼치기/접기 — 홈 바로가기 「쿠폰」과 섹션 안 「접기」 버튼이 함께 씁니다
+      (일반 화면 전용 · 미리보기 html.ui2 는 v967 부터 품앗이 창과 같은 팝업 창으로 엽니다) */
   function toggleCoupons(open) {
     S.couponOpen = !!open;
     var sec = document.getElementById('sec-coupons');
@@ -2243,6 +2245,109 @@ var APP_BUILD_VER = 'v966';
         b.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     });
+  }
+
+  /* ── v967: 미리보기(html.ui2) 「쿠폰」 팝업 창 ──
+     준형 님 12-26 「쿠폰누르면 반귀비경 창처럼 나오게해주고」 → 품앗이(#mg-modal) 창과 같은
+     .pc__backdrop(배경 딤) + .pc__dialog(둥근 흰 카드 · 상단 제목+닫기 · 안쪽 스크롤) 구조 그대로.
+     목록·복사·관리자 추가/수정/삭제는 홈 인라인 섹션과 같은 couponListHtml() 을 씁니다.
+     body 에 붙였다 떼는 방식이라 뒤로가기(popstate)는 bindBackGuard 가 받아 창만 닫습니다. */
+  function pcModalSyncLock() {
+    var on = !!(document.getElementById('mg-modal') || document.getElementById('coupon-modal'));
+    document.body.classList.toggle('is-pc-modal', on);
+  }
+  function couponCardHtml(c) {
+    var until = c.expires_on ? String(c.expires_on).replace(/-/g, '.').replace(/^(\d{4})\./, '') + '까지'
+      : (c.until ? c.until + '까지' : '기한 없음');
+    var title = couponText(c.title);
+    var reward = couponText(c.reward);
+    return '<article class="coupon">' +
+      '<div class="coupon__head">' +
+      (title ? '<span class="coupon__title">' + esc(title) + '</span>' : '') +
+      '<span class="badge badge--lotus">' + esc(until) + '</span></div>' +
+      (reward ? '<p class="coupon__reward">' + esc(reward) + '</p>' : '') +
+      '<div class="coupon__code"><span>' + esc(c.code) + '</span>' +
+      '<button type="button" class="coupon__copy" data-copy="' + esc(c.code) + '">복사</button></div>' +
+      '<p class="coupon__until">게임 내 쿠폰 등록창에 입력해 보세요</p>' +
+      (canEditCoupon() ? '<div class="item-tools">' +
+        (isAdmin() ? '<button type="button" class="tool tool--danger" data-del-coupon="' + esc(c.id) + '">쿠폰 삭제</button>' : '') +
+        '<button type="button" class="tool tool--edit" data-edit-coupon="' + esc(c.id) + '">수정</button></div>' : '') +
+      '</article>';
+  }
+  function couponListHtml() {
+    if (!S.coupons.length) { return '<div class="empty">지금은 쓸 수 있는 쿠폰이 없어요.</div>'; }
+    var html = '<div class="coupons">';
+    S.coupons.forEach(function (c) { html += couponCardHtml(c); });
+    html += '</div>';
+    if (!isLive()) { html += '<p class="section__note">체험 모드의 예시 쿠폰이에요. 실제 게임에서 쓰이는 코드가 아닙니다.</p>'; }
+    return html;
+  }
+  function couponModalHtml() {
+    if (!S.couponModalOpen) { return ''; }
+    var n = S.coupons.length;
+    var html = '<div class="pc__backdrop" data-coupon-close="1"></div>' +
+      '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="coupon-modal-title">' +
+      '<div class="pc__dhead"><h3 class="pc__dtitle" id="coupon-modal-title">도깨비의 세계 쿠폰</h3>' +
+      '<button type="button" class="pc__dclose" data-coupon-close="1">닫기</button></div>' +
+      '<p class="pc__dsum">' + (n ? '쿠폰 ' + n + '개 · 코드를 복사해 게임 안 쿠폰 등록창에 붙여 넣어 주세요.' : '지금은 쓸 수 있는 쿠폰이 없어요.') + '</p>';
+    if (isAdmin()) {
+      html += '<div class="coupon-modal__tools"><button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button></div>';
+    }
+    html += couponListHtml();
+    html += '</div>';
+    return html;
+  }
+  function couponModalUpdate() {
+    var el = document.getElementById('coupon-modal');
+    var html = couponModalHtml();
+    if (!html) {
+      if (el) { el.parentNode.removeChild(el); }
+      pcModalSyncLock();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'coupon-modal';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = html;
+    document.body.classList.add('is-pc-modal');
+    wireCouponModal();
+  }
+  function wireCouponModal() {
+    var root = document.getElementById('coupon-modal');
+    if (!root) { return; }
+    $$('[data-coupon-close]', root).forEach(function (b) {
+      b.addEventListener('click', function () { closeCouponModal(); });
+    });
+    $$('[data-copy]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () { copyCouponText(btn.getAttribute('data-copy')); });
+    });
+    $$('[data-add="coupon"]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () { openCouponForm(); });
+    });
+    $$('[data-edit-coupon]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-edit-coupon');
+        var coupon = S.coupons.filter(function (x) { return x.id === id; })[0];
+        if (coupon) { openCouponForm(coupon); }
+      });
+    });
+    if (isAdmin()) {
+      $$('[data-del-coupon]', root).forEach(function (btn) {
+        btn.addEventListener('click', function () { confirmDeleteCoupon(btn.getAttribute('data-del-coupon')); });
+      });
+    }
+  }
+  function openCouponModal() {
+    if (!S.ui2) { return; }
+    S.couponModalOpen = true;
+    couponModalUpdate();
+  }
+  function closeCouponModal() {
+    if (!S.couponModalOpen && !document.getElementById('coupon-modal')) { return; }
+    S.couponModalOpen = false;
+    couponModalUpdate();
   }
 
   /** 바로가기 → 해당 섹션으로 부드럽게 스크롤 · 잠깐 테두리로 알려 줍니다 */
@@ -2285,8 +2390,10 @@ var APP_BUILD_VER = 'v966';
       setContentsSeg(segKey);
       return;
     }
-    /* v692: 쿠폰은 평소에 접혀 있어 「쿠폰」을 누르면 펼침 ↔ 다시 누르면 접힘 */
+    /* v692: 쿠폰은 평소에 접혀 있어 「쿠폰」을 누르면 펼침 ↔ 다시 누르면 접힘
+       v967: 미리보기(html.ui2)에서는 품앗이 창과 같은 팝업 창으로 열립니다 */
     if (jump === 'sec-coupons') {
+      if (S.ui2) { openCouponModal(); return; }
       toggleCoupons(!S.couponOpen);
       return;
     }
@@ -2733,7 +2840,7 @@ var APP_BUILD_VER = 'v966';
     var html = mgModalHtml();
     if (!html) {
       if (el) { el.parentNode.removeChild(el); }
-      document.body.classList.remove('is-pc-modal');
+      pcModalSyncLock();
       return;
     }
     if (!el) {
@@ -3611,39 +3718,17 @@ var APP_BUILD_VER = 'v966';
     var cEv = html;
     html = homeA;
 
-    /* 쿠폰 — v692: 평소엔 접어 두고 바로가기 「쿠폰」을 누르면 펼쳐집니다 */
-    html += '<section class="section" id="sec-coupons"' + (S.couponOpen ? '' : ' hidden') + ' aria-labelledby="home-coupon-title">' +
-      '<div class="section__head"><h3 class="section__title" id="home-coupon-title">도깨비의 세계 쿠폰</h3>' +
-      '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button>' : '') +
-      '<button type="button" class="tool coupon-close" id="coupon-close" aria-controls="sec-coupons">접기</button>' +
-      '<span class="section__more">옆으로 넘겨보세요</span></span></div>';
-
-    if (!S.coupons.length) {
-      html += '<div class="empty">지금은 쓸 수 있는 쿠폰이 없어요.</div>';
-    } else {
-      html += '<div class="coupons">';
-      S.coupons.forEach(function (c) {
-        var until = c.expires_on ? String(c.expires_on).replace(/-/g, '.').replace(/^(\d{4})\./, '') + '까지'
-          : (c.until ? c.until + '까지' : '기한 없음');
-        var title = couponText(c.title);
-        var reward = couponText(c.reward);
-        html += '<article class="coupon">' +
-          '<div class="coupon__head">' +
-          (title ? '<span class="coupon__title">' + esc(title) + '</span>' : '') +
-          '<span class="badge badge--lotus">' + esc(until) + '</span></div>' +
-          (reward ? '<p class="coupon__reward">' + esc(reward) + '</p>' : '') +
-          '<div class="coupon__code"><span>' + esc(c.code) + '</span>' +
-          '<button type="button" class="coupon__copy" data-copy="' + esc(c.code) + '">복사</button></div>' +
-          '<p class="coupon__until">게임 내 쿠폰 등록창에 입력해 보세요</p>' +
-          (canEditCoupon() ? '<div class="item-tools">' +
-            (isAdmin() ? '<button type="button" class="tool tool--danger" data-del-coupon="' + esc(c.id) + '">쿠폰 삭제</button>' : '') +
-            '<button type="button" class="tool tool--edit" data-edit-coupon="' + esc(c.id) + '">수정</button></div>' : '') +
-          '</article>';
-      });
-      html += '</div>';
-      if (!isLive()) { html += '<p class="section__note">체험 모드의 예시 쿠폰이에요. 실제 게임에서 쓰이는 코드가 아닙니다.</p>'; }
+    /* 쿠폰 — v692: 평소엔 접어 두고 바로가기 「쿠폰」을 누르면 펼쳐집니다
+       v967: 미리보기(html.ui2)는 홈 아래 인라인 섹션 대신 팝업 창(#coupon-modal) 하나로 일원화합니다. */
+    if (!S.ui2) {
+      html += '<section class="section" id="sec-coupons"' + (S.couponOpen ? '' : ' hidden') + ' aria-labelledby="home-coupon-title">' +
+        '<div class="section__head"><h3 class="section__title" id="home-coupon-title">도깨비의 세계 쿠폰</h3>' +
+        '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button>' : '') +
+        '<button type="button" class="tool coupon-close" id="coupon-close" aria-controls="sec-coupons">접기</button>' +
+        '<span class="section__more">옆으로 넘겨보세요</span></span></div>';
+      html += couponListHtml();
+      html += '</section>';
     }
-    html += '</section>';
 
     var homeB = html;
     html = '';
@@ -3855,7 +3940,7 @@ var APP_BUILD_VER = 'v966';
 
     QH('[data-copy]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        copyText(btn.getAttribute('data-copy'));
+        copyCouponText(btn.getAttribute('data-copy'));
       });
     });
 
@@ -3967,6 +4052,8 @@ var APP_BUILD_VER = 'v966';
         btn.addEventListener('click', function () { confirmDeleteCoupon(btn.getAttribute('data-del-coupon')); });
       });
     }
+    /* v967: 미리보기(html.ui2) 쿠폰 팝업 창이 열려 있으면 목록을 새로 그립니다(추가·수정·삭제 뒤 renderHome 이 불릴 때) */
+    if (S.ui2) { couponModalUpdate(); }
   }
 
   function waveLabel(wave) {
@@ -4064,7 +4151,9 @@ var APP_BUILD_VER = 'v966';
     toast('출석 체크 완료 · ' + streak + '일 연속 🪷');
   }
 
-  function copyText(text) {
+  /* v967: 아래 손님 초대 링크용 copyText 와 이름이 같아 이 함수가 가려지던 문제를 바로잡습니다 —
+     (쿠폰 「복사」는 복사는 되었지만 「복사했어요」 토스트가 뜨지 않았습니다) */
+  function copyCouponText(text) {
     var done = function () { toast('쿠폰 코드 ' + text + ' 를 복사했어요'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
@@ -11125,7 +11214,7 @@ var APP_BUILD_VER = 'v966';
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'inner-path-sim', 'ipath-sheet', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'inner-path-sim', 'ipath-sheet', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'mg-modal', 'coupon-modal', 'modal'];   // 뒤쪽일수록 위에 뜨는 창 (v967: 품앗이 · 쿠폰 팝업 창 추가)
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -11177,6 +11266,9 @@ var APP_BUILD_VER = 'v966';
       if (open.length) {
         var top = open[open.length - 1];
         if (top === 'modal') { closeModal(); }
+        /* v967: 품앗이 · 쿠폰 팝업 창은 뒤로가기로 창만 닫고 홈 화면은 그대로 둡니다 */
+        else if (top === 'mg-modal') { MG.open = false; MG.view = 'list'; MG.joinParty = null; mgModalUpdate(); }
+        else if (top === 'coupon-modal') { closeCouponModal(); }
         else if (top === 'viewer') { closeViewer(); }
         else if (top === 'wkrank') { closeWeeklyBoard(); }
         else if (top === 'gacha-sim') { if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); } }
