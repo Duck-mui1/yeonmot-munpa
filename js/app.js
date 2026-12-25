@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v967';
+var APP_BUILD_VER = 'v968';
 
 (function () {
   'use strict';
@@ -65,6 +65,7 @@ var APP_BUILD_VER = 'v967';
     guideOpen: false,
     couponOpen: false,     // v692: 홈 쿠폰 섹션 — 기본 숨김, 바로가기 「쿠폰」으로 펼침
     couponModalOpen: false, // v967: 미리보기(html.ui2) 바로가기 「쿠폰」 팝업 창(품앗이 창과 같은 .pc__ 모달)
+    aboutModalOpen: false, // v968: 미리보기(html.ui2) 「연못 소개 · 개인정보 안내」 팝업 창
     absences: [],
     absUpcomingOpen: false, // v966: 미리보기(html.ui2) 문파원 화면 「예정」 자리비움 카드 접기/펼치기 상태
     members: [],
@@ -341,6 +342,33 @@ var APP_BUILD_VER = 'v967';
   }
   function paragraphs(text) {
     return String(text || '').split(/\n{2,}/).map(function (p) { return p.trim(); }).filter(Boolean);
+  }
+
+  /* v968 — 미리보기(html.ui2 전용) 섹션 헤더: 「제목  N개」 왼쪽 / 추가 버튼 오른쪽.
+     일반 화면(html.ui2 OFF)은 v967 그대로의 마크업을 씁니다. */
+  function ui2SecHead(titleId, title, count, haddHtml) {
+    return '<div class="section__head"><h3 class="section__title"' + (titleId ? ' id="' + titleId + '"' : '') + '>' + title +
+      (count ? '<span class="section__count">' + count + '</span>' : '') + '</h3>' +
+      '<span class="section__hadd">' + (haddHtml || '') + '</span></div>';
+  }
+
+  /* v968 — 미리보기(html.ui2) 공지 미리보기·본문 마크다운: **굵게** → <strong> (먼저 esc 해서 XSS 안전 유지) */
+  function mdInlineHtml(text) {
+    var s = esc(text);
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    s = s.replace(/\*\*/g, '');
+    return s;
+  }
+
+  /* v968 — 「이 연못에 대해」 안내 문구 (홈 맨 아래 팝업 · 일반 화면의 섹션 · 설정 화면이 함께 씁니다) */
+  function aboutBodyHtml() {
+    return isLive()
+      ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 도술공유 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
+        '<p>이름 · 전화번호 · 이메일은 받지 않아요. 닉네임과 PIN 만 쓰고, PIN 은 되돌릴 수 없는 암호로만 저장돼요. 중복 가입 확인용으로 복원 불가능한 접속 식별값만 저장하며 실제 IP는 보관하지 않아요.</p>'
+      : '<p>연못을 위한 작은 커뮤니티 앱의 체험 모드예요. 공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 도술공유 · 대화는 예시로 채워져 있습니다.</p>' +
+        '<p>입력한 닉네임과 기록은 이 기기에만 저장돼요.</p>';
   }
 
   /* ============================================================
@@ -2253,7 +2281,7 @@ var APP_BUILD_VER = 'v967';
      목록·복사·관리자 추가/수정/삭제는 홈 인라인 섹션과 같은 couponListHtml() 을 씁니다.
      body 에 붙였다 떼는 방식이라 뒤로가기(popstate)는 bindBackGuard 가 받아 창만 닫습니다. */
   function pcModalSyncLock() {
-    var on = !!(document.getElementById('mg-modal') || document.getElementById('coupon-modal'));
+    var on = !!(document.getElementById('mg-modal') || document.getElementById('coupon-modal') || document.getElementById('about-modal'));
     document.body.classList.toggle('is-pc-modal', on);
   }
   function couponCardHtml(c) {
@@ -2348,6 +2376,47 @@ var APP_BUILD_VER = 'v967';
     if (!S.couponModalOpen && !document.getElementById('coupon-modal')) { return; }
     S.couponModalOpen = false;
     couponModalUpdate();
+  }
+
+  /* ── v968: 미리보기(html.ui2) 「연못 소개 · 개인정보 안내」 팝업 창 ──
+     홈 맨 아래 한 줄 버튼(#about-open)과 설정 화면의 같은 줄(#about-row)에서 엽니다.
+     품앗이·쿠폰 창과 같은 .pc__ 모달(뒤로가기 popstate 로 창만 닫힘)이고, 안내 문구는 예전 홈
+     「이 연못에 대해」 카드와 같은 aboutBodyHtml() 입니다. */
+  function aboutModalHtml() {
+    if (!S.aboutModalOpen) { return ''; }
+    return '<div class="pc__backdrop" data-about-close="1"></div>' +
+      '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">' +
+      '<div class="pc__dhead"><h3 class="pc__dtitle" id="about-modal-title">연못 소개 · 개인정보 안내</h3>' +
+      '<button type="button" class="pc__dclose" data-about-close="1">닫기</button></div>' +
+      '<div class="about-modal__body"><strong class="about-modal__lead">이 연못에 대해</strong>' + aboutBodyHtml() + '</div>' +
+      '</div>';
+  }
+  function aboutModalUpdate() {
+    var el = document.getElementById('about-modal');
+    var html = aboutModalHtml();
+    if (!html) {
+      if (el) { el.parentNode.removeChild(el); }
+      pcModalSyncLock();
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'about-modal';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = html;
+    document.body.classList.add('is-pc-modal');
+    $$('[data-about-close]', el).forEach(function (b) { b.addEventListener('click', closeAboutModal); });
+  }
+  function openAboutModal() {
+    if (!S.ui2) { return; }
+    S.aboutModalOpen = true;
+    aboutModalUpdate();
+  }
+  function closeAboutModal() {
+    if (!S.aboutModalOpen && !document.getElementById('about-modal')) { return; }
+    S.aboutModalOpen = false;
+    aboutModalUpdate();
   }
 
   /** 바로가기 → 해당 섹션으로 부드럽게 스크롤 · 잠깐 테두리로 알려 줍니다 */
@@ -2670,8 +2739,10 @@ var APP_BUILD_VER = 'v967';
     }
     var mine = mgMyParty() || (mgMyApp() ? mgMyApp().party : null);
     return '<section class="section" id="sec-mg" aria-labelledby="mg-title">' +
-      '<div class="section__head"><h3 class="section__title" id="mg-title">품앗이 파티</h3>' +
-      '<span class="section__hadd"></span></div>' +
+      (S.ui2
+        ? ui2SecHead('mg-title', '품앗이 파티', (MG.status === 'ok' || MG.status === 'local') ? MG.parties.length + '개' : '', '')
+        : '<div class="section__head"><h3 class="section__title" id="mg-title">품앗이 파티</h3>' +
+          '<span class="section__hadd"></span></div>') +
       '<button type="button" class="mg-card" data-mg-open="1">' +
       '<span class="mg-card__t">오늘 품앗이</span>' +
       '<span class="mg-card__s">' + esc(sub) + '</span>' +
@@ -3147,8 +3218,10 @@ var APP_BUILD_VER = 'v967';
     /* v735: 탭 이름 「숙제」와 같은 제목을 피하고, 구분별 제목으로 바꿈 · 하위탭 숫자는 제목 옆 완료 수만 남김 */
     var hwTitle = seg === 'weekly' ? '이번 주 숙제' : (seg === 'server' ? '매칭서버 숙제' : '오늘의 숙제');
     var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
-      '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
-      '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
+      (S.ui2
+        ? ui2SecHead('hw-title', hwTitle, count + ' / ' + list.length, '')
+        : '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
+          '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>') +
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
       /* v736 (준형님 12/19 11:12): 세 구분 버튼 모두 「이름 + 개수」로 같은 표기를 씁니다. */
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
@@ -3244,8 +3317,10 @@ var APP_BUILD_VER = 'v967';
 
   function pinnedHtml() {
     var html = '<section class="section" id="sec-pinned" aria-labelledby="pinned-title">' +
-      '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
-      '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>';
+      (S.ui2
+        ? ui2SecHead('pinned-title', '고정 문파컨텐츠', PINNED.length + '개 · 참여자 기록', '')
+        : '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
+          '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>');
     var msg = '';
     if (!isLive()) { msg = '체험 모드에서는 기록이 보이지 않아요'; }
     else if (PC.status === 'loading' || PC.status === 'idle') { msg = '기록을 불러오는 중이에요…'; }
@@ -3624,9 +3699,12 @@ var APP_BUILD_VER = 'v967';
 
     /* 공지 */
     html += '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
-      '<div class="section__head"><h3 class="section__title" id="home-notice-title">공지</h3>' +
-      '<span class="section__hadd">' + (canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '') +
-      '<span class="section__more">' + S.notices.length + '개</span></span></div>';
+      (S.ui2
+        ? ui2SecHead('home-notice-title', '공지', S.notices.length + '개',
+            canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '')
+        : '<div class="section__head"><h3 class="section__title" id="home-notice-title">공지</h3>' +
+          '<span class="section__hadd">' + (canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '') +
+          '<span class="section__more">' + S.notices.length + '개</span></span></div>');
 
     if (!S.notices.length) {
       html += '<div class="empty">아직 공지가 없어요.' + (canWriteNotice() ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
@@ -3637,7 +3715,7 @@ var APP_BUILD_VER = 'v967';
       /* v691 — 홈 길이를 줄이려고 공지는 접힌 카드로 시작합니다(누르면 펼쳐짐) */
       var open = false;
       var body = '';
-      paragraphs(n.body).forEach(function (p) { body += '<p>' + esc(p) + '</p>'; });
+      paragraphs(n.body).forEach(function (p) { body += '<p>' + (S.ui2 ? mdInlineHtml(p).replace(/\n/g, '<br>') : esc(p)) + '</p>'; });
       html += '<article class="notice' + (open ? ' is-open' : '') + '">' +
         '<button type="button" class="notice__head" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="notice-body-' + esc(n.id) + '">' +
         '<span class="notice__pin" aria-hidden="true">' +
@@ -3653,7 +3731,7 @@ var APP_BUILD_VER = 'v967';
         '</span>' +
         '<span class="notice__meta">' + avatarSpan('avatar--xs', n.author, n.author_avatar) +
         '<span>' + esc(n.author) + (n.roleLabel ? ' · ' + esc(n.roleLabel) : '') + ' · ' + relDayLabel(n.created_at) + '</span></span>' +
-        '<span class="notice__summary">' + esc(String(n.body || '').split('\n')[0]) + '</span>' +
+        '<span class="notice__summary">' + (S.ui2 ? mdInlineHtml(String(n.body || '').split('\n')[0]) : esc(String(n.body || '').split('\n')[0])) + '</span>' +
         '</span>' +
         '<span class="notice__chevron" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -3679,8 +3757,11 @@ var APP_BUILD_VER = 'v967';
 
     /* 문파컨텐츠 (예전 이름: 모임 일정) */
     html += '<section class="section" id="sec-events" aria-labelledby="home-event-title">' +
-      '<div class="section__head"><h3 class="section__title" id="home-event-title">다가오는 일정</h3>' +
-      '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="event">+ 문파컨텐츠 추가</button>' : '') + '</span></div>';
+      (S.ui2
+        ? ui2SecHead('home-event-title', '다가오는 일정', S.events.length + '개',
+            admin ? '<button type="button" class="tool tool--add" data-add="event">+ 문파컨텐츠 추가</button>' : '')
+        : '<div class="section__head"><h3 class="section__title" id="home-event-title">다가오는 일정</h3>' +
+          '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="event">+ 문파컨텐츠 추가</button>' : '') + '</span></div>');
 
     if (!S.events.length) {
       html += '<div class="empty">아직 올라온 문파컨텐츠가 없어요.' + (admin ? ' 위의 <b>+ 문파컨텐츠 추가</b>로 첫 컨텐츠를 남겨 보세요.' : '') + '</div>';
@@ -3734,9 +3815,12 @@ var APP_BUILD_VER = 'v967';
     html = '';
     /* 공략 — 유튜브 영상 2×2 (v81: 컨텐츠 탭) */
     html += '<section class="section" id="sec-guides" aria-labelledby="home-guide-title">' +
-      '<div class="section__head"><h3 class="section__title" id="home-guide-title">공략 영상</h3>' +
-      '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
-      '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>';
+      (S.ui2
+        ? ui2SecHead('home-guide-title', '공략 영상', S.guides.length ? S.guides.length + '개' : '영상으로 보기',
+            isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '')
+        : '<div class="section__head"><h3 class="section__title" id="home-guide-title">공략 영상</h3>' +
+          '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
+          '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>');
 
     if (!S.guides.length) {
       html += '<div class="empty">아직 올라온 공략 영상이 없어요.' +
@@ -3779,13 +3863,15 @@ var APP_BUILD_VER = 'v967';
        일반 화면(OFF)은 예전처럼 바로 여기(공략 다음 · 「이 연못에 대해」 앞)에 그대로 둡니다 — 자리·마크업 그대로. */
     if (!S.ui2) { html += absenceSectionHtml(); }
 
-    html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
-      (isLive()
-        ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 도술공유 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
-          '<p>이름 · 전화번호 · 이메일은 받지 않아요. 닉네임과 PIN 만 쓰고, PIN 은 되돌릴 수 없는 암호로만 저장돼요. 중복 가입 확인용으로 복원 불가능한 접속 식별값만 저장하며 실제 IP는 보관하지 않아요.</p>'
-        : '<p>연못을 위한 작은 커뮤니티 앱의 체험 모드예요. 공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 도술공유 · 대화는 예시로 채워져 있습니다.</p>' +
-          '<p>입력한 닉네임과 기록은 이 기기에만 저장돼요.</p>') +
-      '</div></section>';
+    /* v968: 미리보기(html.ui2) 홈에서는 「이 연못에 대해」 6줄 카드를 빼고 맨 아래 한 줄 버튼으로 → 누르면 팝업(#about-modal).
+       일반 화면(OFF)은 v967 그대로의 「이 연못에 대해」 섹션 카드를 둡니다. */
+    if (S.ui2) {
+      html += '<div class="ui2-about-line"><button type="button" class="ui2-about-btn" id="about-open" aria-haspopup="dialog">연못 소개 · 개인정보 안내</button></div>';
+    } else {
+      html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
+        aboutBodyHtml() +
+        '</div></section>';
+    }
 
     if (S.ui2) { html += ui2TodayHtml; }
     $('#home-body').innerHTML = html;
@@ -3987,6 +4073,10 @@ var APP_BUILD_VER = 'v967';
       btn.addEventListener('click', function () { jumpToSection(btn); });
     });
 
+    /* v968: 미리보기(html.ui2) 홈 맨 아래 「연못 소개 · 개인정보 안내」 한 줄 버튼 → 팝업 창 */
+    var aboutOpenBtn = $('#about-open');
+    if (aboutOpenBtn) { aboutOpenBtn.addEventListener('click', openAboutModal); }
+
     QH('[data-edit-notice]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-edit-notice');
@@ -4053,7 +4143,7 @@ var APP_BUILD_VER = 'v967';
       });
     }
     /* v967: 미리보기(html.ui2) 쿠폰 팝업 창이 열려 있으면 목록을 새로 그립니다(추가·수정·삭제 뒤 renderHome 이 불릴 때) */
-    if (S.ui2) { couponModalUpdate(); }
+    if (S.ui2) { couponModalUpdate(); aboutModalUpdate(); }
   }
 
   function waveLabel(wave) {
@@ -10081,6 +10171,12 @@ var APP_BUILD_VER = 'v967';
       '<span class="row__text"><span class="row__label">문파 생활 안내</span><span class="row__desc">서로의 속도를 존중하는 몇 가지 약속</span></span>' +
       '<span class="row__chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
       '</button>' +
+      /* v968: 미리보기(html.ui2) 설정 화면에서도 「연못 소개 · 개인정보 안내」 팝업을 열 수 있게 */
+      (S.ui2 ? '<button type="button" class="row row--action" id="about-row">' +
+        '<span class="row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M12 21c0-6 2.5-12 8-16 .5 6-2 14-8 16z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 21C11 15 8 10 4 7c-.5 6 2 12 8 14z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".7"/></svg></span>' +
+        '<span class="row__text"><span class="row__label">연못 소개 · 개인정보 안내</span><span class="row__desc">이 연못이 어떤 공간이고 무엇을 받지 않는지</span></span>' +
+        '<span class="row__chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+      '</button>' : '') +
       '</div>';
 
     html += '<div class="privacy"><strong>개인정보를 모으지 않아요</strong>' +
@@ -10135,6 +10231,8 @@ var APP_BUILD_VER = 'v967';
     });
 
     $('#rules-row').addEventListener('click', showRules);
+    var aboutRow = $('#about-row');
+    if (aboutRow) { aboutRow.addEventListener('click', openAboutModal); }
     bindInstallRow();
     bindPushCard();
 
@@ -11214,7 +11312,7 @@ var APP_BUILD_VER = 'v967';
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'inner-path-sim', 'ipath-sheet', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'mg-modal', 'coupon-modal', 'modal'];   // 뒤쪽일수록 위에 뜨는 창 (v967: 품앗이 · 쿠폰 팝업 창 추가)
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'inner-path-sim', 'ipath-sheet', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'mg-modal', 'coupon-modal', 'about-modal', 'modal'];   // 뒤쪽일수록 위에 뜨는 창 (v967: 품앗이 · 쿠폰 팝업 창 · v968: 연못 소개 창 추가)
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -11269,6 +11367,7 @@ var APP_BUILD_VER = 'v967';
         /* v967: 품앗이 · 쿠폰 팝업 창은 뒤로가기로 창만 닫고 홈 화면은 그대로 둡니다 */
         else if (top === 'mg-modal') { MG.open = false; MG.view = 'list'; MG.joinParty = null; mgModalUpdate(); }
         else if (top === 'coupon-modal') { closeCouponModal(); }
+        else if (top === 'about-modal') { closeAboutModal(); }
         else if (top === 'viewer') { closeViewer(); }
         else if (top === 'wkrank') { closeWeeklyBoard(); }
         else if (top === 'gacha-sim') { if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); } }

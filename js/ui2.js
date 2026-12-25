@@ -3,5 +3,5 @@
 (function () {
   'use strict';
   if (!document.documentElement.classList.contains('ui2')) { return; }
-  window.YM_UI2 = { version: 'v967' };
+  window.YM_UI2 = { version: 'v968' };
 })();
