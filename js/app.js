@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v963';
+var APP_BUILD_VER = 'v964';
 
 (function () {
   'use strict';
@@ -1740,6 +1740,9 @@ var APP_BUILD_VER = 'v963';
   function switchTab(tab, silent) {
     if (tab === 'chat') { tab = 'contents'; } /* v81: 문파채팅 탭은 컨텐츠 탭으로 대체 (채팅 기록은 그대로 보존) */
     if (tab !== 'codex') { dsd2dStop(); }
+    /* v964: 미리보기(html.ui2)에서 홈으로 돌아오면 컨텐츠 구역(일정·숙제·공략) 선택·펼침 상태를 비워 둡니다 —
+       뒤로가기로 홈에 온 뒤 어떤 바로가기를 눌러도 이전에 보던 구역이 남아 같은 화면이 보이지 않게. */
+    if (S.ui2 && tab === 'home') { CSEG = 'rec'; HWS.seg = 'daily'; HWS.open = {}; S.guideOpen = false; }
     S.tab = tab;
     document.body.setAttribute('data-tab-now', tab); /* v302: 반딧불은 홈에서만 (발열 — 준형 님 12/8) */
     $$('.tab').forEach(function (btn) {
@@ -2258,13 +2261,27 @@ var APP_BUILD_VER = 'v963';
       switchTab('myhome');
       return;
     }
+    /* v964: 홈 바로가기 「숙제」(tab-contents) — 컨텐츠 화면의 숙제 구역(오늘의 숙제)을 바로 엽니다.
+       예전에는 아래 tab- 분기로 switchTab('contents') 만 해서, 직전에 보던 구역(일정·공략)이 그대로 남았습니다. */
+    if (jump === 'tab-contents') {
+      HWS.seg = 'daily';
+      HWS.open = {};
+      CSEG = 'hw';
+      switchTab('contents');
+      setContentsSeg('hw');
+      return;
+    }
     if (jump && jump.indexOf('tab-') === 0) { switchTab(jump.slice(4)); return; }
     var segOf = { 'sec-pinned': 'rec', 'sec-events': 'events', 'sec-guides': 'guides' };
     if (segOf[jump]) {
       /* v81: 기록 · 일정 · 공략은 컨텐츠 탭으로 */
-      CSEG = segOf[jump];
+      /* v964: 「일정」「공략」도 누를 때마다 자기 구역으로 확실히 전환 — 공략 접힘 상태를 초기화하고
+         컨텐츠 화면 구역 머리(맨 위)에서 시작합니다. */
+      var segKey = segOf[jump];
+      if (segKey === 'guides') { S.guideOpen = false; }
+      CSEG = segKey;
       switchTab('contents');
-      setContentsSeg(CSEG);
+      setContentsSeg(segKey);
       return;
     }
     /* v692: 쿠폰은 평소에 접혀 있어 「쿠폰」을 누르면 펼침 ↔ 다시 누르면 접힘 */
