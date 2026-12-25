@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v965';
+var APP_BUILD_VER = 'v966';
 
 (function () {
   'use strict';
@@ -65,6 +65,7 @@ var APP_BUILD_VER = 'v965';
     guideOpen: false,
     couponOpen: false,     // v692: 홈 쿠폰 섹션 — 기본 숨김, 바로가기 「쿠폰」으로 펼침
     absences: [],
+    absUpcomingOpen: false, // v966: 미리보기(html.ui2) 문파원 화면 「예정」 자리비움 카드 접기/펼치기 상태
     members: [],
     pnoMap: {},
     album: [],
@@ -3352,6 +3353,23 @@ var APP_BUILD_VER = 'v965';
       '<div class="contents-segs" data-seg="' + CSEG + '">' + rec + ev + gd + '</div>';
   }
 
+  /* v966 — 자리비움 카드 한 장의 마크업(미리보기·일반 화면이 같은 카드를 씁니다) */
+  function absenceCardHtml(a) {
+    var state = absenceState(a);
+    return '<article class="absence">' +
+      avatarSpan('avatar--xs', a.nickname, a.avatar) +
+      '<div class="absence__main">' +
+      '<div class="absence__top"><span class="absence__name">' + esc(a.nickname) + '</span>' +
+      '<span class="badge ' + (state === '자리비움 중' ? 'badge--lotus' : 'badge--jade') + '">' + state + '</span>' +
+      (a.is_proxy ? '<span class="badge badge--proxy">대리</span>' : '') + '</div>' +
+      '<div class="absence__period">' + esc(shortDate(a.start_date)) + ' ~ ' + esc(shortDate(a.end_date)) + '</div>' +
+      '<p class="absence__reason">' + esc(a.reason) + '</p>' +
+      (a.is_proxy && a.proxy_by ? '<p class="absence__proxy">' + esc(a.proxy_by) + ' 님이 대신 올렸어요</p>' : '') +
+      '</div>' +
+      (canDeleteAbsence() ? '<button type="button" class="absence__del" data-del-absence="' + esc(a.id) + '" aria-label="' + esc(a.nickname) + ' 자리비움 삭제">×</button>' : '') +
+      '</article>';
+  }
+
   /* v961 (준형 님 12-25 23:59 「문파원 자리비움 문파원안으로 들어가자」):
      「문파원 자리비움」 섹션(잠시 연못을 비우는 문파원 알림 · 수정 없음, 지우고 다시 등록).
      · 일반 화면(html.ui2 OFF): 예전처럼 홈 아래쪽(공략 다음 · 「이 연못에 대해」 앞)에 그대로 그립니다.
@@ -3359,7 +3377,11 @@ var APP_BUILD_VER = 'v965';
      같은 함수 · 같은 마크업 · 같은 S.absences · 같은 DB 호출을 두 화면이 함께 씁니다. */
   function absenceSectionHtml() {
     /* v965 — 미리보기(html.ui2) 문파원 화면: 「문파원 자리비움 3건」처럼 건수를 제목 옆에 은은하게 두고,
-       「+ 자리비움 등록」 버튼만 오른쪽 끝에 정렬합니다. 일반 화면(html.ui2 OFF)은 v964 그대로. */
+       「+ 자리비움 등록」 버튼만 오른쪽 끝에 정렬합니다. 일반 화면(html.ui2 OFF)은 v964 그대로.
+       v966 — 준형 님 12-26 「접었다 폈다로 해주는데 자리비움중 기간인 사람은 안접히게 해줘」:
+       미리보기(html.ui2)에서는 「자리비움 중」 카드는 항상 보이고, 「예정」 카드는 기본 접힘 +
+       「예정 N건 보기 ▾」 토글로 펼칩니다(펼치면 「예정 접기 ▴」). 펼침 상태는 S.absUpcomingOpen 에 기억해
+       필터·검색·등록/삭제로 다시 그려도 유지됩니다. 일반 화면(html.ui2 OFF)은 v965 그대로입니다. */
     var absHeadHtml;
     if (S.ui2) {
       absHeadHtml = '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움' +
@@ -3375,30 +3397,46 @@ var APP_BUILD_VER = 'v965';
     if (!S.absences.length) {
       html += '<div class="empty">지금은 자리비움 중인 문파원이 없어요.' +
         (isLive() ? ' 위의 <b>+ 자리비움 등록</b>으로 잠시 비우는 기간을 알려 주세요.' : '') + '</div>';
-    } else {
-      html += '<div class="absences">';
+    } else if (S.ui2) {
+      var nowList = [], soonList = [];
       S.absences.forEach(function (a) {
-        var state = absenceState(a);
-        html += '<article class="absence">' +
-          avatarSpan('avatar--xs', a.nickname, a.avatar) +
-          '<div class="absence__main">' +
-          '<div class="absence__top"><span class="absence__name">' + esc(a.nickname) + '</span>' +
-          '<span class="badge ' + (state === '자리비움 중' ? 'badge--lotus' : 'badge--jade') + '">' + state + '</span>' +
-          (a.is_proxy ? '<span class="badge badge--proxy">대리</span>' : '') + '</div>' +
-          '<div class="absence__period">' + esc(shortDate(a.start_date)) + ' ~ ' + esc(shortDate(a.end_date)) + '</div>' +
-          '<p class="absence__reason">' + esc(a.reason) + '</p>' +
-          (a.is_proxy && a.proxy_by ? '<p class="absence__proxy">' + esc(a.proxy_by) + ' 님이 대신 올렸어요</p>' : '') +
-          '</div>' +
-          (canDeleteAbsence() ? '<button type="button" class="absence__del" data-del-absence="' + esc(a.id) + '" aria-label="' + esc(a.nickname) + ' 자리비움 삭제">×</button>' : '') +
-          '</article>';
+        if (absenceState(a) === '예정') { soonList.push(a); } else { nowList.push(a); }
       });
-      html += '</div>';
+      if (nowList.length) {
+        html += '<div class="absences absences--now">' + nowList.map(absenceCardHtml).join('') + '</div>';
+      }
+      if (soonList.length) {
+        var soonOpen = !!S.absUpcomingOpen;
+        html += '<button type="button" class="abs-toggle" data-abs-toggle aria-expanded="' + (soonOpen ? 'true' : 'false') + '" aria-controls="absences-upcoming">' +
+          '<span class="abs-toggle__label">' + (soonOpen ? '예정 접기' : '예정 ' + soonList.length + '건 보기') + '</span>' +
+          '<span class="abs-toggle__chev" aria-hidden="true">' + (soonOpen ? '▴' : '▾') + '</span></button>' +
+          '<div class="absences absences--upcoming" id="absences-upcoming"' + (soonOpen ? '' : ' hidden') + '>' + soonList.map(absenceCardHtml).join('') + '</div>';
+      }
+      if (!isLive()) {
+        html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
+      }
+    } else {
+      html += '<div class="absences">' + S.absences.map(absenceCardHtml).join('') + '</div>';
       if (!isLive()) {
         html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
       }
     }
     html += '</section>';
     return html;
+  }
+
+  /* v966: 미리보기(html.ui2) 「예정」 카드 접기/펼치기 — 화면을 다시 그리지 않고 그 자리에서 열고 닫습니다 */
+  function toggleAbsUpcoming(btn) {
+    var panel = document.getElementById('absences-upcoming');
+    if (!panel) { return; }
+    var willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    S.absUpcomingOpen = willOpen;
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    var label = btn.querySelector('.abs-toggle__label');
+    var chev = btn.querySelector('.abs-toggle__chev');
+    if (label) { label.textContent = willOpen ? '예정 접기' : '예정 ' + panel.querySelectorAll('.absence').length + '건 보기'; }
+    if (chev) { chev.textContent = willOpen ? '▴' : '▾'; }
   }
 
   /* v961: 자리비움 섹션의 「+ 자리비움 등록」·「×」 버튼을 그 섹션이 그려진 화면(root) 안에서만 연결합니다.
@@ -3410,6 +3448,9 @@ var APP_BUILD_VER = 'v965';
     });
     $$('[data-del-absence]', root).forEach(function (btn) {
       btn.addEventListener('click', function () { confirmDeleteAbsence(btn.getAttribute('data-del-absence')); });
+    });
+    $$('[data-abs-toggle]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () { toggleAbsUpcoming(btn); });
     });
   }
 

@@ -1,4 +1,6 @@
 /* =========================================================================
+   v966 — V2.001(html.ui2 전용): 「문파원 자리비움」 카드 내부 여백·정렬 보정 +
+          「예정」 카드 접기/펼치기(「자리비움 중」은 항상 표시). 일반 화면(html.ui2 OFF)은 v965 그대로.
    v965 — V2.001(html.ui2 전용): 문파원 카드 컴팩트화 — 「🏠 놀러 가기」를 Lv. 오른쪽(뒤)에 나란히,
           운영진/문주 관리 버튼(역할 전환·이름 변경·PIN 초기화·내보내기·차단)은 「관리 ▾」 토글로 기본 접힘.
           일반 문파원 화면은 관리 토글 없이 Lv. + 놀러 가기 한 줄, 본인 카드는 Lv. 만. 일반 화면(html.ui2 OFF)은 그대로.
@@ -1030,10 +1032,15 @@ html.ui2 .member__tools .tool {
    v965 — 문파원 화면 「문파원 자리비움」 정리 (html.ui2 전용)
    · 제목 옆에 건수(은은하게) · 「+ 자리비움 등록」만 오른쪽 끝
    · 통계 3칸 ↔ 자리비움 위쪽 여백 · 자리비움 ↔ 닉네임 검색창 사이 여백 확보
-   · 자리비움 카드 약간 컴팩트(패딩·날짜·메모 간격)
+   v966 — 준형 님 12-26 「문파원 자리비움 창이랑 글 조절해달라 했잖아 너무 글이 외곽선에 붙지 않았어..?」
+          + 「접었다 폈다로 해주는데 자리비움중 기간인 사람은 안접히게 해줘」 (html.ui2 전용)
+   · 카드 내부 여백 13px 16px — 글자가 사방 외곽선에서 14px 이상 떨어짐 (v965 8px 10px → 13px 16px)
+   · 줄 간격 정돈: 닉네임·배지 줄 → 4px → 날짜 → 3px → 메모 · 카드 간격 10px
+   · × 삭제 버튼 26×26 정사각형으로 오른쪽 위 정렬(위 14px · 오른쪽 17px)
+   · 「자리비움 중」 카드는 항상 보이고 「예정」 카드는 기본 접힘 + 「예정 N건 보기 ▾」 토글
    ------------------------------------------------------------------------- */
 html.ui2 #members-body #sec-absences { margin-top: 28px; margin-bottom: 20px; }
-html.ui2 #members-body #sec-absences .section__head { align-items: center; margin-bottom: 10px; }
+html.ui2 #members-body #sec-absences .section__head { align-items: center; margin-bottom: 10px; padding: 0 2px; }
 html.ui2 #members-body #sec-absences .section__title { gap: 0; }
 html.ui2 #members-body #sec-absences .abs-count {
   margin-left: 7px;
@@ -1043,8 +1050,54 @@ html.ui2 #members-body #sec-absences .abs-count {
   letter-spacing: 0;
 }
 html.ui2 #members-body #sec-absences .section__hadd { align-items: center; }
-html.ui2 #members-body #sec-absences .absences { gap: 8px; }
-html.ui2 #members-body #sec-absences .absence { padding: 8px 10px; gap: 9px; }
-html.ui2 #members-body #sec-absences .absence__period { margin-top: 1px; font-size: 12.5px; }
-html.ui2 #members-body #sec-absences .absence__reason { margin-top: 1px; line-height: 1.4; }
-html.ui2 #members-body #sec-absences .absence__proxy { margin-top: 1px; }
+html.ui2 #members-body #sec-absences .absences { gap: 10px; }
+html.ui2 #members-body #sec-absences .absences[hidden] { display: none !important; }
+html.ui2 #members-body #sec-absences .absence {
+  padding: 13px 16px;
+  gap: 12px;
+  align-items: flex-start;
+}
+html.ui2 #members-body #sec-absences .absence > .avatar--xs { margin-top: 1px; }
+html.ui2 #members-body #sec-absences .absence__period { margin-top: 4px; font-size: 12.5px; }
+html.ui2 #members-body #sec-absences .absence__reason { margin-top: 3px; line-height: 1.45; }
+html.ui2 #members-body #sec-absences .absence__proxy { margin-top: 3px; }
+html.ui2 #members-body #sec-absences .absence__del {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1;
+  border-radius: 9px;
+  color: var(--v2-muted);
+}
+html.ui2 #members-body #sec-absences .absence__del:hover { color: #B0516C; background: rgba(176, 81, 108, 0.1); }
+html.ui2 #members-body #sec-absences .abs-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--v2-line);
+  border-radius: 14px;
+  background: #F4FAF7;
+  color: var(--v2-accent-strong);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html.ui2 #members-body #sec-absences .abs-toggle:active { transform: translateY(1px); }
+html.ui2 #members-body #sec-absences .absences + .abs-toggle { margin-top: 10px; }
+html.ui2 #members-body #sec-absences .abs-toggle + .absences { margin-top: 10px; }
+html.ui2 #members-body #sec-absences .abs-toggle__chev { font-size: 12px; line-height: 1; color: var(--v2-accent); }
