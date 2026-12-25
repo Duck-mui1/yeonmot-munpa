@@ -312,3 +312,11 @@ html.ui2 .topbar__pills .pill,
 html.ui2 .topbar__pills .topbar__pill { font-size: 11px; }
 html.ui2 .topbar__motto { display: none !important; }
 html.ui2 .topbar__home { min-height: 0; margin-top: -2px; }
+html.ui2 #home-body .ui2-strip__cell--pt { border: 0; background: none; font: inherit; cursor: pointer; }
+html.ui2 #home-body .today--empty .today__none { font-size: 13px; color: var(--ui2-muted) !important; margin: 6px 0 0; }
+html.ui2 .ui2-calc-link {
+  width: calc(100% - 28px); margin: 10px 14px 6px; min-height: 44px;
+  border-radius: 12px; border: 1px solid var(--ui2-line) !important;
+  background: var(--ui2-surface-2) !important; color: var(--ui2-accent-strong) !important;
+  font-size: 13px; font-weight: 700;
+}

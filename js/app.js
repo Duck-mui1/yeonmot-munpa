@@ -955,6 +955,19 @@ var APP_BUILD_VER = 'v948';
       var changed = root.classList.contains('ui2') !== !!on;
       if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
       S.ui2 = !!on;
+      /* v948 A안: 탭 이름을 숙제로 바꾸고, 도감 위에 계산기 바로가기를 붙입니다 */
+      var cTab = document.querySelector('.tab[data-tab="contents"] span');
+      if (cTab) { cTab.textContent = on ? '숙제' : '컨텐츠'; }
+      var codexBody = document.getElementById('codex-body');
+      if (codexBody) {
+        var oldLink = document.getElementById('ui2-calc-link');
+        if (on && !oldLink) {
+          codexBody.insertAdjacentHTML('afterbegin',
+            '<button type="button" class="ui2-calc-link" id="ui2-calc-link">도술 계산기 열기 ›</button>');
+          var lk = document.getElementById('ui2-calc-link');
+          if (lk) { lk.addEventListener('click', function () { switchTab('dosul'); }); }
+        } else if (!on && oldLink) { oldLink.remove(); }
+      }
       if (changed && S.ready && typeof renderHome === 'function') {
         var scr = document.getElementById('screen-home');
         if (!scr || !scr.hidden) { renderHome(); }
@@ -1755,8 +1768,8 @@ var APP_BUILD_VER = 'v948';
       { target: 'sec-coupons', label: '쿠폰', count: S.coupons.length,
         icon: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5v1.9a1.9 1.9 0 0 0 0 3.7v1.9A1.5 1.5 0 0 1 18.5 17h-13A1.5 1.5 0 0 1 4 15.5v-1.9a1.9 1.9 0 0 0 0-3.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.2v5.6" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.4 1.8" stroke-linecap="round"/>' },
       /* v948 A안: 바로가기 4열×2줄(8칸) — 공지·마이홈·문파원을 더합니다 */
-      { target: 'sec-notices', label: '공지', count: S.notices.length, noCount: true,
-        icon: '<path d="M5 5.6h11.4a1.8 1.8 0 0 1 1.8 1.8v9.2a1.8 1.8 0 0 1-1.8 1.8H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9.2h7M8 12.4h7M8 15.6h4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M18.2 8.2v7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
+      { target: 'tab-shop', label: '포인트 샵', count: 0, noCount: true,
+        icon: '<path d="M6 8.6h12l-1.2 9.4a1.6 1.6 0 0 1-1.6 1.4H8.8a1.6 1.6 0 0 1-1.6-1.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 8.6V7a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
       { target: 'tab-myhome', label: '마이홈', count: 0, noCount: true,
         icon: '<path d="M4.6 11.2 12 4.8l7.4 6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.6 10.2v8.4h10.8v-8.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.2 18.6v-4.4h3.6v4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' },
       { target: 'tab-members', label: '문파원', count: S.members.length, noCount: true,
@@ -1790,7 +1803,17 @@ var APP_BUILD_VER = 'v948';
     var today = S.events.filter(isTodayEvent).sort(function (a, b) {
       return eventMoment(a) - eventMoment(b);
     });
-    if (!today.length) { return ''; }
+    if (!today.length) {
+      /* 오즈 결정(12/25 00:21): 열리는 일정이 없어도 칸을 통째로 숨기지 않고 한 줄로 남깁니다 */
+      if (!S.ui2) { return ''; }
+      var D3 = hwData(); var st3 = hwLoad();
+      var dList = (D3 && D3.daily) || []; var dDone = (st3.daily && st3.daily.done) || {};
+      var dCnt = dList.filter(function (x) { return dDone[hwItemKey(x)]; }).length;
+      return '<section class="today today--empty" id="today-contents" aria-labelledby="today-contents-title">' +
+        '<p class="today__head"><span class="today__eyebrow" id="today-contents-title">오늘의 문파컨텐츠</span>' +
+        '<span class="today__more">일정 보기 ›</span></p>' +
+        '<p class="today__none">오늘 열리는 콘텐츠 없음 · 숙제 ' + fmtNum(dCnt) + '/' + fmtNum(dList.length) + '</p></section>';
+    }
 
     var html = '<section class="today" id="today-contents" aria-labelledby="today-contents-title">' +
       '<p class="today__head"><span class="today__eyebrow" id="today-contents-title">🔥 오늘의 문파컨텐츠</span>' +
@@ -1929,7 +1952,9 @@ var APP_BUILD_VER = 'v948';
     var trial = isTrialBrowse();
     var me = S.me || {};
     var nick = me.nickname || '내 방';
-    var lvl = (me.level != null && me.level !== '') ? ('Lv.' + me.level) : '';
+    /* 오즈 결정(12/25 00:21): 실제 성장 값이 아닌 Lv.0 은 빼고, 데이터에 있는 직책·칭호만 씁니다 */
+    var roleRaw = String(me.roleLabel || me.role || '').trim();
+    var badge = (roleRaw && roleRaw !== '문파원') ? roleRaw : '';
     var side = '';
     [{ kind: 'notice', label: '공지' }, { kind: 'hw', label: '숙제' }, { kind: 'mg', label: '만귀비경' }].forEach(function (a) {
       side += '<button type="button" class="myhome__act" data-mh-act="' + a.kind + '">' +
@@ -1947,7 +1972,7 @@ var APP_BUILD_VER = 'v948';
       '<span class="myhome__veil" aria-hidden="true"></span>' +
       '<span class="myhome__meta">' +
       '<span class="myhome__nick">' + esc(nick) + '</span>' +
-      (lvl ? '<span class="myhome__lv">' + esc(lvl) + '</span>' : '') +
+      (badge ? '<span class="myhome__lv">' + esc(badge) + '</span>' : '') +
       '</span>' +
       '</button>' +
       '<div class="myhome__cta">' +
@@ -1964,7 +1989,7 @@ var APP_BUILD_VER = 'v948';
     return '<section class="home-brief ui2-strip" id="home-brief" aria-label="오늘 한 줄">' +
       '<div class="ui2-strip__cell ui2-strip__cell--wave">' + waveBar(wave) + '</div>' +
       (canSeePoints()
-        ? '<div class="ui2-strip__cell"><span class="ui2-strip__k">포인트</span><span class="pt-chip">💰 <b data-points>–</b></span></div>'
+        ? '<button type="button" class="ui2-strip__cell ui2-strip__cell--pt" data-ui2-points><span class="ui2-strip__k">포인트</span><span class="pt-chip">💰 <b data-points>–</b></span></button>'
         : '') +
       '<div class="ui2-strip__cell"><span class="ui2-strip__k">숙제</span><span class="ui2-strip__v" data-ui2-hw>' + esc(hw) + '</span></div>' +
       '</section>';
@@ -2000,6 +2025,11 @@ var APP_BUILD_VER = 'v948';
   function jumpToSection(btn) {
     var jump = btn.getAttribute('data-jump');
     /* v948: 「계산기」처럼 탭으로 바로 가는 바로가기 */
+    if (jump === 'tab-shop') {
+      if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('shop'); }
+      switchTab('myhome');
+      return;
+    }
     if (jump && jump.indexOf('tab-') === 0) { switchTab(jump.slice(4)); return; }
     var segOf = { 'sec-pinned': 'rec', 'sec-events': 'events', 'sec-guides': 'guides' };
     if (segOf[jump]) {
@@ -3369,6 +3399,15 @@ var APP_BUILD_VER = 'v948';
         if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
         switchTab('myhome');
       });
+      /* v948 A안: 「오늘 한 줄」 포인트 칸을 누르면 내 정보의 포인트 내역으로 (오즈 결정 12/25) */
+      var ptCell = document.querySelector('[data-ui2-points]');
+      if (ptCell) {
+        ptCell.addEventListener('click', function () {
+          switchTab('me');
+          var card = document.getElementById('points-card');
+          if (card && typeof card.scrollIntoView === 'function') { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        });
+      }
       /* v948 A안 큰 카드: 「내 방 꾸미기」·「놀러 가기」 */
       $$('[data-mh-go]', myHomeEl).forEach(function (btn) {
         btn.addEventListener('click', function (e) {
