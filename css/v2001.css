@@ -549,29 +549,7 @@ html.ui2 .v2-mh__label {
   line-height: 1.2;
   box-shadow: 0 2px 0 rgba(30, 46, 42, .08);
 }
-html.ui2 .v2-mh__foot { position: absolute; right: 10px; bottom: 10px; z-index: 2; }
-html.ui2 .v2-mh__foot .wave-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  width: auto !important;
-  min-height: 34px;
-  height: 34px;
-  padding: 0 12px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: rgba(31, 111, 92, .88) !important;
-  color: #fff !important;
-  font-size: 12px !important;
-  font-weight: 700;
-  box-shadow: 0 3px 0 rgba(15, 62, 50, .45) !important;
-  cursor: pointer;
-}
-html.ui2 .v2-mh__foot .wave-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(15, 62, 50, .45) !important; }
-html.ui2 .v2-mh__foot .wave-btn .v2-wave__lb { color: #fff; }
-html.ui2 .v2-mh__foot .wave-btn.is-done { background: rgba(255, 255, 255, .93) !important; color: var(--v2-accent-strong) !important; box-shadow: 0 3px 0 rgba(30, 46, 42, .14) !important; }
-html.ui2 .v2-mh__foot .wave-btn.is-done .v2-wave__lb { color: var(--v2-accent-strong); }
-html.ui2 .v2-mh__foot .wave-btn__ring { display: none; }
+/* v960: 마이홈 카드 안 「오늘의 물결」 알약을 지웠습니다(출석 체크는 로그인하면 자동으로 남음). */
 
 /* 2) 오늘 카드 — 윗줄 오늘 콘텐츠 / 아랫줄 숙제 막대 (2줄 구조) */
 html.ui2 .v2-today {
@@ -910,6 +888,8 @@ html.ui2 .cseg__btn.is-on, html.ui2 .seg__btn.is-active {
 /* -------------------------------------------------------------------------
    v957 — 홈 바로가기 「마이홈」 첫 탭: 마이홈 방 펼침(기본 접힘) · 「접기」 칩 · 펼침 애니메이션
    v958 — 마이홈 카드를 바로가기 8칸 카드 바로 아래로 옮겨 「마이홈」 버튼 자리에서 펼침/접힘 · 자동 스크롤 제거 · 접힘 애니메이션(is-out)
+   v960 — 마이홈 카드를 오늘 카드 바로 아래 · 바로가기 8칸 카드 **위**로 — 「마이홈」을 누르면 펼쳐진 방이 8칸 카드를 밑으로 밀어 냄
+          · 마이홈 카드 안 「오늘의 물결」 알약 삭제(로그인하면 출석 체크 자동)
    · 접힌 카드(hidden)는 자리·간격을 차지하지 않아 홈 위쪽이 한 화면에 들어옵니다.
    · 펼치면 오늘 카드·바로가기 위에 살짝 내려오는 듯 나타나고, 방은 실제 아바타·방 그대로입니다.
    ------------------------------------------------------------------------- */
@@ -919,8 +899,8 @@ html.ui2 .v2-mh.is-in { animation: v2mh-in .28s cubic-bezier(.2, .7, .3, 1) both
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-/* v958: 마이홈 카드는 바로가기 8칸 카드 바로 아래(「마이홈」 버튼 자리)에서 펼쳐지고, 「접기」로 제자리에서 부드럽게 접힙니다.
-   펼침/접힘 모두 transform·opacity 애니메이션만 씁니다 — 위쪽(공지 1줄·오늘 카드·바로가기 8칸)은 움직이지 않고 자동 스크롤도 없습니다. */
+/* v960: 마이홈 카드는 오늘 카드 바로 아래 · 바로가기 8칸 카드 위에 있습니다 — 펼치면 8칸 카드가 아래로 밀려 내려가고,
+   접힌 기본 화면(v959)은 그대로입니다. 펼침/접힘 모두 transform·opacity 애니메이션만 쓰고 자동 스크롤은 없습니다. */
 html.ui2 .v2-mh.is-out { animation: v2mh-out .2s cubic-bezier(.4, 0, .8, .4) both; pointer-events: none; }
 @keyframes v2mh-out {
   from { opacity: 1; transform: translateY(0); }

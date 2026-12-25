@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v959';
+var APP_BUILD_VER = 'v960';
 
 (function () {
   'use strict';
@@ -973,6 +973,8 @@ var APP_BUILD_VER = 'v959';
         var scr = document.getElementById('screen-home');
         if (!scr || !scr.hidden) { renderHome(); }
       }
+      /* v960: 스위치가 켜진 계정은 앱을 켤 때 출석 체크를 자동으로 한 번 남깁니다(켜진 시점이 늦어도 여기서 한 번) */
+      if (on) { v2AutoAttendance(); }
     }
     /* 개발용: 내 컴퓨터에서만(localhost) 주소 뒤에 ?ui2=1 을 붙이면 새 화면을 켜서 볼 수 있습니다. */
     var host = String(location.hostname || '');
@@ -1219,6 +1221,8 @@ var APP_BUILD_VER = 'v959';
     switchTab(S.tab || 'home', true);
     startRealtime();
     startChatPoll();
+    /* v960: 로그인한 계정(미리보기 스위치 html.ui2 가 켜진 경우)은 오늘의 물결(출석 체크)을 자동으로 남깁니다 */
+    v2AutoAttendance();
   }
 
   /** 서버에서 문파 자료를 끝까지 못 받았을 때 — 다시 시도할 수 있는 자리 */
@@ -1578,6 +1582,7 @@ var APP_BUILD_VER = 'v959';
       S.user = null;
       S.me = null;
       S.clan = null;
+      v2AutoAttendTried = false;
       S.ready = false;
       S.notices = [];
       S.events = [];
@@ -2049,25 +2054,16 @@ var APP_BUILD_VER = 'v959';
     return { done: cnt, total: list.length, pct: list.length ? Math.round(cnt / list.length * 100) : 0 };
   }
 
-  function v2WavePill(wave) {
-    return '<button type="button" class="wave-btn wave-btn--bar v2-wave' + (wave.today_done ? ' is-done' : '') + '" id="wave-btn"' +
-      (wave.today_done ? ' aria-pressed="true"' : ' aria-pressed="false"') + ' aria-label="' + esc(waveLabel(wave)) + '">' +
-      '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">' +
-      '<path d="M4 12.5c2.6 0 2.6-1.6 5.2-1.6s2.6 1.6 5.2 1.6 2.6-1.6 5.2-1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
-      '<path d="M5.5 17.5c2.2 0 2.2-1.3 4.4-1.3s2.2 1.3 4.4 1.3 2.2-1.3 4.4-1.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".55"/>' +
-      '</svg>' +
-      '<span class="v2-wave__lb">오늘의 물결</span>' +
-      '<span id="wave-label" class="v2-wave__state" hidden>' + esc(waveLabel(wave)) + '</span>' +
-      '</button>';
-  }
-
   /* v957: V2.001 홈 — 마이홈 방은 처음엔 접어 둡니다(위쪽이 깔끔하고 한 화면에 들어오도록).
      바로가기 「마이홈」 첫 탭 = 홈에서 마이홈 방을 펼침 · 펼친 상태에서 「마이홈」을 다시 누르거나
      펼쳐진 방을 누르면(2번째 탭) 마이홈 꾸미기 화면으로 갑니다(기존 handler 그대로).
      펼친 방 머리 오른쪽 위 「접기」로 다시 접을 수 있습니다.
      v958 (준형 님 12-25 22:43): 마이홈 방 카드는 바로가기 8칸 카드 **바로 아래**(「마이홈」 버튼 자리)에서
      펼쳐지고 접힙니다 — 공지 1줄·오늘 카드·바로가기 8칸은 그대로 자리에 있고, 펼침/접힘 어느 쪽도
-     자동 스크롤(scrollIntoView)을 하지 않습니다(화면 위치 그대로). */
+     자동 스크롤(scrollIntoView)을 하지 않습니다(화면 위치 그대로).
+     v960 (준형 님 12-25 23:30): 마이홈 카드를 바로가기 8칸 카드 **위**(오늘 카드 바로 아래)로 올립니다 —
+     「마이홈」을 누르면 펼쳐진 방이 8칸 카드를 밑으로 밀어 내립니다(접힌 기본 화면은 v959 그대로).
+     마이홈 카드 안 「오늘의 물결」 알약은 지웠습니다 — 출석 체크는 로그인하면 자동으로 남습니다(v2AutoAttendance). */
   var V2_MH_OPEN = false;
   var v2MhCloseTimer = 0;
   function v2MyHomeGoRoom() {
@@ -2107,7 +2103,7 @@ var APP_BUILD_VER = 'v959';
     }
   }
 
-  function v2MyHomeCard(wave) {
+  function v2MyHomeCard() {
     var trial = isTrialBrowse();
     return '<section class="v2-card v2-mh' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈"' + (V2_MH_OPEN ? '' : ' hidden') + '>' +
       '<button type="button" class="v2-mh__room myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
@@ -2118,7 +2114,6 @@ var APP_BUILD_VER = 'v959';
       '</span>' +
       '<span class="v2-mh__label">마이홈</span>' +
       '</button>' +
-      '<div class="v2-mh__foot">' + v2WavePill(wave) + '</div>' +
       '<button type="button" class="v2-mh__fold" id="v2-mh-fold" aria-label="마이홈 접기">' +
         '<span aria-hidden="true">접기</span>' +
         '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -3358,15 +3353,18 @@ var APP_BUILD_VER = 'v959';
        v952: 점토 연못 배너(+문파원·톱니 줄) → 공지 1줄 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → (기존 섹션들)
        v957: 마이홈 카드는 기본 접힘(hidden) — 바로가기 「마이홈」 첫 탭에 펼침 · 다시 탭(또는 펼친 방) = 마이홈 꾸미기 화면 · 「접기」로 다시 접기
        v958: 마이홈 카드 자리를 오늘 카드 뒤 · 바로가기 8칸 카드 바로 아래로 — 「마이홈」 버튼 자리에서 펼쳐지고 접힘(자동 스크롤 없음)
+       v960 (준형 님 12-25 23:30): 마이홈 카드를 오늘 카드 바로 아래 · 바로가기 8칸 카드 **위**로 — 「마이홈」을 누르면
+         펼쳐진 방이 8칸 카드를 밑으로 밀어 내립니다(숨김 상태 기본 화면은 v959 그대로). 마이홈 카드 안 「오늘의 물결」 알약 삭제.
        (v952 홈에서는 v951 상단바를 접습니다 — 배너가 「연못 문파」 제목 자리를 대신해 글씨가 두 번 나오지 않습니다)
        스위치가 꺼진 계정은 예전 화면 그대로입니다. */
     if (S.ui2) {
       /* v954: 배너(#v2-pond)는 #home-body 바로 아래 첫 자식 — sticky 가 홈 스크롤 전체(#home-body) 높이 동안 맨 위에 붙도록
          .v2-home-top 바깥에 둡니다. 문파원·톱니는 배너 안으로 들어가고 그 아래 공지 1줄부터 이어집니다. */
       html += v2PondBanner(clan);
-      /* v958: 마이홈 카드(#myhome-card)는 바로가기 8칸 카드 **바로 아래**에 둡니다 — 「마이홈」 버튼 자리에서
-         펼쳐지고 접히며, 위의 공지 1줄·오늘 카드·바로가기 8칸은 펼침/접힘에 흔들리지 않습니다. */
-      html += '<div class="v2-home-top">' + v2NoticeLine() + v2TodayCard() + v2ShortcutBar() + v2MyHomeCard(wave) + '</div>';
+      /* v960: 마이홈 카드(#myhome-card)는 오늘 카드 바로 아래 · 바로가기 8칸 카드 **위**에 둡니다 —
+         「마이홈」을 누르면 펼쳐진 방이 8칸 카드를 밑으로 밀어 내리고, 접으면(기본 hidden) 8칸이 제자리입니다.
+         자동 스크롤은 v958 그대로 하지 않습니다(scrollY 그대로). */
+      html += '<div class="v2-home-top">' + v2NoticeLine() + v2TodayCard() + v2MyHomeCard() + v2ShortcutBar() + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();
@@ -3919,6 +3917,54 @@ var APP_BUILD_VER = 'v959';
     btn.setAttribute('aria-pressed', 'true');
     var label = $('#wave-label', btn);
     if (label) { label.textContent = waveLabel(wave); }
+  }
+
+  /* v960 (준형 님 12-25 23:30): 로그인하면 「오늘의 물결」(출석 체크)을 자동으로 남깁니다.
+     · 미리보기 스위치(html.ui2)가 켜진 계정에서만 동작합니다 — OFF 화면은 v959 그대로입니다.
+     · 앱을 켜거나 로그인했을 때 한 번만 시도합니다(오늘 이미 남겼으면 아무 것도 안 함).
+     · 성공하면 markAttendance 와 똑같이 S.me.wave · 문파 오늘/이번 주 물결 수를 갱신하고
+       「출석 체크 완료 · N일 연속 🪷」 토스트를 한 번 보여 줍니다. 서버 오류는 조용히 넘어갑니다.
+     · 체험 둘러보기(연못손님)는 실제 문파에 출석을 남기지 않습니다. */
+  var v2AutoAttendTried = false;
+  function v2AutoAttendance() {
+    if (!S.ui2) { return; }
+    if (!S.me || !S.me.wave) { return; }
+    if (S.me.wave.today_done) { return; }
+    if (v2AutoAttendTried) { return; }
+
+    if (isLive()) {
+      if (isTrialBrowse()) { return; }
+      v2AutoAttendTried = true;
+      DB.markAttendance().then(function (res) {
+        var streak = (res && res.streak) || 1;
+        S.me.wave = { today_done: true, streak: streak, total: (res && res.total) || streak };
+        if (S.clan) {
+          S.clan.today_waves = (S.clan.today_waves || 0) + (res && res.already ? 0 : 1);
+          S.clan.week_waves = (S.clan.week_waves || 0) + (res && res.already ? 0 : 1);
+        }
+        var wb = document.getElementById('wave-btn');
+        if (wb) { updateWaveButton(wb, S.me.wave); }
+        if (document.body.getAttribute('data-tab-now') === 'me' && typeof renderMe === 'function') { renderMe(); }
+        toast('출석 체크 완료 · ' + streak + '일 연속 🪷');
+      }, function () { /* 조용히 — 다음에 열 때 다시 확인합니다 */ });
+      return;
+    }
+
+    /* 로컬(체험 데이터)에서도 손님이 아닌 내 세션으로 들어와 있으면 이 기기의 출석부에 남깁니다 */
+    if (!S.user || !S.user.nick || S.user.guest) { return; }
+    v2AutoAttendTried = true;
+    var prev = store.get('attendance', null);
+    var yesterday = dayKey(addDays(-1));
+    var streak = prev && prev.date === yesterday ? (prev.streak || 1) + 1 : 1;
+    var today = dayKey(new Date());
+    store.set('attendance', { date: today, streak: streak });
+    S.attendance = { date: today, streak: streak };
+    S.me.wave = { today_done: true, streak: streak, total: streak };
+    if (S.clan) { S.clan.today_waves = (S.clan.today_waves || 0) + 1; }
+    var wb2 = document.getElementById('wave-btn');
+    if (wb2) { updateWaveButton(wb2, S.me.wave); }
+    if (document.body.getAttribute('data-tab-now') === 'me' && typeof renderMe === 'function') { renderMe(); }
+    toast('출석 체크 완료 · ' + streak + '일 연속 🪷');
   }
 
   function copyText(text) {
