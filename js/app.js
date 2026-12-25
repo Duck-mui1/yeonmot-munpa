@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v948';
+var APP_BUILD_VER = 'V2.001';
 
 (function () {
   'use strict';
@@ -1037,6 +1037,7 @@ var APP_BUILD_VER = 'v948';
       S.notices = (S.noticeRows || []).map(mapNotice);
       S.ready = true;
       applyUiPreview();
+      if (S.devTab && document.getElementById('screen-' + S.devTab)) { switchTab(S.devTab); }
     });
   }
 
@@ -1088,6 +1089,16 @@ var APP_BUILD_VER = 'v948';
        바로 새 화면으로 그립니다. (실제 서비스 주소에서는 아무 일도 없습니다) */
     (function () {
       var host = String(location.hostname || '');
+      if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('tab=') >= 0) {
+        var m = /[?&]tab=([a-z]+)/.exec(location.search);
+        if (m) {
+          S.devTab = m[1];
+          /* 데이터 로드 경로와 상관없이 그 화면을 엽니다(로컬 시안 촬영용) */
+          window.setTimeout(function () {
+            if (document.getElementById('screen-' + S.devTab)) { switchTab(S.devTab); }
+          }, 2500);
+        }
+      }
       if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
         document.documentElement.classList.add('ui2');
         S.ui2 = true;
