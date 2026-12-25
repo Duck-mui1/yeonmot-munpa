@@ -410,3 +410,65 @@ html.ui2.ui2-d3d #home-body .myhome__btn { box-shadow: 0 3px 0 var(--ui2-line) !
 html.ui2.ui2-d3d #home-body .myhome__btn:active,
 html.ui2.ui2-d3d #home-body .shortcut:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui2-line) !important; }
 html.ui2.ui2-d3d #home-body .myhome__btn--main:active { box-shadow: 0 1px 0 var(--ui2-accent-strong) !important; }
+
+/* =========================================================================
+   v948 A안 — 숙제(컨텐츠)·도감·놀이 화면도 같은 결로 (색·모서리·여백만)
+   ========================================================================= */
+html.ui2 .screen { background: var(--ui2-bg) !important; }
+html.ui2 .screen__title, html.ui2 .screen-bar__title { color: var(--ui2-text) !important; }
+html.ui2 .screen__sub { color: var(--ui2-muted) !important; }
+
+/* 숙제(컨텐츠) — 위쪽 구분 단추 */
+html.ui2 .cseg__btn {
+  background: var(--ui2-surface) !important; color: var(--ui2-muted) !important;
+  border: 1px solid var(--ui2-line) !important; border-radius: 12px !important;
+  font-size: 12px !important; min-height: 38px;
+}
+html.ui2 .cseg__btn.is-on {
+  background: var(--ui2-accent-soft) !important; color: var(--ui2-accent-strong) !important;
+  border-color: var(--ui2-accent) !important; font-weight: 700;
+}
+html.ui2 .seg__btn {
+  background: var(--ui2-surface) !important; color: var(--ui2-muted) !important;
+  border: 1px solid var(--ui2-line) !important; border-radius: 12px !important;
+}
+html.ui2 .seg__btn.is-active {
+  background: var(--ui2-accent-soft) !important; color: var(--ui2-accent-strong) !important;
+  border-color: var(--ui2-accent) !important;
+}
+
+/* 도감 — 카드 */
+html.ui2 .codex-grid { gap: 10px; }
+html.ui2 .codex-card {
+  background: var(--ui2-surface) !important; border: 1px solid var(--ui2-line) !important;
+  border-radius: 16px !important; box-shadow: none !important;
+}
+html.ui2 .codex-card__title { color: var(--ui2-text) !important; }
+html.ui2 .codex-card__sub { color: var(--ui2-muted) !important; }
+html.ui2 .codex-item {
+  background: var(--ui2-surface) !important; border: 1px solid var(--ui2-line) !important;
+  border-radius: 14px !important;
+}
+html.ui2 .codex-item__title { color: var(--ui2-text) !important; }
+
+/* 놀이 — 게임 줄 */
+html.ui2 .game-card, html.ui2 .games__row, html.ui2 .game-row {
+  background: var(--ui2-surface) !important; border: 1px solid var(--ui2-line) !important;
+  border-radius: 16px !important; box-shadow: none !important;
+}
+html.ui2 .btn--ghost { background: var(--ui2-surface) !important; color: var(--ui2-accent-strong) !important; border: 1px solid var(--ui2-line) !important; }
+html.ui2 .card, html.ui2 .panel, html.ui2 .box {
+  background: var(--ui2-surface) !important; border-color: var(--ui2-line) !important;
+  border-radius: 16px !important;
+}
+
+/* v948 A안 탭 — 격자 대신 한 줄 고정(폰 너비에서 두 줄로 접히지 않게) */
+html.ui2 .tabbar {
+  display: flex !important; flex-wrap: nowrap !important;
+  align-items: stretch; gap: 2px;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+}
+html.ui2 .tabbar > .tab {
+  flex: 1 1 0 !important; min-width: 0 !important; width: auto !important;
+  padding: 7px 0 6px !important;
+}
