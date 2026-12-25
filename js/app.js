@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v950';
+var APP_BUILD_VER = 'v951';
 
 (function () {
   'use strict';
@@ -1111,7 +1111,9 @@ var APP_BUILD_VER = 'v950';
 
     $('#auth-art').innerHTML = ART.hero();
     $('#auth-mark').innerHTML = ART.mark(40);
-    $('#topbar-mark').innerHTML = ART.mark(32);
+    /* v951: V2.001(html.ui2)에서는 연꽃+노란 오리 점토 그림이 로고 자리를 대신합니다 (CSS 가 svg 를 숨기고 img 를 보임) */
+    $('#topbar-mark').innerHTML = ART.mark(32) +
+      '<img class="topbar__mark-img ui2-only" src="./assets/v2/header-lotus-duck.png" alt="" width="38" height="38" decoding="async">';
     (function () {   /* 연못 글씨 옆 빌드 버전 — 값은 파일 최상단 APP_BUILD_VER 한 곳에서 옵니다 */
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
@@ -3272,10 +3274,10 @@ var APP_BUILD_VER = 'v950';
     paintTopbarHome(clan);
 
     /* v949 V2.001: 미리보기 스위치가 켜진 계정은 새 홈 배치
-       상단 바 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → 공지 1줄 → (기존 섹션들)
+       v951: 상단 바 → 공지 1줄 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → (기존 섹션들)
        스위치가 꺼진 계정은 예전 화면 그대로입니다. */
     if (S.ui2) {
-      html += '<div class="v2-home-top">' + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + v2NoticeLine() + '</div>';
+      html += '<div class="v2-home-top">' + v2NoticeLine() + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();

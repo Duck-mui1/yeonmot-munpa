@@ -103,6 +103,24 @@ html.ui2 .topbar__gear {
 }
 html.ui2 .topbar__gear:active { transform: translateY(2px); box-shadow: 0 1px 0 #DBEAE4; }
 html.ui2 .topbar__games { margin-left: auto; }
+/* v951 — 상단 점토 그림: 로고(연꽃+노란 오리) · 톱니 단추 · 물결 장식 */
+html.ui2 .topbar__brand > svg { display: none !important; }
+html.ui2 .topbar__brand .topbar__mark-img { display: block !important; width: 38px; height: 38px; object-fit: contain; }
+html.ui2 #ui2-gear > svg { display: none !important; }
+html.ui2 #ui2-gear .topbar__gear-img { display: block !important; width: 30px; height: 30px; object-fit: contain; }
+html.ui2 .topbar__wave {
+  display: block !important;
+  margin-left: auto;
+  width: 92px;
+  height: 34px;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* 비홈 화면 등에서 장식이 좌우하는 축을 막지 않도록 */
+html.ui2 .topbar__pills { flex: none; }
 /* 홈이 아닌 화면에서는 칩 줄을 접어 상단 바를 52px 정도로 */
 html.ui2 body:not([data-tab-now="home"]) #topbar-home { display: none !important; }
 html.ui2 body:not([data-tab-now="home"]) .topbar { padding-bottom: 8px !important; }
@@ -134,6 +152,23 @@ html.ui2 .tabbar > .tab {
   background: none !important;
 }
 html.ui2 .tab svg { width: 23px; height: 23px; }
+/* v951 — 하단 탭 4개는 점토 그림 아이콘 (비활성: 살짝 연하게 + 약한 회색 / 활성: 민트 알약 + 진하게) */
+html.ui2 .tabbar > .tab > svg { display: none !important; }
+html.ui2 .tabbar > .tab > .tab__ic {
+  display: block !important;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  opacity: .68;
+  filter: grayscale(.45) saturate(.85);
+  transition: opacity .15s ease, filter .15s ease, transform .15s ease;
+}
+html.ui2 .tabbar > .tab.is-active > .tab__ic {
+  opacity: 1;
+  filter: none;
+  transform: translateY(-1px) scale(1.05);
+}
+html.ui2 .tabbar > .tab.is-active { box-shadow: inset 0 0 0 1px rgba(46, 139, 116, .22); }
 html.ui2 .tab.is-active {
   color: var(--v2-accent-strong) !important;
   background: var(--v2-soft) !important;
