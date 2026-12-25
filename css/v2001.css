@@ -1,4 +1,7 @@
 /* =========================================================================
+   v965 — V2.001(html.ui2 전용): 문파원 카드 컴팩트화 — 「🏠 놀러 가기」를 Lv. 오른쪽(뒤)에 나란히,
+          운영진/문주 관리 버튼(역할 전환·이름 변경·PIN 초기화·내보내기·차단)은 「관리 ▾」 토글로 기본 접힘.
+          일반 문파원 화면은 관리 토글 없이 Lv. + 놀러 가기 한 줄, 본인 카드는 Lv. 만. 일반 화면(html.ui2 OFF)은 그대로.
    v962 — V2.001(html.ui2 전용): 내방 맨 위 버튼을 4개(🧺 내 가방 · 🎟️ 복권 · 🛍️ 상점 · 💰 마이 포인트)로 —
           버튼이 4개가 되어도 한 줄에 들어가게 글자를 조금 줄이고(.mh-tabs--ui2), 상점 안 「시즌 상점 / 상시 판매」
           서브탭(.mh-shop__sub)을 버튼 줄과 같은 결로 새로 꾸밉니다. 일반 화면(html.ui2 OFF)은 그대로.
@@ -948,3 +951,100 @@ html.ui2 .v2-mh__fold svg { display: block; }
 html.ui2 .v2-mh__fold:active { transform: translateY(1px); }
 html.ui2 .v2-sc__btn.is-open { background: var(--v2-soft); }
 html.ui2 .v2-sc__btn.is-open .v2-sc__lb { color: var(--v2-accent-strong); }
+
+/* -------------------------------------------------------------------------
+   v965 — 문파원 카드 컴팩트화 (html.ui2 전용)
+   · 「🏠 놀러 가기」를 Lv.XX 오른쪽(뒤)에 나란히 — 아래 액션 줄은 없앰
+   · 운영진/문주 관리 버튼은 「관리 ▾」 토글(기본 접힘) 뒤로 — 펼치면 카드 아래 가는 줄에 관리 버튼
+   · 일반 문파원 화면: 관리 토글 자체가 없어 [Lv.XX] [🏠 놀러 가기] 한 줄 카드
+   · 본인 줄: [Lv.XX] 만 (버튼 없음)
+   ------------------------------------------------------------------------- */
+html.ui2 .member { padding: 9px 9px; gap: 8px; }
+html.ui2 .member__right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-left: auto;
+}
+html.ui2 .member__right .member__level {
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  min-width: 28px;
+}
+html.ui2 .member__visit,
+html.ui2 .member__manage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
+html.ui2 .member__visit { font-weight: 600; box-shadow: 0 2px 0 var(--v2-lip); padding: 0 7px; }
+html.ui2 .member__visit:active { transform: translateY(1px); box-shadow: none; }
+html.ui2 .member__manage {
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--v2-accent-strong);
+  background: var(--v2-soft);
+  border-color: var(--v2-line);
+  box-shadow: 0 2px 0 var(--v2-lip);
+}
+html.ui2 .member__manage:active { transform: translateY(1px); box-shadow: none; }
+html.ui2 .member__manage[aria-expanded="true"] {
+  color: #fff;
+  background: var(--v2-accent);
+  border-color: var(--v2-accent);
+  box-shadow: 0 2px 0 var(--v2-accent-strong);
+}
+html.ui2 .member__tools {
+  flex-basis: 100%;
+  margin-top: 0;
+  padding: 7px 8px;
+  gap: 5px;
+  justify-content: flex-end;
+  border: 1px solid #E3EFE9;
+  border-radius: 12px;
+  background: #F4FAF7;
+}
+html.ui2 .member__tools[hidden] { display: none !important; }
+html.ui2 .member__tools .tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* -------------------------------------------------------------------------
+   v965 — 문파원 화면 「문파원 자리비움」 정리 (html.ui2 전용)
+   · 제목 옆에 건수(은은하게) · 「+ 자리비움 등록」만 오른쪽 끝
+   · 통계 3칸 ↔ 자리비움 위쪽 여백 · 자리비움 ↔ 닉네임 검색창 사이 여백 확보
+   · 자리비움 카드 약간 컴팩트(패딩·날짜·메모 간격)
+   ------------------------------------------------------------------------- */
+html.ui2 #members-body #sec-absences { margin-top: 28px; margin-bottom: 20px; }
+html.ui2 #members-body #sec-absences .section__head { align-items: center; margin-bottom: 10px; }
+html.ui2 #members-body #sec-absences .section__title { gap: 0; }
+html.ui2 #members-body #sec-absences .abs-count {
+  margin-left: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--v2-muted);
+  letter-spacing: 0;
+}
+html.ui2 #members-body #sec-absences .section__hadd { align-items: center; }
+html.ui2 #members-body #sec-absences .absences { gap: 8px; }
+html.ui2 #members-body #sec-absences .absence { padding: 8px 10px; gap: 9px; }
+html.ui2 #members-body #sec-absences .absence__period { margin-top: 1px; font-size: 12.5px; }
+html.ui2 #members-body #sec-absences .absence__reason { margin-top: 1px; line-height: 1.4; }
+html.ui2 #members-body #sec-absences .absence__proxy { margin-top: 1px; }

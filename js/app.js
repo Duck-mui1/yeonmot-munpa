@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v964';
+var APP_BUILD_VER = 'v965';
 
 (function () {
   'use strict';
@@ -3358,10 +3358,19 @@ var APP_BUILD_VER = 'v964';
      · 미리보기(html.ui2 ON): 홈에서는 아예 빼고(아래 내용이 위로 올라옴) 문파원 화면 안에 그립니다.
      같은 함수 · 같은 마크업 · 같은 S.absences · 같은 DB 호출을 두 화면이 함께 씁니다. */
   function absenceSectionHtml() {
-    var html = '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' +
-      '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움</h3>' +
-      '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') +
-      '<span class="section__more">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></span></div>';
+    /* v965 — 미리보기(html.ui2) 문파원 화면: 「문파원 자리비움 3건」처럼 건수를 제목 옆에 은은하게 두고,
+       「+ 자리비움 등록」 버튼만 오른쪽 끝에 정렬합니다. 일반 화면(html.ui2 OFF)은 v964 그대로. */
+    var absHeadHtml;
+    if (S.ui2) {
+      absHeadHtml = '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움' +
+        '<span class="abs-count">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></h3>' +
+        '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') + '</span></div>';
+    } else {
+      absHeadHtml = '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움</h3>' +
+        '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') +
+        '<span class="section__more">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></span></div>';
+    }
+    var html = '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' + absHeadHtml;
 
     if (!S.absences.length) {
       html += '<div class="empty">지금은 자리비움 중인 문파원이 없어요.' +
@@ -8412,19 +8421,14 @@ var APP_BUILD_VER = 'v964';
         }
       }
 
-      var visitBtn = (isLive() && !m.me && m.status === 'active') ? '<button type="button" class="tool" data-visit="' + esc(m.id) + '" data-visit-nick="' + esc(m.nickname) + '">🏠 놀러 가기</button>' : '';
-      if (visitBtn) {
-        if (tools) { tools = tools.replace('<div class="member__tools">', '<div class="member__tools">' + visitBtn); }
-        else { tools = '<div class="member__tools">' + visitBtn + '</div>'; }
-      }
+      var visitBtn = (isLive() && !m.me && m.status === 'active') ? '<button type="button" class="tool' + (S.ui2 ? ' member__visit' : '') + '" data-visit="' + esc(m.id) + '" data-visit-nick="' + esc(m.nickname) + '">🏠 놀러 가기</button>' : '';
 
-      html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '" data-nick="' + esc(m.nickname) + '">' +
-        '<span class="member__face">' +
+      var faceHtml = '<span class="member__face">' +
         avatarSpan('member__avatar', m.nickname, m.avatar,
           '<span class="status status--' + statusClass + '"></span>') +
         '<span class="member__no"' + (m.pno ? '' : ' hidden') + '>' + (m.pno ? m.pno + '번' : '') + '</span>' +
-        '</span>' +
-        '<div class="member__info">' +
+        '</span>';
+      var infoHtml = '<div class="member__info">' +
         '<div class="member__name"><span>' + esc(m.nickname) + '</span>' +
         (m.me ? '<span class="member__me-tag">나</span>' : '') +
         '<span class="role ' + (m.roleClass || '') + '">' + esc(m.roleLabel || '문파원') + '</span></div>' +
@@ -8432,10 +8436,32 @@ var APP_BUILD_VER = 'v964';
         (metaRight ? '<span class="sep">·</span><span>' + esc(metaRight) + '</span>' : '') +
         (joined ? '<span class="sep">·</span><span class="member__joined">' + esc(joined) + '</span>' : '') +
         '</div>' +
-        '</div>' +
-        '<div class="member__level" title="연못 등급">' + (m.level ? 'Lv.' + m.level : 'Lv.–') + '</div>' +
-        tools +
-        '</article>';
+        '</div>';
+      var levelHtml = '<div class="member__level" title="연못 등급">' + (m.level ? 'Lv.' + m.level : 'Lv.–') + '</div>';
+
+      /* v965 — 미리보기(html.ui2) 문파원 카드: 「🏠 놀러 가기」를 Lv. 오른쪽(뒤)에 나란히 두고,
+         관리 버튼(역할 전환·이름 변경·PIN 초기화·내보내기·차단)은 「관리 ▾」 토글로 기본 접어 둡니다.
+         일반 화면(html.ui2 OFF)은 아래 기존 배치 그대로입니다. */
+      if (S.ui2) {
+        var toolsInner = tools ? tools.slice('<div class="member__tools">'.length, -'</div>'.length) : '';
+        var hasTools = !!toolsInner;
+        var open = hasTools && !!(S.memberToolsOpen && S.memberToolsOpen[m.id]);
+        html += '<article class="member' + (m.me ? ' member--me' : '') + (hasTools ? ' member--admin' : '') + (open ? ' member--open' : '') + '" data-nick="' + esc(m.nickname) + '">' +
+          faceHtml + infoHtml +
+          '<div class="member__right">' + levelHtml + visitBtn +
+          (hasTools ? '<button type="button" class="tool member__manage" data-mtools="' + esc(m.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="member-tools-' + esc(m.id) + '">' + (open ? '닫기 ▴' : '관리 ▾') + '</button>' : '') +
+          '</div>' +
+          (hasTools ? '<div class="member__tools" id="member-tools-' + esc(m.id) + '"' + (open ? '' : ' hidden') + '>' + toolsInner + '</div>' : '') +
+          '</article>';
+      } else {
+        if (visitBtn) {
+          if (tools) { tools = tools.replace('<div class="member__tools">', '<div class="member__tools">' + visitBtn); }
+          else { tools = '<div class="member__tools">' + visitBtn + '</div>'; }
+        }
+        html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '" data-nick="' + esc(m.nickname) + '">' +
+          faceHtml + infoHtml + levelHtml + tools +
+          '</article>';
+      }
     });
     if (rows.length) { html += '<div class="empty" id="member-empty" hidden>조건에 맞는 문파원이 없어요.</div>'; }
     html += '</div>';
@@ -8452,6 +8478,25 @@ var APP_BUILD_VER = 'v964';
 
     /* v961: 문파원 화면 안 「문파원 자리비움」의 등록·삭제 버튼 연결 (html.ui2 전용 · 다시 그릴 때마다 새 버튼에 다시 연결) */
     if (S.ui2) { wireAbsenceSection($('#members-body')); }
+
+    /* v965: 미리보기(html.ui2) 문파원 카드의 「관리 ▾」 접기/펼치기 — 다시 그려도 열어 둔 카드는 열린 채로 */
+    if (S.ui2) {
+      $$('[data-mtools]', $('#members-body')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-mtools');
+          var panel = document.getElementById('member-tools-' + id);
+          if (!panel) { return; }
+          var willOpen = panel.hidden;
+          panel.hidden = !willOpen;
+          btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          btn.textContent = willOpen ? '닫기 ▴' : '관리 ▾';
+          var card = btn.closest ? btn.closest('.member') : null;
+          if (card) { card.classList.toggle('member--open', willOpen); }
+          if (!S.memberToolsOpen) { S.memberToolsOpen = {}; }
+          if (willOpen) { S.memberToolsOpen[id] = true; } else { delete S.memberToolsOpen[id]; }
+        });
+      });
+    }
 
     $$('[data-visit]', $('#members-body')).forEach(function (btn) {
       btn.addEventListener('click', function () {
