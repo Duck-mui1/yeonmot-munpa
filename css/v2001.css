@@ -126,11 +126,14 @@ html.ui2 body:not([data-tab-now="home"]) #topbar-home { display: none !important
 html.ui2 body:not([data-tab-now="home"]) .topbar { padding-bottom: 8px !important; }
 /* v952 — 홈(html.ui2) 맨 위 점토 연못 배너 (오즈 그림: 연꽃 · 「연못 문파」 · 흰 오리)
    v953 — 배너를 홈 상단 머리띠처럼 화면(셸) 맨 위·좌우 가장자리까지 꽉 채우고 모서리는 각지게(0).
-   v954 — 배너를 홈 스크롤 맨 위에 고정(sticky)하고, 문파원 알약·톱니를 배너 안으로 옮김:
-     · #v2-pond 는 #home-body 바로 아래 첫 자식 — 스크롤 상자(#screen-home) 전체 높이 동안 top:0 에 붙어 있습니다.
-     · 문파원 N 알약 = 배너 안 왼쪽 아래(연꽃 아래 연잎 위) / 톱니 = 배너 안 오른쪽 위(흰 오리 머리 위 갈대 자리).
-     · 배너 아래 얇은 줄(.v2-pond-bar)은 없앰 → 공지 1줄이 12px 여백으로 바로 이어집니다.
-     · 홈이 아닌 탭(도감·놀이·내방·내정보…)의 상단바는 같은 점토 연못 그림을 얇은 머리띠로 (아래 v954 비홈 규칙). */
+   v954 — 배너를 홈 스크롤 맨 위에 고정(sticky)하고, 문파원 알약·톱니를 배너 안으로 옮김.
+   v955 — 오즈의 새 수평 정렬 배너(연꽃 · 「연못 문파」 · 흰 오리가 같은 수평 중심선)로 교체 + 더 슬림하게:
+     · pond-banner.webp = 새 그림(2352×1008)에서 가운데 가로 띠(2352×507)만 잘라 2200×474 로 최적화 — 띠 비율 그대로.
+       모바일 390 폭 → 높이 84px (aspect-ratio 2352/507), PC(620px 이상) → 높이 clamp(120px, 15.6vw, 172px) · 가운데 정렬 크롭이라
+       연꽃·글씨·오리가 어느 폭에서도 안 잘립니다.
+     · 홈 배너(#v2-pond)와 홈이 아닌 탭의 머리띠(.topbar)가 같은 그림 · 같은 높이 · 같은 크롭(cover center)을 씁니다 —
+       비홈 탭도 가운데 작은 그림 + 흐린 양옆 확장 없이 꽉 찬 선명한 배너(각진 모서리 · 가장자리까지 · 맨 위 고정).
+     · 문파원 N 알약 = 배너 안 왼쪽 아래 / 톱니 = 배너 안 오른쪽 위 (연꽃 · 글씨 · 오리를 가리지 않는 크기 · 자리). */
 html.ui2 body[data-tab-now="home"] .topbar { display: none !important; }
 html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 26px !important; }
 html.ui2 body[data-tab-now="home"] #home-body { max-width: none; }
@@ -158,7 +161,7 @@ html.ui2 .v2-pond {
   width: 100%;
   border-radius: 0;
   overflow: hidden;
-  aspect-ratio: 1170 / 330;
+  aspect-ratio: 2352 / 507;
   background: #DCEBE4;
   border: 0;
   box-shadow: none;
@@ -173,23 +176,23 @@ html.ui2 .v2-pond__img {
   user-select: none;
   -webkit-user-select: none;
 }
-/* v954 — 문파원 N 알약: 배너 안 왼쪽 아래(연꽃 아래 연잎 위) · 살짝 비치는 크림 바탕으로 글씨가 또렷하게 */
+/* v955 — 문파원 N 알약: 배너 안 왼쪽 아래 · 연꽃 꼭짓점 아래 연잎 위에 걸쳐 연꽃잎은 안 가리는 크기·자리 (v955 슬림 84px 기준) */
 html.ui2 .v2-pond__pill {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
+  left: 5px;
+  bottom: 1px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 10px 4px;
+  gap: 3px;
+  padding: 0 6px;
   border-radius: 999px;
   background: rgba(255, 252, 244, .86);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, .74);
   color: var(--v2-ink);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
@@ -200,14 +203,14 @@ html.ui2 .v2-pond__pill b { font-weight: 800; color: var(--v2-accent-strong); fo
 html.ui2 .topbar__gear .topbar__gear-img { display: block !important; width: 30px; height: 30px; object-fit: contain; }
 html.ui2 .v2-pond__gear {
   position: absolute;
-  right: 8px;
-  top: 8px;
+  right: 6px;
+  top: 6px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   margin: 0;
   padding: 0;
   border-radius: 50%;
@@ -217,20 +220,21 @@ html.ui2 .v2-pond__gear {
 }
 html.ui2 .v2-pond__gear::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 html.ui2 .v2-pond__gear:active { transform: translateY(1px); }
-html.ui2 .v2-pond__gear .topbar__gear-img { pointer-events: none; width: 24px; height: 24px; }
+html.ui2 .v2-pond__gear .topbar__gear-img { pointer-events: none; width: 22px; height: 22px; }
 
-/* v954 — 홈이 아닌 탭(도감·놀이·내방·내정보…): 상단바를 홈 배너와 같은 오즈 점토 연못 그림의 얇은 머리띠로
-   · 높이 모바일 64px / PC 78px · 셸 좌우 가장자리까지 꽉 채우고 각진 모서리 · 앱 머리띠라 스크롤과 상관없이 맨 위에 고정
-   · 바탕은 같은 그림을 꽉 채워 흐리게(cover), 그 위 가운데에 같은 그림을 높이에 맞춰 선명하게(auto 100%) —
-     어느 화면 폭에서도 「연못 문파」 점토 글씨가 잘리지 않고 또렷하게 읽힙니다. */
+/* v955 — 홈이 아닌 탭(도감·놀이·내방·내정보·계산기…): 상단바를 홈 배너와 똑같은 점토 연못 배너로
+   · 홈 #v2-pond 와 같은 그림 · 같은 높이(모바일 84px, PC clamp 120~172px) · 같은 크롭(center / cover) · 셸 가장자리까지 · 각진 모서리
+   · 가운데 작은 그림 + 흐린 양옆 확장(v954)을 없애고 꽉 찬 선명한 배너 하나로 — 모양이 홈과 똑같습니다.
+   · 앱 머리띠(.screens 바깥)라 스크롤과 상관없이 맨 위에 고정. */
 html.ui2 body:not([data-tab-now="home"]) .topbar {
   position: relative;
   z-index: 6;
   overflow: hidden;
-  height: 64px;
-  height: calc(64px + env(safe-area-inset-top, 0px));
+  /* 홈 배너(#v2-pond)와 같은 비율 그대로 — 어느 폰 폭에서도 홈 배너와 같은 높이 */
+  height: auto;
+  aspect-ratio: 2352 / 507;
   min-height: 0 !important;
-  padding: env(safe-area-inset-top, 0px) 10px 0 0 !important;
+  padding: env(safe-area-inset-top, 0px) 0 0 0 !important;
   align-items: center;
   background: #D8E9E2 !important;
   border: 0 !important;
@@ -239,36 +243,30 @@ html.ui2 body:not([data-tab-now="home"]) .topbar {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-html.ui2 body:not([data-tab-now="home"]) .topbar::before,
-html.ui2 body:not([data-tab-now="home"]) .topbar::after {
+html.ui2 body:not([data-tab-now="home"]) .topbar::before {
   content: "";
   position: absolute;
   inset: 0;
-  pointer-events: none;
-}
-html.ui2 body:not([data-tab-now="home"]) .topbar::before {
   z-index: 0;
-  background: url("../assets/v2/pond-banner.webp") center 70% / cover no-repeat;
-  filter: blur(10px) saturate(1.04);
-  transform: scale(1.12);
-}
-html.ui2 body:not([data-tab-now="home"]) .topbar::after {
-  z-index: 1;
-  background: url("../assets/v2/pond-banner.webp") center / auto 100% no-repeat;
+  pointer-events: none;
+  background: url("../assets/v2/pond-banner.webp") center / cover no-repeat;
 }
 html.ui2 body:not([data-tab-now="home"]) .topbar > * { position: relative; z-index: 2; }
 html.ui2 body:not([data-tab-now="home"]) .topbar__row { height: 100%; min-width: 0; gap: 0; }
 html.ui2 body:not([data-tab-now="home"]) .topbar__games { margin-left: 0; }
-/* 겹치는 「연못 문파」 제목·로고는 숨기고, 왼쪽 넓은 누름 영역은 새로고침 그대로 (버전 글자만 왼쪽 아래 작게) */
+/* 겹치는 「연못 문파」 제목·로고는 숨기고, 왼쪽 아래 작은 버전 글자만 (누르면 새로고침 — 작은 누름 영역) */
 html.ui2 body:not([data-tab-now="home"]) .topbar__brand-btn {
-  flex: 0 0 auto;
-  width: 72px;
-  align-self: stretch;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 64px;
+  height: 24px;
   display: flex !important;
   align-items: flex-end;
   justify-content: flex-start;
   margin: 0;
-  padding: 0 0 5px 12px;
+  padding: 0 0 4px 12px;
   min-width: 0;
   background: none;
   border: 0;
@@ -288,24 +286,33 @@ html.ui2 body:not([data-tab-now="home"]) .topbar__ver {
   opacity: .8;
   text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
 }
-/* 톱니는 오른쪽 가운데 — 누르면 내 정보(설정) 화면 (switchTab('me') 그대로) */
+/* 톱니는 홈 배너와 같은 오른쪽 위 — 누르면 내 정보(설정) 화면 (switchTab('me') 그대로) */
 html.ui2 body:not([data-tab-now="home"]) .topbar__gear {
+  position: absolute;
+  right: 6px;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  z-index: 2;
   flex: none;
-  margin-left: auto;
-  width: 40px;
-  height: 40px;
-  background: rgba(255, 253, 246, .92);
+  margin: 0;
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 253, 246, .9);
   border: 1px solid rgba(255, 255, 255, .82);
   box-shadow: 0 1px 0 rgba(30, 46, 42, .16), 0 3px 8px rgba(30, 46, 42, .14);
 }
+html.ui2 body:not([data-tab-now="home"]) .topbar__gear::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width: 22px; height: 22px; }
 @media (min-width: 620px) {
   html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 34px !important; }
   html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 14px 26px 2px; }
   html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top):not(#v2-pond) { padding-left: 26px; padding-right: 26px; }
-  html.ui2 .v2-pond__pill { left: 18px; bottom: 18px; gap: 6px; padding: 6px 16px 7px; font-size: 16px; }
-  html.ui2 .v2-pond__pill b { font-size: 17px; }
-  html.ui2 .v2-pond__gear { right: 18px; top: 18px; width: 54px; height: 54px; }
-  html.ui2 .v2-pond__gear .topbar__gear-img { width: 38px; height: 38px; }
+  /* v955 PC(620px 이상): 홈 배너·비홈 머리띠 같은 높이 — 셸 1100 폭에서 172px, 좁을 때는 비율에 맞춰 줄어듦 */
+  html.ui2 .v2-pond { height: clamp(120px, 15.6vw, 172px); }
+  html.ui2 body:not([data-tab-now="home"]) .topbar { aspect-ratio: auto; height: clamp(120px, 15.6vw, 172px); height: calc(clamp(120px, 15.6vw, 172px) + env(safe-area-inset-top, 0px)); }
+  html.ui2 .v2-pond__pill { left: 12px; bottom: 4px; gap: 4px; padding: 2px 9px 2px; font-size: 13px; }
+  html.ui2 .v2-pond__pill b { font-size: 14px; }
+  html.ui2 .v2-pond__gear { right: 16px; top: 16px; width: 50px; height: 50px; }
+  html.ui2 .v2-pond__gear .topbar__gear-img { width: 36px; height: 36px; }
   /* PC 넓은 화면: 셸 창 모서리 둥글림(34px)·위/좌우 1px 테두리가 점토 머리띠 가장자리에 끼지 않게 전체 각지게 + 위·좌우 테두리 0 */
   html.ui2 .shell {
     border-radius: 0;
@@ -313,10 +320,10 @@ html.ui2 body:not([data-tab-now="home"]) .topbar__gear {
     border-left-width: 0;
     border-right-width: 0;
   }
-  html.ui2 body:not([data-tab-now="home"]) .topbar { height: 78px; height: calc(78px + env(safe-area-inset-top, 0px)); padding-right: 16px !important; }
-  html.ui2 body:not([data-tab-now="home"]) .topbar__brand-btn { width: 92px; padding: 0 0 8px 18px; }
+  html.ui2 body:not([data-tab-now="home"]) .topbar__brand-btn { width: 80px; padding: 0 0 6px 18px; }
   html.ui2 body:not([data-tab-now="home"]) .topbar__ver { font-size: 11px; }
-  html.ui2 body:not([data-tab-now="home"]) .topbar__gear { width: 46px; height: 46px; }
+  html.ui2 body:not([data-tab-now="home"]) .topbar__gear { right: 16px; top: calc(env(safe-area-inset-top, 0px) + 16px); width: 50px; height: 50px; }
+  html.ui2 body:not([data-tab-now="home"]) .topbar__gear .topbar__gear-img { width: 36px; height: 36px; }
 }
 
 /* -------------------------------------------------------------------------
