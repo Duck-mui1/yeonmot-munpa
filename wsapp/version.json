@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "1.1.15",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.15.apk",
-  "note": "1.1.15 — 앱 화면 안에서 링크를 누르면 앱이 직접 브라우저로 넘깁니다. 다운로드가 안 되던 문제 추가 수정."
+  "versionCode": 27,
+  "versionName": "1.1.16",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.16.apk",
+  "note": "1.1.16 — 설치 파일 주소를 누르면 앱이 직접 내려받아 설치 화면을 엽니다. 파일 내려받기도 앱이 처리합니다."
 }
