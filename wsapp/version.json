@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "1.1.11",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.11.apk",
-  "note": "1.1.11 — 화면이 안 열리던 문제 수정. 열 때 실패하면 앱이 스스로 두 번 다시 시도하고, 앱으로 돌아오면 화면을 새로 받습니다. 웹뷰 엔진이 죽으면 화면을 다시 만듭니다. 캐시 모드도 기본으로 바꿔 새 화면을 그대로 받습니다."
+  "versionCode": 23,
+  "versionName": "1.1.12",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.12.apk",
+  "note": "1.1.12 — 최근 앱에서 카드를 지우거나 모두 닫기를 해도 앱이 완전히 정리됩니다. 태스크만 사라지고 프로세스가 남아 그 카드를 다시 눌렀을 때 「앱을 열지 못했어요」가 뜨던 문제를 고쳤습니다(서비스 stopWithTask + onTaskRemoved 정리)."
 }
