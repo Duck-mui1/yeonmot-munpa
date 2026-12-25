@@ -14,6 +14,7 @@
     toast: function (m) { window.alert(m); },
     myId: null,
     myNick: '',
+    me: null,              // v949 V2.001 내방 프로필 카드 — { nickname, role, roleLabel, avatar }
     viewId: null,          // 보고 있는 방 주인(없으면 내 방). 방문 모드 = viewId가 있고 내 id와 다름
     viewNick: '',
     locked: false,
@@ -1744,9 +1745,30 @@
     return M.sub === 'lottery' || M.sub === 'points' ? M.sub : 'room';
   }
 
+  /* v949 V2.001 — 내방 맨 위 프로필 카드(이름·직책 배지·포인트·「내 정보·설정」 단추). html.ui2 가 붙은 계정에만 보입니다 */
+  function v2ProfileCard() {
+    if (!document.documentElement.classList.contains('ui2')) { return ''; }
+    if (visiting()) { return ''; }
+    var me = M.me || {};
+    var nm = me.nickname || M.myNick || '문파원';
+    var av = (typeof me.avatar === 'string' && me.avatar.indexOf('data:image') === 0)
+      ? '<img src="' + esc(me.avatar) + '" alt="">'
+      : '<span class="v2-me__av-text" aria-hidden="true">' + esc(String(nm).slice(0, 1)) + '</span>';
+    var rl = me.roleLabel || '';
+    var badge = (rl && rl !== '문파원' && rl !== '체험') ? '<span class="v2-chip v2-chip--tag">' + esc(rl) + '</span>' : '';
+    return '<section class="v2-card v2-me" aria-label="내 프로필">' +
+      '<span class="v2-me__av">' + av + '</span>' +
+      '<span class="v2-me__info"><b class="v2-me__nick">' + esc(nm) + '</b>' +
+      (badge ? '<span class="v2-me__badges">' + badge + '</span>' : '') + '</span>' +
+      (M.showPoints ? '<span class="v2-me__pt"><span>포인트</span><b data-points>–</b></span>' : '') +
+      '<button type="button" class="v2-btn v2-me__set" id="mh-v2-settings">내 정보 · 설정</button>' +
+      '</section>';
+  }
+
   function renderShell() {
     M.body.innerHTML =
       '<div class="mh-page">' +
+      v2ProfileCard() +
       '<nav class="mh-tabs" role="tablist" aria-label="마이홈 메뉴">' +
       tabDefs().map(function (t) { return '<button type="button" class="mh-tab" data-mh="' + t.k + '" role="tab">' + t.l + '</button>'; }).join('') +
       '</nav>' +
@@ -1760,6 +1782,14 @@
     $$('.mh-tab', M.body).forEach(function (b) {
       b.addEventListener('click', function () { pickTab(b.getAttribute('data-mh')); });
     });
+    /* v949 V2.001 프로필 카드 「내 정보·설정」 → 내 정보(me) 화면. me 탭은 V2.001 에서 하단 탭에서 숨겨져 있습니다 */
+    var v2Set = $('#mh-v2-settings', M.body);
+    if (v2Set) {
+      v2Set.addEventListener('click', function () {
+        var tab = document.querySelector('.tab[data-tab="me"]');
+        if (tab) { tab.click(); }
+      });
+    }
   }
 
   function pickTab(k) {
@@ -1845,6 +1875,7 @@
     M.toast = opts.toast || M.toast;
     M.myId = opts.myId;
     M.myNick = opts.myNick || '';
+    M.me = opts.me || null;
     M.showPoints = !!opts.showPoints;
     /* M 을 만들 때는 POSE_KEY 가 아직 정해지기 전이라 저장된 포즈를 못 읽었어요(항상 서기로 시작). 여기서 다시 읽습니다 */
     M.pose = readPose();

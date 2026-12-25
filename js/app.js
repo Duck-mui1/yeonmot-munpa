@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'V2.001';
+var APP_BUILD_VER = 'v949';
 
 (function () {
   'use strict';
@@ -948,8 +948,9 @@ var APP_BUILD_VER = 'V2.001';
      서버 값이 all 이면 모든 문파원, owner 이면 지정한 계정(준형 님)만 새 화면을 봅니다.
      값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
   /* v948 A안: 하단 탭에서 숙제(컨텐츠)·계산기를 숨깁니다 — 둘 다 홈에서 들어갑니다 */
+  /* v949 V2.001: 하단 탭은 홈·도감·놀이·내방 4개 — 내정보(me)도 숨기고 홈 톱니·내방 프로필 단추로 들어갑니다 */
   function applyUi2Tabs(on) {
-    ['contents', 'dosul', 'members'].forEach(function (tk) {
+    ['contents', 'dosul', 'members', 'me'].forEach(function (tk) {
       var b = document.querySelector('.tab[data-tab="' + tk + '"]');
       if (b) { b.classList.toggle('tab--ui2-hide', !!on); }
     });
@@ -964,17 +965,10 @@ var APP_BUILD_VER = 'V2.001';
       if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
       S.ui2 = !!on;
       /* v948 A안: 탭 이름을 숙제로 바꾸고, 도감 위에 계산기 바로가기를 붙입니다 */
+      /* v949 V2.001: 도감의 「도술 계산기 열기」 단추는 renderCodex 가 화면을 그릴 때 직접 넣습니다 */
       applyUi2Tabs(on);
-      var codexBody = document.getElementById('codex-body');
-      if (codexBody) {
-        var oldLink = document.getElementById('ui2-calc-link');
-        if (on && !oldLink) {
-          codexBody.insertAdjacentHTML('afterbegin',
-            '<button type="button" class="ui2-calc-link" id="ui2-calc-link">도술 계산기 열기 ›</button>');
-          var lk = document.getElementById('ui2-calc-link');
-          if (lk) { lk.addEventListener('click', function () { switchTab('dosul'); }); }
-        } else if (!on && oldLink) { oldLink.remove(); }
-      }
+      var oldCalc = document.getElementById('ui2-calc-link');
+      if (!on && oldCalc) { oldCalc.remove(); }
       if (changed && S.ready && typeof renderHome === 'function') {
         var scr = document.getElementById('screen-home');
         if (!scr || !scr.hidden) { renderHome(); }
@@ -1127,6 +1121,12 @@ var APP_BUILD_VER = 'V2.001';
     bindTabs();
     bindChat();
     bindGlobal();
+
+    /* v949 V2.001: 홈 우측 위 톱니 → 내 정보(설정) 화면. html.ui2 일 때만 보입니다 */
+    (function () {
+      var gear = $('#ui2-gear');
+      if (gear) { gear.addEventListener('click', function () { switchTab('me'); }); }
+    })();
 
     var settings = store.get('settings', null);
     if (settings && settings.theme === 'moon') { document.documentElement.setAttribute('data-theme', 'moon'); }
@@ -1645,6 +1645,13 @@ var APP_BUILD_VER = 'V2.001';
       toast: toast,
       myId: myId(),
       myNick: myNick(),
+      /* v949 V2.001 내방 맨 위 프로필 카드 — 이름·직책 배지·포인트·「내 정보·설정」 단추 */
+      me: {
+        nickname: (S.me && S.me.nickname) || myNick(),
+        role: (S.me && S.me.role) || '',
+        roleLabel: ROLE_LABEL[(S.me && S.me.role) || ''] || '문파원',
+        avatar: (S.me && S.me.avatar) || null
+      },
       showPoints: canSeePoints(),
       visit: (function () { var v = S.pendingVisit; S.pendingVisit = null; return v; })(),
       members: function () {
@@ -1901,6 +1908,7 @@ var APP_BUILD_VER = 'V2.001';
   function updateMhCardSummary() {
     var strip = document.querySelector('[data-ui2-hw]');
     if (strip) { strip.textContent = mhCardSummary('hw'); }
+    updateV2Homework();   /* v949 V2.001 오늘 카드 숙제 막대·숫자 */
     var card = $('#myhome-card');
     if (!card) { return; }
     $$('[data-mh-sum]', card).forEach(function (el) {
@@ -2022,6 +2030,121 @@ var APP_BUILD_VER = 'V2.001';
       '</section>';
   }
 
+  /* ============================================================
+     v949 — V2.001 「맑은 연못 점토 3D」 홈 (미리보기 스위치가 켜진 계정에만)
+     · 마이홈 카드(방 그림 + 좌상단 「마이홈」 라벨 + 우하단 「오늘의 물결」 알약)
+     · 오늘 카드 2줄 — 윗줄: 오늘 콘텐츠(당일 일정 칩) / 아랫줄: 숙제 진행률 막대 + 완료/전체
+     · 바로가기 4×2 — 오즈 점토 아이콘 8종(assets/v2/icon-*.png)
+     · 공지 1줄 카드
+     아래의 기존 섹션(공지 목록·만귀비경·자리비움 등)은 그대로 이어집니다.
+     ============================================================ */
+  function v2HomeworkStat() {
+    var D = hwData();
+    var st = hwLoad();
+    var list = (D && D.daily) || [];
+    var done = (st.daily && st.daily.done) || {};
+    var cnt = list.filter(function (x) { return done[hwItemKey(x)]; }).length;
+    return { done: cnt, total: list.length, pct: list.length ? Math.round(cnt / list.length * 100) : 0 };
+  }
+
+  function v2WavePill(wave) {
+    return '<button type="button" class="wave-btn wave-btn--bar v2-wave' + (wave.today_done ? ' is-done' : '') + '" id="wave-btn"' +
+      (wave.today_done ? ' aria-pressed="true"' : ' aria-pressed="false"') + ' aria-label="' + esc(waveLabel(wave)) + '">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">' +
+      '<path d="M4 12.5c2.6 0 2.6-1.6 5.2-1.6s2.6 1.6 5.2 1.6 2.6-1.6 5.2-1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<path d="M5.5 17.5c2.2 0 2.2-1.3 4.4-1.3s2.2 1.3 4.4 1.3 2.2-1.3 4.4-1.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".55"/>' +
+      '</svg>' +
+      '<span class="v2-wave__lb">오늘의 물결</span>' +
+      '<span id="wave-label" class="v2-wave__state" hidden>' + esc(waveLabel(wave)) + '</span>' +
+      '</button>';
+  }
+
+  function v2MyHomeCard(wave) {
+    var trial = isTrialBrowse();
+    return '<section class="v2-card v2-mh' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈">' +
+      '<button type="button" class="v2-mh__room myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
+      '<span class="myhome__room" data-room-slot>' +
+      (trial
+        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.webp" width="800" height="600" alt="연못 마이홈" loading="lazy" decoding="async">'
+        : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" alt="연못 마이홈" loading="lazy" decoding="async">') +
+      '</span>' +
+      '<span class="v2-mh__label">마이홈</span>' +
+      '</button>' +
+      '<div class="v2-mh__foot">' + v2WavePill(wave) + '</div>' +
+      '</section>';
+  }
+
+  function v2TodayCard() {
+    var today = (S.events || []).filter(isTodayEvent).sort(function (a, b) { return eventMoment(a) - eventMoment(b); });
+    var chips = '';
+    if (!today.length) {
+      chips = '<button type="button" class="v2-chip v2-chip--none" data-jump="sec-events">오늘 예정 일정 없음</button>';
+    } else {
+      today.slice(0, 3).forEach(function (ev, i) {
+        var when = eventMoment(ev);
+        chips += '<button type="button" class="v2-chip v2-chip--event" data-jump="sec-events">' +
+          esc(ev.title) + '<span>' + esc(timeLabel(when)) + '</span></button>';
+        if (i === 0 && ev.tag) { chips += '<span class="v2-chip v2-chip--tag">' + esc(ev.tag) + '</span>'; }
+      });
+    }
+    var hw = v2HomeworkStat();
+    return '<section class="v2-card v2-today" id="v2-today" aria-label="오늘">' +
+      '<div class="v2-today__row">' +
+        '<span class="v2-today__k">오늘 콘텐츠</span>' +
+        '<div class="v2-today__chips">' + chips + '</div>' +
+      '</div>' +
+      '<button type="button" class="v2-today__row v2-today__hw" id="v2-hw-row" aria-label="숙제 화면 열기">' +
+        '<span class="v2-today__k">숙제</span>' +
+        '<span class="v2-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + hw.total + '" aria-valuenow="' + hw.done + '">' +
+          '<span class="v2-bar__fill" data-v2-hw-fill style="width:' + hw.pct + '%"></span></span>' +
+        '<span class="v2-today__num" data-v2-hw-num>' + fmtNum(hw.done) + '/' + fmtNum(hw.total) + '</span>' +
+      '</button>' +
+      '</section>';
+  }
+
+  function v2ShortcutBar() {
+    var items = [
+      { target: 'sec-events', label: '일정', icon: 'schedule' },
+      { target: 'sec-guides', label: '공략', icon: 'guide' },
+      { target: 'sec-coupons', label: '쿠폰', icon: 'coupon' },
+      { target: 'tab-shop', label: '상점', icon: 'shop' },
+      { target: 'tab-myhome', label: '마이홈', icon: 'myhome' },
+      { target: 'tab-members', label: '문파원', icon: 'members' },
+      { target: 'tab-dosul', label: '계산기', icon: 'calc' },
+      { target: 'tab-contents', label: '숙제', icon: 'homework' }
+    ];
+    var html = '<nav class="v2-card v2-sc" aria-label="홈 바로가기">';
+    items.forEach(function (it) {
+      html += '<button type="button" class="v2-sc__btn" data-jump="' + it.target + '">' +
+        '<img class="v2-sc__ic" src="assets/v2/icon-' + it.icon + '.png" alt="" width="56" height="56" decoding="async">' +
+        '<span class="v2-sc__lb">' + esc(it.label) + '</span></button>';
+    });
+    html += '</nav>';
+    return html;
+  }
+
+  function v2NoticeLine() {
+    var top = (S.notices || [])[0];
+    var title = top ? top.title : '아직 공지가 없어요';
+    return '<button type="button" class="v2-card v2-nt" id="v2-notice-line" data-jump="sec-notices" aria-label="공지 — ' + esc(title) + '">' +
+      '<span class="v2-nt__badge">공지</span>' +
+      '<span class="v2-nt__text">' + esc(title) + '</span>' +
+      '<span class="v2-nt__chev" aria-hidden="true">›</span>' +
+      '</button>';
+  }
+
+  function updateV2Homework() {
+    var num = document.querySelector('[data-v2-hw-num]');
+    var fill = document.querySelector('[data-v2-hw-fill]');
+    if (!num && !fill) { return; }
+    var hw = v2HomeworkStat();
+    if (num) { num.textContent = fmtNum(hw.done) + '/' + fmtNum(hw.total); }
+    if (fill) {
+      fill.style.width = hw.pct + '%';
+      if (fill.parentNode) { fill.parentNode.setAttribute('aria-valuenow', String(hw.done)); }
+    }
+  }
+
   /** v692: 쿠폰 섹션 펼치기/접기 — 홈 바로가기 「쿠폰」과 섹션 안 「접기」 버튼이 함께 씁니다 */
   function toggleCoupons(open) {
     S.couponOpen = !!open;
@@ -2098,8 +2221,14 @@ var APP_BUILD_VER = 'V2.001';
     var pills = $('#topbar-pills');
     if (motto) { motto.textContent = (clan && clan.motto) || ''; }
     if (pills) {
-      pills.innerHTML = (clan && clan.level ? '<span class="pill pill--gold">문파 레벨 ' + esc(clan.level) + '</span>' : '') +
-        (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + ' / ' + fmtNum(clan.capacity) + '</span>' : '');
+      /* v949 V2.001: 문파 Lv.·문파원 수 칩 (실제 값) — 스위치가 꺼진 문파원은 예전 알약 그대로 */
+      if (S.ui2) {
+        pills.innerHTML = (clan && clan.level ? '<span class="pill pill--gold">문파 Lv.' + esc(clan.level) + '</span>' : '') +
+          (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + '</span>' : '');
+      } else {
+        pills.innerHTML = (clan && clan.level ? '<span class="pill pill--gold">문파 레벨 ' + esc(clan.level) + '</span>' : '') +
+          (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + ' / ' + fmtNum(clan.capacity) + '</span>' : '');
+      }
     }
   }
 
@@ -3142,11 +3271,11 @@ var APP_BUILD_VER = 'V2.001';
     /* v735: 상단 대문 배너는 상단바에 합쳐(슬로건·문파원 배지) 홈 첫 화면이 바로 오늘의 문파컨텐츠로 시작합니다 */
     paintTopbarHome(clan);
 
-    /* v948 — A안: 마이홈 카드가 맨 위, 그 아래 오늘 한 줄 · 바로가기 · 공지 순서.
-       미리보기 스위치가 꺼진 계정은 예전 순서(오늘의 문파컨텐츠 → 마이홈 카드) 그대로입니다. */
+    /* v949 V2.001: 미리보기 스위치가 켜진 계정은 새 홈 배치
+       상단 바 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → 공지 1줄 → (기존 섹션들)
+       스위치가 꺼진 계정은 예전 화면 그대로입니다. */
     if (S.ui2) {
-      html += myHomeCard();
-      html += todayStrip(wave);
+      html += '<div class="v2-home-top">' + v2MyHomeCard(wave) + v2TodayCard() + v2ShortcutBar() + v2NoticeLine() + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();
@@ -3156,9 +3285,8 @@ var APP_BUILD_VER = 'V2.001';
 
     /* v740: 마이홈 카드 바로 아래 만귀비경 파티 현황 (파티가 있을 때만 내용이 채워집니다) */
     html += '<div id="mg-home"></div>';
-    /* v948 A안 확정 순서: 상단 바 → 마이홈 카드 → 오늘 한 줄 → 바로가기 → 공지 → 오늘 콘텐츠
-       (오늘 콘텐츠는 공지 뒤에 붙여야 해서 아래에서 마지막에 더합니다) */
-    var ui2TodayHtml = S.ui2 ? todayBar() : '';
+    /* v949 V2.001: 오늘 콘텐츠는 위 오늘 카드의 윗줄에 이미 넣었습니다 (아래 todayBar 는 미리보기 OFF 분만) */
+    var ui2TodayHtml = '';
 
     /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
        v693 — 준형님 지시: 숫자 요약 줄(오늘의 물결 · 이번 주 출석 · 새 문파원)은 빼고
@@ -3169,8 +3297,8 @@ var APP_BUILD_VER = 'V2.001';
         '</section>';
     }
 
-    /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 */
-    html += shortcutBar();
+    /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 (V2.001 은 위 8칸 그리드가 맡음) */
+    if (!S.ui2) { html += shortcutBar(); }
 
     /* 공지 */
     html += '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
@@ -3419,8 +3547,14 @@ var APP_BUILD_VER = 'V2.001';
     var myHomeEl = $('#myhome-card');
     var myHomeRoom = $('#myhome-room');
     if (myHomeEl && myHomeRoom) {
-      /* v729: 첫 탭 = 확대(3버튼 숨김, 방 가로 100%·4:3 원래 크기) · 확대 상태에서 다시 탭 = 마이홈 화면으로 */
+      /* v949 V2.001: 홈 마이홈 카드는 누르면 바로 마이홈(내방)으로 — 카드 자체가 공간을 다 보여 주므로 확대 단계 없음 */
       myHomeRoom.addEventListener('click', function () {
+        if (S.ui2) {
+          if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
+          switchTab('myhome');
+          return;
+        }
+        /* v729: 첫 탭 = 확대(3버튼 숨김, 방 가로 100%·4:3 원래 크기) · 확대 상태에서 다시 탭 = 마이홈 화면으로 */
         if (!myHomeEl.classList.contains('is-expanded')) {
           myHomeEl.classList.add('is-expanded');
           myHomeRoom.setAttribute('aria-expanded', 'true');
@@ -3429,6 +3563,16 @@ var APP_BUILD_VER = 'V2.001';
         if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
         switchTab('myhome');
       });
+      /* v949 V2.001: 오늘 카드 아랫줄 「숙제」 → 숙제 화면(컨텐츠 탭 일일 숙제)으로 */
+      var v2HwRow = $('#v2-hw-row');
+      if (v2HwRow) {
+        v2HwRow.addEventListener('click', function () {
+          HWS.seg = 'daily';
+          CSEG = 'hw';
+          switchTab('contents');
+          setContentsSeg('hw');
+        });
+      }
       /* v948 A안: 「오늘 한 줄」 포인트 칸을 누르면 내 정보의 포인트 내역으로 (오즈 결정 12/25) */
       var ptCell = document.querySelector('[data-ui2-points]');
       if (ptCell) {
@@ -4737,6 +4881,10 @@ var APP_BUILD_VER = 'V2.001';
       '<h2 class="screen__title">연못 도감</h2>' +
       '<p class="screen__sub">강화 재료·사냥터·몬스터 자료를 한곳에 모읍니다. 확인되지 않은 값은 「미확인」으로 표시합니다.</p>' +
       '</header>';
+    /* v949 V2.001: 도감 상단 「도술 계산기 열기」 알약 단추 (미리보기 스위치가 켜진 계정에만) */
+    if (S.ui2) {
+      html += '<button type="button" class="v2-btn v2-btn--ghost ui2-calc-link" id="ui2-calc-link">도술 계산기 열기 ›</button>';
+    }
 
     html += '<div class="codex-list">';
     var dosulCnt = (typeof window !== 'undefined' && window.YM_DOSUL_DATA && window.YM_DOSUL_DATA.skills)
@@ -4758,6 +4906,9 @@ var APP_BUILD_VER = 'V2.001';
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
 
     body.innerHTML = html;
+
+    var codexCalcLink = $('#ui2-calc-link', body);
+    if (codexCalcLink) { codexCalcLink.addEventListener('click', function () { switchTab('dosul'); }); }
 
     $$('[data-codex]', body).forEach(function (card) {
       var openCard = function () {

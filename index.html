@@ -37,7 +37,9 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="./css/style.css?v=914">
 <link rel="stylesheet" href="./css/admin.css?v=914">
-  <link rel="stylesheet" href="./css/ui2.css?v=v2001b">
+  <link rel="stylesheet" href="./css/ui2.css?v=v949">
+  <!-- v949 V2.001 「맑은 연못 점토 3D」 — 미리보기 스위치(html.ui2)가 켜진 계정에만 동작합니다 -->
+  <link rel="stylesheet" href="./css/v2001.css?v=v949">
 </head>
 <body>
   <div class="update-banner" id="update-banner" hidden role="status">
@@ -133,8 +135,12 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
       <button type="button" class="topbar__brand-btn" id="refresh-app-btn" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">
         <span class="topbar__brand" id="topbar-mark"></span>
         <span class="topbar__text">
-          <strong>연못<small class="topbar__ver" id="topbar-ver" aria-hidden="true"></small></strong>
+          <strong>연못<span class="ui2-only">문파</span><small class="topbar__ver" id="topbar-ver" aria-hidden="true"></small></strong>
         </span>
+      </button>
+      <!-- v949 V2.001: 홈 우측 위 톱니(내 정보·설정). html.ui2 가 붙은 계정에만 보입니다 -->
+      <button type="button" class="topbar__gear ui2-only" id="ui2-gear" aria-label="내 정보 · 설정">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5c.05-.49.1-.98.1-1.5s-.05-1.01-.12-1.5l1.9-1.48-1.8-3.12-2.26.9a7.3 7.3 0 0 0-2.4-1.4L14.4 3h-3.6l-.42 2.4c-.86.31-1.67.77-2.4 1.4l-2.26-.9-1.8 3.12 1.9 1.48c-.07.49-.12.98-.12 1.5s.05 1.01.12 1.5l-1.9 1.48 1.8 3.12 2.26-.9c.73.63 1.54 1.09 2.4 1.4L10.8 21h3.6l.42-2.4c.86-.31 1.67-.77 2.4-1.4l2.26.9 1.8-3.12-1.88-1.48z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
       </button>
       <div class="topbar__games">
         <button type="button" class="topbar__game" id="game-btn" aria-label="🎮 미니게임">
@@ -193,6 +199,93 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
               <span class="gm-card__chips">
                 <button type="button" class="gm-card__chip" data-innerpath-rates="1">📊 확률표</button>
               </span>
+            </section>
+            <!-- v949 V2.001 놀이: 대표 카드(연못 두더지 뿅) + 나머지 게임 일곱. html.ui2 가 붙은 계정에만 보이고, 아래 기존 목록은 그때 숨겨집니다 -->
+            <section class="v2-games" id="v2-games" aria-label="놀이 대표 카드">
+              <div class="v2-card v2-hero">
+                <button type="button" class="v2-hero__main gm-card__main" data-game="mole" aria-label="연못 두더지 뿅 시작">
+                  <span class="v2-hero__art"><img src="assets/img/minigames/icons/mole.webp" alt="" width="120" height="120"></span>
+                  <span class="v2-hero__txt"><b>연못 두더지 뿅</b><em>두더지를 두드리는 60초 콤보 액션</em></span>
+                </button>
+                <button type="button" class="v2-btn v2-btn--primary v2-hero__start gm-card__main" data-game="mole">시작</button>
+                <div class="v2-hero__chips">
+                  <button type="button" class="v2-btn v2-btn--ghost" data-rank-game="mole">🏆 주간 랭킹</button>
+                  <button type="button" class="v2-btn v2-btn--ghost" data-hof-game="mole">👑 명예의 전당</button>
+                </div>
+              </div>
+              <h3 class="v2-games__title">다른 놀이</h3>
+              <div class="v2-games__grid">
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="gyeongdan">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/gyeongdan.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>경단만들기</b><em>경단을 쌓아 합치는 11단계</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-game="gyeongdan">👑 명예의 전당</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-rank-game="gyeongdan">🏆 주간 랭킹</button>
+                  </span>
+                </div>
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="sinsupang">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/sinsupang.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>신수팡</b><em>세 개를 맞추는 60초 퍼즐</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-game="sinsupang">👑 명예의 전당</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-rank-game="sinsupang">🏆 주간 랭킹</button>
+                  </span>
+                </div>
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="sinsumoa">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/sinsumoa.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>신수모아</b><em>네 개 이상 모아 터뜨리는 60초 퍼즐</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-game="sinsumoa">👑 명예의 전당</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-rank-game="sinsumoa">🏆 주간 랭킹</button>
+                  </span>
+                </div>
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="survival">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/survival.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>연못 생존기</b><em>도깨비불을 피하는 한 번의 목숨</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-game="survival">👑 명예의 전당</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-rank-game="survival">🏆 주간 랭킹</button>
+                  </span>
+                </div>
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="duckrun">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/duckrun.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>오리 대모험</b><em>앞으로 달리는 오리의 대모험 · 초당점수 랭킹</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-game="duckrun">👑 명예의 전당</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-rank-game="duckrun">🏆 주간 랭킹</button>
+                  </span>
+                </div>
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="bobble">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/bobble.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>연못보글</b><em>오리의 구슬 쏘기 · 같은 얼굴 세 개 이상 붙이면 터져요</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-game="bobble">👑 명예의 전당</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-rank-game="bobble">🏆 주간 랭킹</button>
+                  </span>
+                </div>
+                <div class="v2-card v2-gcard">
+                  <button type="button" class="gm-card__main v2-gcard__main" data-game="battle-bobble">
+                    <span class="v2-gcard__ic"><img src="assets/img/minigames/icons/battle-bobble.webp" alt="" width="48" height="48" loading="lazy"></span>
+                    <span class="v2-gcard__txt"><b>연못배틀보글</b><em>구슬을 저장해 기록을 쌓아 챔피언에 도전하는 주간 대결</em></span>
+                  </button>
+                  <span class="v2-gcard__chips">
+                    <button type="button" class="v2-chip v2-chip--act" data-battle-guide>📖 설명서</button>
+                    <button type="button" class="v2-chip v2-chip--act" data-hof-battle>🏆 주간 랭킹</button>
+                  </span>
+                </div>
+              </div>
             </section>
             <div class="gm-card">
               <button type="button" class="gm-card__main" data-game="gyeongdan">
@@ -922,7 +1015,7 @@ t.addEventListener('touchstart',function(){h=setTimeout(show,900);},{passive:tru
 <script src="./js/admin.js?v=914"></script>
 <script src="./js/push.js"></script>
 <script src="./js/hall-of-fame.js"></script>
-<script src="./js/app.js?v=914"></script>
-  <script src="./js/ui2.js?v=v2001b"></script>
+<script src="./js/app.js?v=v949"></script>
+  <script src="./js/ui2.js?v=v949"></script>
 </body>
 </html>
