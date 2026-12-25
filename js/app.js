@@ -947,6 +947,14 @@ var APP_BUILD_VER = 'v948';
   /* v942 — 새 디자인 미리보기 스위치.
      서버 값이 all 이면 모든 문파원, owner 이면 지정한 계정(준형 님)만 새 화면을 봅니다.
      값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
+  /* v948 A안: 하단 탭에서 숙제(컨텐츠)·계산기를 숨깁니다 — 둘 다 홈에서 들어갑니다 */
+  function applyUi2Tabs(on) {
+    ['contents', 'dosul'].forEach(function (tk) {
+      var b = document.querySelector('.tab[data-tab="' + tk + '"]');
+      if (b) { b.classList.toggle('tab--ui2-hide', !!on); }
+    });
+  }
+
   function applyUiPreview() {
     /* v948: 스위치가 켜지면 홈을 그 자리에서 다시 그립니다.
        (예전에는 스위치가 켜져도 홈을 다시 그리기 전까지 예전 카드가 남아 있었습니다) */
@@ -956,8 +964,7 @@ var APP_BUILD_VER = 'v948';
       if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
       S.ui2 = !!on;
       /* v948 A안: 탭 이름을 숙제로 바꾸고, 도감 위에 계산기 바로가기를 붙입니다 */
-      var cTab = document.querySelector('.tab[data-tab="contents"] span');
-      if (cTab) { cTab.textContent = on ? '숙제' : '컨텐츠'; }
+      applyUi2Tabs(on);
       var codexBody = document.getElementById('codex-body');
       if (codexBody) {
         var oldLink = document.getElementById('ui2-calc-link');
@@ -1084,6 +1091,7 @@ var APP_BUILD_VER = 'v948';
       if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
         document.documentElement.classList.add('ui2');
         S.ui2 = true;
+        applyUi2Tabs(true);
         /* 시안 확인용: ?d3d=1 이면 살짝 입체감을 준 변형으로 그립니다 (서비스 화면에는 영향 없음) */
         if (location.search.indexOf('d3d=1') >= 0) { document.documentElement.classList.add('ui2-d3d'); }
       }
@@ -1779,9 +1787,10 @@ var APP_BUILD_VER = 'v948';
       /* v948: 탭에서 계산기를 빼더라도 홈에서 들어갈 길은 남깁니다 (준형 님: 계산기는 앱 핵심 기능) */
       { target: 'tab-dosul', label: '계산기', count: 0, noCount: true,
         icon: '<rect x="5" y="3.4" width="14" height="17.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 7.6h7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.6 12h1.4M11.3 12h1.4M14 12h1.4M8.6 15.4h1.4M11.3 15.4h1.4M14 15.4h1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
-      /* v735: 자리비움 개수는 아래 「문파원 자리비움」 섹션 머리에만 표시합니다 */
-      { target: 'sec-absences', label: '자리비움', count: S.absences.length, noCount: true,
-        icon: '<path d="M15.6 4.7a8 8 0 1 0 3.7 12.4 6.3 6.3 0 0 1-3.7-12.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' }
+      /* v948 (준형 님 12/25 결정): 숙제는 하단 탭에서 빼고 홈에서 들어갑니다 */
+      { target: 'tab-contents', label: '숙제', count: 0, noCount: true,
+        icon: '<path d="M6 4.4h12v15.2H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 9.2l1.4 1.4 2.6-2.6M8.6 14.2l1.4 1.4 2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4 9.6h2.2M14.4 14.6h2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
+      /* v948: 자리비움은 아래 「문파원 자리비움」 섹션에서 그대로 볼 수 있어 바로가기에서는 뺐습니다 */
     ];
     var html = '<nav class="shortcuts" aria-label="홈 바로가기">';
     items.forEach(function (it) {

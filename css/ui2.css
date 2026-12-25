@@ -288,7 +288,8 @@ html.ui2 #home-body .notice__summary {
 /* v948 A안 탭 5개 — 놀이·내방은 미리보기 스위치가 켜진 계정에만 보입니다 */
 .tab--ui2 { display: none !important; }
 html.ui2 .tab--ui2 { display: flex !important; }
-html.ui2 .tabbar { grid-template-columns: repeat(5, 1fr) !important; }
+html.ui2 .tabbar { grid-template-columns: repeat(4, 1fr) !important; }
+.tab--ui2-hide { display: none !important; }
 html.ui2 .tab { color: var(--ui2-muted) !important; border-radius: 14px; }
 html.ui2 .tab.is-active {
   color: var(--ui2-accent-strong) !important;
@@ -384,3 +385,28 @@ html.ui2.ui2-d3d #home-body .notice__head {
 }
 html.ui2.ui2-d3d .tabbar { box-shadow: 0 -6px 18px rgba(20, 46, 38, .07) !important; }
 html.ui2.ui2-d3d .tab.is-active { box-shadow: 0 2px 0 var(--ui2-line), inset 0 1px 0 rgba(255,255,255,.8); }
+
+/* v948 오즈 확정 값(12/25 00:40): 타일 12px·간격 8px·글자 크기·빈 화면·얕은 3D */
+html.ui2 #home-body .ui2-strip { gap: 8px; padding: 6px 8px; }
+html.ui2 #home-body .ui2-strip__cell { border-radius: 12px; margin: 0; }
+html.ui2 #home-body .ui2-strip__cell--wave { background: var(--ui2-accent-soft); }
+html.ui2 #home-body .ui2-strip__cell--pt { background: var(--ui2-surface-2) !important; }
+html.ui2 #home-body .ui2-strip__cell:last-child { background: var(--ui2-surface-2); }
+html.ui2 #home-body .ui2-strip__k { font-size: 11px; }
+html.ui2 #home-body .ui2-strip__cell:last-child .ui2-strip__v { font-size: 13px; font-weight: 600; }
+html.ui2 #home-body .ui2-strip .pt-chip { font-size: 18px; font-weight: 700; }
+html.ui2 #home-body .ui2-strip .wave-btn--bar { font-size: 13px; font-weight: 700; color: var(--ui2-accent-strong) !important; }
+html.ui2 #home-body .myhome__hi { font-size: 15px; font-weight: 700; }
+html.ui2 #home-body .myhome__nick { font-size: 15px; }
+html.ui2 #home-body .today__none { font-size: 13px; padding: 16px 0; }
+html.ui2 #home-body .today__none-ico { font-size: 20px; }
+
+/* 시안 B 값 조정 — 카드 그림자는 얕게(아래 2px·흐림 6px), 누르면 2px 내려앉음 */
+html.ui2.ui2-d3d #home-body .myhome--big { box-shadow: 0 2px 6px rgba(20, 46, 38, .10) !important; }
+html.ui2.ui2-d3d #home-body .ui2-strip { box-shadow: 0 2px 6px rgba(20, 46, 38, .08) !important; }
+html.ui2.ui2-d3d #home-body .shortcut { box-shadow: 0 2px 6px rgba(20, 46, 38, .08) !important; }
+html.ui2.ui2-d3d #home-body .myhome__btn--main { box-shadow: 0 3px 0 var(--ui2-accent-strong) !important; }
+html.ui2.ui2-d3d #home-body .myhome__btn { box-shadow: 0 3px 0 var(--ui2-line) !important; }
+html.ui2.ui2-d3d #home-body .myhome__btn:active,
+html.ui2.ui2-d3d #home-body .shortcut:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ui2-line) !important; }
+html.ui2.ui2-d3d #home-body .myhome__btn--main:active { box-shadow: 0 1px 0 var(--ui2-accent-strong) !important; }
