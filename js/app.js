@@ -1812,7 +1812,8 @@ var APP_BUILD_VER = 'v948';
       return '<section class="today today--empty" id="today-contents" aria-labelledby="today-contents-title">' +
         '<p class="today__head"><span class="today__eyebrow" id="today-contents-title">오늘의 문파컨텐츠</span>' +
         '<span class="today__more">일정 보기 ›</span></p>' +
-        '<p class="today__none">오늘 열리는 콘텐츠 없음 · 숙제 ' + fmtNum(dCnt) + '/' + fmtNum(dList.length) + '</p></section>';
+        '<p class="today__none"><span class="today__none-ico" aria-hidden="true">☾</span>' +
+        '오늘 열리는 콘텐츠 없음 · 숙제 ' + fmtNum(dCnt) + '/' + fmtNum(dList.length) + '</p></section>';
     }
 
     var html = '<section class="today" id="today-contents" aria-labelledby="today-contents-title">' +
@@ -1974,6 +1975,7 @@ var APP_BUILD_VER = 'v948';
       '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
       '<span class="myhome__meta">' +
+      '<span class="myhome__hi">오늘도 반가워요</span>' +
       '<span class="myhome__nick">' + esc(nick) + '</span>' +
       (badge ? '<span class="myhome__lv">' + esc(badge) + '</span>' : '') +
       '</span>' +
