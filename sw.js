@@ -569,8 +569,9 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · install: 핵심 파일(index.html·css/style.css·js/app.js·./)만 필수, 나머지 CORE_ASSETS는 하나 실패해도 설치를 계속(REQUIRED_ASSETS)
      · fetch: 화면 이동(navigate)만 네트워크 우선으로 바꿔, 캐시에 남은 옛 index.html에 갇히지 않게(온라인이면 항상 새 화면 · 오프라인은 캐시)
    v935 (2026-12-24) — 🧘 내면의 길: 「옵션 변경」 누를 때 잠그지 않은 전설 옵션이 있으면 확인 팝업(⚠️ 전설 옵션이 있어요) · 취소·바깥 클릭·Escape·뒤로가기는 팝업만 닫음 · 전설이 모두 잠겼거나 없으면 팝업 없이 바로 변경
- */
-var CACHE_NAME = 'yeonmot-munpa-v2-001d';
+    v950 (2026-12-25) — 🔧 마이홈 카드 아바타·장식 확대 버그: css/v2001.css 의 `.myhome__room img{width/height:100%!important}` 가 방 안 가구·아바타·착용 장식까지 카드 전체 크기로 키워 「마이홈」 라벨을 가리던 문제 — 꽉 채우는 것은 방 배경(.mh-stage__bg)·기본 그림(.myhome__img)만으로 한정, 방은 724:543 비율 그대로(카드 비율도 4:3), 방 겹침 상자 isolation + 라벨 z-index 5·오늘의 물결 z-index 6, 오늘 콘텐츠 라벨 첫 줄 정렬·바로가기 간격 정돈
+*/
+var CACHE_NAME = 'yeonmot-munpa-v2-001e';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
