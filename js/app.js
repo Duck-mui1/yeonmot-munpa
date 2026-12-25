@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v960';
+var APP_BUILD_VER = 'v961';
 
 (function () {
   'use strict';
@@ -3335,6 +3335,65 @@ var APP_BUILD_VER = 'v960';
       '<div class="contents-segs" data-seg="' + CSEG + '">' + rec + ev + gd + '</div>';
   }
 
+  /* v961 (준형 님 12-25 23:59 「문파원 자리비움 문파원안으로 들어가자」):
+     「문파원 자리비움」 섹션(잠시 연못을 비우는 문파원 알림 · 수정 없음, 지우고 다시 등록).
+     · 일반 화면(html.ui2 OFF): 예전처럼 홈 아래쪽(공략 다음 · 「이 연못에 대해」 앞)에 그대로 그립니다.
+     · 미리보기(html.ui2 ON): 홈에서는 아예 빼고(아래 내용이 위로 올라옴) 문파원 화면 안에 그립니다.
+     같은 함수 · 같은 마크업 · 같은 S.absences · 같은 DB 호출을 두 화면이 함께 씁니다. */
+  function absenceSectionHtml() {
+    var html = '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' +
+      '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움</h3>' +
+      '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') +
+      '<span class="section__more">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></span></div>';
+
+    if (!S.absences.length) {
+      html += '<div class="empty">지금은 자리비움 중인 문파원이 없어요.' +
+        (isLive() ? ' 위의 <b>+ 자리비움 등록</b>으로 잠시 비우는 기간을 알려 주세요.' : '') + '</div>';
+    } else {
+      html += '<div class="absences">';
+      S.absences.forEach(function (a) {
+        var state = absenceState(a);
+        html += '<article class="absence">' +
+          avatarSpan('avatar--xs', a.nickname, a.avatar) +
+          '<div class="absence__main">' +
+          '<div class="absence__top"><span class="absence__name">' + esc(a.nickname) + '</span>' +
+          '<span class="badge ' + (state === '자리비움 중' ? 'badge--lotus' : 'badge--jade') + '">' + state + '</span>' +
+          (a.is_proxy ? '<span class="badge badge--proxy">대리</span>' : '') + '</div>' +
+          '<div class="absence__period">' + esc(shortDate(a.start_date)) + ' ~ ' + esc(shortDate(a.end_date)) + '</div>' +
+          '<p class="absence__reason">' + esc(a.reason) + '</p>' +
+          (a.is_proxy && a.proxy_by ? '<p class="absence__proxy">' + esc(a.proxy_by) + ' 님이 대신 올렸어요</p>' : '') +
+          '</div>' +
+          (canDeleteAbsence() ? '<button type="button" class="absence__del" data-del-absence="' + esc(a.id) + '" aria-label="' + esc(a.nickname) + ' 자리비움 삭제">×</button>' : '') +
+          '</article>';
+      });
+      html += '</div>';
+      if (!isLive()) {
+        html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
+      }
+    }
+    html += '</section>';
+    return html;
+  }
+
+  /* v961: 자리비움 섹션의 「+ 자리비움 등록」·「×」 버튼을 그 섹션이 그려진 화면(root) 안에서만 연결합니다.
+     (홈의 QH 는 #home-body·#contents-body 만 보므로, 문파원 화면의 같은 버튼은 여기서 따로 연결합니다) */
+  function wireAbsenceSection(root) {
+    if (!root) { return; }
+    $$('[data-add="absence"]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () { openAbsenceForm(); });
+    });
+    $$('[data-del-absence]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () { confirmDeleteAbsence(btn.getAttribute('data-del-absence')); });
+    });
+  }
+
+  /* v961: 자리비움을 등록·삭제한 뒤 지금 보고 있는 화면을 다시 그립니다.
+     일반 화면은 홈(예전 그대로), 미리보기(html.ui2)에서 문파원 화면에 있을 때는 문파원 화면을 다시 그립니다. */
+  function refreshAbsenceViews() {
+    renderHome();
+    if (S.ui2 && S.tab === 'members') { renderMembers(); }
+  }
+
   function renderHome() {
     if (!S.ready || !S.clan) {
       $('#home-body').innerHTML = '<div class="empty">연못을 불러오는 중이에요…</div>';
@@ -3564,38 +3623,9 @@ var APP_BUILD_VER = 'v960';
     var cGd = html;
     html = homeB;
 
-    /* 문파원 자리비움 — 잠시 연못을 비우는 문파원 알림 (수정 없음 — 지우고 다시 등록) */
-    html += '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' +
-      '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움</h3>' +
-      '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') +
-      '<span class="section__more">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></span></div>';
-
-    if (!S.absences.length) {
-      html += '<div class="empty">지금은 자리비움 중인 문파원이 없어요.' +
-        (isLive() ? ' 위의 <b>+ 자리비움 등록</b>으로 잠시 비우는 기간을 알려 주세요.' : '') + '</div>';
-    } else {
-      html += '<div class="absences">';
-      S.absences.forEach(function (a) {
-        var state = absenceState(a);
-        html += '<article class="absence">' +
-          avatarSpan('avatar--xs', a.nickname, a.avatar) +
-          '<div class="absence__main">' +
-          '<div class="absence__top"><span class="absence__name">' + esc(a.nickname) + '</span>' +
-          '<span class="badge ' + (state === '자리비움 중' ? 'badge--lotus' : 'badge--jade') + '">' + state + '</span>' +
-          (a.is_proxy ? '<span class="badge badge--proxy">대리</span>' : '') + '</div>' +
-          '<div class="absence__period">' + esc(shortDate(a.start_date)) + ' ~ ' + esc(shortDate(a.end_date)) + '</div>' +
-          '<p class="absence__reason">' + esc(a.reason) + '</p>' +
-          (a.is_proxy && a.proxy_by ? '<p class="absence__proxy">' + esc(a.proxy_by) + ' 님이 대신 올렸어요</p>' : '') +
-          '</div>' +
-          (canDeleteAbsence() ? '<button type="button" class="absence__del" data-del-absence="' + esc(a.id) + '" aria-label="' + esc(a.nickname) + ' 자리비움 삭제">×</button>' : '') +
-          '</article>';
-      });
-      html += '</div>';
-      if (!isLive()) {
-        html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
-      }
-    }
-    html += '</section>';
+    /* v961: 미리보기(html.ui2) 홈에서는 「문파원 자리비움」을 아예 빼고 문파원 화면 안으로 옮겼습니다(renderMembers).
+       일반 화면(OFF)은 예전처럼 바로 여기(공략 다음 · 「이 연못에 대해」 앞)에 그대로 둡니다 — 자리·마크업 그대로. */
+    if (!S.ui2) { html += absenceSectionHtml(); }
 
     html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
       (isLive()
@@ -8294,6 +8324,10 @@ var APP_BUILD_VER = 'v960';
       '<div class="stat"><strong>+' + fmtNum(S.clan ? S.clan.new_members_7d : 0) + '</strong><span>이번 주 새 식구</span></div>' +
       '</div>';
 
+    /* v961: 미리보기(html.ui2)에서는 홈에서 빼 온 「문파원 자리비움」을 문파원 화면 안(통계 바로 아래)에 넣습니다.
+       같은 섹션·같은 기능(등록 · 목록 · 삭제 · DB 호출)이고, 일반 화면(OFF)의 문파원 탭에는 넣지 않습니다. */
+    if (S.ui2) { html += absenceSectionHtml(); }
+
     html += '<div class="member-tools">' +
       '<div class="search">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.6 15.6 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' +
@@ -8398,6 +8432,9 @@ var APP_BUILD_VER = 'v960';
     }
 
     $('#members-body').innerHTML = html;
+
+    /* v961: 문파원 화면 안 「문파원 자리비움」의 등록·삭제 버튼 연결 (html.ui2 전용 · 다시 그릴 때마다 새 버튼에 다시 연결) */
+    if (S.ui2) { wireAbsenceSection($('#members-body')); }
 
     $$('[data-visit]', $('#members-body')).forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -9317,7 +9354,8 @@ var APP_BUILD_VER = 'v960';
         } else { toast('자리비움을 알렸어요.'); }
         return reloadAbsences();
       }).then(function () {
-        renderHome();
+        /* v961: 홈(일반)은 홈을, 미리보기 문파원 화면은 문파원 화면을 다시 그립니다 */
+        refreshAbsenceViews();
       }).catch(function (err) {
         btn.disabled = false;
         var msg = errorMessage(err);
@@ -9334,15 +9372,17 @@ var APP_BUILD_VER = 'v960';
 
   function confirmDeleteAbsence(id) {
     var item = S.absences.filter(function (a) { return a.id === id; })[0];
+    /* v961: 미리보기(html.ui2)에서는 자리비움이 문파원 화면 안에 있습니다 */
+    var where = S.ui2 ? '문파원 화면' : '홈';
     confirmAction('자리비움을 지울까요?',
       (item
-        ? '“' + item.nickname + '” 님의 자리비움(' + shortDate(item.start_date) + ' ~ ' + shortDate(item.end_date) + ')을 홈에서 내립니다.'
-        : '홈에서 내립니다.'),
+        ? '“' + item.nickname + '” 님의 자리비움(' + shortDate(item.start_date) + ' ~ ' + shortDate(item.end_date) + ')을 ' + where + '에서 내립니다.'
+        : where + '에서 내립니다.'),
       '지우기',
       function () {
         return DB.deleteAbsence(id).then(function () {
           S.absences = S.absences.filter(function (a) { return a.id !== id; });
-          renderHome();
+          refreshAbsenceViews();
           toast('자리비움을 지웠어요.');
         });
       });

@@ -1,4 +1,6 @@
 /* =========================================================================
+   v961 — V2.001(html.ui2 전용): 「문파원 자리비움」을 홈에서 빼고 문파원 화면 안(문파원 통계 바로 아래)으로 옮김 —
+          기존 .absence/.absences 스타일을 그대로 써서 새 CSS 규칙은 없습니다. 일반 화면(html.ui2 OFF)은 그대로.
    v949 — V2.001 「맑은 연못 점토 3D」 (미리보기 스위치 html.ui2 가 붙은 계정에만)
    · 배치 기준: yeonmot-v2001-home-today-card.jpg · yeonmot-v2001-4tabs-layout.jpg · merged-ui-board.jpg
    · 팔레트: 바탕 #EEF6F3→#E4F1EA / 카드 #FFFFFF 24px / 강조 #2E8B74 / 트랙 #E3EFE9 / 연두 칩 #E9F6EF
