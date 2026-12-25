@@ -906,3 +906,41 @@ html.ui2 .cseg__btn.is-on, html.ui2 .seg__btn.is-active {
   border-color: var(--v2-accent) !important;
   color: var(--v2-accent-strong) !important;
 }
+
+/* -------------------------------------------------------------------------
+   v957 — 홈 바로가기 「마이홈」 첫 탭: 마이홈 방 펼침(기본 접힘) · 「접기」 칩 · 펼침 애니메이션
+   · 접힌 카드(hidden)는 자리·간격을 차지하지 않아 홈 위쪽이 한 화면에 들어옵니다.
+   · 펼치면 오늘 카드·바로가기 위에 살짝 내려오는 듯 나타나고, 방은 실제 아바타·방 그대로입니다.
+   ------------------------------------------------------------------------- */
+html.ui2 .v2-home-top > [hidden] { display: none !important; }
+html.ui2 .v2-mh.is-in { animation: v2mh-in .28s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes v2mh-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+html.ui2 .v2-mh__fold {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 10px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .94);
+  color: var(--v2-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 0 rgba(30, 46, 42, .08);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+html.ui2 .v2-mh__fold svg { display: block; }
+html.ui2 .v2-mh__fold:active { transform: translateY(1px); }
+html.ui2 .v2-sc__btn.is-open { background: var(--v2-soft); }
+html.ui2 .v2-sc__btn.is-open .v2-sc__lb { color: var(--v2-accent-strong); }
