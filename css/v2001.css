@@ -127,18 +127,56 @@ html.ui2 body:not([data-tab-now="home"]) .topbar { padding-bottom: 8px !importan
 /* v952 — 홈(html.ui2) 맨 위 점토 연못 배너 (오즈 그림: 연꽃 · 「연못 문파」 · 흰 오리)
    · 홈에서는 v951 상단바(로고·연못 문파 글씨·문파원 칩·물결 장식)를 접습니다 — 배너에 「연못 문파」 점토 글씨가 있어
      제목이 두 번 나오지 않게 하고, 문파원 수(실데이터)와 톱니는 배너 바로 아래 얇은 줄에 둡니다.
-   · 홈이 아닌 탭은 v951 상단바(로고 + 연못 문파 + 톱니) 그대로입니다. */
+   · 홈이 아닌 탭은 v951 상단바(로고 + 연못 문파 + 톱니) 그대로입니다.
+   v953 — 배너를 홈 상단 머리띠처럼 화면(셸) 맨 위·좌우 가장자리까지 꽉 채우고 모서리는 각지게(0):
+     · #screen-home 의 위·좌우 여백을 0으로 빼고, .v2-home-top 안쪽 여백(모바일 16px / PC 26px)을 배너만 음수 여백으로 빠져나옵니다.
+     · 배너 말고 홈 내용(문파원·톱니 줄 → 공지 → 마이홈 → 오늘 → 바로가기 → 아래 섹션)은
+       예전처럼 모바일은 좌우 16px, PC는 max-width 1000(섹션 1052) 안에서 가운데 정렬입니다. */
 html.ui2 body[data-tab-now="home"] .topbar { display: none !important; }
-html.ui2 body[data-tab-now="home"] #screen-home { padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important; }
-html.ui2 body[data-tab-now="home"] .v2-home-top { padding-top: 0; }
+html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 26px !important; }
+html.ui2 body[data-tab-now="home"] #home-body { max-width: none; }
+html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 0 16px 2px; }
+html.ui2 body[data-tab-now="home"] .v2-home-top > :not(#v2-pond) {
+  width: 100%;
+  max-width: 1000px;
+  margin-left: auto;
+  margin-right: auto;
+}
+html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top) {
+  width: 100%;
+  max-width: 1052px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
 html.ui2 .v2-pond {
   position: relative;
-  border-radius: var(--v2-radius);
+  border-radius: 0;
   overflow: hidden;
   aspect-ratio: 1170 / 330;
   background: #DCEBE4;
-  border: 1px solid #DDEDE6;
-  box-shadow: 0 5px 0 #CFE4DB, 0 10px 18px rgba(30, 46, 42, .06);
+  border: 0;
+  box-shadow: none;
+}
+/* 아래쪽 `.v2-home-top > * { margin: 0 }` 보다 세게 — 배너만 좌우 여백 밖으로 빠져나와 셸 가장자리까지 */
+html.ui2 .v2-home-top > #v2-pond {
+  width: auto;
+  max-width: none;
+  margin: 0 -16px;
+}
+@media (min-width: 620px) {
+  html.ui2 body[data-tab-now="home"] #screen-home { padding: 0 0 34px !important; }
+  html.ui2 body[data-tab-now="home"] .v2-home-top { padding: 0 26px 2px; }
+  html.ui2 body[data-tab-now="home"] #home-body > :not(.v2-home-top) { padding-left: 26px; padding-right: 26px; }
+  html.ui2 .v2-home-top > #v2-pond { margin: 0 -26px; }
+  /* PC 넓은 화면: 셸 창 모서리 둥글림(34px)·위/좌우 1px 테두리가 배너 가장자리에 끼지 않게 홈에서만 각지게 + 위·좌우 테두리 0 */
+  html.ui2 body[data-tab-now="home"] .shell {
+    border-radius: 0;
+    border-top-width: 0;
+    border-left-width: 0;
+    border-right-width: 0;
+  }
 }
 html.ui2 .v2-pond__img {
   display: block;
