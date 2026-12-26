@@ -1,0 +1,551 @@
+/* =========================================================================
+   v975 — V2.001(html.ui2 전용): 홈이 아닌 나머지 탭에도 홈(v974)과 같은 배경·상단·글씨색
+   -------------------------------------------------------------------------
+   · 모든 규칙은 html.ui2 아래에서만 동작합니다. 홈(body[data-tab-now="home"])과
+     일반 화면(html.ui2 OFF)은 v974 그대로입니다(홈 규칙은 css/ui3.css ① 블록에 그대로).
+   · (1) 셸: 오리 배너(#app-topbar) 숨김 · 비홈 화면 맨 위 공용 A안 hero(.ui3-page-top, js/ui2.js 가 넣음)
+          · hero 바로 아래부터 탭 내용 · 5차 바탕(bg_pond_tall5) + 한지 덮개(모든 ui2 탭)
+   · (2) A안 토큰: 한지 #F5EFE3 · 베일 rgba(252,248,240,.74) · 본문 #50564C · 보조 #6A665C · 희미 #8B8478
+          · 포인트 #5B8274 / #44685D / #DDEAE3 · 연꽃 #DFA3A8 · 경고 #B47C82 · Gowun Dodum
+   · (3) 탭별 표면·글씨색: v2001.css·style.css 의 흰 카드/민트/남색 잉크를 A안 토큰으로 덮습니다.
+          게임 캔버스·표 안의 원래 색(도술 슬롯·전투 수치 등)은 건드리지 않습니다.
+   ========================================================================= */
+
+/* ── (1) 셸 ─────────────────────────────────────────────────────────────── */
+/* ui2 ON 이면 모든 탭에서 점토 오리 배너는 숨김(홈은 이미 v974 에서 숨김) */
+html.ui2 #app-topbar { display: none !important; }
+
+html.ui2 {
+  --font-a: 'Gowun Dodum', 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif;
+  --page-hero-h: calc(156px + var(--ui3-sat, 0px));
+}
+
+/* 비홈 화면: 좌우 여백은 .screen__inner 가 맡고, hero 는 화면 가장자리까지 꽉 차게(위 y=0) */
+html.ui2 #screens > .screen:not(#screen-home) {
+  padding: 0 0 26px !important;
+}
+html.ui2 #screens > .screen:not(#screen-home) > .screen__inner {
+  position: relative;
+  isolation: isolate;
+  padding: 0 16px 0;
+  /* #codex-body 의 overflow-x:hidden 은 안쪽을 스크롤 상자로 만들어 sticky hero 가 붙지 않게 함 → clip 으로 교체 */
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+html.ui2 #screens > .screen:not(#screen-home) .ui3-page-top .ui3-hero {
+  margin: 0 -16px;
+  width: calc(100% + 32px);
+}
+/* hero 아래 바로 탭 내용 시작 (공지 띠·오늘 카드 같은 홈 요소는 넣지 않음) */
+html.ui2 #screens > .screen:not(#screen-home) .ui3-page-top + * { margin-top: 14px !important; }
+/* 탭 머리(제목 + 부제) — 홈의 공지 띠처럼 한지 베일 한 줄 위에 올려 수채화 위에서도 또렷하게 */
+html.ui2 body:not([data-tab-now="home"]) .screen .screen__head,
+html.ui2 body:not([data-tab-now="home"]) .screen .contents-head,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-head {
+  margin: 14px 0 12px !important;
+  padding: 11px 14px 10px !important;
+  border-radius: 18px;
+  background: var(--veil);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow);
+}
+/* 놀이 화면은 v949 에서 제목 줄을 숨겼는데, 다른 탭처럼 「미니게임」 제목·닫기부터 시작하게 되살림 */
+html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-page__head:not(.gm-page__head--event) {
+  display: flex !important;
+  margin: 14px 0 10px !important;
+  padding: 11px 14px 10px !important;
+  border-radius: 18px;
+  background: var(--veil);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow);
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-page { padding: 0 !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-games .ui3-page-top + .gm-page { margin-top: 0 !important; }
+/* 계산기 화면의 합계 띠(.ds-sticky)는 sticky hero 바로 아래에 붙도록 */
+html.ui2 #screen-dosul .ds-sticky {
+  top: var(--page-hero-h);
+  margin: 0 -16px 12px;
+  padding: 7px 16px 8px;
+  background: rgba(252,248,240,.88) !important;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 6px 16px rgba(110,98,80,.08) !important;
+  color: var(--ink);
+}
+html.ui2 #screen-dosul .ds-sticky:active { background: var(--veil-strong) !important; }
+html.ui2 #screen-dosul .ds-sticky__val { color: var(--primary-deep) !important; font-weight: 600; }
+/* 계산기 모드 6버튼 — 켜진 것은 연못 연두빛(금·분홍 대신) */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode__btn {
+  background: var(--veil-soft) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--ink) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode__btn.is-on {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  box-shadow: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode__btn b,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode__btn em { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode__btn.is-on b,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode__btn.is-on em { color: var(--primary-deep) !important; }
+
+/* 모든 ui2 탭 바탕 — 홈과 같은 5차 bg_pond_tall5 + 한지 덮개(홈 규칙은 ui3.css ① 에 그대로) */
+html.ui2 body:not([data-tab-now="home"])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: #FDF6EE url("../assets/v2/ui3/bg_pond_tall5.jpg") center top / cover no-repeat;
+}
+html.ui2 body:not([data-tab-now="home"])::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 36% at 50% 50%, rgba(253,246,238,.42) 0%, rgba(253,246,238,.18) 58%, rgba(253,246,238,0) 100%),
+    linear-gradient(180deg, rgba(253,246,238,.04) 0%, rgba(253,246,238,.04) 34%, rgba(253,246,238,.08) 66%, rgba(253,246,238,.26) 100%);
+}
+
+/* ── (2) A안 토큰 (비홈 탭) ────────────────────────────────────────────── */
+html.ui2 body:not([data-tab-now="home"]) {
+  /* A안 기본 토큰 */
+  --paper: #F5EFE3;
+  --paper-veil: rgba(245,239,227,.30);
+  --veil: rgba(252,248,240,.74);
+  --veil-soft: rgba(252,248,240,.56);
+  --veil-strong: rgba(255,252,246,.86);
+  --border: rgba(150,138,118,.24);
+  --border-soft: rgba(150,138,118,.15);
+  --ink: #50564C;
+  --ink-soft: #6A665C;
+  --ink-faint: #8B8478;
+  --primary: #5B8274;
+  --primary-deep: #44685D;
+  --primary-soft: #DDEAE3;
+  --primary-tint: rgba(110,155,140,.15);
+  --accent: #DFA3A8;
+  --accent-soft: #F6DEDD;
+  --accent-deep: #B47C82;
+  --pill: #5F8A7B;
+  --pill-text: #FAF6EE;
+  --shadow: 0 8px 22px rgba(110,98,80,.10);
+  --shadow-soft: 0 3px 10px rgba(110,98,80,.08);
+  --progress: rgba(120,140,130,.18);
+  --progress-fill: #8FB3A5;
+
+  /* 앱 기존 변수 → A안 */
+  --abyss: #F5EFE3;
+  --deep: #EDE8DC;
+  --pond: rgba(252,248,240,.74);
+  --pond-2: #EDE8DC;
+  --card: rgba(252,248,240,.74);
+  --card-solid: #FBF7EF;
+  --jade: #5B8274;
+  --jade-soft: #44685D;
+  --lotus: #44685D;
+  --lotus-soft: #5B8274;
+  --gold: #5B8274;
+  --gold-soft: #44685D;
+  --gold-ink: #44685D;
+  --ink-dim: #6A665C;
+  --muted: #6A665C;
+  --line: rgba(150,138,118,.24);
+  --line-cool: rgba(150,138,118,.24);
+  --shadow: 0 8px 22px rgba(110,98,80,.10);
+
+  /* ui2 토큰 → A안 */
+  --ui2-bg: #F5EFE3;
+  --ui2-surface: rgba(252,248,240,.74);
+  --ui2-surface-2: #EDE8DC;
+  --ui2-text: #50564C;
+  --ui2-muted: #6A665C;
+  --ui2-line: rgba(150,138,118,.24);
+  --ui2-accent: #5B8274;
+  --ui2-accent-strong: #44685D;
+  --ui2-accent-soft: #DDEAE3;
+  --ui2-on-accent: #FAF6EE;
+
+  /* v2001 · v968 토큰 → A안 */
+  --v2-bg1: #F5EFE3;
+  --v2-bg2: #F5EFE3;
+  --v2-card: rgba(252,248,240,.74);
+  --v2-accent: #5B8274;
+  --v2-accent-strong: #44685D;
+  --v2-soft: #DDEAE3;
+  --v2-track: #E4E9E0;
+  --v2-ink: #50564C;
+  --v2-muted: #6A665C;
+  --v2-line: rgba(150,138,118,.24);
+  --v2-lip: rgba(150,138,118,.16);
+  --v2-radius: 22px;
+
+  /* v688 남색·금빛 → 한지·연못 (style.css v688 블록이 쓰는 변수) */
+  --v688-navy: #50564C;
+  --v688-gold: #5B8274;
+  --v688-gold-deep: #44685D;
+  --v688-cream: #F5EFE3;
+  --v688-line: rgba(150,138,118,.24);
+  --v688-gold-line: rgba(150,138,118,.30);
+
+  font-family: var(--font-a);
+  color: var(--ink);
+}
+
+/* Gowun Dodum 한 벌 — 비홈 탭 글씨 */
+html.ui2 body:not([data-tab-now="home"]) .screen,
+html.ui2 body:not([data-tab-now="home"]) .screen button,
+html.ui2 body:not([data-tab-now="home"]) .screen input,
+html.ui2 body:not([data-tab-now="home"]) .screen select,
+html.ui2 body:not([data-tab-now="home"]) .screen textarea {
+  font-family: var(--font-a);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen h1,
+html.ui2 body:not([data-tab-now="home"]) .screen h2,
+html.ui2 body:not([data-tab-now="home"]) .screen h3,
+html.ui2 body:not([data-tab-now="home"]) .screen h4 { color: var(--primary-deep); font-weight: 600; }
+html.ui2 body:not([data-tab-now="home"]) .screen b,
+html.ui2 body:not([data-tab-now="home"]) .screen strong { font-weight: 600; }
+
+/* ── (3) 표면: 흰 카드 → A안 베일(한지 반투명 + blur 7 + 연갈색 테두리 + 얇은 그림자) ── */
+html.ui2 body:not([data-tab-now="home"]) .screen .notice,
+html.ui2 body:not([data-tab-now="home"]) .screen .event,
+html.ui2 body:not([data-tab-now="home"]) .screen .guide,
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__row,
+html.ui2 body:not([data-tab-now="home"]) .screen .mg-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .pc__card,
+html.ui2 body:not([data-tab-now="home"]) .screen .absence,
+html.ui2 body:not([data-tab-now="home"]) .screen .member,
+html.ui2 body:not([data-tab-now="home"]) .screen .stat,
+html.ui2 body:not([data-tab-now="home"]) .screen .tool,
+html.ui2 body:not([data-tab-now="home"]) .screen .menu-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .profile,
+html.ui2 body:not([data-tab-now="home"]) .screen .privacy,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-item,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-chip,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-kind,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-tab,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .gm-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-group,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-comments,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-dcard,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-shopcard,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-tab,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-hero,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .section > .empty,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-preset,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-enh,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-trans,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-tbl,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-opt {
+  background: var(--veil) !important;
+  border-color: var(--border) !important;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow) !important;
+}
+
+/* 카드 안의 작은 상자 — 한지 베일(옅게) */
+html.ui2 body:not([data-tab-now="home"]) .screen .cseg__btn,
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__segbtn,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-gcard,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-chip,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-vlist__row,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-btn,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-comments__input,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-comment,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-pts li,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-crit-btn,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec .ds-btn,
+html.ui2 body:not([data-tab-now="home"]) .screen #contents-body #notice-more,
+html.ui2 body:not([data-tab-now="home"]) .screen #contents-body #guide-more,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-me__set,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-stat,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-prizes,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-table,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-faq__item,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-winlist,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-poolsum__card,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-round,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-winround,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-shop__subt,
+html.ui2 body:not([data-tab-now="home"]) .screen #members-body #sec-absences .abs-toggle,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-btn,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-chip {
+  background: var(--veil-soft) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: none !important;
+}
+/* 켜진(선택) 조각 — 연못 연두빛 */
+html.ui2 body:not([data-tab-now="home"]) .screen .cseg__btn.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .seg__btn.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__segbtn.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-tab.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-shop__subt.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-panel .mhl-round.is-selected {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-chip,
+html.ui2 body:not([data-tab-now="home"]) .screen .mg-card__tag,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-chip--tag {
+  background: var(--primary-soft) !important;
+  border: 1px solid rgba(91,130,116,.28) !important;
+  color: var(--primary-deep) !important;
+}
+/* 누르는 큰 단추 — 연못 초록 */
+html.ui2 body:not([data-tab-now="home"]) .screen .btn--primary,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-btn--primary {
+  background: linear-gradient(180deg, #6E9689 0%, #5B8274 100%) !important;
+  border: 1px solid #4C7568 !important;
+  color: #FAF6EE !important;
+  box-shadow: 0 3px 0 #44685D !important;
+}
+
+/* ── (4) 글씨색: 남색·검정 잉크 → A안 솔잎빛 ──────────────────────────── */
+html.ui2 body:not([data-tab-now="home"]) .screen .screen__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .contents-head .screen__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .gm-page__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-games__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .section__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .menu-card__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-group__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-comments__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-item__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .points-card__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-head__title,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec__head,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-hero__txt b,
+html.ui2 body:not([data-tab-now="home"]) .screen .v2-gcard__txt b {
+  color: var(--primary-deep) !important;
+  font-family: var(--font-a) !important;
+  font-weight: 600;
+}
+/* 도감 하위 화면 머리(.screen-bar + 뒤로 가기) — 탭 머리와 같은 한지 베일 줄 */
+html.ui2 body:not([data-tab-now="home"]) .screen .screen-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 10px !important;
+  padding: 8px 12px !important;
+  border-radius: 16px;
+  background: var(--veil);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow-soft);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .screen-bar__kicker {
+  color: var(--primary-deep) !important;
+  font-family: var(--font-a) !important;
+  font-weight: 600;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .screen-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary-soft) !important;
+  color: var(--primary-deep) !important;
+  font-size: 18px;
+  line-height: 1;
+  box-shadow: none !important;
+}
+/* 구역 제목 줄(.section__head) — 수채화 위에서도 읽기 좋게 옅은 한지 한 줄 */
+html.ui2 body:not([data-tab-now="home"]) .screen .section__head {
+  margin: 0 0 8px !important;
+  padding: 7px 12px !important;
+  border-radius: 14px;
+  background: var(--veil-soft);
+  border: 1px solid var(--border-soft);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html.ui2 #screens > .screen:not(#screen-home) .ui3-page-top + .ds-sticky { margin-top: 0 !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .screen__sub,
+html.ui2 body:not([data-tab-now="home"]) .screen .section__count,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-item__sub,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-credit,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-item__end,
+html.ui2 body:not([data-tab-now="home"]) .screen .gm-page__note,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-group__note,
+html.ui2 body:not([data-tab-now="home"]) .screen .row__desc,
+html.ui2 body:not([data-tab-now="home"]) .screen .profile__hint,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-head__sub,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-lead p,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sec__sub,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sticky__cap,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sticky__go,
+html.ui2 body:not([data-tab-now="home"]) .screen .member__joined,
+html.ui2 body:not([data-tab-now="home"]) .screen .absence__period,
+html.ui2 body:not([data-tab-now="home"]) .screen .absence__reason,
+html.ui2 body:not([data-tab-now="home"]) .screen .version {
+  color: var(--ink-soft) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__name,
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__goal,
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__note,
+html.ui2 body:not([data-tab-now="home"]) .screen .row__label,
+html.ui2 body:not([data-tab-now="home"]) .screen .row__chevron,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-tab,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-status-item,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-drawer__chip,
+html.ui2 body:not([data-tab-now="home"]) .screen .member,
+html.ui2 body:not([data-tab-now="home"]) .screen .member * ,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sticky,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-sticky__val,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page b,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page strong,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page h3,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page h4,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page span:not([class*="c-pct"]):not([class*="val"]),
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page em,
+html.ui2 body:not([data-tab-now="home"]) .screen .ds-page small {
+  color: var(--ink);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-tab.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-drawer__chip.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .chip.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .filters .chip.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .cseg__btn.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .seg__btn.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .hw__segbtn.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-shop__subt.is-active {
+  color: var(--primary-deep) !important;
+}
+
+/* (5) PC — hero 는 가운데 정렬 폭 안에서도 꽉 차게 */
+@media (min-width: 620px) {
+  html.ui2 { --page-hero-h: calc(clamp(196px, 17vw, 240px) + var(--ui3-sat, 0px)); }
+}
+
+/* ── (6) 탭별 마무리 — 남은 옛 색(남색·금·민트·흰 카드) → A안 토큰 ────────── */
+
+/* 문파원: 자리비움 카드(v2001 ID 규칙이 흰색 !important) · 도구·역할·명패 */
+html.ui2 body:not([data-tab-now="home"]) #members-body #sec-absences .absence {
+  background: var(--veil) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .tool { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .tool--add,
+html.ui2 body:not([data-tab-now="home"]) .screen .role,
+html.ui2 body:not([data-tab-now="home"]) .screen .row__icon,
+html.ui2 body:not([data-tab-now="home"]) .screen .member__me-tag {
+  background: var(--primary-tint) !important;
+  border-color: rgba(91,130,116,.30) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .badge,
+html.ui2 body:not([data-tab-now="home"]) .screen .badge--lotus {
+  background: var(--accent-soft) !important;
+  border-color: rgba(180,124,130,.32) !important;
+  color: var(--accent-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .section__note,
+html.ui2 body:not([data-tab-now="home"]) .screen .profile__hint { color: var(--ink-soft) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .member strong,
+html.ui2 body:not([data-tab-now="home"]) .screen .absence__name { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .absence__del { color: var(--ink-faint) !important; }
+
+/* 내 정보: 메뉴 아이콘·진행률·칩 */
+html.ui2 body:not([data-tab-now="home"]) .screen .progress { background: var(--progress) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .progress__bar { background: var(--progress-fill) !important; box-shadow: none !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .profile__now { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .btn--ghost { background: var(--veil-strong) !important; border-color: var(--border) !important; color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .switch { background: #E4E0D4 !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .switch[aria-pressed="true"] { background: var(--primary) !important; border-color: var(--primary-deep) !important; }
+
+/* 내방: 상태 줄·스위치·서랍 칩 */
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-gcard,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-gcard__ico,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-status-item,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-status-like,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-switch__label,
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-switch__state { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-switch__track { background: #D8DFD6 !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-stage { background: rgba(110,98,80,.04) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .mh-drawer__chip {
+  background: var(--primary-tint) !important;
+  border-color: rgba(91,130,116,.28) !important;
+  color: var(--primary-deep) !important;
+}
+
+/* 놀이: 금빛 칩·닫기 단추 */
+html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-card__chip,
+html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-page__close {
+  background: var(--primary-soft) !important;
+  border-color: rgba(91,130,116,.30) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-page__note {
+  margin: 0 0 10px !important;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--veil-soft);
+  border: 1px solid var(--border-soft);
+  color: var(--ink-soft) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-card__staff { background: var(--primary-deep) !important; color: #FAF6EE !important; }
+
+/* 계산기(도술): 안쪽 글자·작은 조각 (슬롯 아이콘·타임라인·표 내부 색은 그대로) */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-trans__chip,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-enh__chip,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-seg,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sinchip,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-oi,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-oi__no,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-six,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-slot,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-block,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-hero {
+  background: var(--veil-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--ink) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-trans__chip.is-on,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-enh__chip.is-on,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-seg.is-on,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-oi.is-on {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec__num {
+  background: var(--primary-soft) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-link,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-foot,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-enh__label,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-oi__gt,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-oi__no,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-dmg__val,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-hero__label,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-opt__note { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-six__preview,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-hero__value,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-credit { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-tip { color: var(--accent-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-btn { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul input {
+  background: var(--veil-strong) !important;
+  border-color: var(--border) !important;
+  color: var(--ink) !important;
+}
