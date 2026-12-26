@@ -1,6 +1,6 @@
 {
-  "versionCode": 29,
-  "versionName": "1.1.18",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.18.apk",
-  "note": "1.1.18 — 예전 시험용 앱이 남아 있으면 찾아서 지우기 안내를 띄웁니다(안드로이드 11+ 패키지 조회 허용 포함). 앱이 열릴 때의 상황을 기록하고, 상단 「기록」 버튼으로 최근 기록을 볼 수 있습니다."
+  "versionCode": 30,
+  "versionName": "1.1.19",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.19.apk",
+  "note": "1.1.19 — 뒤로가기로 앱을 닫을 때 화면을 끝내지 않고 뒤로 보내도록 바꿔, 화면전환(최근 앱) 목록에서 다시 열 때 실패하던 문제를 고칩니다. 실행 기록은 그대로 남습니다."
 }
