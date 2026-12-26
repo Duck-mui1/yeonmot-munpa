@@ -488,7 +488,7 @@
       var e = {
         id: id, name: sk.n || '', st: sk.st, kind: sk.k, sp: !!d.sp, six: sixOn,
         ct: Math.max(0.0001, d.ct || 0), cd: cd, baseCd: d.cd, rng: d.rng, ar: d.ar || d.rng,
-        hg: hg, aoe: aoe, w: d.w || null, cc: d.cc || null, deb: d.deb || null, db: d.db || null,
+        hg: hg, aoe: aoe, w: (sixOn && d.w6) ? d.w6 : (d.w || null), cc: d.cc || null, deb: d.deb || null, db: d.db || null,
         mult: mult, enhLv: enhLv, enhPct: enhPct, transStep: tr.step || 0, transText: tr.t6 || '',
         seq: d.seq || (id === BLADES.id ? { gap: BLADES.gap, gap6: BLADES.gap, start: BLADES.start, dur: BLADES.dur, loose: true } : null), zt: d.zt || 0,
         readyAt: 0, chainOn: !(S.chain && S.chain[id] === false), hasHit: !!(hg && hg.length),
@@ -1525,7 +1525,9 @@
     /* v886 — 오즈 표 장판 틱 간격(intervalMs)이 있으면 그 간격을 씁니다(없으면 종전 지속/타수 나눔). 첫 틱 시점은 미확인 → 기존 방식 유지 */
     if (e.wt && e.wt.length === 2 && e.wt[1] > 0) { interval = e.wt[1] / 1000; }
     sim.stats.rows[e.id].casts += 1;
-    var maxT = e.aoe && e.aoe[5] ? e.aoe[5] : 99;
+    /* v971 — 지대(w)형도 대상 수 상한 적용: w[5](대상 상한)가 있으면 그 값, 없으면 종전대로 99.
+       (1050070 황천의 부름 0돌 6명 · 6돌 15명 — 영상 패널 「대상 범위(6인)」→「(15인)」 · 도감 rangeB max 6 → range6 max 15) */
+    var maxT = e.aoe && e.aoe[5] ? e.aoe[5] : (w[5] || 99);
     /* v812 — 자기 중심 장판(1120010~40 생명의 흐름·산들 바람·생명의 축복·불굴, 1070042 서리의 잔향)은 캐릭터 자리에 생성 */
     var zx = ax, zy = ay;
     if (isSelfCentered(e.id)) { zx = sim.player.x; zy = sim.player.y; }
@@ -3739,7 +3741,7 @@
       ctx.fillStyle = rgba(col, 0.07); ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.fill();
       ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.arc(Xw, Yw, Rw, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      drawRangePill('장판 r=' + num(w[1] || 1.5, 1) + 'm · ' + num(wardVisMs(e.id, w) / 1000, 1) + '초', Xw, Yw - Rw - 4, col);
+      drawRangePill('장판 r=' + num(w[1] || 1.5, 1) + 'm · ' + num(wardVisMs(e.id, w) / 1000, 1) + '초' + (w[5] ? ' · 최대 ' + w[5] + '명' : ''), Xw, Yw - Rw - 4, col);
     } else if (!w) {
       var Xs = PX(ax), Ys = PY(ay);
       ctx.strokeStyle = rgba(col, 0.7); ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
