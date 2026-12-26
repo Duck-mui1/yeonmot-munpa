@@ -124,7 +124,7 @@
     b.className = 'ds-mode__btn';
     b.setAttribute('role', 'tab');
     b.setAttribute('data-calc-mode', 'dodge');
-    b.innerHTML = '<b>회피·치명타</b><em>몹 단계 · 피격·치명 확률</em>';
+    b.innerHTML = '<b>회피·치명타</b><em>' + (document.documentElement.classList.contains('ui2') ? '<span>몹 단계</span> <span>피격·치명 확률</span>' : '몹 단계 · 피격·치명 확률') + '</em>';
     mode.appendChild(b);
   }
 

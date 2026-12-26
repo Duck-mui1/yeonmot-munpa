@@ -8,7 +8,7 @@
      · html.ui2 클래스는 app.js 가 로그인·미리보기 확인 뒤에 붙였다 떼므로 class 변화와 화면 다시 그리기를 지켜봅니다. */
 (function () {
   'use strict';
-  var VER = 'v979';
+  var VER = 'v980';
   var TABS = { home: 'tab-home', codex: 'tab-codex', games: 'tab-games', myhome: 'tab-myhome' };
   var UI3_DIR = './assets/v2/ui3/icons/';
   var OLD_DIR = './assets/v2/';

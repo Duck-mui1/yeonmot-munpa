@@ -754,6 +754,17 @@
     ]);
   }
 
+  /* v980 — 미리보기(html.ui2 전용) 판정: 활성 신식 토글은 체크박스 없이 항상 자동 적용 */
+  function isUi2() { return !!(global.document && global.document.documentElement && global.document.documentElement.classList.contains('ui2')); }
+  function autoToggles() {
+    var out = {};
+    C.sinStyles(S.slots).forEach(function (s) {
+      var st = s.style;
+      out[st.key] = (st.toggles || []).filter(function (t) { return !t.defOff; }).map(function (t) { return t.id; });
+    });
+    return out;
+  }
+
   /* 기본값: 신식이 활성되면 그 계열 신식 효과 토글을 자동으로 켭니다
      (게임에서 3개를 넣으면 신식이 열리는 것과 같게) */
   function syncToggles() {
@@ -763,6 +774,14 @@
     if (!S.mig) { S.mig = {}; }
     C.styles().forEach(function (st) {
       if (!active[st.key]) { return; }
+      /* v980 — 미리보기(html.ui2 전용): 신식 토글은 체크박스 없이 항상 자동 적용.
+         defOff(조건부 — 연타 「보스에게 주는 피해 +20% (보스전에서만…)」)만 빼고 모두 켬.
+         저장된 S.toggles 가 빈 배열·옛 목록이어도 매번 다시 채워 체크 표시와 계산이 어긋나지 않게 합니다. */
+      if (isUi2()) {
+        S.toggles[st.key] = st.toggles.filter(function (t) { return !t.defOff; })
+          .map(function (t) { return t.id; });
+        return;
+      }
       if (!S.toggles[st.key]) {
         S.toggles[st.key] = st.toggles.filter(function (t) { return !t.defOff; })
           .map(function (t) { return t.id; });
@@ -794,7 +813,7 @@
       autoInterval: S.autoInterval,
       autoCoeff: S.autoCoeff,
       gap: S.gap,
-      toggles: S.toggles,
+      toggles: isUi2() ? autoToggles() : S.toggles,
       override: S.override,
       enhance: S.enhance,
       trans: S.trans,
@@ -887,8 +906,8 @@
       '</div>',
 
       '<div class="ds-mode" role="tablist" aria-label="계산 모드">',
-      '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="raid"><b>단일 보스 DPS</b><em>레이드 · 보스 한 마리</em></button>',
-      '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="hunt"><b>자사계산기</b><em>자동사냥 · 분당 마릿수</em></button>',
+      '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="raid"><b>단일 보스 DPS</b><em>' + (isUi2() ? '<span>레이드 · 보스</span> <span>한 마리</span>' : '레이드 · 보스 한 마리') + '</em></button>',
+      '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="hunt"><b>자사계산기</b><em>' + (isUi2() ? '<span>자동사냥</span> <span>분당 마릿수</span>' : '자동사냥 · 분당 마릿수') + '</em></button>',
       '  <button type="button" class="ds-mode__btn" role="tab" data-calc-mode="kiman"><b>기만계산기</b><em>신식 3회째 순서</em></button>',
       '</div>',
 
@@ -1148,12 +1167,20 @@
         esc(st.name) + ' ' + c + '개' + (on ? ' · 신식' : ' <em>/3</em>') + '</span>';
     }).join('');
 
+    var ui2 = isUi2();
     var active = sin.map(function (s) {
       var st = s.style;
       var ult = C.skillById(st.ult);
       var toggles = st.toggles.map(function (t) {
-        var on = (S.toggles[st.key] || []).indexOf(t.id) >= 0;
         var has = Object.keys(t.fx || {}).length > 0;
+        /* v980 — 미리보기(html.ui2 전용): 체크박스 없이 ✔ 정적 줄 (신식 효과는 항상 자동 적용, defOff 조건부만 ◇) */
+        if (ui2) {
+          var auto = !t.defOff;
+          return '<div class="ds-tgl ds-tgl--auto' + (auto ? '' : ' is-cond') + (has ? '' : ' is-info') + '">' +
+            '<span class="ds-tgl__mk" aria-hidden="true">' + (auto ? '✔' : '◇') + '</span>' +
+            '<span>' + esc(t.label) + (auto ? '' : ' <em class="ds-tgl__cond">조건부 · 해당 전투에서만</em>') + '</span></div>';
+        }
+        var on = (S.toggles[st.key] || []).indexOf(t.id) >= 0;
         return '<label class="ds-tgl' + (has ? '' : ' is-info') + '">' +
           '<input type="checkbox" data-toggle="' + esc(st.key) + ':' + esc(t.id) + '"' + (on ? ' checked' : '') + '>' +
           '<span>' + esc(t.label) + '</span></label>';
@@ -1164,6 +1191,7 @@
         '<b class="ds-sinon__title">' + esc(st.name) + ' 신식</b></span>' +
         '<span>궁극기 <b class="ds-sinon__ult">' + esc(ult ? ult.n : '') + '</b> 자동 장착 · ' + num(ult ? ult.cd : 0) + '초 · 자리는 ④에서</span></p>' +
         '<p class="ds-sinon__mech">' + esc(st.mech.join(' ')) + '</p>' +
+        (ui2 ? '<p class="ds-sinon__auto"><span aria-hidden="true">✔</span> 신식 효과 자동 적용 — 체크하지 않아도 계산에 들어가요</p>' : '') +
         '<div class="ds-tgls">' + toggles + '</div>' +
         '</div>';
     }).join('');

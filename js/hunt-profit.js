@@ -1149,7 +1149,7 @@
     b.className = 'ds-mode__btn';
     b.setAttribute('role', 'tab');
     b.setAttribute('data-calc-mode', 'profit');
-    b.innerHTML = '<b>사냥터 수익</b><em>이면 단계 · 시간당 벌이</em>';
+    b.innerHTML = '<b>사냥터 수익</b><em>' + (document.documentElement.classList.contains('ui2') ? '<span>이면 단계</span> <span>시간당 벌이</span>' : '이면 단계 · 시간당 벌이') + '</em>';
     mode.appendChild(b);
   }
 

@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v979';
+var APP_BUILD_VER = 'v980';
 
 (function () {
   'use strict';
@@ -2813,27 +2813,91 @@ var APP_BUILD_VER = 'v979';
     return found;
   }
   function mgSectionHtml() {
-    var sub;
+    var sub, people = 0, ok = false;
     if (!isLive()) { sub = '문파원으로 로그인하면 신청할 수 있어요'; }
     else if (MG.status === 'loading' || MG.status === 'idle') { sub = '명단을 불러오는 중이에요…'; }
     else if (MG.status === 'none') { sub = '품앗이 명단은 준비 중이에요'; }
     else if (MG.status === 'error') { sub = '명단을 불러오지 못했어요'; }
     else {
-      var people = 0;
+      ok = true;
       MG.parties.forEach(function (p) { people += 1 + (p.accepted || []).length; });
       sub = mgDayLabel() + ' · 파티 ' + MG.parties.length + '개 · 참여 ' + people + '명';
     }
     var mine = mgMyParty() || (mgMyApp() ? mgMyApp().party : null);
+    /* v980 — 미리보기(html.ui2 전용): 「만귀비경」 구역 머리 + 「오늘의 만귀파티」 카드 + 내 만귀파티 + 열린 파티 목록.
+       일반 화면(OFF)은 v979 그대로입니다. */
+    if (S.ui2) { return mgSectionUi2Html(ok, sub, people); }
     return '<section class="section" id="sec-mg" aria-labelledby="mg-title">' +
-      (S.ui2
-        ? ui2SecHead('mg-title', '품앗이 파티', (MG.status === 'ok' || MG.status === 'local') ? MG.parties.length + '개' : '', '')
-        : '<div class="section__head"><h3 class="section__title" id="mg-title">품앗이 파티</h3>' +
-          '<span class="section__hadd"></span></div>') +
+      '<div class="section__head"><h3 class="section__title" id="mg-title">품앗이 파티</h3>' +
+      '<span class="section__hadd"></span></div>' +
       '<button type="button" class="mg-card" data-mg-open="1">' +
       '<span class="mg-card__t">오늘 품앗이</span>' +
       '<span class="mg-card__s">' + esc(sub) + '</span>' +
       '<span class="mg-card__tag">' + (mine ? '참여 중인 파티 있음' : '파티 보기 · 만들기') + '</span>' +
       '</button></section>';
+  }
+  /* v980 — 미리보기(html.ui2 전용) 만귀비경 탭: 새 DB 호출·규칙 없이 기존 MG 상태와 위임 handler
+     (data-mg-open · data-mg-new · data-mg-openjoin → #mg-modal)만 씁니다. */
+  function mgSectionUi2Html(ok, sub, people) {
+    var myP = mgMyParty();
+    var html = '<section class="section mg-tab" id="sec-mg" aria-labelledby="mg-title">' +
+      '<div class="section__head mg-tab__head"><h3 class="section__title" id="mg-title">만귀비경</h3>' +
+      '<span class="section__hadd"><span class="mg-tab__day">' + esc(mgDayLabel()) + '</span></span></div>' +
+      '<div class="mg-tab__card">' +
+        '<p class="mg-tab__ct">오늘의 만귀파티</p>' +
+        '<p class="mg-tab__sum">' + (ok ? (MG.parties.length ? ('파티 ' + MG.parties.length + '개 · 참여 ' + people + '명') : '아직 열린 파티가 없어요') : esc(sub)) + '</p>' +
+        '<p class="mg-tab__note">4명이 한 파티 · 하루 한 번 · 매일 오전 5시에 새로 시작해요</p>' +
+        '<div class="mg-tab__btns">' +
+          '<button type="button" class="mg-tab__btn" data-mg-open="1">파티 보기</button>' +
+          '<button type="button" class="mg-tab__btn mg-tab__btn--primary" data-mg-new="1">파티 만들기</button>' +
+        '</div>' +
+      '</div>';
+    if (ok && myP) {
+      var acc = myP.accepted || [];
+      var pend = myP.pending || [];
+      var total = 1 + acc.length;
+      var mem = [{ n: myP.host_name || '문파원', u: !!myP.host_used }].concat(acc.map(function (a) {
+        return { n: a.nickname || '문파원', u: !!a.ticket_used };
+      }));
+      var used = mem.filter(function (x) { return x.u; }).length;
+      var dep = myP.depart_date
+        ? (myP.depart_date === MG.today ? '오늘' : (myP.depart_date > MG.today ? '내일' : myP.depart_date))
+        : '미정';
+      html += '<button type="button" class="mg-tab__mine" data-mg-open="1" aria-label="내 만귀파티 보기">' +
+        '<span class="mg-tab__mine-top"><span class="mg-tab__mine-t">내 만귀파티</span>' +
+        '<span class="mg-tab__mine-n">' + total + '/4명' + (pend.length ? ' · 신청 대기 ' + pend.length + '명' : '') + '</span></span>' +
+        '<span class="mg-tab__mine-p">' + esc(myP.host_name || '문파원') + ' 파티' + (myP.done ? ' · 완료' : '') + '</span>' +
+        '<span class="mg-tab__mine-m">티켓 ' + used + '/' + total + ' 사용 · 출발일 ' + esc(dep) + '</span>' +
+        '<span class="mg-tab__chips">' + mem.map(function (x) {
+          return '<span class="mg-tab__chip' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
+        }).join('') + '</span></button>';
+    }
+    if (ok) {
+      if (!MG.parties.length) {
+        html += '<p class="mg-tab__empty">아직 열린 파티가 없어요. 첫 파티를 만들어 보세요.</p>';
+      } else {
+        html += '<div class="mg-tab__list"><div class="mg-tab__list-h"><span>열린 파티</span><span class="mg-tab__list-n">' + MG.parties.length + '개</span></div>' +
+          MG.parties.map(function (p) {
+            var acc2 = p.accepted || [];
+            var pend2 = p.pending || [];
+            var n = 1 + acc2.length;
+            var iAmHost = p.host_id === MG.me;
+            var iAmIn = iAmHost || acc2.some(function (a) { return a.member_id === MG.me; });
+            var wait = pend2.some(function (a) { return a.member_id === MG.me; });
+            var act;
+            if (iAmIn) { act = '<span class="mg-tab__state is-in">' + (iAmHost ? '내 파티' : '참여 중') + '</span>'; }
+            else if (wait) { act = '<span class="mg-tab__state">신청함</span>'; }
+            else if (n >= 4) { act = '<span class="mg-tab__state">4/4명</span>'; }
+            else { act = '<button type="button" class="mg-tab__join" data-mg-openjoin="' + esc(p.id) + '">신청</button>'; }
+            return '<div class="mg-tab__row' + (iAmIn ? ' is-mine' : '') + '">' +
+              '<span class="mg-tab__who"><b>' + esc(p.host_name || '문파원') + '</b>' + (iAmHost ? ' <small>파티장</small>' : '') + '</span>' +
+              mgGradeIcon(p.host_grade, p.host_ticket) +
+              '<span class="mg-tab__cnt">' + n + '/4명</span>' + act + '</div>';
+          }).join('') + '</div>';
+      }
+    }
+    html += '</section>';
+    return html;
   }
   function mgTomorrow() {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(MG.today || '');
@@ -3039,8 +3103,8 @@ var APP_BUILD_VER = 'v979';
     var chips = people.map(function (x) {
       return '<span class="mg-home__who' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
     }).join('');
-    return '<button type="button" class="mg-home" id="mg-home-btn" aria-label="만귀비경 파티 현황 보기">' +
-      '<span class="mg-home__top"><span class="mg-home__t">만귀비경 파티</span>' +
+    return '<button type="button" class="mg-home" id="mg-home-btn" aria-label="' + (S.ui2 ? '만귀파티 현황 보기' : '만귀비경 파티 현황 보기') + '">' +
+      '<span class="mg-home__top"><span class="mg-home__t">' + (S.ui2 ? '만귀파티' : '만귀비경 파티') + '</span>' +
       '<span class="mg-home__n">' + total + '/4명' + (pend.length ? ' · 신청 대기 ' + pend.length + '명' : '') +
       (extra > 0 ? ' · 외 ' + extra + '개' : '') + '</span></span>' +
       '<span class="mg-home__party">' + esc(p.host_name || '문파원') + ' 파티</span>' +
@@ -3090,6 +3154,19 @@ var APP_BUILD_VER = 'v979';
     if (!root) { return; }
     $$('[data-mg-open]', root).forEach(function (b) {
       b.addEventListener('click', function () { MG.open = true; mgLoad(); mgModalUpdate(); });
+    });
+    /* v980 — 미리보기(html.ui2) 만귀비경 탭의 「파티 만들기」·「신청」: 모달(#mg-modal)의 같은 data 속성과 같은 동작 */
+    $$('[data-mg-new]', root).forEach(function (b) {
+      b.addEventListener('click', function () { MG.open = true; MG.view = 'create'; MG.err = ''; MG.grade = null; MG.ticket = false; mgModalUpdate(); });
+    });
+    $$('[data-mg-openjoin]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var pid = b.getAttribute('data-mg-openjoin');
+        var p = MG.parties.filter(function (x) { return x.id === pid; })[0];
+        MG.open = true; MG.view = 'join'; MG.joinParty = pid; MG.err = '';
+        MG.grade = (p && p.host_grade) || null; MG.ticket = false;
+        mgModalUpdate();
+      });
     });
   }
   function wireMgModal() {

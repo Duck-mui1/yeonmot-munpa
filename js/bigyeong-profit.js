@@ -169,7 +169,7 @@
     b.className = 'ds-mode__btn';
     b.setAttribute('role', 'tab');
     b.setAttribute('data-calc-mode', 'bigyeong');
-    b.innerHTML = '<b>비경 수익</b><em>비경 · 시간당 드랍</em>';
+    b.innerHTML = '<b>비경 수익</b><em>' + (document.documentElement.classList.contains('ui2') ? '<span>비경</span> <span>시간당 드랍</span>' : '비경 · 시간당 드랍') + '</em>';
     mode.appendChild(b);
   }
 
