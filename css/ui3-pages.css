@@ -1505,3 +1505,93 @@ html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-summary { font-size: 
 /* 놀이 탭 — 관리자 배지·확률표 단추 */
 html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-card__staff { font-size: 10px; }
 html.ui2 body:not([data-tab-now="home"]) #screen-games .gm-card__chip { font-size: 10.5px; }
+
+/* =========================================================================
+   v979 — V2.001(html.ui2 전용): 🏹 2D 자사 시뮬레이션 상단 콤팩트화
+   ── "글씨크기, 아이콘크기가 커서 표가 커진 느낌" (v978_2d_open.png 피드백)
+   ── 헤더 · 시작/초기화 · 이면 단계 설명문 · 8시간 안내문 · 배속/판정 시간/스킵/자사 범위 ·
+      HUD 4칸 · HP 바를 한 단계씩(글씨·아이콘·높이·여백) 줄여, 390×844 에서
+      2D 캔버스 맵(위~아래 몬스터·체력바)이 하단 탭 바에 가리지 않고 한 화면에 들어오게 합니다.
+   ── 사냥터 수익 표 「아이템」 묶음 행(정수 4종·전설 도안 11종) 숫자 열을
+      일반 행과 같은 오른쪽 정렬선에 맞춥니다.
+   · html.ui2 한정 — 기능·JS 로직·캔버스 내부·홈(v974)·OFF 화면은 그대로입니다.
+   ========================================================================= */
+
+/* ── (1) 드로어 헤더 · 스크롤 여백 ─────────────────────────────────────── */
+html.ui2 #dosul-body .ds-h2d-drawer__head { padding: 3px 12px 3px; gap: 6px; }
+html.ui2 #dosul-body .ds-h2d-drawer__title { font-size: 13px; line-height: 1.15; }
+html.ui2 #dosul-body .ds-h2d-drawer__title::first-letter { font-size: 15.5px; }
+html.ui2 #dosul-body .ds-h2d-drawer__hint { font-size: 9.5px; }
+html.ui2 #dosul-body .ds-h2d-drawer__head .ds-hunt2d-fold { font-size: 10.5px; }
+html.ui2 #dosul-body .ds-h2d-drawer__scroll { padding: 4px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+/* 드로어 아래 끝을 화면 끝(탭 바 윗선)까지 10px 더 내려 — 캔버스가 그만큼 더 보입니다 (JS 지오메트리는 그대로) */
+html.ui2 #dosul-body.ds-page--hunt.ds-2d-open:not(.ds-page--profit) > #ds-hunt2d-sec.ds-h2d-drawer { max-height: calc(var(--ds-h2d-maxh, 70vh) + 10px); }
+html.ui2 #dosul-body .h2d { gap: 4px; }
+
+/* ── (2) 시작 / 초기화 버튼 ────────────────────────────────────────────── */
+html.ui2 #dosul-body .h2d-top { gap: 4px; }
+html.ui2 #dosul-body .h2d-top .h2d-btns { gap: 5px; }
+html.ui2 #dosul-body .h2d-top .h2d-btns .h2d-btn { min-height: 28px; }
+html.ui2 #dosul-body .h2d-btn { min-height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 10px; }
+
+/* ── (3) 이면 단계 설명문 · 8시간 안내문 ─────────────────────────────────── */
+html.ui2 #dosul-body .h2d-stageinfo { margin: 0; font-size: 9.5px; line-height: 1.25; }
+html.ui2 #dosul-body .h2d-hint { margin: 0; font-size: 9.5px; line-height: 1.25; }
+
+/* ── (4) 배속 · 판정 시간 · 스킵 · 자사 범위 줄 ──────────────────────────── */
+html.ui2 #dosul-body .h2d-ctl { gap: 5px; }
+html.ui2 #dosul-body .h2d-seglab { gap: 2px; }
+html.ui2 #dosul-body .h2d-seglab > span { font-size: 9.5px; }
+html.ui2 #dosul-body .h2d-seg { padding: 1px; gap: 1px; border-radius: 9px; }
+html.ui2 #dosul-body .h2d-seg button { min-height: 20px; padding: 0 4.5px; font-size: 9.5px; border-radius: 7px; }
+
+html.ui2 #dosul-body .h2d-skiprow { gap: 5px; }
+html.ui2 #dosul-body .h2d-skip { gap: 2px; }
+html.ui2 #dosul-body .h2d-skip > span { font-size: 9.5px; }
+html.ui2 #dosul-body .h2d-skip button { min-height: 20px; padding: 0 4px; font-size: 9.5px; border-radius: 8px; }
+
+html.ui2 #dosul-body .h2d-range { gap: 4px; padding: 1px 6px 0; border-radius: 9px; }
+html.ui2 #dosul-body .h2d-range__lab { font-size: 9.5px; }
+html.ui2 #dosul-body .h2d-range__mid input[type="range"] { height: 14px; }
+html.ui2 #dosul-body .h2d-range__mid input[type="range"]::-webkit-slider-runnable-track { height: 4px; }
+html.ui2 #dosul-body .h2d-range__mid input[type="range"]::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; }
+html.ui2 #dosul-body .h2d-range__mid input[type="range"]::-moz-range-track { height: 4px; }
+html.ui2 #dosul-body .h2d-range__mid input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; }
+html.ui2 #dosul-body .h2d-range__ends { font-size: 8.5px; line-height: 1; }
+html.ui2 #dosul-body .h2d-range__val { min-width: 20px; font-size: 11px; }
+
+/* ── (5) HUD 4칸(경과 · 분당 처치 · 누적 처치 · 버티기) ────────────────────── */
+html.ui2 #dosul-body .h2d-hud { gap: 5px; }
+html.ui2 #dosul-body .h2d-chip { min-height: 46px; padding: 3px 7px 3px; gap: 0; border-radius: 11px; }
+html.ui2 #dosul-body .h2d-chip > span { font-size: 9.5px; line-height: 1.2; }
+html.ui2 #dosul-body .h2d-chip > b { min-height: 16px; font-size: 14.5px; line-height: 1.3; }
+html.ui2 #dosul-body .h2d-chip > em { font-size: 8.5px; line-height: 1.15; }
+html.ui2 #dosul-body .h2d-chip--v > b { gap: 1px; font-size: 13px; line-height: 1.3; }
+html.ui2 #dosul-body .h2d-chip.h2d-v--off > b { font-size: 11.5px; }
+
+/* ── (6) HP 바 줄 ─────────────────────────────────────────────────────── */
+html.ui2 #dosul-body .h2d-hprow { flex-direction: row; align-items: center; gap: 6px; }
+html.ui2 #dosul-body .h2d-hpbar { flex: 1 1 auto; height: 7px; border-radius: 5px; }
+html.ui2 #dosul-body .h2d-hpbar > i { border-radius: 4px; }
+html.ui2 #dosul-body .h2d-hprow > span { flex: none; font-size: 9.5px; line-height: 1.2; white-space: nowrap; }
+
+/* ── (7) 사냥터 수익 표 — 묶음(합계) 행 숫자를 일반 행과 같은 오른쪽 선에 ──── */
+html.ui2 #screen-dosul tr.hp-cmp__sum.hp-cmp__grp td:not(.hp-cmp__ico):not(.hp-cmp__rowhead) {
+  padding: 7px 6px; text-align: right; white-space: nowrap;
+  font-size: 11.5px; font-weight: 800; color: var(--primary-deep);
+}
+html.ui2 #screen-dosul tr.hp-cmp__sum.hp-cmp__grp td.hp-cmp__rowhead { padding: 7px 9px 7px 4px; }
+
+/* 모바일 좁은 폭(≤380px) — 한 단계 더 촘촘히 */
+@media (max-width: 380px) {
+  html.ui2 #dosul-body .h2d-chip { min-height: 44px; padding: 3px 6px; }
+  html.ui2 #dosul-body .h2d-chip > b { font-size: 13.5px; }
+  html.ui2 #dosul-body .h2d-chip--v > b { font-size: 12.5px; }
+  html.ui2 #dosul-body .h2d-seg button,
+  html.ui2 #dosul-body .h2d-skip button { padding: 0 3.5px; font-size: 9.5px; }
+  html.ui2 #dosul-body .h2d-seglab > span,
+  html.ui2 #dosul-body .h2d-skip > span,
+  html.ui2 #dosul-body .h2d-range__lab { font-size: 9px; }
+  html.ui2 #dosul-body .h2d-stageinfo,
+  html.ui2 #dosul-body .h2d-hint { font-size: 9px; }
+}
