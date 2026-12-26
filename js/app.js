@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v971';
+var APP_BUILD_VER = 'v972';
 
 (function () {
   'use strict';
@@ -63,6 +63,7 @@ var APP_BUILD_VER = 'v971';
     coupons: [],
     guides: [],
     guideOpen: false,
+    guideHomeOpen: false,   // v972: 미리보기(html.ui2) 홈 「공략 영상」 더보기 펼침 상태 (기본 2개 → 나머지 이어서)
     couponOpen: false,     // v692: 홈 쿠폰 섹션 — 기본 숨김, 바로가기 「쿠폰」으로 펼침
     couponModalOpen: false, // v967: 미리보기(html.ui2) 바로가기 「쿠폰」 팝업 창(품앗이 창과 같은 .pc__ 모달)
     aboutModalOpen: false, // v968: 미리보기(html.ui2) 「연못 소개 · 개인정보 안내」 팝업 창
@@ -994,6 +995,10 @@ var APP_BUILD_VER = 'v971';
       var changed = root.classList.contains('ui2') !== !!on;
       if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
       S.ui2 = !!on;
+      /* v972: 미리보기(html.ui2) 컨텐츠 첫 구역은 「공지」 — 홈으로 돌아올 때도 switchTab 이 CSEG = 'notice' 로 되돌립니다.
+         스위치가 꺼진 계정은 공지 구역이 없으니(구역 5개) 보던 구역이 없으면 기록으로. */
+      if (on) { CSEG = 'notice'; S.guideHomeOpen = false; }
+      else if (!CSEG_SECS[CSEG]) { CSEG = 'rec'; S.guideHomeOpen = false; }
       /* v948 A안: 탭 이름을 숙제로 바꾸고, 도감 위에 계산기 바로가기를 붙입니다 */
       /* v949 V2.001: 도감의 「도술 계산기 열기」 단추는 renderCodex 가 화면을 그릴 때 직접 넣습니다 */
       applyUi2Tabs(on);
@@ -1772,7 +1777,7 @@ var APP_BUILD_VER = 'v971';
     if (tab !== 'codex') { dsd2dStop(); }
     /* v964: 미리보기(html.ui2)에서 홈으로 돌아오면 컨텐츠 구역(일정·숙제·공략) 선택·펼침 상태를 비워 둡니다 —
        뒤로가기로 홈에 온 뒤 어떤 바로가기를 눌러도 이전에 보던 구역이 남아 같은 화면이 보이지 않게. */
-    if (S.ui2 && tab === 'home') { CSEG = 'rec'; HWS.seg = 'daily'; HWS.open = {}; S.guideOpen = false; }
+    if (S.ui2 && tab === 'home') { CSEG = 'notice'; HWS.seg = 'daily'; HWS.open = {}; S.guideOpen = false; S.guideHomeOpen = false; }
     S.tab = tab;
     document.body.setAttribute('data-tab-now', tab); /* v302: 반딧불은 홈에서만 (발열 — 준형 님 12/8) */
     $$('.tab').forEach(function (btn) {
@@ -2447,6 +2452,14 @@ var APP_BUILD_VER = 'v971';
       return;
     }
     if (jump && jump.indexOf('tab-') === 0) { switchTab(jump.slice(4)); return; }
+    /* v972: 미리보기(html.ui2)에서 「공지」는 컨텐츠 탭의 첫 구역(공지)으로 — 홈 맨 위 「공지 한 줄 띠」와 마이홈 카드 「공지」 버튼이
+       함께 씁니다(홈에는 #sec-notices 가 없어졌습니다). 일반 화면(OFF)은 지금처럼 홈의 공지 섹션으로 스크롤합니다. */
+    if (jump === 'sec-notices' && S.ui2) {
+      CSEG = 'notice';
+      switchTab('contents');
+      setContentsSeg('notice');
+      return;
+    }
     var segOf = { 'sec-pinned': 'rec', 'sec-events': 'events', 'sec-guides': 'guides' };
     if (segOf[jump]) {
       /* v81: 기록 · 일정 · 공략은 컨텐츠 탭으로 */
@@ -3489,7 +3502,7 @@ var APP_BUILD_VER = 'v971';
   function QH(sel) { return $$(sel, $('#home-body')).concat($$(sel, $('#contents-body'))); }
   var CSEG = 'rec';
   function setContentsSeg(seg) {
-    if (!CSEG_SECS[seg]) { seg = 'rec'; }
+    if (!csegSecs()[seg]) { seg = 'rec'; }
     CSEG = seg;
     var body = $('#contents-body');
     if (!body) { return; }
@@ -3506,7 +3519,9 @@ var APP_BUILD_VER = 'v971';
     if (head && head.scrollIntoView) { head.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }
   /* v723: 구역 버튼을 다섯으로 — 기록 · 숙제 · 만귀비경 · 일정 · 공략
-     (준형님 지시: 숙제와 만귀비경도 버튼으로) */
+     (준형님 지시: 숙제와 만귀비경도 버튼으로)
+     v972: 미리보기(html.ui2)는 「공지」를 홈에서 옮겨 컨텐츠 탭의 첫 구역(맨 앞 버튼)으로 — 여섯 개
+           (공지 · 기록 · 숙제 · 만귀비경 · 일정 · 공략). 일반 화면(html.ui2 OFF)은 다섯 그대로입니다. */
   var CSEG_SECS = {
     rec: ['sec-pinned'],
     hw: ['sec-homework'],
@@ -3514,25 +3529,37 @@ var APP_BUILD_VER = 'v971';
     events: ['sec-events'],
     guides: ['sec-guides']
   };
+  var CSEG_SECS_UI2 = {
+    notice: ['sec-notices'],
+    rec: ['sec-pinned'],
+    hw: ['sec-homework'],
+    mg: ['sec-mg'],
+    events: ['sec-events'],
+    guides: ['sec-guides']
+  };
+  function csegSecs() { return S.ui2 ? CSEG_SECS_UI2 : CSEG_SECS; }
   function applyContentsSeg() {
     var body = $('#contents-body');
     if (!body) { return; }
-    Object.keys(CSEG_SECS).forEach(function (k) {
-      CSEG_SECS[k].forEach(function (id) {
+    var secs = csegSecs();
+    Object.keys(secs).forEach(function (k) {
+      secs[k].forEach(function (id) {
         var el = $('#' + id, body);
         if (!el) { return; }
         el.style.display = (k === CSEG) ? '' : 'none';
       });
     });
   }
-  function contentsShell(rec, ev, gd) {
-    var segs = [['rec', '기록'], ['hw', '숙제'], ['mg', '만귀비경'], ['events', '일정'], ['guides', '공략']];
+  function contentsShell(cNo, rec, ev, gd) {
+    var segs = S.ui2
+      ? [['notice', '공지'], ['rec', '기록'], ['hw', '숙제'], ['mg', '만귀비경'], ['events', '일정'], ['guides', '공략']]
+      : [['rec', '기록'], ['hw', '숙제'], ['mg', '만귀비경'], ['events', '일정'], ['guides', '공략']];
     return '<header class="contents-head"><h2 class="screen__title">컨텐츠</h2>' +
       '<p class="screen__sub">문파의 기록·일정·공략을 모아 봐요.</p></header>' +
-      '<div class="cseg" role="group" aria-label="컨텐츠 구분">' + segs.map(function (x) {
+      '<div class="cseg' + (segs.length > 5 ? ' cseg--6' : '') + '" role="group" aria-label="컨텐츠 구분">' + segs.map(function (x) {
         return '<button type="button" class="cseg__btn' + (CSEG === x[0] ? ' is-on' : '') + '" data-cseg="' + x[0] + '" aria-pressed="' + (CSEG === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
-      '<div class="contents-segs" data-seg="' + CSEG + '">' + rec + ev + gd + '</div>';
+      '<div class="contents-segs" data-seg="' + CSEG + '">' + (cNo || '') + rec + ev + gd + '</div>';
   }
 
   /* v966 — 자리비움 카드 한 장의 마크업(미리보기·일반 화면이 같은 카드를 씁니다) */
@@ -3643,6 +3670,61 @@ var APP_BUILD_VER = 'v971';
     if (S.ui2 && S.tab === 'members') { renderMembers(); }
   }
 
+  /* v972 — 「공략 영상」 섹션: 미리보기(html.ui2) 홈(#home-guides · 2개 + 더보기)과 컨텐츠 공략 구역
+     (#sec-guides · 4개 + 더보기)이 같은 데이터 S.guides·같은 카드·같은 핸들러를 씁니다.
+     두 블록이 #home-body·#contents-body 에 함께 있으므로 id 는 서로 다르게 (home: home-guide-*, 컨텐츠: 기존 그대로).
+     homeSection=true 면 기본 2개(2열 한 줄) + 「공략 더 보기 (N-2)」 → 펼침 S.guideHomeOpen, 컨텐츠는 4개 + S.guideOpen. */
+  function guideSectionHtml(homeSection) {
+    var secId = homeSection ? 'home-guides' : 'sec-guides';
+    var titleId = homeSection ? 'home-guide-home-title' : 'home-guide-title';
+    var gridId = homeSection ? 'home-guide-grid' : 'guide-grid';
+    var moreId = homeSection ? 'home-guide-more' : 'guide-more';
+    var limit = homeSection ? 2 : 4;
+    var opened = homeSection ? !!S.guideHomeOpen : !!S.guideOpen;
+    var html = '<section class="section" id="' + secId + '" aria-labelledby="' + titleId + '">' +
+      (S.ui2
+        ? ui2SecHead(titleId, '공략 영상', S.guides.length ? S.guides.length + '개' : '영상으로 보기',
+            isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '')
+        : '<div class="section__head"><h3 class="section__title" id="' + titleId + '">공략 영상</h3>' +
+          '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
+          '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>');
+
+    if (!S.guides.length) {
+      html += '<div class="empty">아직 올라온 공략 영상이 없어요.' +
+        (isLive() ? ' 위의 <b>+ 공략 추가</b>에 유튜브 주소를 붙여 넣어 보세요.' : ' 문파원이 공략 영상을 올리면 이곳에서 볼 수 있어요.') + '</div>';
+    } else {
+      var shown = opened ? S.guides : S.guides.slice(0, limit);
+      html += '<div class="guides" id="' + gridId + '">';
+      shown.forEach(function (g) {
+        var thumb = g.video_id ? 'https://i.ytimg.com/vi/' + g.video_id + '/hqdefault.jpg' : '';
+        var open = g.youtube_url
+          ? '<a class="guide__link" href="' + esc(g.youtube_url) + '" target="_blank" rel="noopener noreferrer" data-guide="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 유튜브에서 열기">'
+          : '<div class="guide__link guide__link--sample" role="button" tabindex="0" data-sample="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 예시 카드">';
+        html += '<div class="guide">' + open +
+          '<span class="guide__thumb">' + ART.scene(g.kind || 'moon') +
+          (thumb ? '<img class="guide__img" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">' : '') +
+          '<span class="guide__play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M9 6.4 18.6 12 9 17.6z" fill="currentColor"/></svg></span>' +
+          '</span>' +
+          '<span class="guide__title">' + esc(g.title) + '</span>' +
+          (g.youtube_url ? '</a>' : '</div>') +
+          (canDeleteGuide(g) ? '<button type="button" class="guide__del" data-del-guide="' + esc(g.id) + '" aria-label="공략 삭제">×</button>' : '') +
+          (canEditGuide(g) ? '<button type="button" class="guide__edit" data-edit-guide="' + esc(g.id) + '" aria-label="공략 수정">' +
+            '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0-3-3L5.2 17 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>' : '') +
+          '</div>';
+      });
+      html += '</div>';
+      if (S.guides.length > limit) {
+        html += '<button type="button" class="btn btn--ghost btn--small guides__more" id="' + moreId + '">' +
+          (opened ? '접어 두기' : '공략 더 보기 (' + (S.guides.length - limit) + ')') + '</button>';
+      }
+      if (!isLive()) {
+        html += '<p class="section__note">체험 모드의 예시 카드예요. 실제 문파에서는 문파원 누구나 유튜브 주소를 붙여 넣어 공략을 올릴 수 있어요.</p>';
+      }
+    }
+    html += '</section>';
+    return html;
+  }
+
   function renderHome() {
     if (!S.ready || !S.clan) {
       $('#home-body').innerHTML = '<div class="empty">연못을 불러오는 중이에요…</div>';
@@ -3697,8 +3779,9 @@ var APP_BUILD_VER = 'v971';
     /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 (V2.001 은 위 8칸 그리드가 맡음) */
     if (!S.ui2) { html += shortcutBar(); }
 
-    /* 공지 */
-    html += '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
+    /* 공지 — v972: 미리보기(html.ui2)는 「공지」를 컨텐츠 탭의 첫 구역(맨 앞 버튼)으로 옮겼습니다.
+       홈(#home-body)에는 넣지 않고 contentsShell 첫 구역(cNo)으로 넘깁니다. 일반 화면(OFF)은 예전처럼 홈에 그대로. */
+    var noticeSec = '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
       (S.ui2
         ? ui2SecHead('home-notice-title', '공지', S.notices.length + '개',
             canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '')
@@ -3707,7 +3790,7 @@ var APP_BUILD_VER = 'v971';
           '<span class="section__more">' + S.notices.length + '개</span></span></div>');
 
     if (!S.notices.length) {
-      html += '<div class="empty">아직 공지가 없어요.' + (canWriteNotice() ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
+      noticeSec += '<div class="empty">아직 공지가 없어요.' + (canWriteNotice() ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
     }
 
     var noticeList = S.noticeAll ? S.notices : S.notices.slice(0, 1);
@@ -3716,7 +3799,7 @@ var APP_BUILD_VER = 'v971';
       var open = false;
       var body = '';
       paragraphs(n.body).forEach(function (p) { body += '<p>' + (S.ui2 ? mdInlineHtml(p).replace(/\n/g, '<br>') : esc(p)) + '</p>'; });
-      html += '<article class="notice' + (open ? ' is-open' : '') + '">' +
+      noticeSec += '<article class="notice' + (open ? ' is-open' : '') + '">' +
         '<button type="button" class="notice__head" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="notice-body-' + esc(n.id) + '">' +
         '<span class="notice__pin" aria-hidden="true">' +
         (n.pinned
@@ -3745,9 +3828,11 @@ var APP_BUILD_VER = 'v971';
         '</article>';
     });
     if (S.notices.length > 1) {
-      html += '<button type="button" class="tool tool--edit notice-more" id="notice-more">' + (S.noticeAll ? '공지 접기' : '지난 공지 ' + (S.notices.length - 1) + '개 더 보기') + '</button>';
+      noticeSec += '<button type="button" class="tool tool--edit notice-more" id="notice-more">' + (S.noticeAll ? '공지 접기' : '지난 공지 ' + (S.notices.length - 1) + '개 더 보기') + '</button>';
     }
-    html += '</section>';
+    noticeSec += '</section>';
+    var cNo = S.ui2 ? noticeSec : '';
+    if (!S.ui2) { html += noticeSec; }
 
     /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) → v81: 컨텐츠 탭으로 이동 */
     var homeA = html;
@@ -3812,52 +3897,14 @@ var APP_BUILD_VER = 'v971';
     }
 
     var homeB = html;
-    html = '';
-    /* 공략 — 유튜브 영상 2×2 (v81: 컨텐츠 탭) */
-    html += '<section class="section" id="sec-guides" aria-labelledby="home-guide-title">' +
-      (S.ui2
-        ? ui2SecHead('home-guide-title', '공략 영상', S.guides.length ? S.guides.length + '개' : '영상으로 보기',
-            isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '')
-        : '<div class="section__head"><h3 class="section__title" id="home-guide-title">공략 영상</h3>' +
-          '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
-          '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>');
+    /* 공략 — 유튜브 영상 2×2 (v81: 컨텐츠 탭)
+       v972: 미리보기(html.ui2) 홈에도 「공략 영상」 2개 + 더보기를 그립니다(guideSectionHtml(true) → #home-guides).
+       컨텐츠 탭의 공략 구역은 예전 그대로 4개 + 「공략 더 보기」입니다. */
+    var cGd = guideSectionHtml(false);
 
-    if (!S.guides.length) {
-      html += '<div class="empty">아직 올라온 공략 영상이 없어요.' +
-        (isLive() ? ' 위의 <b>+ 공략 추가</b>에 유튜브 주소를 붙여 넣어 보세요.' : ' 문파원이 공략 영상을 올리면 이곳에서 볼 수 있어요.') + '</div>';
-    } else {
-      var shown = S.guideOpen ? S.guides : S.guides.slice(0, 4);
-      html += '<div class="guides" id="guide-grid">';
-      shown.forEach(function (g) {
-        var thumb = g.video_id ? 'https://i.ytimg.com/vi/' + g.video_id + '/hqdefault.jpg' : '';
-        var open = g.youtube_url
-          ? '<a class="guide__link" href="' + esc(g.youtube_url) + '" target="_blank" rel="noopener noreferrer" data-guide="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 유튜브에서 열기">'
-          : '<div class="guide__link guide__link--sample" role="button" tabindex="0" data-sample="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 예시 카드">';
-        html += '<div class="guide">' + open +
-          '<span class="guide__thumb">' + ART.scene(g.kind || 'moon') +
-          (thumb ? '<img class="guide__img" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">' : '') +
-          '<span class="guide__play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M9 6.4 18.6 12 9 17.6z" fill="currentColor"/></svg></span>' +
-          '</span>' +
-          '<span class="guide__title">' + esc(g.title) + '</span>' +
-          (g.youtube_url ? '</a>' : '</div>') +
-          (canDeleteGuide(g) ? '<button type="button" class="guide__del" data-del-guide="' + esc(g.id) + '" aria-label="공략 삭제">×</button>' : '') +
-          (canEditGuide(g) ? '<button type="button" class="guide__edit" data-edit-guide="' + esc(g.id) + '" aria-label="공략 수정">' +
-            '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0-3-3L5.2 17 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>' : '') +
-          '</div>';
-      });
-      html += '</div>';
-      if (S.guides.length > 4) {
-        html += '<button type="button" class="btn btn--ghost btn--small guides__more" id="guide-more">' +
-          (S.guideOpen ? '접어 두기' : '공략 더 보기 (' + (S.guides.length - 4) + ')') + '</button>';
-      }
-      if (!isLive()) {
-        html += '<p class="section__note">체험 모드의 예시 카드예요. 실제 문파에서는 문파원 누구나 유튜브 주소를 붙여 넣어 공략을 올릴 수 있어요.</p>';
-      }
-    }
-    html += '</section>';
-
-    var cGd = html;
     html = homeB;
+    /* v972: 미리보기(html.ui2) 홈 — 예전 공지 자리(8칸 바로가기 아래 · 「연못 소개 · 개인정보 안내」 위)에 「공략 영상」 2개 + 더보기 */
+    if (S.ui2) { html += guideSectionHtml(true); }
 
     /* v961: 미리보기(html.ui2) 홈에서는 「문파원 자리비움」을 아예 빼고 문파원 화면 안으로 옮겼습니다(renderMembers).
        일반 화면(OFF)은 예전처럼 바로 여기(공략 다음 · 「이 연못에 대해」 앞)에 그대로 둡니다 — 자리·마크업 그대로. */
@@ -3894,7 +3941,7 @@ var APP_BUILD_VER = 'v971';
       });
     }
     paintPoints(); loadPoints();
-    $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
+    $('#contents-body').innerHTML = contentsShell(cNo, cRec, cEv, cGd);
     wirePinned();
     wireHomework();
     hwSyncLoad(false);
@@ -3992,6 +4039,8 @@ var APP_BUILD_VER = 'v971';
           e.stopPropagation();
           var act = btn.getAttribute('data-mh-act');
           if (act === 'notice') {
+            /* v972: 미리보기(html.ui2)는 「공지」가 컨텐츠 탭 첫 구역으로 옮겨졌으므로 그 화면으로 */
+            if (S.ui2) { CSEG = 'notice'; switchTab('contents'); setContentsSeg('notice'); return; }
             var sec = document.getElementById('sec-notices');
             if (!sec) { return; }
             if (typeof sec.scrollIntoView === 'function') { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -4042,13 +4091,15 @@ var APP_BUILD_VER = 'v971';
       if (img.complete && img.naturalWidth) { img.classList.add('is-loaded'); }
     });
 
-    var guideMore = $('#guide-more');
-    if (guideMore) {
-      guideMore.addEventListener('click', function () {
-        S.guideOpen = !S.guideOpen;
+    /* v972: 컨텐츠 공략 「더보기」(#guide-more · S.guideOpen) · 홈 공략 「더보기」(#home-guide-more · S.guideHomeOpen) */
+    [['#guide-more', 'guideOpen'], ['#home-guide-more', 'guideHomeOpen']].forEach(function (pair) {
+      var more = $(pair[0]);
+      if (!more) { return; }
+      more.addEventListener('click', function () {
+        S[pair[1]] = !S[pair[1]];
         renderHome();
       });
-    }
+    });
 
     QH('.guide__link--sample').forEach(function (card) {
       var note = function () {

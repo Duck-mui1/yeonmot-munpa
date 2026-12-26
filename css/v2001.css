@@ -1334,6 +1334,8 @@ html.ui2 #members-body #sec-absences .abs-toggle {
 
 /* 5) 더 보기 버튼 — 전체 폭 44px 연한 민트 버튼 가운데 정렬 (v967 「예정 N건 보기 ▾」와 같은 톤) */
 html.ui2 #home-body #notice-more,
+html.ui2 #contents-body #notice-more,
+html.ui2 #home-body #home-guide-more,
 html.ui2 #guide-more {
   display: flex;
   align-items: center;
@@ -1356,6 +1358,8 @@ html.ui2 #guide-more {
   appearance: none;
 }
 html.ui2 #home-body #notice-more:active,
+html.ui2 #contents-body #notice-more:active,
+html.ui2 #home-body #home-guide-more:active,
 html.ui2 #guide-more:active { transform: translateY(1px) !important; }
 
 /* 6) 홈 맨 아래 「연못 소개 · 개인정보 안내」 한 줄 버튼 (가운데 정렬 · 작은 회색 글씨) */
@@ -1563,4 +1567,35 @@ html.ui2 .ds-sec .ds-btn { background: #F4FAF7 !important; border: 1px solid #E3
 html.ui2 #modal .privacy {
   background: #F4FAF7 !important;
   border: 1px solid #E3EFE9 !important;
+}
+
+/* =========================================================================
+   v972 — V2.001(html.ui2 전용): 「공지」를 컨텐츠 탭 첫 구역으로 + 홈 「공략 영상」 2개·더보기
+   · 컨텐츠 구역 버튼 6개(공지·기록·숙제·만귀비경·일정·공략)가 390px 폭에서 한 줄에 들어가게
+     간격·좌우 패딩·글자를 조금 줄입니다(html.ui2 한정 — 일반 화면 OFF 는 5개·기존 크기 그대로).
+   · 홈 「공략 영상」 2열 한 줄(#home-guide-grid) · 더보기(#home-guide-more)는 v968 더 보기 버튼과 같은 전체 폭 44px 연민트 버튼.
+   ========================================================================= */
+html.ui2 .cseg--6 { gap: 5px; }
+html.ui2 .cseg--6 .cseg__btn {
+  min-width: 0;
+  padding: 8px 1px;
+  font-size: 11.5px !important;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+html.ui2 #home-guides .guides { gap: 10px; }
+/* 「공지」가 컨텐츠 탭 첫 구역(#contents-body #sec-notices)으로 옮겨져 예전 #home-body 전용 규칙이 닿지 않던 것 보정
+   (헤드 여백·투명 배경·미리보기 요약줄 한 줄/두 줄 클램프 — v971 홈과 같은 모양) */
+html.ui2 #contents-body #sec-notices .notice__head {
+  padding: 11px 12px 10px;
+  background: transparent !important;
+}
+html.ui2 #contents-body #sec-notices .notice__summary {
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
