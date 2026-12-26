@@ -571,6 +571,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
    v935 (2026-12-24) — 🧘 내면의 길: 「옵션 변경」 누를 때 잠그지 않은 전설 옵션이 있으면 확인 팝업(⚠️ 전설 옵션이 있어요) · 취소·바깥 클릭·Escape·뒤로가기는 팝업만 닫음 · 전설이 모두 잠겼거나 없으면 팝업 없이 바로 변경
     v950 (2026-12-25) — 🔧 마이홈 카드 아바타·장식 확대 버그: css/v2001.css 의 `.myhome__room img{width/height:100%!important}` 가 방 안 가구·아바타·착용 장식까지 카드 전체 크기로 키워 「마이홈」 라벨을 가리던 문제 — 꽉 채우는 것은 방 배경(.mh-stage__bg)·기본 그림(.myhome__img)만으로 한정, 방은 724:543 비율 그대로(카드 비율도 4:3), 방 겹침 상자 isolation + 라벨 z-index 5·오늘의 물결 z-index 6, 오늘 콘텐츠 라벨 첫 줄 정렬·바로가기 간격 정돈
     v957 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 홈 마이홈 방 카드를 기본 접힘(hidden)으로 — 홈 위쪽이 한 화면에 깔끔하게 · 바로가기 「마이홈」 첫 탭 = 홈에서 실제 마이홈 방 펼침(부드러운 애니메이션) · 펼친 상태에서 「마이홈」 다시 탭 또는 펼쳐진 방을 누르면(2번째 탭) 마이홈 꾸미기 화면 · 펼친 방 머리 오른쪽 위 「접기」 칩으로 다시 접기 · 바로가기 8칸 재배치(1줄 마이홈·일정·숙제·품앗이 / 2줄 계산기·공략·문파원·쿠폰, 상점 자리를 품앗이로 — 누르면 만귀비경 품앗이 모달, 새 점토 아이콘 icon-pumasi.png) · 상단바·점토 배너·공지 1줄·오늘 카드는 v956 그대로 · 일반 문파원(html.ui2 OFF) 화면은 그대로
+    v974 (2026-12-26) — 🪷 V2.001(html.ui2 전용) 홈 A안 상단 — 수채화 배경을 공지 띠·오늘 카드 뒤(앱 y 156..303)까지 이어지게 + 상단 상태바(safe-area) 여백 + 목업 비율 재검증
+     · hero_top_A.webp 다시 크롭: bg_A.png raw 0..436 (780×396 · 상태바 자리 위쪽 raw 0..92 포함) · 아래 페더 제거(불투명) → v973 에서 잘려 나가던 왼쪽 큰 연꽃·연못 물결이 hero 끝(156)에서 끊기지 않음
+     · 새 조각 hero_cont_A.webp (780×294 · 26KB) = bg_A.png raw 436..760 (목업 css 218..380 = 앱 y 156..303) · 위 불투명(raw 436 행이 hero 맨 아래 행과 같은 행 → 이음매 없음) · 목업 한지 베일(0.03→0.30) 반영 · 아래 32% 는 종이색(#F5EFE3)→투명 페더로 5차 바탕(bg_pond_tall5)과 섞임
+     · .ui3-hero-art: #home-body(격리 스택) 안 z-index -1 절대 배치 · top = hero 높이 · aspect-ratio 780/294 · 홈 콘텐츠와 같이 스크롤(hero 만 sticky) · 공지 띠·오늘 카드는 반투명(--veil .74 + backdrop blur 7px) 그대로라 그 뒤 그림이 은은히 비침
+     · 홈 스크롤 중(hero sticky)에는 ui2.js 가 .ui3-hero 에 .is-scrolled → 아래 30px 한지 페이드(맨 위에서는 안 붙음)
+     · safe-area: :root --ui3-sat: env(safe-area-inset-top) · --ui3-hero-h = 156px + var(--ui3-sat) · hero 배경 center bottom / 100% auto(상태바 뒤까지 채움) · 제목 9 부제 60 톱니 4 문파원 44 (+ sat) · PC clamp + sat · viewport-fit=cover 이미 있음
+     · 목업 비율 재검증(430×932×0.907): 공지 띠·오늘 카드 좌우 16 유지 · 오늘 카드 margin-top 12→11 · .ui3-below padding-top 12→11(8칸 top 306→304, 목업 303) · 하단 탭 바 70→60px·radius 24·margin 11px·탭 50·아이콘 31·라벨 10.5px·점 4.5px (목업 66/27/12/56/34/11.5/4.5 ×0.907 — 색·그라데이션·선택 민트는 v973 5차 그대로) · 오늘 카드 top 210→209
+     · 자산 캐시 v974(002c) · 그 밖(8칸 이하 5차 시안 · 다른 탭 · OFF · 핸들러 · 폰트)은 v973 그대로
     v973 (2026-12-26) — 🏠 V2.001(html.ui2 전용) 홈 리디자인 「A안 상단 + 5차(오둥이) 아래」 혼합안 (다른 탭·일반 화면 OFF 는 v972 그대로 · 하단 4탭 바만 새 모양)
      · 상단 블록(.ui3-top · css/ui3.css ① · 통째 교체용) = 혜민 님 A안 — 수채화 hero(#v2-pond, 156px@390 · hero_top_A.webp = bg_A.png 윗부분 크롭+아래 페더 · 제목 title_iconm.png 138px · 부제 subtitle_A.png 116px · 낙관 · 톱니 #v2-home-gear · 「문파원 49」 알약 오른쪽 위 · 버전 글자) → 공지 한 줄 띠(#v2-notice-line, 42px · 연꽃 SVG · 「공지」 칩) → 오늘 콘텐츠·숙제 카드(#v2-today, 84px · 연잎/연꽃 SVG · 구름 장식 · 0 / 13) · A안 토큰(한지 청자)은 .ui3-top 안에서만
      · 그 아래(오둥이 5차) — 8칸 바로가기(assets/v2/ui3/icons/icon-*.png 56px · 민트 헤일로 · 카드 24px) · 「공략 영상」 섹션(Gowun Batang 제목 + 연꽃 SVG · 2열 12px 카드 · 수채화 물빛 썸네일 판 · 「공략 더 보기」 40px) · 「연못 소개 · 개인정보 안내」 한 줄 · 홈 바탕 bg_pond_tall5.jpg(fixed · 홈에서만) + 한지 덮개 · 하단 4탭 바 모든 ui2 탭 공통 새 모양(70px · radius 28 · tab-*.png 32px · 선택 민트+아래 점, 아이콘은 ui2.js 가 html.ui2 일 때만 교체)
@@ -605,7 +613,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
     v952 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 홈 맨 위에 오즈의 점토 연못 배너(assets/v2/pond-banner.webp, 연꽃·「연못 문파」·흰 오리, 1170×330) · 홈에서는 v951 상단바(로고·제목·물결 장식)를 접고 배너 아래 얇은 줄에 문파원 N(실데이터, 문파 Lv. 없음)과 톱니(같은 설정 화면) · 공지 1줄 → 마이홈 → 오늘 → 바로가기 순서 유지 · 홈이 아닌 탭 상단바와 일반 문파원(html.ui2 OFF) 화면은 그대로
     v951 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 상단 로고(연꽃+노란 오리)·톱니 버튼·물결 장식을 점토 그림으로, 하단 탭 4개(홈·도감·놀이·내방)를 점토 그림 아이콘으로 교체(비활성 탭은 살짝 연하게·약한 회색, 활성은 민트 알약) · 홈 순서를 상단 헤더 → 공지 1줄 → 마이홈 카드 → 오늘 카드 → 바로가기 4×2 로 변경 · 일반 문파원(html.ui2 OFF) 화면은 그대로
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002b';
+var CACHE_NAME = 'yeonmot-munpa-v2-002c';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -620,6 +628,7 @@ var CORE_ASSETS = [
   './assets/fonts/gowun-dodum-ksx1001.woff2',
   './assets/fonts/gowun-batang-700-gongryak.woff2',
   './assets/v2/ui3/hero_top_A.webp',
+  './assets/v2/ui3/hero_cont_A.webp',
   './assets/v2/ui3/title_iconm.png',
   './assets/v2/ui3/subtitle_A.png',
   './assets/v2/ui3/bg_pond_tall5.jpg',

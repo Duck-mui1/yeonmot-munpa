@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v973';
+var APP_BUILD_VER = 'v974';
 
 (function () {
   'use strict';
@@ -2248,7 +2248,8 @@ var APP_BUILD_VER = 'v973';
           이 함수와 CSS 블록만 통째로 갈아 끼우면 됩니다.
         · .ui3-top 은 display:contents — hero(#v2-pond)가 #home-body 기준 sticky 로 홈 끝까지 맨 위에 붙도록(상자 없음).
         · 기존 v972 핸들러 id 를 그대로 씁니다: v2-pond(빈 곳=새로고침) · v2-home-gear(설정) · v2-pond-members · v2-pond-ver(새로고침) ·
-          v2-notice-line(공지 → 컨텐츠 공지) · v2-today · v2-hw-row(숙제) · [data-v2-hw-fill] · [data-v2-hw-num]. */
+          v2-notice-line(공지 → 컨텐츠 공지) · v2-today · v2-hw-row(숙제) · [data-v2-hw-fill] · [data-v2-hw-num].
+        · v974: hero 바로 아래 .ui3-hero-art(장식) — bg_A 수채화를 공지 띠·오늘 카드 뒤(앱 y 156..303)까지 이어 그림. */
   function ui3TopBlock(clan) {
     var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
     return '<div class="ui3-top" id="ui3-top">' +
@@ -2261,6 +2262,8 @@ var APP_BUILD_VER = 'v973';
         '<span class="ui3-hero__members" id="v2-pond-members" aria-label="문파원 수">문파원 <b>' + count + '</b></span>' +
         '<button type="button" class="ui3-hero__ver" id="v2-pond-ver" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">' + esc(APP_BUILD_VER) + '</button>' +
       '</section>' +
+      /* v974: hero 바로 아래(공지 띠·오늘 카드 뒤)로 A안 수채화가 이어지는 조각 — 장식(읽을 것 없음) · 클릭 통과 */
+      '<div class="ui3-hero-art" aria-hidden="true"></div>' +
       ui3NoticeLine() +
       ui3TodayCard() +
       '</div>';
