@@ -812,3 +812,265 @@ html.ui2 body:not([data-tab-now="home"]) .screen .dsd-badge--hyun {
   border: 1px solid rgba(180,124,130,.32) !important;
   color: var(--accent-deep) !important;
 }
+
+/* =========================================================================
+   v977 — V2.001(html.ui2 전용): 계산기(도술) 탭 꾸밈 정리
+   ── (1) 맨 위 고정 요약 바: 윗줄 = 「분당 처치 …」 + 「🏹 2D 펼치기 ▾」,
+          아랫줄 = 상태 배지(전체 폭) — 390px 에서 값·배지·버튼이 겹치거나
+          두 줄로 눌리지 않게 그리드로 재배치
+   ── (2) ①사냥터·②스펙·③도술·④결과 등 모든 구역(.ds-sec — 자사·단일보스·
+          기만·사냥터 수익·비경 수익·회피/치명타)을 컨텐츠>숙제 화면과 같은
+          둥근 한지 베일 사각 카드로 감쌈 — 수채화 위에 글씨가 바로 노출되지 않게
+   ── (3) 카드 안쪽 상자(드롭다운·공식·표·프리셋 등)는 옅은 베일로 낮추고
+          수익·비경·회피·기만의 옛 선택 색(보라·진초록)은 A안 연민트로 통일
+   + 컨텐츠>숙제의 「다음 초기화 …」 짧은 안내 줄도 옅은 한지 캡슐로
+   · html.ui2 한정 — 홈(v974)과 일반 화면(OFF)은 그대로입니다.
+   ========================================================================= */
+
+/* ── (1) 고정 요약 바 ─────────────────────────────────────────────────── */
+html.ui2 #screen-dosul .ds-sticky {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+html.ui2 #screen-dosul .ds-sticky__cap { font-size: 11px; font-weight: 600; letter-spacing: .01em; }
+html.ui2 #screen-dosul .ds-sticky__val { font-size: 19px; line-height: 1.15; }
+html.ui2 #screen-dosul .ds-sticky__val em { font-size: 10.5px; font-weight: 600; margin-left: 3px; }
+html.ui2 #screen-dosul .ds-sticky__alt small { font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+html.ui2 #screen-dosul .ds-sticky__alt b { font-size: 17px; color: var(--primary-deep) !important; }
+html.ui2 #screen-dosul .ds-sticky__alt em { font-size: 10.5px; color: var(--primary-deep) !important; }
+
+/* 자사계산기(hunt) — 두 줄 그리드 */
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "main two" "state state";
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 0;
+}
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__main {
+  grid-area: main;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state {
+  grid-area: state;
+  margin-left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: keep-all;
+  text-align: left;
+}
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state i { flex: none; font-size: 11px; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state b { flex: none; font-weight: 700; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state em { font-size: 10.5px; font-weight: 600; min-width: 0; }
+/* 상태별 색 — 배지 색에 맞춘 글씨·밑바탕 (A안 연민트 / 경고 황 / 위험 연꽃) */
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-danger { background: rgba(176,81,108,.14) !important; border: 1px solid rgba(176,81,108,.45) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-danger b,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-danger em { color: #9c415c !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-warn { background: rgba(200,169,106,.16) !important; border: 1px solid rgba(200,169,106,.55) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-warn b,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-warn em { color: #7a602a !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-safe,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-none { background: var(--primary-soft) !important; border: 1px solid rgba(91,130,116,.45) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-safe b,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-safe em { color: var(--primary-deep) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-none b,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state.is-none em { color: var(--ink) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state--calc { background: var(--primary-tint) !important; border: 1px solid rgba(91,130,116,.40) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state--calc b,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__state--calc em { color: var(--ink) !important; }
+/* 🏹 2D 버튼 — 한 줄 알약 「🏹 2D 펼치기 ▾」 */
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__2d {
+  grid-area: two;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(91,130,116,.45) !important;
+  background: var(--primary-soft) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__2d b { font-size: 11px; font-weight: 700; color: var(--primary-deep) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__2d em { font-size: 10px; font-weight: 600; color: var(--primary-deep) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__2d.is-on { background: var(--primary) !important; border-color: var(--primary-deep) !important; }
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__2d.is-on b,
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__2d.is-on em { color: #FAF6EE !important; }
+/* 맨 오른쪽 작은 ▾ 는 자사 모드에서는 숨김(2D 버튼이 화살표를 가짐) */
+html.ui2 #screen-dosul .ds-sticky--hunt .ds-sticky__go { display: none !important; }
+
+/* ── (2) 구역 카드 (.ds-sec) — 둥근 한지 베일 사각 칸 ─────────────────── */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec {
+  margin: 0 0 14px !important;
+  padding: 14px 16px 15px !important;
+  border: 1px solid rgba(186,160,122,.28) !important;
+  border-radius: 18px !important;
+  background: rgba(252,248,240,.78) !important;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: 0 8px 22px rgba(110,98,80,.10) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec__head {
+  border-bottom-color: rgba(186,160,122,.26) !important;
+}
+/* 「3 도술」 묶음 제목 줄 — 같은 한지 베일 띠 */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-grouphead {
+  margin: 6px 0 12px !important;
+  padding: 9px 14px !important;
+  border-radius: 16px;
+  background: var(--veil);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow-soft);
+}
+/* 계산기 머리 안내 상자 · 모드 고르기 판 — 같은 한지 베일 */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-lead {
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  background: var(--veil-soft) !important;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-mode {
+  margin: 0 0 12px !important;
+  padding: 6px !important;
+  gap: 6px !important;
+  border: 1px solid rgba(186,160,122,.28) !important;
+  border-radius: 18px !important;
+  background: rgba(252,248,240,.78) !important;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  box-shadow: 0 8px 22px rgba(110,98,80,.10) !important;
+}
+/* 맨 아래 출처 안내 줄 — 옅은 한지 캡슐 */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-credit {
+  margin: 6px 0 0 !important;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--veil-soft);
+  border: 1px solid var(--border-soft);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--ink-soft) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .km-body { padding: 0 !important; }
+
+/* ── (3) 카드 안쪽 상자 — 옅은 베일로 낮춰 이중 흰 박스 방지 ─────────── */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-card,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-preset,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-enh,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-trans,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-tbl,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-opt,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hero,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-block,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__tbl,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__cmp,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__calc,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__f,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__fold,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-shared__empty,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .km-pool,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .km-panel,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .km-cell,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .dc-card {
+  background: rgba(255,252,246,.46) !important;
+  box-shadow: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__f,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__calc,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__cmp,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .ds-hunt__fold,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .km-pool,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-sec .dc-card {
+  border-color: rgba(186,160,122,.26) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul select {
+  background: var(--veil-strong) !important;
+  border-color: var(--border) !important;
+  color: var(--ink) !important;
+}
+
+/* 수익·비경·회피·기만 모드의 옛 선택 색(보라·진초록) → A안 연민트 */
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .bg-grp {
+  background: rgba(255,252,246,.50) !important;
+  border-color: var(--border) !important;
+  color: var(--ink) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .bg-grp.is-on {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-deep) !important;
+  font-weight: 700;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-stage,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-unit,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-tab {
+  background: rgba(255,252,246,.50) !important;
+  border-color: var(--border) !important;
+  color: var(--ink) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-stage.is-on,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-unit.is-on,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-tab.is-on {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-stage b,
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-stage em { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-stage.is-on b { color: #36564C !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-mstage__nav {
+  background: var(--veil-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .km-pmbtn {
+  background: rgba(255,252,246,.50) !important;
+  color: var(--ink) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .km-pmbtn.is-on {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  color: #36564C !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .km-cell.is-on { background: var(--primary-soft) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .dc-card b { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .dc-card--unk b { color: #8a6a3a !important; }
+html.ui2 body:not([data-tab-now="home"]) #screen-dosul .hp-badge {
+  background: var(--primary-soft) !important;
+  color: var(--primary-deep) !important;
+}
+
+/* ── (4) 컨텐츠 > 숙제 「다음 초기화 …」 한 줄 — 옅은 한지 캡슐 ────────── */
+html.ui2 body:not([data-tab-now="home"]) #contents-body .hw__reset {
+  display: inline-block;
+  margin: 2px 0 8px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--veil-soft);
+  border: 1px solid var(--border-soft);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 10.5px;
+  opacity: 1 !important;
+  color: var(--ink-soft) !important;
+}
