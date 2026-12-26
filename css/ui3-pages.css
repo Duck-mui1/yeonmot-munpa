@@ -2384,3 +2384,78 @@ html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-tgl--auto .ds-tgl__mk
 html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-tgl--auto.is-cond { background: transparent; border-style: dashed; color: var(--ink-soft); }
 html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-tgl--auto.is-cond .ds-tgl__mk { color: var(--ink-faint); }
 html.ui2 body:not([data-tab-now="home"]) #screen-dosul .ds-tgl--auto .ds-tgl__cond { font-style: normal; font-size: 10px; color: var(--ink-soft); }
+
+/* =========================================================================
+   v981 — V2.001(html.ui2 전용)
+   ① 도술도감 「정보」 탭 계열 필터 칩: 개수 숫자 숨김 + 아이콘·칸 확대 + 4열 그리드(전체는 한 줄)
+   ② 하단 4탭 좌우 스와이프 전환 피드백(is-swipe-next/prev — js/ui2.js 가 전환 직후 붙였다 뗌)
+   · 모든 규칙은 html.ui2 아래에서만 — 일반 화면(html.ui2 OFF)은 v980 그대로입니다.
+   ========================================================================= */
+
+/* ── (1) 도술도감 계열 필터 (전체 + 12계열) ─────────────────────────────────
+   · 390px: (358 - 6*3) / 4 = 85px 칸 · 360px: (328 - 6*3) / 4 = 77.5px 칸
+   · 칸 높이 42px · 아이콘 24px · 글씨 13px — 두 글자 계열 이름이 줄바꿈·말줄임 없이 들어갑니다 */
+html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 12px;
+  padding: 0 !important;
+  overflow: visible;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll .codex-chip {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: initial;
+  width: auto;
+  min-width: 0;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 4px !important;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 전체 — 맨 위 한 줄을 다 차지하고, 그 아래 12계열이 4열 × 3줄 */
+html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll .codex-chip:first-child {
+  grid-column: 1 / -1;
+}
+/* 개수 숫자 숨김 (전체 108 포함) */
+html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll .codex-chip .codex-count {
+  display: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll .codex-chip__ico {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+/* 선택 상태(.is-on)의 연민트 배경·테두리·글씨색은 위 v976 규칙(--primary-soft / --primary / #36564C)을 그대로 씁니다 */
+@media (max-width: 374px) {
+  html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll { gap: 5px; }
+  html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll .codex-chip { gap: 4px; font-size: 12.5px; }
+  html.ui2 body:not([data-tab-now="home"]) #screen-codex .codex-chips--scroll .codex-chip__ico { width: 22px; height: 22px; }
+}
+
+/* ── (2) 하단 4탭 스와이프 전환 — 짧은 방향 페이드 (fill 없음 → 끝나면 transform 이 남지 않음) ── */
+html.ui2 #screens > .screen.is-swipe-next { animation: ui3SwipeNext .22s ease-out backwards; }
+html.ui2 #screens > .screen.is-swipe-prev { animation: ui3SwipePrev .22s ease-out backwards; }
+@keyframes ui3SwipeNext {
+  from { opacity: .4; transform: translateX(22px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui3SwipePrev {
+  from { opacity: .4; transform: translateX(-22px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.ui2 #screens > .screen.is-swipe-next,
+  html.ui2 #screens > .screen.is-swipe-prev { animation: none; }
+}

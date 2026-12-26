@@ -644,8 +644,17 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
     v953 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 홈 맨 위 점토 연못 배너를 화면(셸) 맨 위·좌우 가장자리까지 꽉 채우고 모서리 각지게(border-radius 0·테두리·그림자 없음) · #screen-home 위·좌우 여백 0 + 배너만 음수 여백으로 빠져나옴 · 문파원·톱니 줄 이하 내용은 모바일 좌우 16px / PC max-width 1000 가운데 정렬 유지 · PC 셸 윗모서리도 홈에서만 각지게 · 일반 문파원(html.ui2 OFF) 화면은 그대로
     v952 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 홈 맨 위에 오즈의 점토 연못 배너(assets/v2/pond-banner.webp, 연꽃·「연못 문파」·흰 오리, 1170×330) · 홈에서는 v951 상단바(로고·제목·물결 장식)를 접고 배너 아래 얇은 줄에 문파원 N(실데이터, 문파 Lv. 없음)과 톱니(같은 설정 화면) · 공지 1줄 → 마이홈 → 오늘 → 바로가기 순서 유지 · 홈이 아닌 탭 상단바와 일반 문파원(html.ui2 OFF) 화면은 그대로
     v951 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 상단 로고(연꽃+노란 오리)·톱니 버튼·물결 장식을 점토 그림으로, 하단 탭 4개(홈·도감·놀이·내방)를 점토 그림 아이콘으로 교체(비활성 탭은 살짝 연하게·약한 회색, 활성은 민트 알약) · 홈 순서를 상단 헤더 → 공지 1줄 → 마이홈 카드 → 오늘 카드 → 바로가기 4×2 로 변경 · 일반 문파원(html.ui2 OFF) 화면은 그대로
+    v981 (2026-12-26) — 📱 V2.001(html.ui2 전용) 모바일 하단 4탭 좌우 스와이프 전환 + 도술도감 계열 필터 칩 확대(개수 숨김·4열)
+     · js/ui2.js — 터치 기기(pointer:coarse 또는 터치 + 폭 ≤ 900)에서만 · html.ui2 이고 지금 화면이 하단 4탭(홈·도감·놀이·내방)일 때 좌우 스와이프로 탭 전환
+       · 왼쪽 밀기(dx<0) = 다음 탭 · 오른쪽 밀기(dx>0) = 이전 탭 · 끝단(홈에서 오른쪽·내방에서 왼쪽)은 무시(순환 없음)
+       · 전환은 하단 탭 버튼 클릭과 같은 경로(btn.click → app.js switchTab) · 탭이 바뀔 때 짧은 방향 페이드(is-swipe-next/prev · prefers-reduced-motion 존중)
+       · 판정: 단일 터치만(|dx| ≥ 60 · |dx| > |dy|×1.5 · |dy| ≤ 40 · 500ms 이내) · touchmove preventDefault 없음(passive)
+       · 제외: input·textarea·select·contenteditable·canvas · 가로 스크롤 상자(overflow-x auto|scroll + scrollWidth>clientWidth) · 열린 모달/오버레이(mg-modal·coupon-modal·about-modal·modal·.dsd 등) · 마이홈 방(.mh-room·.mh-stage) · touch-action:none · 미니게임 판
+       · PC(비터치)·일반 화면(html.ui2 OFF)은 동작 없음
+     · css/ui3-pages.css — 도술도감 정보 탭 계열 필터(.codex-chips--scroll): 4열 그리드(전체는 한 줄 · 12계열 4×3) · 개수 숫자(.codex-count) 숨김 · 아이콘 24px(360↓ 22px) · 칸 높이 42px · 글씨 13px(360↓ 12.5px) · 선택 연민트(#DDEAE3/#5B8274/#36564C) 그대로
+     · 자산 캐시 v981(002j) · 홈(v974)·OFF 화면·2D 캔버스·JS 로직(규칙) 무변경
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002i';
+var CACHE_NAME = 'yeonmot-munpa-v2-002j';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
