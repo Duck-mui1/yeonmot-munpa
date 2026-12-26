@@ -461,13 +461,18 @@
       var tr = { dmgPct: 0, cdSec: 0, d6: 0, extra: 0, step: 0, t6on: false, aura: 0, t6: '', conds: [], extraCond: 0, focusD: 0 };
       try { tr = (C && C.transInfo ? C.transInfo(id, (S.trans && S.trans[id]) || 0, S.tr6 || {}) : null) || tr; } catch (e) {}
       var sixOn = !!(d.sp && (tr.step || 0) >= 6);
+      /* v969 — 1D(dosul-calc.js makeEntry 의 c6opt)와 같은 규칙: 6돌파 문구 값(hg6)이 이미 그 도술의
+         6돌파 「피해량 N% 증가」를 품은 도술(집중 연타·대검 강타·묵영점정·용사비등·난타·돌풍 강격·하늘의 심판·일섬·요기 폭발 등)은
+         2D 데이터 hg6 안에 그 %가 들어 있어 tr.d6 를 한 번 더 더하지 않습니다. */
+      var c6optOn = !!(sixOn && sk && sk.c6opt && sk.c6);
+      var d6eff = c6optOn ? 0 : (tr.d6 || 0);
       /* v823 — 「맞는 인원이 적을수록 증가」(focusD)는 실제 맞은 인원으로 환산하므로 고정 trDmg 에서 빼 둡니다(1D hunt 와 동일).
          6돌 조건부(when: overflow/bind)는 tr.conds 로 따로 받아 시전·대상 시점에 판정합니다. */
-      var trDmg = (tr.dmgPct || 0) + (tr.d6 || 0) + (tr.extra || 0) - (tr.focusD || 0);
+      var trDmg = (tr.dmgPct || 0) + d6eff + (tr.extra || 0) - (tr.focusD || 0);
       /* v825 — 1050070 황천의 부름 tr.mul: 돌파 누적 피해와 6돌 피해를 곱으로 합칩니다(1D dosul-calc.js transInfo·trMul 과 동일).
          황천의 부름은 t6.d=0·추가 옵션 없음이라 값은 1+dmgPct/100 과 같지만, 1D와 식을 통일해 둡니다. */
       var trMulFactor = tr.mul
-        ? (1 + (tr.dmgPct || 0) / 100) * (1 + ((tr.d6 || 0) + (tr.extra || 0) - (tr.focusD || 0)) / 100)
+        ? (1 + (tr.dmgPct || 0) / 100) * (1 + (d6eff + (tr.extra || 0) - (tr.focusD || 0)) / 100)
         : (1 + trDmg / 100);
       var styleMul = 1 + (fx.dmg || 0);
       if (sk.k === 'ult') { styleMul *= (1 + (fx.ultDmg || 0)); }
