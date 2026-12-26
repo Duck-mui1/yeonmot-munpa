@@ -1,6 +1,6 @@
 {
-  "versionCode": 33,
-  "versionName": "1.1.22",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.22.apk",
-  "note": "1.1.22 — 업데이트를 누르면 위쪽에 내려받기 진행률이 보이고, 설치 허용이 꺼져 있으면 설정 화면으로 안내한 뒤 켜고 돌아오면 설치 화면이 이어서 열립니다. 설치 화면을 못 열면 브라우저로 받는 길로 넘어갑니다."
+  "versionCode": 34,
+  "versionName": "1.1.23",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.23.apk",
+  "note": "1.1.23 — 앱 위쪽 판 표시와 업데이트 판정을 설치된 APK에서 읽습니다. 예전 판은 1.1.22를 설치해도 v1.1.19로 보이고 업데이트를 계속 요구했습니다. 판이 바뀌면 화면(웹)도 새로 받습니다."
 }
