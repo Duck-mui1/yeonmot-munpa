@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v972';
+var APP_BUILD_VER = 'v973';
 
 (function () {
   'use strict';
@@ -2199,12 +2199,13 @@ var APP_BUILD_VER = 'v972';
       { target: 'tab-members', label: '문파원', icon: 'members' },
       { target: 'sec-coupons', label: '쿠폰', icon: 'coupon' }
     ];
-    var html = '<nav class="v2-card v2-sc" aria-label="홈 바로가기">';
+    /* v973: 5차 시안 카드(.ui3-sc · css/ui3.css ②) — v972 점토 카드(.v2-card .v2-sc) 대신. 버튼 클래스 v2-sc__btn 는 그대로(핸들러·펼침 상태). */
+    var html = '<nav class="ui3-sc" aria-label="홈 바로가기">';
     items.forEach(function (it) {
       var isMh = it.target === 'v2-myhome';
       html += '<button type="button" class="v2-sc__btn' + (isMh && V2_MH_OPEN ? ' is-open' : '') + '" data-jump="' + it.target + '"' +
         (isMh ? ' aria-controls="myhome-card" aria-expanded="' + (V2_MH_OPEN ? 'true' : 'false') + '"' : '') + '>' +
-        '<img class="v2-sc__ic" src="assets/v2/icon-' + it.icon + '.png" alt="" width="56" height="56" decoding="async">' +
+        '<img class="v2-sc__ic" src="assets/v2/ui3/icons/icon-' + it.icon + '.png" alt="" width="56" height="56" decoding="async">' +
         '<span class="v2-sc__lb">' + esc(it.label) + '</span></button>';
     });
     html += '</nav>';
@@ -2241,12 +2242,81 @@ var APP_BUILD_VER = 'v972';
       '</button>';
   }
 
+  /* v973 — 홈 리디자인 「A안 상단 + 5차(오둥이) 아래」 혼합안 (미리보기 html.ui2 전용 · 일반 화면은 v972 그대로)
+     ① 상단 블록(.ui3-top) = 혜민 님 A안: 수채화 hero(제목·부제 PNG + 낙관) → 공지 한 줄 띠 → 오늘 콘텐츠·숙제 카드.
+        · 한 함수(ui3TopBlock) · 한 CSS 블록(css/ui3.css ①) · 한 상자(.ui3-top)로 묶어 두어, 나중에 A안 PNG 에셋이 오면
+          이 함수와 CSS 블록만 통째로 갈아 끼우면 됩니다.
+        · .ui3-top 은 display:contents — hero(#v2-pond)가 #home-body 기준 sticky 로 홈 끝까지 맨 위에 붙도록(상자 없음).
+        · 기존 v972 핸들러 id 를 그대로 씁니다: v2-pond(빈 곳=새로고침) · v2-home-gear(설정) · v2-pond-members · v2-pond-ver(새로고침) ·
+          v2-notice-line(공지 → 컨텐츠 공지) · v2-today · v2-hw-row(숙제) · [data-v2-hw-fill] · [data-v2-hw-num]. */
+  function ui3TopBlock(clan) {
+    var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
+    return '<div class="ui3-top" id="ui3-top">' +
+      '<section class="ui3-hero" id="v2-pond" aria-label="연못 문파">' +
+        '<img class="ui3-hero__title" src="./assets/v2/ui3/title_iconm.png" alt="연못 문파" width="315" height="97" decoding="async">' +
+        '<img class="ui3-hero__sub" src="./assets/v2/ui3/subtitle_A.png" alt="함께하는 연못, 더 즐거운 문파" width="262" height="35" decoding="async">' +
+        '<button type="button" class="ui3-hero__gear" id="v2-home-gear" aria-label="내 정보 · 설정">' +
+          '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01A1.7 1.7 0 0 0 10.05 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01c.26.63.87 1.05 1.56 1.05H21a2 2 0 1 1 0 4h-.09c-.69 0-1.3.42-1.51 1.03Z"/></svg>' +
+        '</button>' +
+        '<span class="ui3-hero__members" id="v2-pond-members" aria-label="문파원 수">문파원 <b>' + count + '</b></span>' +
+        '<button type="button" class="ui3-hero__ver" id="v2-pond-ver" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">' + esc(APP_BUILD_VER) + '</button>' +
+      '</section>' +
+      ui3NoticeLine() +
+      ui3TodayCard() +
+      '</div>';
+  }
+
+  function ui3NoticeLine() {
+    var top = (S.notices || [])[0];
+    var title = top ? top.title : '아직 공지가 없어요';
+    return '<button type="button" class="ui3-notice" id="v2-notice-line" data-jump="sec-notices" aria-label="공지 — ' + esc(title) + '">' +
+      '<span class="ui3-notice__badge">공지</span>' +
+      '<svg class="ui3-notice__ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="19.6" rx="8.6" ry="2.5" fill="var(--primary-soft)"/><path d="M12 3.6c-2.2 3-2.6 6.2 0 9.2 2.6-3 2.2-6.2 0-9.2Z" fill="var(--accent)"/><path d="M12 12.8C8.4 11.6 6 9 6 5.9c3 .5 5.2 2.7 6 6.9Z" fill="var(--accent-soft)"/><path d="M12 12.8c3.6-1.2 6-3.8 6-6.9-3 .5-5.2 2.7-6 6.9Z" fill="var(--accent-soft)"/><path d="M12 13.4c-4 .4-7.6-1-9.2-3.7 3.2-.1 7 1 9.2 3.7Z" fill="var(--accent)" opacity=".8"/><path d="M12 13.4c4 .4 7.6-1 9.2-3.7-3.2-.1-7 1-9.2 3.7Z" fill="var(--accent)" opacity=".8"/></svg>' +
+      '<span class="ui3-notice__text">' + esc(title) + '</span>' +
+      '<span class="ui3-notice__chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 5.5 15.5 12 9 18.5"/></svg></span>' +
+      '</button>';
+  }
+
+  function ui3TodayCard() {
+    var today = (S.events || []).filter(isTodayEvent).sort(function (a, b) { return eventMoment(a) - eventMoment(b); });
+    var chips = '';
+    if (!today.length) {
+      chips = '<button type="button" class="ui3-chip ui3-chip--none" data-jump="sec-events">' +
+        '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+        '오늘 예정 일정 없음</button>';
+    } else {
+      today.slice(0, 3).forEach(function (ev, i) {
+        var when = eventMoment(ev);
+        chips += '<button type="button" class="ui3-chip ui3-chip--event" data-jump="sec-events">' +
+          esc(ev.title) + '<span>' + esc(timeLabel(when)) + '</span></button>';
+        if (i === 0 && ev.tag) { chips += '<span class="ui3-chip ui3-chip--alt">' + esc(ev.tag) + '</span>'; }
+      });
+    }
+    var hw = v2HomeworkStat();
+    return '<section class="ui3-today" id="v2-today" aria-label="오늘">' +
+      '<div class="ui3-today__row ui3-today__row--top">' +
+        '<svg class="ui3-today__ic ui3-today__ic--leaf" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="19.4" rx="8.8" ry="2.6" fill="var(--primary-soft)"/><path d="M12 3.4c-2.5 3.2-2.6 6.6 0 9.6 2.6-3 2.5-6.4 0-9.6Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 13c-3.8-1-6.2-3.6-6.4-6.8 3.2.5 5.4 2.8 6.4 6.8Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13c3.8-1 6.2-3.6 6.4-6.8-3.2.5-5.4 2.8-6.4 6.8Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.4" stroke-linejoin="round"/></svg>' +
+        '<span class="ui3-today__k">오늘 콘텐츠</span>' +
+        '<span class="ui3-today__chips">' + chips + '</span>' +
+        '<span class="ui3-today__cloud" aria-hidden="true"><svg viewBox="0 0 56 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M13 24h31a6.5 6.5 0 0 0 .8-12.95A9 9 0 0 0 27.6 8.4 7.5 7.5 0 0 0 13.4 13 5.6 5.6 0 0 0 13 24Z"/><path d="M20 28.5h16"/></svg></span>' +
+      '</div>' +
+      '<div class="ui3-today__div" aria-hidden="true"></div>' +
+      '<button type="button" class="ui3-today__row ui3-today__row--hw" id="v2-hw-row" aria-label="숙제 화면 열기">' +
+        '<svg class="ui3-today__ic ui3-today__ic--hw" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="19.6" rx="8.6" ry="2.5" fill="var(--primary-soft)"/><path d="M12 3.6c-2.2 3-2.6 6.2 0 9.2 2.6-3 2.2-6.2 0-9.2Z" fill="var(--accent)"/><path d="M12 12.8C8.4 11.6 6 9 6 5.9c3 .5 5.2 2.7 6 6.9Z" fill="var(--accent-soft)"/><path d="M12 12.8c3.6-1.2 6-3.8 6-6.9-3 .5-5.2 2.7-6 6.9Z" fill="var(--accent-soft)"/><path d="M12 13.4c-4 .4-7.6-1-9.2-3.7 3.2-.1 7 1 9.2 3.7Z" fill="var(--accent)" opacity=".8"/><path d="M12 13.4c4 .4 7.6-1 9.2-3.7-3.2-.1-7 1-9.2 3.7Z" fill="var(--accent)" opacity=".8"/></svg>' +
+        '<span class="ui3-today__lab">숙제</span>' +
+        '<span class="ui3-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + hw.total + '" aria-valuenow="' + hw.done + '">' +
+          '<span class="ui3-bar__fill" data-v2-hw-fill style="width:' + hw.pct + '%"></span></span>' +
+        '<span class="ui3-today__num" data-v2-hw-num>' + fmtNum(hw.done) + ' / ' + fmtNum(hw.total) + '</span>' +
+      '</button>' +
+      '</section>';
+  }
+
   function updateV2Homework() {
     var num = document.querySelector('[data-v2-hw-num]');
     var fill = document.querySelector('[data-v2-hw-fill]');
     if (!num && !fill) { return; }
     var hw = v2HomeworkStat();
-    if (num) { num.textContent = fmtNum(hw.done) + '/' + fmtNum(hw.total); }
+    if (num) { num.textContent = fmtNum(hw.done) + ' / ' + fmtNum(hw.total); }
     if (fill) {
       fill.style.width = hw.pct + '%';
       if (fill.parentNode) { fill.parentNode.setAttribute('aria-valuenow', String(hw.done)); }
@@ -3681,10 +3751,20 @@ var APP_BUILD_VER = 'v972';
     var moreId = homeSection ? 'home-guide-more' : 'guide-more';
     var limit = homeSection ? 2 : 4;
     var opened = homeSection ? !!S.guideHomeOpen : !!S.guideOpen;
+    /* v973: 미리보기(html.ui2) 홈의 「공략 영상」 머리 — 5차 시안 그대로 연꽃 아이콘 + Gowun Batang 제목 + 민트 개수 + 목재 알약 버튼.
+       컨텐츠 탭의 공략 구역(S.ui2 · homeSection=false)은 v972 그대로 ui2SecHead 를 씁니다. */
+    var ui3HomeHead = '<div class="section__head ui3-sec-head">' +
+        '<h3 class="section__title ui3-sec-title" id="' + titleId + '">' +
+          '<svg class="ui3-sec-lotus" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><ellipse cx="16" cy="25.6" rx="12.4" ry="3.6" fill="#A9C9B4"/><path d="M16 23.6C9.2 22.2 5.8 17 6.6 12.2c4.6 1.6 8.3 5.4 9.4 11.4Z" fill="#F4C7C7"/><path d="M16 23.6c6.8-1.4 10.2-6.6 9.4-11.4-4.6 1.6-8.3 5.4-9.4 11.4Z" fill="#F4C7C7"/><path d="M16 24.6c-4.8-5.4-4.2-12.8 0-16.6 4.2 3.8 4.8 11.2 0 16.6Z" fill="#ECA6AA"/><path d="M16 23.4c-2-4.2-1.8-9.6 0-12.6 1.8 3 2 8.4 0 12.6Z" fill="#F9DBD8"/></svg>' +
+          '<span class="ui3-sec-t">공략 영상</span>' +
+          '<span class="section__count ui3-sec-n">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span>' +
+        '</h3>' +
+        '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add ui3-sec-add" data-add="guide">+ 공략 추가</button>' : '') + '</span>' +
+      '</div>';
     var html = '<section class="section" id="' + secId + '" aria-labelledby="' + titleId + '">' +
       (S.ui2
-        ? ui2SecHead(titleId, '공략 영상', S.guides.length ? S.guides.length + '개' : '영상으로 보기',
-            isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '')
+        ? (homeSection ? ui3HomeHead : ui2SecHead(titleId, '공략 영상', S.guides.length ? S.guides.length + '개' : '영상으로 보기',
+            isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : ''))
         : '<div class="section__head"><h3 class="section__title" id="' + titleId + '">공략 영상</h3>' +
           '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
           '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>');
@@ -3750,11 +3830,14 @@ var APP_BUILD_VER = 'v972';
     if (S.ui2) {
       /* v954: 배너(#v2-pond)는 #home-body 바로 아래 첫 자식 — sticky 가 홈 스크롤 전체(#home-body) 높이 동안 맨 위에 붙도록
          .v2-home-top 바깥에 둡니다. 문파원·톱니는 배너 안으로 들어가고 그 아래 공지 1줄부터 이어집니다. */
-      html += v2PondBanner(clan);
+      /* v973: 「A안 상단 + 5차(오둥이) 아래」 혼합안 — 상단 블록(.ui3-top · ui3TopBlock: hero → 공지 띠 → 오늘·숙제 카드).
+         .ui3-top 은 display:contents 라 hero(#v2-pond)가 #home-body 직계일 때처럼 홈 스크롤 끝까지 sticky 로 맨 위에 붙습니다. */
+      html += ui3TopBlock(clan);
       /* v960: 마이홈 카드(#myhome-card)는 오늘 카드 바로 아래 · 바로가기 8칸 카드 **위**에 둡니다 —
          「마이홈」을 누르면 펼쳐진 방이 8칸 카드를 밑으로 밀어 내리고, 접으면(기본 hidden) 8칸이 제자리입니다.
          자동 스크롤은 v958 그대로 하지 않습니다(scrollY 그대로). */
-      html += '<div class="v2-home-top">' + v2NoticeLine() + v2TodayCard() + v2MyHomeCard() + v2ShortcutBar() + '</div>';
+      /* v973: 그 아래 5차 시안 — 마이홈 카드(기본 hidden) + 8칸 바로가기(.ui3-sc) + 공략 영상(#home-guides) + 연못 소개 줄 */
+      html += '<div class="v2-home-top ui3-below">' + v2MyHomeCard() + v2ShortcutBar() + '</div>';
     } else {
       /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
       html += todayBar();

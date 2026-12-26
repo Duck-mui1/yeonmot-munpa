@@ -1,0 +1,783 @@
+/* =========================================================================
+   v973 — V2.001(html.ui2 전용) 홈 리디자인: 「A안(혜민 님) 상단 + 5차(오둥이) 아래」 혼합안
+   -------------------------------------------------------------------------
+   · 이 파일의 모든 규칙은 html.ui2 아래에서만 동작합니다.
+     - 홈 규칙은 html.ui2 body[data-tab-now="home"] / .ui3-* 스코프로만 적용 → 다른 탭·일반 화면(html.ui2 OFF)은 v972 그대로.
+     - 예외 하나: 하단 4탭 바는 모든 탭 공통이라 html.ui2 .tabbar 에만 새 모양(5차)을 입힙니다.
+   · 파일은 두 블록으로 나뉩니다 — 나중에 상단만 갈아 끼우기 쉽게:
+       ① 「A안 상단 블록」  : .ui3-top 안 (hero #v2-pond · 공지 한 줄 띠 #v2-notice-line · 오늘·숙제 카드 #v2-today)
+                            → A안 PNG 에셋이 오면 css/ui3.css ① 블록 + app.js ui3TopBlock/ui3NoticeLine/ui3TodayCard 만 교체.
+       ② 「5차(오둥이) 아래」: 8칸 바로가기 .ui3-sc · 공략 영상 #home-guides · 연못 소개 줄 · 하단 4탭 바 · 홈 바탕(bg_pond_tall5).
+   · 폰트: A안 상단 글씨 = Gowun Dodum(OFL · KS X 1001 서브셋 390KB 자체 호스팅),
+           5차 「공략 영상」 제목 = Gowun Batang 700(서브셋 1.7KB 자체 호스팅).
+           아래 5차 본문·라벨은 앱 기존 본문 폰트(Pretendard + 시스템 폴백) 그대로 — Google Fonts 네트워크 링크 없음.
+   ========================================================================= */
+
+/* ── 자체 호스팅 폰트 (OFL · 오프라인 PWA용 서브셋 · sw.js 프리캐시) ── */
+@font-face {
+  font-family: 'Gowun Dodum';
+  src: url('../assets/fonts/gowun-dodum-ksx1001.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gowun Batang';
+  src: url('../assets/fonts/gowun-batang-700-gongryak.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* =========================================================================
+   ① A안 상단 블록 — 통째 교체용 (.ui3-top 이하)
+   ========================================================================= */
+
+/* ui2.css 의 `html.ui2 #screen-home { background: var(--ui2-bg) !important; }`(ID 선택자)가 홈 화면을 민트로 덮어
+   바탕 레이어를 가리므로 홈에서만 투명으로 — 그 아래 body::before(bg_pond_tall5) 가 보입니다. */
+html.ui2 body[data-tab-now="home"] #screen-home { background: transparent !important; }
+
+/* 홈(ui2) 바탕 — 5차 bg_pond_tall5.jpg 를 화면에 고정(fixed)으로 깔고 한지 덮개(veil). 홈 탭에서만.
+   (body::before/after 는 .shell(z-index 1) 뒤 z-index 0 → 하단 탭 바 둥근 모서리·여백 뒤로도 바탕이 이어집니다) */
+html.ui2 body[data-tab-now="home"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: #FDF6EE url("../assets/v2/ui3/bg_pond_tall5.jpg") center top / cover no-repeat;
+}
+html.ui2 body[data-tab-now="home"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 36% at 50% 50%, rgba(253,246,238,.42) 0%, rgba(253,246,238,.18) 58%, rgba(253,246,238,0) 100%),
+    linear-gradient(180deg, rgba(253,246,238,.04) 0%, rgba(253,246,238,.04) 34%, rgba(253,246,238,.08) 66%, rgba(253,246,238,.26) 100%);
+}
+
+/* 상단 블록 상자 — display:contents(상자 없음):
+   · 안의 hero(#v2-pond)가 #home-body 기준 sticky 로 홈 스크롤 끝까지 맨 위에 붙습니다(v972 #v2-pond 와 같은 동작).
+   · A안 색 토큰은 이 상자에서만 상속됩니다(다른 탭·아래 5차 블록에는 영향 없음). */
+.ui3-top {
+  --paper: #F5EFE3;
+  --paper-veil: rgba(245,239,227,.30);
+  --veil: rgba(252,248,240,.74);
+  --veil-soft: rgba(252,248,240,.58);
+  --veil-strong: rgba(255,252,246,.86);
+  --border: rgba(150,138,118,.24);
+  --border-soft: rgba(150,138,118,.15);
+  --ink: #50564C;
+  --ink-soft: #6A665C;
+  --ink-faint: #8B8478;
+  --primary: #5B8274;
+  --primary-deep: #44685D;
+  --primary-soft: #DDEAE3;
+  --primary-tint: rgba(110,155,140,.15);
+  --accent: #DFA3A8;
+  --accent-soft: #F6DEDD;
+  --accent-deep: #B47C82;
+  --pill: #5F8A7B;
+  --pill-text: #FAF6EE;
+  --shadow: 0 8px 22px rgba(110,98,80,.10);
+  --shadow-soft: 0 3px 10px rgba(110,98,80,.08);
+  --progress: rgba(120,140,130,.18);
+  --progress-fill: #8FB3A5;
+  --font-a: 'Gowun Dodum', 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif;
+  display: contents;
+  font-family: var(--font-a);
+  color: var(--ink);
+}
+/* SVG 안에서 var() 채움을 확실히 (presentation attribute 의 var() 지원이 약한 브라우저 대비) */
+.ui3-top svg [fill="var(--primary-soft)"] { fill: var(--primary-soft); }
+.ui3-top svg [fill="var(--accent)"] { fill: var(--accent); }
+.ui3-top svg [fill="var(--accent-soft)"] { fill: var(--accent-soft); }
+.ui3-top svg [stroke="var(--primary)"] { stroke: var(--primary); }
+
+/* ── hero (배너) — bg_A.png 윗부분 크롭+아래 페더(hero_top_A.webp) · 390 폭 156px ── */
+.ui3-hero {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  display: block;
+  width: 100%;
+  height: 156px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #F5EFE3 url("../assets/v2/ui3/hero_top_A.webp") center bottom / cover no-repeat;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ui3-hero__title {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-56%);
+  width: 138px;
+  height: auto;
+  display: block;
+  z-index: 1;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.ui3-hero__sub {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-60%);
+  width: 116px;
+  height: auto;
+  display: block;
+  z-index: 1;
+  mix-blend-mode: multiply;
+  opacity: .92;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+/* 톱니(설정) — 우상단 원형 34px, veil-strong 바탕 + primary 선 · 기존 #v2-home-gear 핸들러 그대로 */
+.ui3-hero__gear {
+  position: absolute;
+  top: 4px;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--veil-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  color: var(--primary);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ui3-hero__gear svg { width: 18px; height: 18px; display: block; }
+.ui3-hero__gear:active { transform: translateY(1px); }
+/* 문파원 49 알약 — hero 오른쪽, 톱니 바로 아래 (top 44 · right 18) */
+.ui3-hero__members {
+  position: absolute;
+  top: 44px;
+  right: 18px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--veil-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-family: var(--font-a);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.ui3-hero__members b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary-deep);
+  font-variant-numeric: tabular-nums;
+}
+/* 버전 글자(왼쪽 아래 · 누르면 새로고침) — v972 #v2-pond-ver 핸들러 유지 */
+.ui3-hero__ver {
+  position: absolute;
+  left: 14px;
+  bottom: 8px;
+  z-index: 2;
+  display: block;
+  width: 56px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: var(--font-a);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .2px;
+  text-align: left;
+  color: rgba(80,86,76,.58);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── 공지 한 줄 띠 (390: 높이 42 · 좌우 16 · radius 21) ── */
+.ui3-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 32px);
+  height: 42px;
+  margin: 0 16px;
+  padding: 0 11px 0 7px;
+  border-radius: 21px;
+  background: var(--veil);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  font-family: var(--font-a);
+  text-align: left;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+.ui3-notice:active { transform: translateY(1px); }
+.ui3-notice__badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 27px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--pill);
+  color: var(--pill-text);
+  font-family: var(--font-a);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .3px;
+  box-shadow: 0 2px 6px rgba(70,100,90,.14);
+}
+.ui3-notice__ic { flex: none; width: 16px; height: 16px; display: block; }
+.ui3-notice__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui3-notice__chev { flex: none; display: inline-flex; color: var(--ink-faint); }
+.ui3-notice__chev svg { display: block; }
+
+/* ── 오늘 콘텐츠 · 숙제 카드 (390: 높이 84 · radius 22 · margin 12 16 0) ── */
+.ui3-today {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: calc(100% - 32px);
+  min-height: 84px;
+  margin: 12px 16px 0;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--veil);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  font-family: var(--font-a);
+  box-sizing: border-box;
+}
+.ui3-today__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-a);
+  text-align: left;
+  box-sizing: border-box;
+}
+.ui3-today__ic { flex: none; width: 18px; height: 18px; display: block; }
+.ui3-today__k {
+  flex: none;
+  font-family: var(--font-a);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  letter-spacing: -.2px;
+  white-space: nowrap;
+  margin-right: 2px;
+}
+.ui3-today__chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ui3-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-family: var(--font-a);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ui3-chip svg { flex: none; width: 11px; height: 11px; display: block; }
+.ui3-chip--alt { background: var(--accent-soft); color: var(--accent-deep); }
+.ui3-chip--event { cursor: pointer; }
+.ui3-chip--event span { font-size: 10.5px; font-weight: 600; color: var(--primary-deep); opacity: .82; }
+.ui3-chip--none { cursor: pointer; }
+.ui3-today__cloud {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--border);
+  opacity: .9;
+}
+.ui3-today__cloud svg { width: 51px; height: 27px; display: block; }
+.ui3-today__div { border-top: 1px dashed var(--border); margin: 3px 0 4px; }
+.ui3-today__row--hw { min-height: 27px; cursor: pointer; gap: 8px; }
+.ui3-today__row--hw:active { opacity: .8; }
+.ui3-today__ic--hw { width: 15.5px; height: 15.5px; }
+.ui3-today__lab {
+  flex: none;
+  font-family: var(--font-a);
+  font-size: 12.3px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+.ui3-bar {
+  flex: 1 1 auto;
+  display: block;
+  min-width: 60px;
+  height: 9px;
+  border-radius: 4.5px;
+  background: var(--progress);
+  box-shadow: inset 0 1px 1px rgba(120,110,90,.08);
+  overflow: hidden;
+}
+.ui3-bar__fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 4.5px;
+  background: var(--progress-fill);
+  opacity: .8;
+  transition: width .25s ease;
+}
+.ui3-today__num {
+  flex: none;
+  min-width: 45px;
+  text-align: right;
+  font-size: 13.2px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: .55px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   ② 5차(오둥이) 아래 — 8칸 바로가기 · 공략 영상 · 연못 소개 · 하단 4탭 바
+   (아래 규칙은 홈 화면 html.ui2 body[data-tab-now="home"] 안에서만 적용)
+   ========================================================================= */
+
+/* 홈 #home-body 직계 배치: 5차(아래) 묶음은 v2001 .v2-home-top 여백(12 16 2) 그대로,
+   공략 영상(#home-guides)은 v2001 의 16px 좌우 여백을 그대로 씁니다. */
+html.ui2 body[data-tab-now="home"] #home-body > #home-guides { margin-top: 12px; }
+html.ui2 body[data-tab-now="home"] #home-body > .ui2-about-line { margin-top: 4px; padding: 4px 0 0; }
+
+/* ── 8칸 바로가기 카드 (.ui3-sc) — 아이콘 56px · 민트 헤일로 · 카드 24px ── */
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  row-gap: 11px;
+  column-gap: 0;
+  width: 100%;
+  margin: 0;
+  padding: 11px 6px 9px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #FFF9F1 0%, #FBF3E9 100%);
+  border: 1px solid rgba(186,160,122,.32);
+  box-shadow: 0 5px 14px rgba(120,95,60,.08), 0 1px 2px rgba(120,95,60,.04);
+  box-sizing: border-box;
+}
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__btn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 32px;
+  width: 68px;
+  height: 62px;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(168,206,186,.52) 0%, rgba(168,206,186,.28) 42%, rgba(168,206,186,0) 72%);
+  filter: blur(1.5px);
+}
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__ic {
+  position: relative;
+  z-index: 1;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 2px rgba(86,72,48,.10));
+}
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__lb {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #4A3A2E;
+  letter-spacing: -.2px;
+}
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__btn:active { transform: translateY(1px); }
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__btn.is-open { background: #DCEAD8; }
+html.ui2 body[data-tab-now="home"] #home-body .ui3-sc .v2-sc__btn.is-open .v2-sc__lb { color: #3F7A60; }
+
+/* ── 공략 영상 섹션 (#home-guides) — 5차: 연꽃 + Gowun Batang 제목 15.5 · 2열 12px · 카드 20px ── */
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .ui3-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 4px 6px 0;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .ui3-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  font-family: 'Gowun Batang', 'Pretendard Variable', Pretendard, serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #4A3A2E !important;
+  letter-spacing: -.2px;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .ui3-sec-lotus { flex: none; width: 20px; height: 20px; display: block; }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .ui3-sec-n {
+  font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #3F7A60;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .ui3-sec-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 29px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FFF9F1 0%, #F7EEDF 100%);
+  border: 1px solid #DCC9AA;
+  color: #6E5A40;
+  font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 5px rgba(110,88,56,.08);
+  white-space: nowrap;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .ui3-sec-add:active { transform: translateY(1px); }
+
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide {
+  position: relative;
+  border-radius: 20px !important;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFF9F1 0%, #FBF3E9 100%) !important;
+  border: 1px solid rgba(186,160,122,.32) !important;
+  box-shadow: 0 3px 9px rgba(120,95,60,.07) !important;
+  transition: transform .15s ease;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide:active { transform: scale(.99); }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__thumb {
+  position: relative;
+  display: block;
+  height: 76px;
+  aspect-ratio: auto !important;
+  background: linear-gradient(145deg, #EDF4EE 0%, #DCE9E1 55%, #F6E7E9 100%);
+  overflow: hidden;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__thumb::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  background:
+    radial-gradient(circle at 20% 85%, rgba(143,182,160,.50) 0%, rgba(143,182,160,0) 42%),
+    radial-gradient(circle at 86% 12%, rgba(244,184,198,.42) 0%, rgba(244,184,198,0) 40%),
+    radial-gradient(circle at 58% 108%, rgba(164,198,181,.42) 0%, rgba(164,198,181,0) 38%);
+  filter: blur(4px);
+  pointer-events: none;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__thumb::after { display: none; }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__thumb .scene { display: none; }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__img { border-radius: 0; }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(253,249,241,.95);
+  border: 1px solid rgba(255,255,255,.95);
+  box-shadow: 0 3px 8px rgba(60,80,66,.20), 0 0 0 8px rgba(255,255,255,.30), 0 0 0 17px rgba(255,255,255,.14);
+  color: #3F7A60;
+  z-index: 1;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__play svg {
+  width: 15px;
+  height: 15px;
+  margin-left: 2px;
+  display: block;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 0;
+  padding: 9px 11px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #4A3A2E;
+  letter-spacing: -.2px;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__del,
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__edit {
+  position: absolute;
+  top: 6px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(253,249,241,.92);
+  border: 0;
+  box-shadow: 0 2px 5px rgba(70,60,40,.14);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__del { right: 6px; color: #B4574C; }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__edit { right: 32px; color: #6E5A40; }
+html.ui2 body[data-tab-now="home"] #home-body #home-guides .guide__edit svg { width: 11px; height: 11px; display: block; }
+
+html.ui2 body[data-tab-now="home"] #home-body #home-guides #home-guide-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  margin: 12px 0 0;
+  padding: 0 14px;
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, #F3F8F2 0%, #E7F0E7 100%) !important;
+  border: 1px solid #C6DCC6 !important;
+  color: #3F7A60 !important;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.1px;
+  box-shadow: 0 3px 8px rgba(80,110,90,.08) !important;
+  transform: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html.ui2 body[data-tab-now="home"] #home-body #home-guides #home-guide-more:active { transform: translateY(1px) !important; }
+
+/* 연못 소개 · 개인정보 안내 한 줄 (5차) */
+html.ui2 body[data-tab-now="home"] #home-body .ui2-about-btn {
+  min-height: 40px;
+  color: #6E6252;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -.1px;
+  text-decoration-color: rgba(110,98,82,.55);
+  text-underline-offset: 3px;
+}
+html.ui2 body[data-tab-now="home"] #home-body .ui2-about-btn:active { color: #3F7A60; }
+
+/* ── 하단 4탭 바 — 모든 ui2 탭 공통 새 모양 (5차: 70px · radius 28 · 아이콘 32px · 선택 민트+점) ── */
+html.ui2 .tabbar {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 0;
+  align-items: stretch;
+  height: 70px;
+  margin: 0 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 5px !important;
+  border-radius: 28px !important;
+  background: linear-gradient(180deg, #FFF9F2 0%, #F8F0E2 100%) !important;
+  border: 1px solid rgba(186,160,122,.32) !important;
+  box-shadow: 0 8px 20px rgba(90,72,48,.14), 0 1px 0 rgba(255,255,255,.9) inset !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-sizing: border-box;
+}
+html.ui2 .tabbar > .tab {
+  position: relative;
+  flex: initial !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 60px;
+  margin: 0;
+  padding: 4px 0 8px !important;
+  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: transparent;
+  box-shadow: none !important;
+  color: #6A5D4E !important;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -.1px;
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+html.ui2 .tabbar > .tab > .tab__ic {
+  display: block !important;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  opacity: 1;
+  filter: drop-shadow(0 2px 2px rgba(86,72,48,.10));
+  transform: none;
+  transition: transform .15s ease;
+}
+html.ui2 .tabbar > .tab > span {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 12px;
+  color: #6A5D4E;
+  letter-spacing: -.1px;
+}
+html.ui2 .tabbar > .tab.is-active {
+  background: linear-gradient(180deg, #EFF5EA 0%, #DCEAD8 100%) !important;
+  border-color: #BFD8C4;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.55) !important;
+}
+html.ui2 .tabbar > .tab.is-active > .tab__ic { transform: none; opacity: 1; filter: drop-shadow(0 2px 2px rgba(86,72,48,.10)); }
+html.ui2 .tabbar > .tab.is-active > span { color: #3F7A60; font-weight: 800; }
+html.ui2 .tabbar > .tab.is-active::after {
+  display: block !important;
+  content: "";
+  position: absolute;
+  top: auto;
+  bottom: 2px;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4E8A6E !important;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ── PC(620px 이상): 상단 블록도 가운데 정렬 · hero는 조금 높게 ── */
+@media (min-width: 620px) {
+  .ui3-hero { height: clamp(196px, 17vw, 240px); }
+  .ui3-hero__title { width: clamp(170px, 16vw, 220px); top: 14px; }
+  .ui3-hero__sub { width: clamp(144px, 13.5vw, 186px); top: clamp(78px, 7.4vw, 104px); }
+  .ui3-hero__gear { top: 12px; right: 24px; width: 44px; height: 44px; }
+  .ui3-hero__gear svg { width: 22px; height: 22px; }
+  .ui3-hero__members { top: 64px; right: 24px; height: 32px; padding: 0 14px; font-size: 13px; }
+  .ui3-hero__members b { font-size: 15px; }
+  .ui3-hero__ver { left: 22px; bottom: 12px; width: 72px; font-size: 11px; }
+  html.ui2 body[data-tab-now="home"] .ui3-notice,
+  html.ui2 body[data-tab-now="home"] .ui3-today {
+    width: min(1000px, calc(100% - 52px));
+    margin-left: auto;
+    margin-right: auto;
+  }
+  html.ui2 body[data-tab-now="home"] .ui3-notice { height: 48px; border-radius: 24px; }
+  html.ui2 body[data-tab-now="home"] .ui3-notice__badge { height: 30px; padding: 0 14px; font-size: 13px; }
+  html.ui2 body[data-tab-now="home"] .ui3-notice__text { font-size: 14.5px; }
+  html.ui2 body[data-tab-now="home"] .ui3-today { min-height: 92px; margin-top: 14px; padding: 0 16px; }
+  html.ui2 body[data-tab-now="home"] .ui3-today__k { font-size: 16px; }
+  html.ui2 body[data-tab-now="home"] .ui3-today__num { font-size: 14.5px; min-width: 50px; }
+}
