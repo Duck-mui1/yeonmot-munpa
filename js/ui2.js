@@ -11,7 +11,7 @@
      입력칸·캔버스·가로 스크롤 상자·열린 모달·마이홈 방(드래그)·미니게임 판 안에서 시작한 터치는 무시 · PC(비터치)·OFF 화면은 동작 없음. */
 (function () {
   'use strict';
-  var VER = 'v981';
+  var VER = 'v982';
   var TABS = { home: 'tab-home', codex: 'tab-codex', games: 'tab-games', myhome: 'tab-myhome' };
   var UI3_DIR = './assets/v2/ui3/icons/';
   var OLD_DIR = './assets/v2/';

@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v981';
+var APP_BUILD_VER = 'v982';
 
 (function () {
   'use strict';
@@ -6475,6 +6475,16 @@ var APP_BUILD_VER = 'v981';
          6돌파 이상(특별도술 has6)이면 미리보기도 6돌 이펙트·범위·타수로 자동 연동됩니다. */
       var pvInfo = (typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.info) ? window.YM_DOSUL2D.info(sk.id, TR >= 6) : null;
       var pvSix = !!(TR >= 6 && pvInfo && pvInfo.has6);
+      /* v982 — V2.001(html.ui2 전용) 시트 B안(시험) AI 스프라이트 미리보기 토글. 일반 화면(html.ui2 OFF)은 이 줄 자체를 그리지 않습니다 */
+      var dsdUi2 = !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('ui2'));
+      var dsdSdBar = dsdUi2
+        ? '<div class="dsd2d__sdbar" data-dsd2d-sdbar role="group" aria-label="2D 미리보기 캐릭터 스프라이트">' +
+            '<span class="dsd2d__sdlab">캐릭터</span>' +
+            '<button type="button" class="dsd2d__sdchip" data-dsd2d-sdmode="legacy" aria-pressed="false">기존 도령</button>' +
+            '<button type="button" class="dsd2d__sdchip is-on" data-dsd2d-sdmode="sd" aria-pressed="true">시트 B안<small class="dsd2d__sdtag">시험</small></button>' +
+            '<span class="dsd2d__sdnote" data-dsd2d-sdnote></span>' +
+          '</div>'
+        : '';
       if (pvInfo && pvInfo.scares) {
         html += '<div class="dsd2d' + (pvSix ? ' is-six' : '') + '" data-dsd2d data-dsd2d-skill="' + esc(id) + '" data-dsd2d-six="' + (pvSix ? '1' : '0') + '">' +
           '<div class="dsd2d__head">' +
@@ -6482,6 +6492,7 @@ var APP_BUILD_VER = 'v981';
           (pvSix ? '<span class="dsd2d__badge dsd2d__badge--six">6돌 적용</span>' : '') +
           '<button type="button" class="dsd2d__replay" data-dsd2d-replay aria-label="다시보기">↻ 다시보기</button>' +
           '</div>' +
+          dsdSdBar +
           '<div class="dsd2d-stage">' +
           '<canvas class="dsd2d__cv" aria-label="' + esc(sk.n) + ' 2D 허수아비 미리보기"></canvas>' +
           '<div class="dsd2d__hud">' +
