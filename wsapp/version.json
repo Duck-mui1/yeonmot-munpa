@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "1.1.16",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.16.apk",
-  "note": "1.1.16 — 설치 파일 주소를 누르면 앱이 직접 내려받아 설치 화면을 엽니다. 파일 내려받기도 앱이 처리합니다."
+  "versionCode": 28,
+  "versionName": "1.1.17",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.17.apk",
+  "note": "1.1.17 — 옛 앱(com.yeoreum.workspace2)이 남아 있으면 지우기 안내를 띄웁니다. 화면 만들기가 실패하면 스스로 다시 만들고, 그래도 안 되면 「다시 열기」 버튼 하나만 있는 화면을 띄웁니다."
 }
