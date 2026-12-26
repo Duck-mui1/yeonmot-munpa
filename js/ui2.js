@@ -8,7 +8,7 @@
      · html.ui2 클래스는 app.js 가 로그인·미리보기 확인 뒤에 붙였다 떼므로 class 변화와 화면 다시 그리기를 지켜봅니다. */
 (function () {
   'use strict';
-  var VER = 'v975';
+  var VER = 'v976';
   var TABS = { home: 'tab-home', codex: 'tab-codex', games: 'tab-games', myhome: 'tab-myhome' };
   var UI3_DIR = './assets/v2/ui3/icons/';
   var OLD_DIR = './assets/v2/';
@@ -20,7 +20,7 @@
       '<img class="ui3-hero__sub" src="./assets/v2/ui3/subtitle_A.png" alt="함께하는 연못, 더 즐거운 문파" width="262" height="35" decoding="async">' +
       '<button type="button" class="ui3-hero__gear" data-ui3-act="gear" aria-label="내 정보 · 설정">' + GEAR_SVG + '</button>' +
       '<span class="ui3-hero__members" data-ui3-members aria-label="문파원 수">문파원 <b>–</b></span>' +
-      '<button type="button" class="ui3-hero__ver" data-ui3-act="refresh" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">v975</button>' +
+      '<button type="button" class="ui3-hero__ver" data-ui3-act="refresh" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">v976</button>' +
     '</section>' +
     '<div class="ui3-hero-art" aria-hidden="true"></div>' +
     '</div>';

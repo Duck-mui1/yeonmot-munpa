@@ -549,3 +549,266 @@ html.ui2 body:not([data-tab-now="home"]) #screen-dosul input {
   border-color: var(--border) !important;
   color: var(--ink) !important;
 }
+
+/* ── (7) v976 — 도감 하위(도술·가호·연단·장비·버프·사냥터·몬스터·보물)·상세 모달 A안 정리 ── */
+/* v975 에서 .codex-chip/.codex-tab/.codex-kind 의 밑바탕만 밝은 베일로 덮여,
+   선택 상태(.is-on/.is-active)의 흰 글씨(#f7f4ec)가 밝은 배경 위에 남아 빈칸처럼 보였습니다.
+   → 모든 도감 하위·모달의 선택 버튼을 A안 선택 상태(연민트 #DDEAE3 · #5B8274 테두리 · #36564C 글씨)로 통일 */
+
+/* 선택되지 않은 칩·탭·개수 글씨 — 남색 #3a4356·회색 #5a6472 → A안 먹빛 */
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-chip,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-tab,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-kind,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-part,
+html.ui2 body:not([data-tab-now="home"]) .screen .gear-pick__item,
+html.ui2 body:not([data-tab-now="home"]) .screen .field-cat,
+html.ui2 body:not([data-tab-now="home"]) .screen .field-fold,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-count {
+  color: var(--ink) !important;
+}
+/* 선택된 칩·탭·종류·부위·접기 버튼 — A안 연민트 선택 상태 */
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-chip.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-tab.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-kind.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-part.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .gear-pick__item.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .field-cat.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .field-fold.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-tab.is-on,
+html.ui2 body:not([data-tab-now="home"]) .screen .chip.is-active,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__tab.is-on {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+  color: #36564C !important;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-chip.is-on .codex-count,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-tab.is-active .codex-count,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-kind.is-active .codex-count,
+html.ui2 body:not([data-tab-now="home"]) .screen .field-cat.is-on .codex-count { color: #36564C !important; }
+
+/* 장비 부위 칩·장비 고르기·사냥터 접기·도술/가호 아이콘 상자 — 금빛 흰 상자 → 한지 베일 */
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-part,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-part__ico,
+html.ui2 body:not([data-tab-now="home"]) .screen .gear-pick__item,
+html.ui2 body:not([data-tab-now="home"]) .screen .gear-pick__ico,
+html.ui2 body:not([data-tab-now="home"]) .screen .field-fold,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-skill__ic {
+  background: var(--veil-soft) !important;
+  border-color: var(--border) !important;
+  box-shadow: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-mon__cnt { background: var(--primary-tint) !important; color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-mon__cnt--none,
+html.ui2 body:not([data-tab-now="home"]) .screen .codex-mon__pt--unk { background: rgba(150,130,110,.12) !important; color: var(--ink-faint) !important; }
+
+/* 가호도감 필터 라벨(등급·칸·종류) · 「N종 표시」 — 수채화 위에서 진한 먹빛 + 옅은 한지 빛 테두리 */
+html.ui2 body:not([data-tab-now="home"]) .screen .bless-filter__k,
+html.ui2 body:not([data-tab-now="home"]) .screen .bless-count {
+  color: var(--ink) !important;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(252,248,240,.95), 0 0 5px rgba(252,248,240,.9);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .bless-filter .codex-chips { background: transparent !important; }
+
+/* ── 연단도감: 성장/표/상점 탭 · 개방·올리는 레벨 카드 · −/+ · 입력칸 · 슬라이더 ── */
+/* 탭 — 내방·컨텐츠 탭과 같은 둥근 알약 세그먼트(선택은 위 선택 규칙의 연민트) */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-tabs {
+  gap: 6px !important;
+  margin: 4px 0 12px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-tab {
+  min-height: 42px;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  background: var(--veil-soft) !important;
+  color: var(--ink) !important;
+  font-size: 13px;
+  font-weight: 700;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* 개방·올리는 레벨 카드 및 연단 카드 — 불투명 흰 상자 → 한지 베일(반투명 + blur + 연갈색 1px) */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-openpick,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-lvpick,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-lbcard,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-lb,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-stage {
+  background: var(--veil) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--shadow-soft) !important;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-openpick__row { align-items: center !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-openpick__lab { color: var(--ink) !important; font-weight: 600; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-numwrap { gap: 6px; }
+/* − / + — 빳빳한 사각형 → 둥근 민트 라운드 버튼 */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-step {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(91,130,116,.32) !important;
+  border-radius: 50% !important;
+  background: var(--veil-strong) !important;
+  color: var(--primary-deep) !important;
+  font-size: 18px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(110,98,80,.08) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-step:active {
+  background: var(--primary-soft) !important;
+  border-color: var(--primary) !important;
+}
+/* 숫자 입력칸 — 진회색·금빛 밑줄 → 작은 한지 알약 */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-numin {
+  width: 56px;
+  padding: 5px 6px 4px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  background: var(--veil-strong) !important;
+  color: var(--primary-deep) !important;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: inset 0 1px 2px rgba(110,98,80,.06) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-numunit { color: var(--ink) !important; font-weight: 600; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-numsub { color: var(--ink-faint) !important; }
+/* 슬라이더 — 황금 노브·베이지 트랙 → 연잎 민트 노브 + 연민트 트랙 */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-range { accent-color: var(--primary) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #DCE6DF !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: var(--primary) !important;
+  border: 2px solid #FAF6EE !important;
+  box-shadow: 0 1px 4px rgba(68,104,93,.35) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-range::-moz-range-track { height: 6px; border-radius: 999px; background: #DCE6DF; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--primary); border: 2px solid #FAF6EE; }
+/* 조건 줄·재료 안내 — 베이지 띠 → 옅은 한지 베일 + 민트 포인트 */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-opencond {
+  border: 1px solid var(--border-soft) !important;
+  border-radius: 14px !important;
+  background: var(--veil-soft) !important;
+  color: var(--ink-soft) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-opencond b { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-matnote {
+  border: 1px solid var(--border-soft) !important;
+  border-radius: 12px !important;
+  background: var(--veil-soft) !important;
+  color: var(--accent-deep) !important;
+}
+/* 연단 안쪽 남색·금빛 글씨 → A안 먹빛·솔잎빛 */
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-statrow__nm,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-statrow__val,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-row__at,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__nm,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__nm,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__ghead b,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__qty,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__week,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-lb__stat,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__lv,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__prog,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-lb__cost { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-lv,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-row__at i,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-row__cost,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__up,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__cols,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__wait,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-costline__note { color: var(--ink-soft) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-costline,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__cost,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__price,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-row__cost--open,
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-est { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-costline__coin { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__letter { background: var(--primary-tint) !important; color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-shop__unk { color: var(--accent-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__bar { background: var(--progress) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .yd-card__bar span { background: var(--progress-fill) !important; }
+
+/* ── 도술·가호 상세 모달(.dsd) — 불투명 흰 카드·금빛 → 한지 베일 + 민트 포인트 ── */
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__card {
+  background: rgba(252,248,240,.95) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 18px 48px rgba(70,60,45,.24) !important;
+  color: var(--ink) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__tabs { background: rgba(110,155,140,.10) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__tab { color: var(--ink-soft) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__x {
+  border: 1px solid var(--border) !important;
+  border-radius: 50% !important;
+  background: var(--veil-soft) !important;
+  color: var(--primary-deep) !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__name,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__desc,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__rows dd,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-fact__v,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-lv__n,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__sub,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-t6__v,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-trans__ef,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-chain__cond { color: var(--ink) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__rows dt,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-fact__k,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-fact__ico,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-translv__hint,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-translead { color: var(--ink-soft) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-hl,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-num,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__sec,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__dict-t,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-lv__k,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__ico__fallback,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-t6__k,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-translv__k,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-translv__n,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-trans__st,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-trans__b { color: var(--primary-deep) !important; }
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd__ico,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-lv,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-t6,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-transnote,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-trans__row,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-chain__name,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-lv__b,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-badge--grade,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-badge--grade.is-top,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-badge--pve,
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-badge--moon {
+  background: var(--veil-soft) !important;
+  border: 1px solid rgba(91,130,116,.30) !important;
+  color: var(--primary-deep) !important;
+  box-shadow: none !important;
+}
+html.ui2 body:not([data-tab-now="home"]) .screen .dsd-badge--hyun {
+  background: var(--accent-soft) !important;
+  border: 1px solid rgba(180,124,130,.32) !important;
+  color: var(--accent-deep) !important;
+}
