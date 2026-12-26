@@ -4874,6 +4874,12 @@
       if (want) {
         positionHunt2dDrawer();
         syncHunt2dSize();
+        /* v978 — V2.001(html.ui2 전용): 다시 펼칠 때마다 맨 위부터 보이게 스크롤 위치를 되돌립니다.
+           (접혀 있어도 스크롤 칸의 위치가 남아, 다시 펼치면 맨 위 줄이 반쯤 잘려 보이던 문제) */
+        if (global.document && global.document.documentElement.classList.contains('ui2')) {
+          var h2dSc = global.document.getElementById('ds-h2d-scroll');
+          if (h2dSc) { h2dSc.scrollTop = 0; }
+        }
       }
     };
     if (delay) { global.setTimeout(go, delay); } else { go(); }
