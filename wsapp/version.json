@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "1.1.19",
-  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.19.apk",
-  "note": "1.1.19 — 뒤로가기로 앱을 닫을 때 화면을 끝내지 않고 뒤로 보내도록 바꿔, 화면전환(최근 앱) 목록에서 다시 열 때 실패하던 문제를 고칩니다. 실행 기록은 그대로 남습니다."
+  "versionCode": 32,
+  "versionName": "1.1.21",
+  "apk": "https://duck-mui1.github.io/yeonmot-munpa/wsapp/yeoreum-workspace-1.1.21.apk",
+  "note": "1.1.21 — 최근 앱 화면에서 다시 열 때 앱이 열리지 않던 문제를 잡기 위한 시험판입니다. 앱이 다시 열릴 때의 처리 방식과 화면 크기 변화 대응을 바꿨습니다(원인은 아직 확정 전). 화면에 보이는 변화는 없습니다."
 }
