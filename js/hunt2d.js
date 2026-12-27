@@ -2067,6 +2067,10 @@
     sim.stats.rows.basic.casts += 1;
     applyDamage(tgt, dmg, crit, 'basic', false);
     sim.fxList.push({ k: 'line', x0: sim.player.x, y0: sim.player.y, x1: tgt.x, y1: tgt.y, t: T, color: '#c8932d' });
+    if (VFX_ON) {
+      var bdx = tgt.x - sim.player.x, bdy = tgt.y - sim.player.y, bdl = Math.hypot(bdx, bdy) || 1;
+      visP.basicT = visNow(); visP.sdDirX = bdx / bdl; visP.sdDirY = bdy / bdl;   /* v986 — 평타 공격 모션(a1/back_a1) 방향 */
+    }
     visBasic(tgt);
   }
 
@@ -2484,17 +2488,18 @@
   var VIS_FCOL_TOP = 20;     /* 맨 위 줄 중심 y(px) */
   var VIS_FCOL_HW = 24;      /* 열이 캔버스 좌우 끝에서 잘리지 않게 둘 반폭(px) */
   var floatCols = [];        /* [{ key, slot, nextRow, items:[float] }] — 지금 열려 있는 도술 열 */
-  var visP = { face: 1, cast: null, hurtT: -9, lastX: 0, lastY: 0, shootT: -9, lastNow: 0, dashAnim: null, twinHold: null };
+  var visP = { face: 1, cast: null, hurtT: -9, lastX: 0, lastY: 0, shootT: -9, lastNow: 0, dashAnim: null, twinHold: null, basicT: -9 };
 
   /* =======================================================================
      🎨 v984 — V2.001(html.ui2 전용) 2D 자사 시뮬레이터 「캐릭터 [기존 도령] [시트 B안]」 토글
      · 시트 B안 풀세트(img/sd_b/*.webp + .json)
          앞모습 a1(action1 펀치) · lunge(대시 강타) · jumpatk(점프 공격) · a2(action2 점프 시전) · front_walk(달리기) · front_hit(피격) · idle
-         뒷모습 back_a1(후방 펀치) · back_a2(후방 점프 시전) · back_walk(뒷모습 달리기) · back_hit(뒷모습 피격) · back_idle
+         뒷모습 back_a1(후방 펀치) · back_lunge(후방 대시 강타 · v986) · back_jumpatk(후방 점프 공격 · v986) · back_a2(후방 점프 시전) · back_walk(뒷모습 달리기) · back_hit(뒷모습 피격) · back_idle
      · html.ui2 일 때만 토글이 보이고, 「시트 B안」을 고른 뒤에만 img/sd_b/* 를 요청합니다(일반 화면은 요청 0 · 픽셀 무변경).
      · 방향: 최근 이동·공격 목표 벡터 (dx, dy) 기준 — dy < -0.15 → 뒷모습(back_*) · 그 외 앞모습 · dx < 0 → 가로 반전(ctx.scale(-1,1))
      · 상태 우선순위: ① 도술 시전 — 영상 도술(SDH_SKILL 54종)만 시트 B안 동작 · 영상 없는 도술은 기존 도령 fallback
-                     ② 피격 직후 0.32초(front_hit/back_hit · recoil_onset 근처부터) ③ 이동(front_walk/back_walk 루프 0.75초) ④ 대기(idle/back_idle)
+                     ② 피격 직후 0.32초(front_hit/back_hit · recoil_onset 근처부터) ③ 평타 0.42초(a1/back_a1 공격 모션 · v986) ④ 이동(front_walk/back_walk 루프 0.75초) ⑤ 대기(idle/back_idle)
+     · v986 — 뒷모습 상태에서 lunge→back_lunge · jumpatk→back_jumpatk 전용 시트 · 평타(기본 공격)도 앞·뒤 모두 공격 모션(a1/back_a1)으로
      · 상태 전환 0.10초 크로스페이드 · 타일 anchor(발바닥)를 월드 발 좌표에 그대로 맞춰 이동 시 들뜨거나 꺾이지 않게 합니다.
      ====================================================================== */
   var SDH_DIR = './img/sd_b/';
@@ -2503,6 +2508,7 @@
   var SDH_FADE = 0.10;                  /* 상태 전환 크로스페이드(초) */
   var SDH_HIT_DUR = 0.32;               /* 피격 반동을 보여 주는 시간(초) */
   var SDH_WALK_MS = 750;                /* 달리기 루프 18프레임 = 0.75초 */
+  var SDH_BASIC_DUR = 0.42;             /* v986 — 평타 공격 모션 길이(초) — 기본 공격 0.6초 간격 안에 a1/back_a1 펀치 피크가 보이도록 */
   var SDH_IDLE_ANCHOR = { x: 108.75, y: 309.375 };
   /* 영상 도술 54종 — 준형 님이 도술 영상을 보낸 도술만 (dosul2d.js SD_MAP 과 같은 표) · 영상 없는 도술은 null → 기존 도령으로 그립니다 */
   var SDH_SKILL = {
@@ -2567,6 +2573,7 @@
     a1: { file: 'action1', json: 'action1' }, a2: { file: 'action2', json: 'action2' },
     lunge: { file: 'lunge', json: 'lunge' }, jumpatk: { file: 'jumpatk', json: 'jumpatk' },
     back_a1: { file: 'back_a1', json: 'back_a1' }, back_a2: { file: 'back_a2', json: 'back_a2' },
+    back_lunge: { file: 'back_lunge', json: 'back_lunge' }, back_jumpatk: { file: 'back_jumpatk', json: 'back_jumpatk' },
     front_walk: { file: 'front_walk', json: 'front_walk', loop: true }, back_walk: { file: 'back_walk', json: 'back_walk', loop: true },
     front_hit: { file: 'front_hit', json: 'front_hit' }, back_hit: { file: 'back_hit', json: 'back_hit' },
     idle: { file: 'idle' }, back_idle: { file: 'back_idle' }
@@ -2650,7 +2657,7 @@
       var san = SDH_SKILL[cast.id];
       if (!san) { return { legacy: true }; }
       var key = san;
-      if (back) { if (san === 'a1') { key = 'back_a1'; } else if (san === 'a2') { key = 'back_a2'; } }
+      if (back) { if (san === 'a1') { key = 'back_a1'; } else if (san === 'a2') { key = 'back_a2'; } else if (san === 'lunge') { key = 'back_lunge'; } else if (san === 'jumpatk') { key = 'back_jumpatk'; } }
       var aa = SDH_ACT[key];
       var speed = clamp(aa.dur / Math.max(cast.animDur || 0.6, 0.2), 0.9, 3.0);
       return { kind: 'cast', act: key, back: back, flip: flip, e: Math.max(0, now - cast.t0) * speed, loop: false, skillAct: san };
@@ -2662,11 +2669,17 @@
       var lead = back ? 0.25 : 0.125;
       return { kind: 'hit', act: hk, back: back, flip: flip, e: lead + ht * (back ? 1.1 : 1.0), loop: false, skillAct: '' };
     }
-    /* ③ 이동 중 — front_walk / back_walk 루프(18f · 0.75초) */
+    /* ③ 평타(v986) — 앞·뒤 모두 공격 모션 a1/back_a1 · 0.42초 동안 펀치 피크(0.583s)가 보이도록 dur/0.42 배속 */
+    var bt = now - visP.basicT;
+    if (bt >= 0 && bt < SDH_BASIC_DUR) {
+      var bk = back ? 'back_a1' : 'a1';
+      return { kind: 'basic', act: bk, back: back, flip: flip, e: bt * (SDH_ACT[bk].dur / SDH_BASIC_DUR), loop: false, skillAct: '' };
+    }
+    /* ④ 이동 중 — front_walk / back_walk 루프(18f · 0.75초) */
     if (sim && sim.moving) {
       return { kind: 'walk', act: back ? 'back_walk' : 'front_walk', back: back, flip: flip, e: (now % (SDH_WALK_MS / 1000)), loop: true, skillAct: '' };
     }
-    /* ④ 정지 — 대기 */
+    /* ⑤ 정지 — 대기 */
     return { kind: 'idle', act: back ? 'back_idle' : 'idle', back: back, flip: flip, e: 0, loop: false, skillAct: '' };
   }
   function sdhMake(now, cast, active, P, px0, py0) {
@@ -2878,7 +2891,7 @@
   /* ---------- 시각 이벤트 ---------- */
   function vfxClear() {
     vfx.length = 0; floats.length = 0; floatCols.length = 0; visMob = {}; FX_PARTS.length = 0; FX_BURSTS.length = 0;
-    visP.cast = null; visP.hurtT = -9; visP.shootT = -9; visP.lastNow = 0;
+    visP.cast = null; visP.hurtT = -9; visP.shootT = -9; visP.lastNow = 0; visP.basicT = -9;
     visP.dashAnim = null; visP.twinHold = null;
     shake.t = -9; shake.amp = 0;
   }
@@ -7143,7 +7156,7 @@
         acts: Object.keys(SDH_ACT), charmode: ui.charmode,
         /* 검증용 진단 — 지금 시뮬 상태 */
         dbg: { t: sim ? Math.round(sim.t * 100) / 100 : -1, hp: sim ? Math.round(sim.player.hp) : -1, moving: !!(sim && sim.moving),
-          hurtAgo: Math.round((wNow - visP.hurtT) * 100) / 100, dirX: Math.round((visP.sdDirX == null ? 0 : visP.sdDirX) * 100) / 100, dirY: Math.round((visP.sdDirY == null ? 0 : visP.sdDirY) * 100) / 100,
+          hurtAgo: Math.round((wNow - visP.hurtT) * 100) / 100, basicAgo: Math.round((wNow - visP.basicT) * 100) / 100, dirX: Math.round((visP.sdDirX == null ? 0 : visP.sdDirX) * 100) / 100, dirY: Math.round((visP.sdDirY == null ? 0 : visP.sdDirY) * 100) / 100,
           cast: visP.cast ? { id: visP.cast.id, age: Math.round((wNow - visP.cast.t0) * 100) / 100, animDur: Math.round(visP.cast.animDur * 100) / 100 } : null,
           dmgTaken: sim && sim.stats ? Math.round(sim.stats.dmgTaken) : 0, mobHits: sim && sim.stats ? (sim.stats.mobHits || 0) : 0 } };
     },

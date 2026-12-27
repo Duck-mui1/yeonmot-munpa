@@ -681,8 +681,15 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
        · SD_MAP 56종·SD_SNAP·영상 없는 72종은 기존 도령 그대로 · 로더: 기본(뒷모습)은 back_idle·back_a1·back_a2 5개 파일만 html.ui2 + 시트 B안을 볼 때만 요청(기존 도령 토글이면 0) · 앞모습 세트는 허수아비가 옆·아래인 특수 방향일 때만 로드(평소 요청 0) · effectChar(잔상·실루엣)도 방향의 대기 프레임 사용
        · 안내 줄(.dsd2d__sdbar) 「시트 B안 적용 · 도술명 (뒷모습 · 후방 펀치/후방 점프 시전 동작 · 영상 도술 56종)」
      · js/hunt2d.js(2D 자사 시뮬레이터)·img/sd_b 자산·sw.js precache 22개 그대로 · css 무변경 · index ?v=v985 · js/ui2.js VER v985 · js/app.js APP_BUILD_VER v985 · 자산 캐시 v985(002n) · 일반 화면(html.ui2 OFF) 무변경(sd_b 요청 0)
+    v986 (2026-12-27) — 🎬 V2.001(html.ui2 전용) 시트 B안 뒷모습 전용 **back_lunge(대시 강타)** · **back_jumpatk(점프 공격)** 반영 — 앞·뒤 7종씩 14모션(좌우 반전 포함 4방향) 전용 시트 완성
+     · 새 에셋 img/sd_b/ — back_lunge.webp(2160×1440 · 32f 1.3333s · 타일 270×360 · anchor 108.75, 349.375) · back_jumpatk.webp(2430×1800 · 45f 1.875s · 같은 타일) · back_lunge.json · back_jumpatk.json
+       · 원본 PNG 5.75MB → WebP q90 999KB(82.6%↓) · premultiplied-alpha LANCZOS 리사이즈 · 초록 번짐(A>200 & e>20) 0개 · 원본 e>2 보이는 픽셀 0
+       · back_lunge: #7~#16(0.042~0.417s) 몸을 틀며 손 당김 → #21~#32(0.625~1.083s) 손바닥 유지(최대 신장 #31 1.0417s) → 회수 · back_jumpatk: 웅크림 → 정점 #73~#76(0.875~1.000s) → 착지 강타 #83(1.2917s) → 기립
+     · js/dosul2d.js — SD_ACTIONS_BACK 의 임시 대체(lunge→back_a1 · jumpatk→back_a2)를 전용 back_lunge(후방 대시 강타 · rest 0.4167s→peak 0.625s 타격 스냅) · back_jumpatk(후방 점프 공격 · 착지 강타 impact 1.2917s 가 첫 타격 h0 에 오도록 clamp(1.292/h0, 0.75, 2.4) 배속)로 교체 · 게으른 로더 sdLoad() 뒷모습 9개 파일(back_idle + back_a1/back_a2/back_lunge/back_jumpatk webp+json) · SD_MAP 56종·OFF 무변경
+     · js/hunt2d.js — dy < -0.15 뒷모습 시전에서 lunge→back_lunge · jumpatk→back_jumpatk 연결 · 평타(기본 공격)도 앞·뒤 모두 공격 모션(a1/back_a1 · 0.42초)으로 · 에셋 14장(webp 14 + json 12 = 26개)
+     · sw.js precache 26개 · 자산 캐시 v986(002o) · index ?v=v986 · js/ui2.js VER v986 · js/app.js APP_BUILD_VER v986 · css·일반 화면(html.ui2 OFF) 무변경
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002n';
+var CACHE_NAME = 'yeonmot-munpa-v2-002o';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -809,6 +816,10 @@ var CORE_ASSETS = [
   './img/sd_b/back_a1.json',
   './img/sd_b/back_a2.webp',
   './img/sd_b/back_a2.json',
+  './img/sd_b/back_lunge.webp',
+  './img/sd_b/back_lunge.json',
+  './img/sd_b/back_jumpatk.webp',
+  './img/sd_b/back_jumpatk.json',
   './img/sd_b/front_walk.webp',
   './img/sd_b/front_walk.json',
   './img/sd_b/back_walk.webp',

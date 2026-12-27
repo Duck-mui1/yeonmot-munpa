@@ -10,6 +10,7 @@
    · v983: 시트 B안 재생 속도를 실제 시전·타격 시각에 맞춤(lead·speed · ct 자동 배율 · 크로스페이드 화면 시간 유지) + 다타수 근접(a1) 도술은 타격 시점(tm)마다 펀치 피크로 빠릿하게 스냅
    · v984: 시트 B안 풀세트(펀치 a1 · 대시 강타 lunge · 점프 공격 jumpatk · 점프 시전 a2) — **도술 영상을 보낸 54종(+연계 2종=56)만** 시트 B안, 영상 없는 도술은 기존 도령 그대로(준형 님: "내가도술영상준것만")
    · v985: 허수아비는 캐릭터 위에 있으므로 캐릭터가 위쪽을 향해(뒷모습 back_idle·back_a1·back_a2) 대기·공격 — lunge→back_a1 · jumpatk→back_a2 대체(전용 뒷모습 lunge/jumpatk 시트 없음) · 허수아비가 옆·아래면 앞모습
+   · v986: 뒷모습 전용 back_lunge(대시 강타 · 32f 1.333s · rest 0.4167s→peak 0.625s 스냅) · back_jumpatk(점프 공격 · 45f 1.875s · 착지 강타 impact 1.2917s 가 첫 타격 h0 에 오도록 clamp(1.292/h0, 0.75, 2.4) 배속) 추가 — 앞·뒤 7종씩 14모션(좌우 반전 포함 4방향) 전용 시트 완성
    · 다른 화면에서 부를 때는 window.YM_DOSUL2D.mount(root, { id, six }) / destroy()
    ========================================================================== */
 (function () {
@@ -260,15 +261,15 @@
      · back_idle (245×320 · anchor 108.75, 309.375) 대기
      · back_a1 (245×320 · 26f 1.0833s) 후방 펀치: #7(0.292s) 주먹 당김 → #10~#18(0.417~0.750s) 오른쪽 위로 최대 신장(피크 0.583s)
      · back_a2 (245×340 · 35f 1.4583s · anchor y 329.375) 후방 점프 시전: #13~#18(0.542~0.750s) 점프 정점(피크 0.646s) → #23~#25(0.958~1.042s) 착지
-     · 전용 뒷모습 lunge(대시 강타)·jumpatk(점프 공격) 시트가 없어 lunge 는 back_a1 · jumpatk 는 back_a2 로 대체합니다(타격 시점 스냅·대상 쪽으로 내미는 연출은 그대로) */
+     · v986 — 뒷모습 전용 back_lunge(대시 강타 · 270×360 · 32f 1.3333s · anchor 108.75, 349.375) · back_jumpatk(점프 공격 · 45f 1.875s · 같은 타일)
+       · back_lunge: #7~#16(0.042~0.417s) 몸을 틀며 손 당김(rest 0.4167s = idx 10 최대 웅크림) → #17~#20 발사 → #21~#32(0.625~1.083s) 손바닥 유지(peak 0.625s = idx 15 완전 신장 시작 · 최대 신장 #31 1.0417s) → #33~#37 회수 · 타격 스냅 rest↔peak
+       · back_jumpatk: #53~#63 웅크림 → 정점 #73~#76(0.875~1.000s · peak 0.9375s) → 착지 #80 → 착지 강타 #83(impact 1.2917s) → 기립 · 첫 타격 h0 에 impact 가 오도록 배속 */
   var SD_ACTIONS_BACK = {
     a1:      { key: 'ba1', label: '후방 펀치',      file: 'back_a1', img: null, frames: null, meta: null, dur: 1.0833, enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: true },
-    lunge:   null,   /* = a1 (back_a1 · 후방 펀치) */
+    lunge:   { key: 'blunge', label: '후방 대시 강타', file: 'back_lunge', img: null, frames: null, meta: null, dur: 1.3333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.625, rest: 0.4167, snap: true },
     a2:      { key: 'ba2', label: '후방 점프 시전', file: 'back_a2', img: null, frames: null, meta: null, dur: 1.4583, enterBlend: 0.09, returnBlend: 0.12, peak: 0.646, rest: 0.292, snap: false },
-    jumpatk: null    /* = a2 (back_a2 · 후방 점프 시전) */
+    jumpatk: { key: 'bjumpatk', label: '후방 점프 공격', file: 'back_jumpatk', img: null, frames: null, meta: null, dur: 1.875, enterBlend: 0.09, returnBlend: 0.12, peak: 0.9375, rest: 0.4167, snap: false, impact: 1.2917 }
   };
-  SD_ACTIONS_BACK.lunge = SD_ACTIONS_BACK.a1;
-  SD_ACTIONS_BACK.jumpatk = SD_ACTIONS_BACK.a2;
   /* v984 — 시트 B안을 적용하는 도술 = 준형 님이 도술 영상을 보내 준 54종(+연계 2종 = 56개 항목)만
      (downloads/오둥이/도술영상/2026-12-25~27 64개 영상 ↔ mini-apps/dosul-sim-preview/index.html 영상 64개 ↔ dosul2d-data 도술 이름 54종 교차 확인)
      · 영상이 없는 도술(72종)은 이 표에 없으므로, 시트 B안 토글이 켜져 있어도 기존 도령(char_hunter.webp)으로 그립니다 — 가짜 동작을 적용하지 않습니다.
@@ -365,12 +366,9 @@
     var tg = (sc && sc.length) ? sc[0] : null;
     return (tg && tg.y < -0.15) ? 'back' : 'front';
   }
-  /* SD_MAP 의 동작 갈래(a1 · lunge · jumpatk · a2) → 방향별 실제 시트(행동) — 뒷모습은 back_a1/back_a2 두 장으로 도술합니다 */
+  /* SD_MAP 의 동작 갈래(a1 · lunge · jumpatk · a2) → 방향별 실제 시트(행동) — v986 부터 뒷모습도 앞모습과 같은 4동작 전용 시트를 씁니다 */
   function sdActFor(mact, view) {
-    if (view === 'back') {
-      if (mact === 'a1' || mact === 'lunge') { return SD_ACTIONS_BACK.a1; }
-      if (mact === 'a2' || mact === 'jumpatk') { return SD_ACTIONS_BACK.a2; }
-    }
+    if (view === 'back') { return SD_ACTIONS_BACK[mact] || null; }
     return SD_ACTIONS[mact] || null;
   }
   function sdIdleImgFor(view) { return view === 'back' ? SD.backIdleImg : SD.idleImg; }
@@ -384,11 +382,15 @@
     var speed, lead;
     if (m.act === 'jumpatk' && m.speed == null) {
       /* v984 — 점프 공격(jumpatk)은 '내려찍기 착지(0.792s)'가 첫 타격(h0)에 오도록 배율을 맞춥니다(앞모습 jumpatk)
-         · v985 — 뒷모습에는 전용 jumpatk 시트가 없어 후방 점프 시전(back_a2 · 점프 정점 peak 0.646s)을 씁니다.
-           착지 대신 back_a2 의 점프 정점이 첫 타격(h0)에 오도록 배율을 맞춥니다: clamp(peak / h0, 0.6, 2.4)
-           → 천벌·방패 낙하·용사비등(첫 타격 1.04s)은 0.62배속으로 정점이 타격에 오고, 내려찍기·암습·방패 내려찍기는 1.94~2.4배속 */
-      speed = Math.round(clamp(act.peak / Math.max(h0, 0.15), 0.6, 2.4) * 100) / 100;
-      lead = Math.round(clamp(act.peak - h0 * speed, 0, act.peak) * 1000) / 1000;
+         · v986 — 뒷모습은 전용 back_jumpatk 의 '착지 강타(impact 1.2917s)'가 첫 타격(h0)에 오도록 배속합니다: clamp(1.292 / h0, 0.75, 2.4)
+           → 천벌·방패 낙하·용사비등(첫 타격 1.04s)은 1.24배속으로 착지 강타가 타격에 오고, 내려찍기·암습·방패 내려찍기는 2.08~2.4배속 */
+      var syncT = (act.impact != null) ? act.impact : act.peak;
+      var syncLo = (act.impact != null) ? 0.75 : 0.6;
+      speed = Math.round(clamp(syncT / Math.max(h0, 0.15), syncLo, 2.4) * 100) / 100;
+      /* v986 — 뒷모습 impact 정렬은 3자리 반올림으로 0.1ms 이르게 닿아 한 프레임 전(#30)이 보이지 않게 0.001s 단위 올림 */
+      lead = (act.impact != null)
+        ? Math.ceil(clamp(syncT - h0 * speed, 0, syncT) * 1000) / 1000
+        : Math.round(clamp(syncT - h0 * speed, 0, syncT) * 1000) / 1000;
     } else if (m.speed != null) {
       speed = m.speed;
       lead = (m.lead != null) ? m.lead : Math.round(clamp(act.peak - h0 * speed, 0, act.peak) * 1000) / 1000;
@@ -423,13 +425,13 @@
       if (act.meta.return_blend_ms) { act.returnBlend = act.meta.return_blend_ms / 1000; }
     }
   }
-  /* v985 — 기본(뒷모습) 세트만 읽습니다: back_idle.webp + back_a1·back_a2 (webp+json) = 5개 파일
-     (html.ui2 에서 시트 B안을 볼 때만 호출 — OFF·기존 도령 모드는 요청 0 · sw.js precache 22개는 그대로) */
+  /* v986 — 기본(뒷모습) 세트만 읽습니다: back_idle.webp + back_a1·back_a2·back_lunge·back_jumpatk (webp 5 + json 4) = 9개 파일
+     (html.ui2 에서 시트 B안을 볼 때만 호출 — OFF·기존 도령 모드는 요청 0 · sw.js precache 26개 · 앞모습 세트는 필요할 때만 sdLoadFront) */
   function sdLoad() {
     if (!sdUi2() || SD.ready || SD.loading || SD.fail) { return; }
     if (typeof fetch === 'undefined' || typeof Image === 'undefined') { SD.fail = true; return; }
     SD.loading = true;
-    var keys = ['a1', 'a2'];
+    var keys = ['a1', 'a2', 'lunge', 'jumpatk'];
     var jobs = [sdLoadImg(SD_DIR + 'back_idle.webp')];
     keys.forEach(function (k) {
       var file = SD_ACTIONS_BACK[k].file;
@@ -598,7 +600,7 @@
     if (!SD.on) {
       note.textContent = '기존 도령 스프라이트로 재생 · 시트 B안은 도술 영상이 있는 ' + SD_VIDEO_COUNT + '종에만 적용';
     } else if (it && SD_MAP[id]) {
-      /* v985 — 방향에 맞는 동작 이름(뒷모습: 후방 펀치 · 후방 점프 시전 / 앞모습: 펀치 · 대시 강타 · 점프 공격 · 점프 시전) */
+      /* v986 — 방향에 맞는 동작 이름(뒷모습: 후방 펀치 · 후방 대시 강타 · 후방 점프 공격 · 후방 점프 시전 / 앞모습: 펀치 · 대시 강타 · 점프 공격 · 점프 시전) */
       var vw = sdViewFor(null, id), mact = sdActFor(SD_MAP[id].act, vw);
       note.textContent = '시트 B안 적용 · ' + it.name + ' (' + (vw === 'back' ? '뒷모습 · ' : '') + (mact ? mact.label : '') + ' 동작 · 영상 도술 ' + SD_VIDEO_COUNT + '종)';
     } else {
@@ -4601,7 +4603,7 @@
       idle: idleImg ? [idleImg.naturalWidth, idleImg.naturalHeight] : null,
       idleFront: SD.idleImg ? [SD.idleImg.naturalWidth, SD.idleImg.naturalHeight] : null,
       backIdle: SD.backIdleImg ? [SD.backIdleImg.naturalWidth, SD.backIdleImg.naturalHeight] : null,
-      ba1: actInfo(SD_ACTIONS_BACK.a1), ba2: actInfo(SD_ACTIONS_BACK.a2),
+      ba1: actInfo(SD_ACTIONS_BACK.a1), ba2: actInfo(SD_ACTIONS_BACK.a2), blunge: actInfo(SD_ACTIONS_BACK.lunge), bjumpatk: actInfo(SD_ACTIONS_BACK.jumpatk),
       a1: actInfo(SD_ACTIONS.a1), a2: actInfo(SD_ACTIONS.a2), lunge: actInfo(SD_ACTIONS.lunge), jumpatk: actInfo(SD_ACTIONS.jumpatk)
     };
   }
