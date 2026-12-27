@@ -7,6 +7,7 @@
    · 6돌(초월 6단계) 이면 범위·최대 대상 수·타수·계수 변화를 즉시 반영
    · 데이터: js/dosul2d-data.js (window.YM_DOSUL2D_DATA) · 캐릭터: ./img/hunt2d/char_hunter.webp
    · v982: V2.001(html.ui2 전용) 「시트 B안(시험)」 AI 스프라이트 토글 — img/sd_b/*.webp + action1/2.json · 시험 적용 2종(1030010·1120060), 나머지는 대체 동작
+   · v983: 시트 B안 재생 속도를 실제 시전·타격 시각에 맞춤(lead·speed · ct 자동 배율 · 크로스페이드 화면 시간 유지) + 다타수 근접(a1) 도술은 타격 시점(tm)마다 펀치 피크로 빠릿하게 스냅
    · 다른 화면에서 부를 때는 window.YM_DOSUL2D.mount(root, { id, six }) / destroy()
    ========================================================================== */
 (function () {
@@ -243,13 +244,29 @@
     a1: { key: 'a1', label: '펀치', img: null, frames: null, meta: null, dur: 1.125, enterBlend: 0.09, returnBlend: 0.12 },
     a2: { key: 'a2', label: '점프 시전', img: null, frames: null, meta: null, dur: 1.8333, enterBlend: 0.09, returnBlend: 0.12 }
   };
-  /* 시험 적용 도술 2종 — ①펀치: 주먹 지르기(1030010) ②점프 시전: 용맹의 기운(1120060)
-     lead = 시전 시작(e=0) 순간 동작 애니메이션의 몇 초 지점부터 재생할지 · speed = 재생 속도 배율
-     · 1030010: 타격 0.07·0.12·0.195·0.27초 ↔ 펀치 최대 신장 프레임 12~16(0.50~0.667초) → lead 0.39초로 피크를 타격 구간(0.11~0.277초)에 맞춤
-     · 1120060: 지대 0.34초·첫 타격 0.58초 ↔ 점프 정점 양팔 위 프레임(원본 47~51 = 인덱스 12~16, 0.50~0.667초) → lead 0초(1배속) 그대로 맞음 */
+  /* v983 — 시트 B안 AI 스프라이트 재생 속도를 실제 시전·타격 시각에 맞춤(준형 님: "도술에 맞게 속도 빨라져야" · "도술타수만큼 캐릭터가 빠릿빠릿하게")
+     lead = 시전 시작(e=0) 순간 동작 애니메이션의 몇 초 지점부터 재생할지 · speed = 재생 속도 배율 (tt = lead + e×speed)
+     · 1030010 주먹 지르기: ct 0.4s · tm [0.07, 0.12, 0.195, 0.27]s(4타) · action1(1.125s) 펀치 피크 #12~#16 = 0.500~0.667s
+         → 다타수 스냅(SD_SNAP): 각 타격 시점마다 준비 자세(0.292s #7) → 피크(0.583s #14) → 되돌아감 반복 · 마지막 타격 0.27s + 0.15s = 0.42s 에 대기 복귀
+         → 스냅을 못 쓰는 경우의 1회 재생 값: lead 0.25s · speed 2.0 (피크 e 0.125~0.229s · e 0.4375s 종료, 원본 1.125s → 0.4375s)
+     · 1120060 용맹의 기운: ct 0.7s · 지대 0.34s · 첫 타격 0.58s · action2(1.8333s) 점프 정점 #12~#16 = 0.500~0.667s
+         → speed 1.9 · lead 0: 정점 e 0.263~0.351s(지대 0.34s 와 겹침) · 첫 타격 0.58s 는 tt 1.102s · 종료 e = 1.8333/1.9 = 0.965s (원본 1.83s → 0.97s)
+     · 나머지 124종: speed = clamp(dur / max(ct, 0.25), 1.2, 2.4) · lead = clamp(peak - h0×speed, 0, peak) */
   var SD_MAP = {
-    1030010: { act: 'a1', lead: 0.39, speed: 1 },
-    1120060: { act: 'a2', lead: 0, speed: 1 }
+    1030010: { act: 'a1', lead: 0.25, speed: 2.0 },
+    1120060: { act: 'a2', lead: 0, speed: 1.9 }
+  };
+  /* v983 — 다타수 근접(a1) 도술 스냅 재생: 타격 시점(tm/tm6)마다 펀치 피크(#12~#16)로 빠릿하게 치고 되돌아가는 왕복
+     안전장치 — minGap 보다 가까운 타격은 하나로 합침 · maxHits 상한 · maxSpan 보다 길게 벌어지면 스냅 대신 1회 재생 */
+  var SD_SNAP = {
+    restT: 0.292,   /* #7 — 주먹을 뒤로 당긴 준비 자세 */
+    peakT: 0.583,   /* #14 — 팔을 끝까지 뻗은 피크 (#12~#16 = 0.500~0.667s 한가운데) */
+    pre: 0.11,      /* 타격 전 준비(되감기) 시간 — 화면 초 */
+    post: 0.15,     /* 마지막 타격 뒤 대기로 돌아오는 시간 — 화면 초 */
+    minGap: 0.03,   /* 이보다 가까운 타격은 한 번으로 합침 */
+    maxHits: 16,    /* 스냅 타수 상한 */
+    maxSpan: 2.6,   /* 첫~마지막 타격 간격 상한(초) */
+    lungeM: 0.10    /* 피크 순간 대상 쪽으로 살짝 내미는 거리(m) */
   };
   var SD = { on: true, ready: false, loading: false, fail: false, idleImg: null, rootEl: null };
 
@@ -260,13 +277,18 @@
   function sdActionFor(it, hit0) {
     var m = it ? SD_MAP[it.id] : null;
     if (m) { return { act: SD_ACTIONS[m.act], lead: m.lead || 0, speed: m.speed || 1, mapped: true }; }
-    /* 시험 2종 외: 근접(베기·타격·돌진·묵)은 펀치 동작, 그 밖(시전·원거리·지대·버프)은 점프 시전 동작 */
+    /* 시험 2종 외(124종): 근접(베기·타격·돌진·묵)은 펀치 동작, 그 밖(시전·원거리·지대·버프)은 점프 시전 동작 */
     var F = it ? it.form : '';
     var melee = (F === 'melee' || F === 'venom' || F === 'dash' || F === 'ink');
     var act = SD_ACTIONS[melee ? 'a1' : 'a2'];
     var peak = melee ? 0.56 : 0.58;    /* 펀치 최대 신장·점프 정점의 한가운데 시각(초) */
     var h0 = (hit0 == null ? peak : hit0);
-    return { act: act, lead: clamp(peak - h0, 0, peak), speed: 1, mapped: false };
+    /* v983 — 자동 배율: 시전 시간(ct) 안에 동작이 끝나도록 dur/ct (상한 2.4배 · 하한 1.2배 · ct 미확인·0 은 0.25초로 봄)
+       피크가 첫 타격(h0)에 오도록 lead = peak - h0×speed (0~peak 로 제한) */
+    var ct = (it && it.ct != null && it.ct > 0) ? it.ct : 0.25;
+    var speed = clamp(act.dur / Math.max(ct, 0.25), 1.2, 2.4);
+    var lead = Math.round(clamp(peak - h0 * speed, 0, peak) * 1000) / 1000;
+    return { act: act, lead: lead, speed: Math.round(speed * 100) / 100, mapped: false };
   }
   function sdLoadImg(url) {
     return new Promise(function (res, rej) {
@@ -329,32 +351,81 @@
     var a = (act && act.meta && act.meta.anchor) ? act.meta.anchor : { x: 108.75, y: 309.375 };
     return { pxs: pxs, dx: -a.x * pxs, dy: -a.y * pxs, tw: tw, th: tileH };
   }
+  /* v983 — 다타수 근접(a1) 도술의 스냅 타격 시각(초) — tm(돌파0) / 6돌은 tm6 */
+  function sdSnapTimes(p, pick) {
+    if (!pick || !pick.act || pick.act.key !== 'a1' || !p || !p.it) { return null; }
+    var it = p.it;
+    var tm = (p.six && it.tm6 && it.tm6.length >= 2) ? it.tm6 : it.tm;
+    if (!tm || tm.length < 2) { return null; }
+    /* 타격 수가 미리보기 타수(p.hCount)와 다르면(예: 6돌 1110050 tm6 7개 ↔ 2타) 타임라인이 어긋나므로 스냅을 쓰지 않습니다 */
+    if (p.hCount != null && tm.length !== p.hCount) { return null; }
+    var out = [];
+    for (var i = 0; i < tm.length; i++) {
+      var t = tm[i] / 1000;
+      if (out.length && t - out[out.length - 1] < SD_SNAP.minGap) { continue; }
+      out.push(t);
+      if (out.length >= SD_SNAP.maxHits) { break; }
+    }
+    if (out.length < 2 || (out[out.length - 1] - out[0]) > SD_SNAP.maxSpan) { return null; }
+    return out;
+  }
+  /* v983 — 지금(e) 그려야 할 스프라이트 자세
+     · 다타수 스냅(hits 있음): 각 타격 시점(h)마다 u=1(피크) 이 되고 타격 사이에는 준비 자세(u=0)로 되돌아가는 삼각 왕복 — u 로 restT~peakT 프레임을 오갑니다
+     · 그 외: tt = lead + e×speed 타임라인 · 복귀 크로스페이드는 화면 시간(returnBlend) 기준으로 유지 */
+  function sdPoseAt(p, e, pick) {
+    var act = pick.act;
+    var dur = act.dur;
+    var hits = sdSnapTimes(p, pick);
+    if (hits) {
+      var h0 = hits[0], hn = hits[hits.length - 1];
+      var startT = h0 - SD_SNAP.pre, endT = hn + SD_SNAP.post;
+      if (e < startT || e >= endT) { return { act: act, tt: -1, f: null, aF: 1, snap: true, u: 0, hit: -1, hits: hits, idle: true }; }
+      var u = 0, near = 0;
+      for (var i = 0; i < hits.length; i++) {
+        var h = hits[i];
+        var bf = (i === 0) ? SD_SNAP.pre : Math.max(SD_SNAP.minGap, Math.min(SD_SNAP.pre, h - hits[i - 1]));
+        var af = (i === hits.length - 1) ? SD_SNAP.post : Math.max(SD_SNAP.minGap, Math.min(SD_SNAP.post, hits[i + 1] - h));
+        var d = e - h;
+        var ui = d < 0 ? (1 + d / bf) : (1 - d / af);
+        if (ui > u) { u = ui; near = i; }
+      }
+      u = clamp(u, 0, 1);
+      var ttS = SD_SNAP.restT + u * (SD_SNAP.peakT - SD_SNAP.restT);
+      var aIn = act.enterBlend > 0 ? clamp((e - Math.max(0, startT)) / act.enterBlend, 0, 1) : 1;
+      var aOut = act.returnBlend > 0 ? clamp((endT - e) / act.returnBlend, 0, 1) : 1;
+      return { act: act, tt: ttS, f: sdFrameAt(act, ttS), aF: Math.min(aIn, aOut), snap: true, u: u, hit: near, hits: hits, idle: false };
+    }
+    var tt = pick.lead + Math.max(0, e) * pick.speed;
+    if (e < 0 || tt <= 0 || tt >= dur) { return { act: act, tt: tt, f: null, aF: 1, snap: false, u: 0, hit: -1, hits: null, idle: true }; }
+    var aIn2 = act.enterBlend > 0 ? clamp(e / act.enterBlend, 0, 1) : 1;
+    var rb = act.returnBlend * pick.speed;   /* v983 — 화면 기준 0.12초 크로스페이드: speed 배율만큼 애니메이션 구간을 넓힘 */
+    var aOut2 = rb > 0 ? clamp((dur - tt) / rb, 0, 1) : 1;
+    return { act: act, tt: tt, f: sdFrameAt(act, tt), aF: Math.min(aIn2, aOut2), snap: false, u: 0, hit: -1, hits: null, idle: false };
+  }
   function sdDrawChar(p, e) {
     var pick = sdActionFor(p.it, p.mot ? p.mot.hit0 : null);
     var act = pick.act;
     if (!act || !act.img || !act.frames || !act.frames.length || !SD.idleImg || !SD.idleImg.naturalWidth) { return false; }
     var box = sdTileBox(act);
-    var dur = act.dur;
     function drawIdle(a) {
       if (a <= 0.002) { return; }
       var ga = ctx.globalAlpha; ctx.globalAlpha = ga * a;
       ctx.drawImage(SD.idleImg, 0, 0, SD.idleImg.naturalWidth, SD.idleImg.naturalHeight, box.dx, box.dy, box.tw, box.th);
       ctx.globalAlpha = ga;
     }
-    function drawFrame(f, a) {
+    function drawFrame(f, a, dx) {
       if (!f || a <= 0.002) { return; }
       var ga = ctx.globalAlpha; ctx.globalAlpha = ga * a;
-      ctx.drawImage(act.img, f.x, f.y, f.w, f.h, box.dx, box.dy, f.w * box.pxs, f.h * box.pxs);
+      ctx.drawImage(act.img, f.x, f.y, f.w, f.h, box.dx + (dx || 0), box.dy, f.w * box.pxs, f.h * box.pxs);
       ctx.globalAlpha = ga;
     }
-    var tt = pick.lead + Math.max(0, e) * pick.speed;
-    if (e < 0 || tt <= 0 || tt >= dur) { drawIdle(1); return true; }
-    var f = sdFrameAt(act, tt);
-    var aIn = act.enterBlend > 0 ? clamp(e / act.enterBlend, 0, 1) : 1;
-    var aOut = act.returnBlend > 0 ? clamp((dur - tt) / act.returnBlend, 0, 1) : 1;
-    var aF = Math.min(aIn, aOut);
+    var pose = sdPoseAt(p, Math.max(0, e), pick);
+    if (pose.idle || !pose.f) { drawIdle(1); return true; }
+    var aF = pose.aF;
     if (aF < 1) { drawIdle(1 - aF); }
-    drawFrame(f, aF);
+    var ldx = 0;
+    if (pose.snap && pose.u > 0) { ldx = ((p.mot && p.mot.dirx) || 0) * SD_SNAP.lungeM * V.s * pose.u; }
+    drawFrame(pose.f, aF, ldx);
     return true;
   }
   /* 시험 모드 안내 줄(토글 칩 상태·적용 도술 안내)을 현재 상태에 맞춥니다 */
@@ -4331,16 +4402,24 @@
   }
 
   function sdDebug() {
-    var it = cast && cast.plan ? cast.plan.it : BY[state.id];
-    var h0 = cast && cast.plan && cast.plan.mot ? cast.plan.mot.hit0 : null;
+    var plan = (cast && cast.plan) ? cast.plan : null;
+    var it = plan ? plan.it : BY[state.id];
+    var h0 = plan && plan.mot ? plan.mot.hit0 : null;
     var pick = sdActionFor(it, h0);
     var e = cast ? (cast.freezeAt != null ? cast.freezeAt : (perf() - cast.T0)) : 0;
-    var tt = pick.lead + Math.max(0, e) * pick.speed;
-    var fr = (pick.act && pick.act.frames) ? sdFrameAt(pick.act, Math.min(tt, pick.act.dur - 0.001)) : null;
+    var pose = null;
+    if (pick.act && pick.act.frames && pick.act.frames.length) {
+      pose = sdPoseAt(plan || { it: it, six: false, mot: null }, Math.max(0, e), pick);
+    }
+    var tt = pose ? pose.tt : (pick.lead + Math.max(0, e) * pick.speed);
+    var fr = pose ? pose.f : null;
     return {
       ui2: sdUi2(), on: !!SD.on, ready: !!SD.ready, loading: !!SD.loading, fail: !!SD.fail, active: sdActive(),
       id: it ? it.id : 0, name: it ? it.name : '', mapped: !!pick.mapped, act: pick.act ? pick.act.key : '', label: pick.act ? pick.act.label : '',
       lead: pick.lead, speed: pick.speed, hit0: h0, animT: Math.round(tt * 1000) / 1000,
+      snap: !!(pose && pose.snap), snapU: pose ? Math.round((pose.u || 0) * 1000) / 1000 : 0,
+      snapHit: pose && pose.hit != null ? pose.hit : -1, snapHits: pose && pose.hits ? pose.hits : null,
+      alpha: pose ? Math.round((pose.aF == null ? 1 : pose.aF) * 1000) / 1000 : 0,
       frameIdx: fr ? fr.i : -1, frameSrc: fr ? fr.src_frame : -1,
       hitTimes: cast && cast.plan ? cast.plan.hits.map(function (h) { return Math.round(h.t * 1000) / 1000; }) : [],
       scale: SD_SCALE, idle: SD.idleImg ? [SD.idleImg.naturalWidth, SD.idleImg.naturalHeight] : null,
