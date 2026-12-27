@@ -8,6 +8,7 @@
    · 데이터: js/dosul2d-data.js (window.YM_DOSUL2D_DATA) · 캐릭터: ./img/hunt2d/char_hunter.webp
    · v982: V2.001(html.ui2 전용) 「시트 B안(시험)」 AI 스프라이트 토글 — img/sd_b/*.webp + action1/2.json · 시험 적용 2종(1030010·1120060), 나머지는 대체 동작
    · v983: 시트 B안 재생 속도를 실제 시전·타격 시각에 맞춤(lead·speed · ct 자동 배율 · 크로스페이드 화면 시간 유지) + 다타수 근접(a1) 도술은 타격 시점(tm)마다 펀치 피크로 빠릿하게 스냅
+   · v984: 시트 B안 풀세트(펀치 a1 · 대시 강타 lunge · 점프 공격 jumpatk · 점프 시전 a2) — **도술 영상을 보낸 54종(+연계 2종=56)만** 시트 B안, 영상 없는 도술은 기존 도령 그대로(준형 님: "내가도술영상준것만")
    · 다른 화면에서 부를 때는 window.YM_DOSUL2D.mount(root, { id, six }) / destroy()
    ========================================================================== */
 (function () {
@@ -240,27 +241,88 @@
   var SD_DIR = './img/sd_b/';
   var SD_CHAR_RATIO = 447 / 512;    /* 대기 자세 캐릭터 세로 픽셀(447) / 타일 높이(512) — 기존 키 1.95m 에 맞추는 비율 */
   var SD_SCALE = 1.12;              /* 기존 도령 키 대비 살짝 크게 — 큰 지대 미리보기에서는 기존 도령과 같은 최소 키(42px) 기준에 곱합니다 */
+  var SD_IDLE_ANCHOR = { x: 108.75, y: 309.375 };   /* idle·back_idle 타일(245×320)의 발바닥 anchor */
+  /* v984 — 시트 B안 풀세트 앞모습 4종 동작 (img/sd_b/{action1,lunge,jumpatk,action2}.{webp,json})
+     · a1 action1 (245×320 · 27f 1.125s) 펀치: #7(0.292s) 주먹 당김 → #14(0.583s) 최대 신장(#12~#16 = 0.500~0.667s)
+     · lunge (270×360 · 26f 1.083s) 대시 강타: #55(0.25s) 웅크림 → #60~66(0.458~0.75s) 최대 신장(피크 0.50s)
+     · jumpatk (270×360 · 32f 1.333s) 점프 공격: #7(0.29s) 웅크림 → 정점 #15~16 (0.625~0.667s) → #22 착지(0.792s)
+     · a2 action2 (245×320 · 44f 1.833s) 점프 시전: 정점 #12~#16 = 0.500~0.667s (피크 0.583s)
+     peak — 타격·정점이 보이는 순간(초) · rest — 다타수 스냅이 되돌아가는 준비 자세(초) · snap — tm 2타 이상이면 rest↔peak 왕복 스냅 */
   var SD_ACTIONS = {
-    a1: { key: 'a1', label: '펀치', img: null, frames: null, meta: null, dur: 1.125, enterBlend: 0.09, returnBlend: 0.12 },
-    a2: { key: 'a2', label: '점프 시전', img: null, frames: null, meta: null, dur: 1.8333, enterBlend: 0.09, returnBlend: 0.12 }
+    a1:      { key: 'a1',      label: '펀치',      file: 'action1', img: null, frames: null, meta: null, dur: 1.125,  enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: true },
+    lunge:   { key: 'lunge',   label: '대시 강타', file: 'lunge',   img: null, frames: null, meta: null, dur: 1.0833, enterBlend: 0.09, returnBlend: 0.12, peak: 0.500, rest: 0.250, snap: true },
+    jumpatk: { key: 'jumpatk', label: '점프 공격', file: 'jumpatk', img: null, frames: null, meta: null, dur: 1.3333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.792, rest: 0.292, snap: false },
+    a2:      { key: 'a2',      label: '점프 시전', file: 'action2', img: null, frames: null, meta: null, dur: 1.8333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: false }
   };
-  /* v983 — 시트 B안 AI 스프라이트 재생 속도를 실제 시전·타격 시각에 맞춤(준형 님: "도술에 맞게 속도 빨라져야" · "도술타수만큼 캐릭터가 빠릿빠릿하게")
-     lead = 시전 시작(e=0) 순간 동작 애니메이션의 몇 초 지점부터 재생할지 · speed = 재생 속도 배율 (tt = lead + e×speed)
-     · 1030010 주먹 지르기: ct 0.4s · tm [0.07, 0.12, 0.195, 0.27]s(4타) · action1(1.125s) 펀치 피크 #12~#16 = 0.500~0.667s
-         → 다타수 스냅(SD_SNAP): 각 타격 시점마다 준비 자세(0.292s #7) → 피크(0.583s #14) → 되돌아감 반복 · 마지막 타격 0.27s + 0.15s = 0.42s 에 대기 복귀
-         → 스냅을 못 쓰는 경우의 1회 재생 값: lead 0.25s · speed 2.0 (피크 e 0.125~0.229s · e 0.4375s 종료, 원본 1.125s → 0.4375s)
-     · 1120060 용맹의 기운: ct 0.7s · 지대 0.34s · 첫 타격 0.58s · action2(1.8333s) 점프 정점 #12~#16 = 0.500~0.667s
-         → speed 1.9 · lead 0: 정점 e 0.263~0.351s(지대 0.34s 와 겹침) · 첫 타격 0.58s 는 tt 1.102s · 종료 e = 1.8333/1.9 = 0.965s (원본 1.83s → 0.97s)
-     · 나머지 124종: speed = clamp(dur / max(ct, 0.25), 1.2, 2.4) · lead = clamp(peak - h0×speed, 0, peak) */
+  /* v984 — 시트 B안을 적용하는 도술 = 준형 님이 도술 영상을 보내 준 54종(+연계 2종 = 56개 항목)만
+     (downloads/오둥이/도술영상/2026-12-25~27 64개 영상 ↔ mini-apps/dosul-sim-preview/index.html 영상 64개 ↔ dosul2d-data 도술 이름 54종 교차 확인)
+     · 영상이 없는 도술(72종)은 이 표에 없으므로, 시트 B안 토글이 켜져 있어도 기존 도령(char_hunter.webp)으로 그립니다 — 가짜 동작을 적용하지 않습니다.
+     · act 유형: a1 펀치(연타·주먹·근접 타격) · lunge 대시 강타(찌르기·베기·대검 강타·돌진) · jumpatk 점프 공격(도약·내려찍기·낙하) · a2 점프 시전(원거리·지대·버프·시전)
+     · lead·speed 를 적지 않으면 v983 자동 배율: speed = clamp(act.dur / max(ct, 0.25), 1.2, 2.4) · lead = clamp(act.peak - 첫 타격(hit0)×speed, 0, act.peak)
+     · 영상에 함께 담긴 연계 동작 2종(1010081 급습=은신 연계 · 1030031 추가타=묵직한 주먹 연계)도 같은 영상 안의 동작이라 함께 넣었습니다 → SD_VIDEO_COUNT 56(영상 54 + 연계 2).
+     · v982·v983 에서 시험 적용했던 1120060 용맹의 기운은 보낸 영상이 없어 뺐습니다(영상 있는 54종에 포함되지 않음). */
   var SD_MAP = {
-    1030010: { act: 'a1', lead: 0.25, speed: 2.0 },
-    1120060: { act: 'a2', lead: 0, speed: 1.9 }
+    1010010: { act: 'lunge' },   /* 찌르기 — 단검 2연타 찌르기 */
+    1010011: { act: 'lunge' },   /* 연속 찌르기 — 단검 2연타 찌르기 */
+    1010012: { act: 'lunge' },   /* 약점 베기 — 3연속 베기 */
+    1010020: { act: 'lunge' },   /* 삼단 찌르기 — 3연타 찌르기 */
+    1010030: { act: 'jumpatk' },   /* 내려찍기 — 검기 모으고 도약 → 내려찍기 */
+    1010040: { act: 'lunge' },   /* 기습 — 순간이동 일격 찌르기 */
+    1010050: { act: 'a1' },   /* 환영 참격 — 7연타 근접 베기 */
+    1010060: { act: 'lunge' },   /* 심장 절단 — 돌진 3연타 베기 */
+    1010070: { act: 'jumpatk' },   /* 암습 — 변신·도약 → 4연타 내려찍기 */
+    1010080: { act: 'a2' },   /* 은신 — 투명 버프(시전) */
+    1010081: { act: 'lunge' },   /* 급습 (은신 연계) — 은신 영상의 「순간이동 후방 베기」 */
+    1020010: { act: 'a2' },   /* 사격 */
+    1020011: { act: 'a2' },   /* 이중 사격 */
+    1020012: { act: 'a2' },   /* 반동 사격 */
+    1020013: { act: 'a2' },   /* 밀쳐내는 화살 */
+    1020020: { act: 'a2' },   /* 쇠뇌 사격 */
+    1020030: { act: 'a2' },   /* 집중 사격 */
+    1020040: { act: 'a2' },   /* 쐐기 화살 */
+    1020050: { act: 'a2' },   /* 일점 저격 */
+    1020060: { act: 'a2' },   /* 폭발하는 화살 */
+    1020070: { act: 'a2' },   /* 꿰뚫는 저격 */
+    1020080: { act: 'a2' },   /* 정조준 */
+    1030010: { act: 'a1', lead: 0.25, speed: 2.0 },   /* 주먹 지르기 — 4연타 주먹 — v983 검증값 유지(스냅 전용, 스냅 불가 시 fallback) */
+    1030020: { act: 'a1' },   /* 휘둘러 내려치기 — 3연타 휘두르기 */
+    1030030: { act: 'a1' },   /* 묵직한 주먹 — 돌진 주먹 2연타 */
+    1030031: { act: 'a1' },   /* 추가타 (묵직한 주먹 연계) — 묵직한 주먹 영상의 주먹 2연타 */
+    1030040: { act: 'a1' },   /* 연쇄 타격 — 5연타 휘두르기 */
+    1030050: { act: 'a1' },   /* 집중 연타 — 6연타 주먹 */
+    1030060: { act: 'a1' },   /* 회전 난격 — 회전 7연타 */
+    1030070: { act: 'a1' },   /* 난타 — 14연타 주먹 */
+    1030080: { act: 'a1' },   /* 폭주 — 10연타 + 최후 강타 */
+    1040050: { act: 'lunge' },   /* 대검 강타 — 회전 기 모으기 → 전방 강타 */
+    1040080: { act: 'jumpatk' },   /* 천벌 — 하늘로 도약 → 내리꽂기 */
+    1050070: { act: 'a2' },   /* 황천의 부름 — 지대 장판 */
+    1080010: { act: 'a1' },   /* 방패 치기 — 근접 타격 */
+    1080020: { act: 'lunge' },   /* 방패 밀기 — 방패 돌진 */
+    1080030: { act: 'a2' },   /* 방패 충격파 — 사방 충격 방출 */
+    1080040: { act: 'jumpatk' },   /* 방패 내려찍기 — 지면에 내리꽂기 */
+    1080050: { act: 'a2' },   /* 강인한 의지 — 기운 방출 */
+    1080060: { act: 'a2' },   /* 전투의 함성 — 함성 시전 */
+    1080080: { act: 'jumpatk' },   /* 방패 낙하 — 하늘에서 방패 낙하 */
+    1100010: { act: 'lunge' },   /* 슬쩍 베기 — 베기 */
+    1100020: { act: 'a2' },   /* 어지럼 유발 — 환영 단검 회오리 */
+    1100030: { act: 'a1' },   /* 광기의 칼놀림 — 3연타 난도질 */
+    1100040: { act: 'a2' },   /* 솟아오르는 창 — 지대 창 */
+    1100050: { act: 'a2' },   /* 간파의 눈 — 버프 */
+    1100051: { act: 'a2' },   /* 공간 결계 — 깃창 강림 시전 */
+    1100060: { act: 'a2' },   /* 환상술 — 환영 단검 7연타 시전 */
+    1100070: { act: 'a2' },   /* 회전하는 칼날 — 14회 회전 칼날 */
+    1110010: { act: 'lunge' },   /* 먹 베기 — 베기 */
+    1110020: { act: 'lunge' },   /* 삼묵법 — 세 획 베기 4연타 */
+    1110030: { act: 'lunge' },   /* 무수불축 — 연속 발도 6연타 */
+    1110040: { act: 'lunge' },   /* 필력종횡 — 가로·세로 먹선 2타 */
+    1110050: { act: 'lunge' },   /* 묵영점정 — 연속 발도 6회 + 먹 그림자 */
+    1110060: { act: 'jumpatk' },   /* 용사비등 — 치솟는 회전 참격 */
+    1110070: { act: 'lunge' },   /* 일필휘지 — 발도 + 먹 그림자 */
   };
-  /* v983 — 다타수 근접(a1) 도술 스냅 재생: 타격 시점(tm/tm6)마다 펀치 피크(#12~#16)로 빠릿하게 치고 되돌아가는 왕복
+  var SD_VIDEO_COUNT = Object.keys(SD_MAP).length;
+  /* v983 — 다타수 도술 스냅 재생(a1·lunge): 타격 시점(tm/tm6)마다 피크로 빠릿하게 치고 준비 자세로 되돌아가는 왕복
      안전장치 — minGap 보다 가까운 타격은 하나로 합침 · maxHits 상한 · maxSpan 보다 길게 벌어지면 스냅 대신 1회 재생 */
   var SD_SNAP = {
-    restT: 0.292,   /* #7 — 주먹을 뒤로 당긴 준비 자세 */
-    peakT: 0.583,   /* #14 — 팔을 끝까지 뻗은 피크 (#12~#16 = 0.500~0.667s 한가운데) */
     pre: 0.11,      /* 타격 전 준비(되감기) 시간 — 화면 초 */
     post: 0.15,     /* 마지막 타격 뒤 대기로 돌아오는 시간 — 화면 초 */
     minGap: 0.03,   /* 이보다 가까운 타격은 한 번으로 합침 */
@@ -269,26 +331,37 @@
     lungeM: 0.10    /* 피크 순간 대상 쪽으로 살짝 내미는 거리(m) */
   };
   var SD = { on: true, ready: false, loading: false, fail: false, idleImg: null, rootEl: null };
+  var sdLastDraw = '';   /* v984 — 검증용: 마지막 drawCaster 가 캐릭터를 그린 방식 'sd'(시트 B안) | 'legacy'(기존 도령) */
 
   function sdUi2() {
     return !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('ui2'));
   }
   function sdActive() { return !!(SD.on && sdUi2() && SD.ready); }
+  /* v984 — 영상 도술(SD_MAP 56개)만 시트 B안 동작을 돌려줍니다. 없으면 null → sdDrawChar 가 false → 기존 도령으로 그립니다 */
   function sdActionFor(it, hit0) {
     var m = it ? SD_MAP[it.id] : null;
-    if (m) { return { act: SD_ACTIONS[m.act], lead: m.lead || 0, speed: m.speed || 1, mapped: true }; }
-    /* 시험 2종 외(124종): 근접(베기·타격·돌진·묵)은 펀치 동작, 그 밖(시전·원거리·지대·버프)은 점프 시전 동작 */
-    var F = it ? it.form : '';
-    var melee = (F === 'melee' || F === 'venom' || F === 'dash' || F === 'ink');
-    var act = SD_ACTIONS[melee ? 'a1' : 'a2'];
-    var peak = melee ? 0.56 : 0.58;    /* 펀치 최대 신장·점프 정점의 한가운데 시각(초) */
-    var h0 = (hit0 == null ? peak : hit0);
-    /* v983 — 자동 배율: 시전 시간(ct) 안에 동작이 끝나도록 dur/ct (상한 2.4배 · 하한 1.2배 · ct 미확인·0 은 0.25초로 봄)
-       피크가 첫 타격(h0)에 오도록 lead = peak - h0×speed (0~peak 로 제한) */
-    var ct = (it && it.ct != null && it.ct > 0) ? it.ct : 0.25;
-    var speed = clamp(act.dur / Math.max(ct, 0.25), 1.2, 2.4);
-    var lead = Math.round(clamp(peak - h0 * speed, 0, peak) * 1000) / 1000;
-    return { act: act, lead: lead, speed: Math.round(speed * 100) / 100, mapped: false };
+    if (!m) { return null; }
+    var act = SD_ACTIONS[m.act];
+    if (!act) { return null; }
+    var h0 = (hit0 == null ? act.peak : hit0);
+    var speed, lead;
+    if (act.key === 'jumpatk' && m.speed == null) {
+      /* v984 — 점프 공격(jumpatk)은 '내려찍기 착지(0.792s)'가 첫 타격(h0)에 오도록 배율을 맞춥니다:
+         speed = clamp(0.792 / h0, 0.75, 2.4) · lead = clamp(0.792 - h0×speed, 0, 0.792)
+         → 천벌·방패 낙하(첫 타격 1.04s)는 0.76배속으로 늦게 착지 · 내려찍기·암습·방패 내려찍기·용사비등은 1~2.4배속으로 타격에 맞춰 착지 */
+      speed = Math.round(clamp(act.peak / Math.max(h0, 0.15), 0.75, 2.4) * 100) / 100;
+      lead = Math.round(clamp(act.peak - h0 * speed, 0, act.peak) * 1000) / 1000;
+    } else if (m.speed != null) {
+      speed = m.speed;
+      lead = (m.lead != null) ? m.lead : Math.round(clamp(act.peak - h0 * speed, 0, act.peak) * 1000) / 1000;
+    } else {
+      /* v983 자동 배율: 시전 시간(ct) 안에 동작이 끝나도록 dur/ct (상한 2.4배 · 하한 1.2배 · ct 미확인·0 은 0.25초로 봄)
+         피크(타격·정점)가 첫 타격(h0)에 오도록 lead = peak - h0×speed (0~peak 로 제한) */
+      var ct = (it.ct != null && it.ct > 0) ? it.ct : 0.25;
+      speed = Math.round(clamp(act.dur / Math.max(ct, 0.25), 1.2, 2.4) * 100) / 100;
+      lead = (m.lead != null) ? m.lead : Math.round(clamp(act.peak - h0 * speed, 0, act.peak) * 1000) / 1000;
+    }
+    return { act: act, lead: lead, speed: speed, mapped: true };
   }
   function sdLoadImg(url) {
     return new Promise(function (res, rej) {
@@ -308,23 +381,23 @@
     if (!sdUi2() || SD.ready || SD.loading || SD.fail) { return; }
     if (typeof fetch === 'undefined' || typeof Image === 'undefined') { SD.fail = true; return; }
     SD.loading = true;
-    Promise.all([
-      sdLoadImg(SD_DIR + 'idle.webp'),
-      sdLoadImg(SD_DIR + 'action1.webp'),
-      sdLoadImg(SD_DIR + 'action2.webp'),
-      sdLoadJson(SD_DIR + 'action1.json'),
-      sdLoadJson(SD_DIR + 'action2.json')
-    ]).then(function (res) {
-      var j1 = res[3] || {}, j2 = res[4] || {};
+    var keys = ['a1', 'a2', 'lunge', 'jumpatk'];
+    var jobs = [sdLoadImg(SD_DIR + 'idle.webp')];
+    keys.forEach(function (k) {
+      jobs.push(sdLoadImg(SD_DIR + SD_ACTIONS[k].file + '.webp'));
+      jobs.push(sdLoadJson(SD_DIR + SD_ACTIONS[k].file + '.json'));
+    });
+    Promise.all(jobs).then(function (res) {
       SD.idleImg = res[0];
-      SD_ACTIONS.a1.img = res[1]; SD_ACTIONS.a1.frames = j1.frames || []; SD_ACTIONS.a1.meta = j1.meta || null;
-      SD_ACTIONS.a2.img = res[2]; SD_ACTIONS.a2.frames = j2.frames || []; SD_ACTIONS.a2.meta = j2.meta || null;
-      if (SD_ACTIONS.a1.meta && SD_ACTIONS.a1.meta.duration_ms) { SD_ACTIONS.a1.dur = SD_ACTIONS.a1.meta.duration_ms / 1000; }
-      if (SD_ACTIONS.a2.meta && SD_ACTIONS.a2.meta.duration_ms) { SD_ACTIONS.a2.dur = SD_ACTIONS.a2.meta.duration_ms / 1000; }
-      if (SD_ACTIONS.a1.meta && SD_ACTIONS.a1.meta.enter_blend_ms) { SD_ACTIONS.a1.enterBlend = SD_ACTIONS.a1.meta.enter_blend_ms / 1000; }
-      if (SD_ACTIONS.a2.meta && SD_ACTIONS.a2.meta.enter_blend_ms) { SD_ACTIONS.a2.enterBlend = SD_ACTIONS.a2.meta.enter_blend_ms / 1000; }
-      if (SD_ACTIONS.a1.meta && SD_ACTIONS.a1.meta.return_blend_ms) { SD_ACTIONS.a1.returnBlend = SD_ACTIONS.a1.meta.return_blend_ms / 1000; }
-      if (SD_ACTIONS.a2.meta && SD_ACTIONS.a2.meta.return_blend_ms) { SD_ACTIONS.a2.returnBlend = SD_ACTIONS.a2.meta.return_blend_ms / 1000; }
+      for (var i = 0; i < keys.length; i++) {
+        var act = SD_ACTIONS[keys[i]], j = res[2 + i * 2] || {};
+        act.img = res[1 + i * 2]; act.frames = j.frames || []; act.meta = j.meta || null;
+        if (act.meta) {
+          if (act.meta.duration_ms) { act.dur = act.meta.duration_ms / 1000; }
+          if (act.meta.enter_blend_ms) { act.enterBlend = act.meta.enter_blend_ms / 1000; }
+          if (act.meta.return_blend_ms) { act.returnBlend = act.meta.return_blend_ms / 1000; }
+        }
+      }
       SD.loading = false; SD.ready = true;
       if (mounted && cast) { replay(); }
     }, function () { SD.loading = false; SD.fail = true; });
@@ -342,18 +415,25 @@
   }
   /* 발바닥 anchor(타일 픽셀) 을 원점(X,Y)에 맞춰 타일 한 장을 그리는 박스 — 화면 px
      기존 도령과 같은 최소 키(H = max(42, 1.95×k))을 쓰고, 그 키의 SD_SCALE(1.12)배로 그립니다 */
-  function sdTileBox(act) {
+  function sdPxs() {
     var k = V.s;
     var H0 = Math.max(42, 1.95 * k);
-    var tileH = H0 * SD_SCALE / SD_CHAR_RATIO;   /* 타일 320px 이 차지하는 화면 높이 */
-    var pxs = tileH / 320;
-    var tw = 245 * pxs;
-    var a = (act && act.meta && act.meta.anchor) ? act.meta.anchor : { x: 108.75, y: 309.375 };
-    return { pxs: pxs, dx: -a.x * pxs, dy: -a.y * pxs, tw: tw, th: tileH };
+    var tileH = H0 * SD_SCALE / SD_CHAR_RATIO;   /* 320px 기본 타일(392×512)이 차지하는 화면 높이 */
+    return tileH / 320;
+  }
+  function sdTileBox(act) {
+    var pxs = sdPxs();
+    /* v984 — 동작마다 타일 크기·anchor 가 다릅니다(lunge·jumpatk 270×360 anchor y 349.375) — JSON meta.anchor 를 그대로 씁니다 */
+    var a = (act && act.meta && act.meta.anchor) ? act.meta.anchor : SD_IDLE_ANCHOR;
+    return { pxs: pxs, dx: -a.x * pxs, dy: -a.y * pxs, tw: 245 * pxs, th: 320 * pxs };
+  }
+  function sdIdleBox() {
+    var pxs = sdPxs();
+    return { pxs: pxs, dx: -SD_IDLE_ANCHOR.x * pxs, dy: -SD_IDLE_ANCHOR.y * pxs, tw: 245 * pxs, th: 320 * pxs };
   }
   /* v983 — 다타수 근접(a1) 도술의 스냅 타격 시각(초) — tm(돌파0) / 6돌은 tm6 */
   function sdSnapTimes(p, pick) {
-    if (!pick || !pick.act || pick.act.key !== 'a1' || !p || !p.it) { return null; }
+    if (!pick || !pick.act || !pick.act.snap || !p || !p.it) { return null; }   /* v984 — a1·lunge(스냅 지정 동작)만 */
     var it = p.it;
     var tm = (p.six && it.tm6 && it.tm6.length >= 2) ? it.tm6 : it.tm;
     if (!tm || tm.length < 2) { return null; }
@@ -390,7 +470,7 @@
         if (ui > u) { u = ui; near = i; }
       }
       u = clamp(u, 0, 1);
-      var ttS = SD_SNAP.restT + u * (SD_SNAP.peakT - SD_SNAP.restT);
+      var ttS = act.rest + u * (act.peak - act.rest);   /* v984 — 동작별 준비 자세·피크 시각(a1 0.292/0.583 · lunge 0.25/0.50) */
       var aIn = act.enterBlend > 0 ? clamp((e - Math.max(0, startT)) / act.enterBlend, 0, 1) : 1;
       var aOut = act.returnBlend > 0 ? clamp((endT - e) / act.returnBlend, 0, 1) : 1;
       return { act: act, tt: ttS, f: sdFrameAt(act, ttS), aF: Math.min(aIn, aOut), snap: true, u: u, hit: near, hits: hits, idle: false };
@@ -404,13 +484,14 @@
   }
   function sdDrawChar(p, e) {
     var pick = sdActionFor(p.it, p.mot ? p.mot.hit0 : null);
+    if (!pick) { return false; }   /* v984 — 영상이 없는 도술은 시트 B안을 쓰지 않고 기존 도령으로 그립니다 */
     var act = pick.act;
     if (!act || !act.img || !act.frames || !act.frames.length || !SD.idleImg || !SD.idleImg.naturalWidth) { return false; }
-    var box = sdTileBox(act);
+    var box = sdTileBox(act), ibox = sdIdleBox();
     function drawIdle(a) {
       if (a <= 0.002) { return; }
       var ga = ctx.globalAlpha; ctx.globalAlpha = ga * a;
-      ctx.drawImage(SD.idleImg, 0, 0, SD.idleImg.naturalWidth, SD.idleImg.naturalHeight, box.dx, box.dy, box.tw, box.th);
+      ctx.drawImage(SD.idleImg, 0, 0, SD.idleImg.naturalWidth, SD.idleImg.naturalHeight, ibox.dx, ibox.dy, ibox.tw, ibox.th);
       ctx.globalAlpha = ga;
     }
     function drawFrame(f, a, dx) {
@@ -446,18 +527,22 @@
     var id = Number(r.getAttribute('data-dsd2d-skill') || state.id);
     var it = BY[id];
     if (!SD.on) {
-      note.textContent = '기존 도령 스프라이트로 재생';
+      note.textContent = '기존 도령 스프라이트로 재생 · 시트 B안은 도술 영상이 있는 ' + SD_VIDEO_COUNT + '종에만 적용';
     } else if (it && SD_MAP[id]) {
-      note.textContent = '시험 적용 · ' + it.name + ' (' + SD_ACTIONS[SD_MAP[id].act].label + ' 동작)';
+      note.textContent = '시트 B안 적용 · ' + it.name + ' (' + SD_ACTIONS[SD_MAP[id].act].label + ' 동작 · 영상 도술 ' + SD_VIDEO_COUNT + '종)';
     } else {
-      var pick = sdActionFor(it, null);
-      note.textContent = '시험 적용 2종(주먹 지르기·용맹의 기운) 외 · 대체 동작: ' + pick.act.label;
+      note.textContent = '영상이 없는 도술 · 시트 B안 미적용 (기존 도령으로 표시 · 영상 도술 ' + SD_VIDEO_COUNT + '종만 적용)';
     }
   }
-  /* 잔상·분신·실루엣용 캐릭터 그림 — 시트 B안 모드면 대기 프레임(idle.webp) 사용 */
-  function effectChar() { return (SD.on && sdUi2() && SD.ready && SD.idleImg) ? SD.idleImg : IMG.char; }
+  /* v984 — 지금 미리보기 중인 도술이 '영상 도술'(시트 B안 적용)일 때만 시트 B안 그림을 씁니다 */
+  function sdCurMapped() {
+    var it = (cast && cast.plan && cast.plan.it) ? cast.plan.it : BY[state.id];
+    return !!(it && SD_MAP[it.id]);
+  }
+  /* 잔상·분신·실루엣용 캐릭터 그림 — 시트 B안 모드(영상 도술)면 대기 프레임(idle.webp) 사용 */
+  function effectChar() { return (SD.on && sdUi2() && SD.ready && SD.idleImg && sdCurMapped()) ? SD.idleImg : IMG.char; }
   function effectCharRatio() { var c = effectChar(); return c ? (c.naturalWidth / c.naturalHeight) : 0.62; }
-  function effectCharH(k) { return Math.max(42, (SD.on && sdUi2() && SD.ready) ? (1.95 * SD_SCALE / SD_CHAR_RATIO) * k : 1.95 * k); }
+  function effectCharH(k) { return Math.max(42, (SD.on && sdUi2() && SD.ready && sdCurMapped()) ? (1.95 * SD_SCALE / SD_CHAR_RATIO) * k : 1.95 * k); }
 
   function wx(x) { return V.ox + x * V.s; }
   function wy(y) { return V.oy + y * V.s; }
@@ -2251,9 +2336,10 @@
   function drawCaster(p, T, e) {
     var pos = castCasterPos(p, e);
     var pose = casterPose(p, e);
-    /* v982 — 시트 B안(시험) 스프라이트가 그려지는 경우에는 동작마다 다른 절차적 포즈(흔들림·기울기·솟기)를 끄고
-       실제 AI 스프라이트 동작(펀치·점프 시전)을 그대로 보여 줍니다 */
-    var sd = sdActive();
+    /* v982 — 시트 B안 스프라이트가 그려지는 경우에는 동작마다 다른 절차적 포즈(흔들림·기울기·솟기)를 끄고
+       실제 AI 스프라이트 동작을 그대로 보여 줍니다.
+       v984 — 시트 B안은 영상 도술(SD_MAP)에만 적용: 영상 없는 도술은 '기존 도령' 토글과 똑같이 절차적 포즈 그대로 그립니다 */
+    var sd = sdActive() && sdCurMapped();
     if (sd) { pose.dx = 0; pose.dy = 0; pose.rot = 0; pose.lean = 0; pose.sx = 1; pose.sy = 1; pose.lift = 0; }
     var X = wx(pos.x + pose.dx), Y = wy(pos.y + pose.dy) - pose.lift * V.s;
     var k = V.s;
@@ -2341,9 +2427,10 @@
         }
       } else { ctx.fillStyle = '#6dc7ff'; ctx.beginPath(); ctx.arc(0, -H * 0.5, H * 0.32, 0, TAU); ctx.fill(); }
     } else if (sd && sdDrawChar(p, e)) {
-      /* v982 — 시트 B안(시험) AI 스프라이트: 발바닥 anchor 기준으로 기존 자리에 그립니다 */
-    } else if (im) ctx.drawImage(im, -W / 2, -H, W, H);
-    else { ctx.fillStyle = '#1f6356'; ctx.beginPath(); ctx.arc(0, -H * 0.6, W * 0.3, 0, TAU); ctx.fill(); }
+      /* v982 — 시트 B안 AI 스프라이트: 발바닥 anchor 기준으로 기존 자리에 그립니다 · v984 — 영상 도술(SD_MAP)만 */
+      sdLastDraw = 'sd';
+    } else if (im) { sdLastDraw = 'legacy'; ctx.drawImage(im, -W / 2, -H, W, H); }
+    else { sdLastDraw = 'fallback'; ctx.fillStyle = '#1f6356'; ctx.beginPath(); ctx.arc(0, -H * 0.6, W * 0.3, 0, TAU); ctx.fill(); }
     ctx.restore();
 
     // 무기 궤적 (도술 색)
@@ -4408,23 +4495,24 @@
     var pick = sdActionFor(it, h0);
     var e = cast ? (cast.freezeAt != null ? cast.freezeAt : (perf() - cast.T0)) : 0;
     var pose = null;
-    if (pick.act && pick.act.frames && pick.act.frames.length) {
+    if (pick && pick.act && pick.act.frames && pick.act.frames.length) {
       pose = sdPoseAt(plan || { it: it, six: false, mot: null }, Math.max(0, e), pick);
     }
-    var tt = pose ? pose.tt : (pick.lead + Math.max(0, e) * pick.speed);
+    var tt = pose ? pose.tt : (pick ? (pick.lead + Math.max(0, e) * pick.speed) : 0);
     var fr = pose ? pose.f : null;
+    function actInfo(a) { return (a && a.img) ? [a.img.naturalWidth, a.img.naturalHeight, (a.frames || []).length, Math.round(a.dur * 1000) / 1000] : null; }
     return {
       ui2: sdUi2(), on: !!SD.on, ready: !!SD.ready, loading: !!SD.loading, fail: !!SD.fail, active: sdActive(),
-      id: it ? it.id : 0, name: it ? it.name : '', mapped: !!pick.mapped, act: pick.act ? pick.act.key : '', label: pick.act ? pick.act.label : '',
-      lead: pick.lead, speed: pick.speed, hit0: h0, animT: Math.round(tt * 1000) / 1000,
+      id: it ? it.id : 0, name: it ? it.name : '', mapped: !!(pick && pick.mapped), act: pick ? pick.act.key : '', label: pick ? pick.act.label : '',
+      lead: pick ? pick.lead : 0, speed: pick ? pick.speed : 0, hit0: h0, animT: Math.round(tt * 1000) / 1000,
       snap: !!(pose && pose.snap), snapU: pose ? Math.round((pose.u || 0) * 1000) / 1000 : 0,
       snapHit: pose && pose.hit != null ? pose.hit : -1, snapHits: pose && pose.hits ? pose.hits : null,
       alpha: pose ? Math.round((pose.aF == null ? 1 : pose.aF) * 1000) / 1000 : 0,
       frameIdx: fr ? fr.i : -1, frameSrc: fr ? fr.src_frame : -1,
       hitTimes: cast && cast.plan ? cast.plan.hits.map(function (h) { return Math.round(h.t * 1000) / 1000; }) : [],
-      scale: SD_SCALE, idle: SD.idleImg ? [SD.idleImg.naturalWidth, SD.idleImg.naturalHeight] : null,
-      a1: SD_ACTIONS.a1.img ? [SD_ACTIONS.a1.img.naturalWidth, SD_ACTIONS.a1.img.naturalHeight, (SD_ACTIONS.a1.frames || []).length] : null,
-      a2: SD_ACTIONS.a2.img ? [SD_ACTIONS.a2.img.naturalWidth, SD_ACTIONS.a2.img.naturalHeight, (SD_ACTIONS.a2.frames || []).length] : null
+      scale: SD_SCALE, videoCount: SD_VIDEO_COUNT, charDraw: sdLastDraw,
+      idle: SD.idleImg ? [SD.idleImg.naturalWidth, SD.idleImg.naturalHeight] : null,
+      a1: actInfo(SD_ACTIONS.a1), a2: actInfo(SD_ACTIONS.a2), lunge: actInfo(SD_ACTIONS.lunge), jumpatk: actInfo(SD_ACTIONS.jumpatk)
     };
   }
 
@@ -4460,6 +4548,8 @@
     /* v982 — 검증용: 시트 B안(시험) 스프라이트 상태 */
     _sd: function () { return sdDebug(); },
     _sdMode: function (on) { SD.on = !!on; if (SD.rootEl) { sdSyncBar(SD.rootEl); } if (mounted && cast) { replay(); } return SD.on; },
+    /* v984 — 검증용: 시트 B안 적용 영상 도술 목록(id → 동작) 사본 */
+    _sdMap: function () { var o = {}; Object.keys(SD_MAP).forEach(function (k) { o[k] = SD_MAP[k].act; }); return o; },
     /* v982 — 검증용: 미리보기 시계를 시전 시작 e(초)에 고정해 그 순간을 캡처합니다(인자 없으면 해제) */
     _freeze: function (t) {
       if (!cast) { return null; }

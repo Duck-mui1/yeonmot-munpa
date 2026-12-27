@@ -2535,3 +2535,13 @@ html.ui2 .dsd2d__sdnote {
   word-break: keep-all;
 }
 html.ui2 .dsd2d.is-sdb .dsd2d__sdnote { color: #2f6a5d; }
+
+/* =========================================================================
+   v984 — V2.001(html.ui2 전용)
+   2D 자사 시뮬레이터 상단 「캐릭터 [기존 도령] [시트 B안]」 토글 · 도술도감 2D 미리보기 시트 B안 칩 「영상 54종」
+   · 토글 마크업 자체가 html.ui2 일 때만 렌더링되고, 아래 규칙도 전부 html.ui2 아래에서만 동작합니다.
+     일반 화면(html.ui2 OFF)은 v983 그대로입니다.
+   ========================================================================= */
+html.ui2 #dosul-body .h2d-top .h2d-charlab { flex: 1 1 100%; justify-content: flex-start; }
+html.ui2 #dosul-body .h2d-charlab > span { flex: 0 0 auto; }
+html.ui2 .dsd2d__sdtag { white-space: nowrap; }

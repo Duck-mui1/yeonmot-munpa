@@ -644,6 +644,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
     v953 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 홈 맨 위 점토 연못 배너를 화면(셸) 맨 위·좌우 가장자리까지 꽉 채우고 모서리 각지게(border-radius 0·테두리·그림자 없음) · #screen-home 위·좌우 여백 0 + 배너만 음수 여백으로 빠져나옴 · 문파원·톱니 줄 이하 내용은 모바일 좌우 16px / PC max-width 1000 가운데 정렬 유지 · PC 셸 윗모서리도 홈에서만 각지게 · 일반 문파원(html.ui2 OFF) 화면은 그대로
     v952 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 홈 맨 위에 오즈의 점토 연못 배너(assets/v2/pond-banner.webp, 연꽃·「연못 문파」·흰 오리, 1170×330) · 홈에서는 v951 상단바(로고·제목·물결 장식)를 접고 배너 아래 얇은 줄에 문파원 N(실데이터, 문파 Lv. 없음)과 톱니(같은 설정 화면) · 공지 1줄 → 마이홈 → 오늘 → 바로가기 순서 유지 · 홈이 아닌 탭 상단바와 일반 문파원(html.ui2 OFF) 화면은 그대로
     v951 (2026-12-25) — 🪷 V2.001(html.ui2 전용) 상단 로고(연꽃+노란 오리)·톱니 버튼·물결 장식을 점토 그림으로, 하단 탭 4개(홈·도감·놀이·내방)를 점토 그림 아이콘으로 교체(비활성 탭은 살짝 연하게·약한 회색, 활성은 민트 알약) · 홈 순서를 상단 헤더 → 공지 1줄 → 마이홈 카드 → 오늘 카드 → 바로가기 4×2 로 변경 · 일반 문파원(html.ui2 OFF) 화면은 그대로
+    v984 (2026-12-27) — 🎬 V2.001(html.ui2 전용) 시트 B안 풀세트(앞·뒤·좌우반전·달리기·피격·점프공격·대시강타)를 **도술 영상을 준 54종(+연계 2종=56)에만** 적용 — 도술도감 2D 미리보기 + 2D 자사 시뮬레이터 「캐릭터」 토글
+     · 새 에셋 img/sd_b/ 9장 웹피 + JSON(0.625배) — jumpatk·lunge(타일 270×360 · anchor 108.75, 349.375) · back_idle·back_walk·back_hit·front_walk·front_hit·back_a1(245×320) · back_a2(245×340 · anchor 108.75, 329.375) · front_hit anchor 123.75,309.375 · back_hit anchor 133.75,309.375
+       · 원본 PNG 16.34MB → WebP q90 2.83MB(82.7%↓) · premultiplied-alpha LANCZOS 리사이즈 · 초록 번짐(A>200 & e>20) 0개
+     · js/dosul2d.js — SD_MAP 56종(영상 64개 ↔ mini-apps/dosul-sim-preview ↔ 도술 이름 54종 교차 확인 + 영상 속 연계 2종 1010081 급습·1030031 추가타): a1 펀치 13 · lunge 대시 강타 16 · jumpatk 점프 공격 6 · a2 점프 시전 23 · a1·lunge 다타수는 타격 시점(tm) 스냅(준비 자세↔피크, 동작별 rest·peak) · 자동 속도 배율(1.2~2.4×) 유지
+       · 영상이 없는 도술 72종은 시트 B안 토글이 켜져 있어도 기존 도령(char_hunter.webp) 그대로 — 가짜 동작 미적용 · 1120060 용맹의 기운(보낸 영상 없음) 제외 · 안내 줄(.dsd2d__sdbar) 「영상 도술 54종」 표기
+     · js/hunt2d.js — html.ui2 에서만 2D 자사 시뮬레이터 상단에 「캐릭터 [기존 도령] [시트 B안]」 토글(기본 기존 도령 · OFF 는 마크업 없음·sd_b 요청 0)
+       · 방향: 최근 이동·공격 목표 벡터 (dx, dy) — dy < -0.15 → 뒷모습(back_*) · dx < 0 → 가로 반전(ctx.scale(-1,1)) · 상태 우선순위 ①도술 시전(영상 도술만 · 나머지는 기존 도령) ②피격 0.32초(front_hit/back_hit) ③달리기 루프(front_walk/back_walk 0.75초) ④대기(idle/back_idle) · 상태 전환 0.10초 크로스페이드 · 타일 anchor(발바닥)를 월드 발 좌표에 그대로 정렬
+     · js/app.js — .dsd2d__sdbar 칩 태그 「시험」 → 「영상 54종」 · css/ui3-pages.css v984 블록(html.ui2 전용) · 자산 캐시 v984(002m) · img/sd_b 17개 파일 precache 추가 · 일반 화면(html.ui2 OFF) 무변경
     v983 (2026-12-27) — 🎬 V2.001(html.ui2 전용) 시트 B안 AI 스프라이트 재생 속도를 도술 시전·타격 시각에 맞춤 + 다타수 근접 도술은 타수만큼 빠릿하게 스냅
      · js/dosul2d.js — 주먹 지르기(1030010) · 용맹의 기운(1120060) lead·speed 조정 · 나머지 124종 ct 기준 자동 배율(clamp(dur/max(ct,0.25), 1.2, 2.4) · lead = peak - h0×speed)
        · 1030010: tm [0.07,0.12,0.195,0.27]s 4타마다 준비 자세(#7) → 펀치 피크(#14) → 되돌아감 스냅 반복 · 마지막 타격 뒤 0.15초(합 0.42초)에 대기 복귀 · 1회 재생 대비 lead 0.25 · speed 2.0
@@ -668,7 +676,7 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · css/ui3-pages.css — 도술도감 정보 탭 계열 필터(.codex-chips--scroll): 4열 그리드(전체는 한 줄 · 12계열 4×3) · 개수 숫자(.codex-count) 숨김 · 아이콘 24px(360↓ 22px) · 칸 높이 42px · 글씨 13px(360↓ 12.5px) · 선택 연민트(#DDEAE3/#5B8274/#36564C) 그대로
      · 자산 캐시 v981(002j) · 홈(v974)·OFF 화면·2D 캔버스·JS 로직(규칙) 무변경
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002l';
+var CACHE_NAME = 'yeonmot-munpa-v2-002m';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -786,6 +794,23 @@ var CORE_ASSETS = [
   './img/sd_b/action2.webp',
   './img/sd_b/action1.json',
   './img/sd_b/action2.json',
+  './img/sd_b/lunge.webp',
+  './img/sd_b/lunge.json',
+  './img/sd_b/jumpatk.webp',
+  './img/sd_b/jumpatk.json',
+  './img/sd_b/back_idle.webp',
+  './img/sd_b/back_a1.webp',
+  './img/sd_b/back_a1.json',
+  './img/sd_b/back_a2.webp',
+  './img/sd_b/back_a2.json',
+  './img/sd_b/front_walk.webp',
+  './img/sd_b/front_walk.json',
+  './img/sd_b/back_walk.webp',
+  './img/sd_b/back_walk.json',
+  './img/sd_b/front_hit.webp',
+  './img/sd_b/front_hit.json',
+  './img/sd_b/back_hit.webp',
+  './img/sd_b/back_hit.json',
   './js/dosul-enh-effect-data.js',
   './js/blessing-data.js',
   './js/gacha-blessing-data.js',

@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v983';
+var APP_BUILD_VER = 'v984';
 
 (function () {
   'use strict';
@@ -6475,13 +6475,16 @@ var APP_BUILD_VER = 'v983';
          6돌파 이상(특별도술 has6)이면 미리보기도 6돌 이펙트·범위·타수로 자동 연동됩니다. */
       var pvInfo = (typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.info) ? window.YM_DOSUL2D.info(sk.id, TR >= 6) : null;
       var pvSix = !!(TR >= 6 && pvInfo && pvInfo.has6);
-      /* v982 — V2.001(html.ui2 전용) 시트 B안(시험) AI 스프라이트 미리보기 토글. 일반 화면(html.ui2 OFF)은 이 줄 자체를 그리지 않습니다 */
+      /* v984 — V2.001(html.ui2 전용) 시트 B안 AI 스프라이트 미리보기 토글 — 도술 영상을 보낸 54종(+연계 2종=56)만 적용(영상 없는 도술은 기존 도령 그대로).
+         일반 화면(html.ui2 OFF)은 이 줄 자체를 그리지 않습니다 */
       var dsdUi2 = !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('ui2'));
+      var dsdSdN = 0;
+      try { if (window.YM_DOSUL2D && window.YM_DOSUL2D._sdMap) { dsdSdN = Object.keys(window.YM_DOSUL2D._sdMap()).length || 0; } } catch (e) {}
       var dsdSdBar = dsdUi2
         ? '<div class="dsd2d__sdbar" data-dsd2d-sdbar role="group" aria-label="2D 미리보기 캐릭터 스프라이트">' +
             '<span class="dsd2d__sdlab">캐릭터</span>' +
             '<button type="button" class="dsd2d__sdchip" data-dsd2d-sdmode="legacy" aria-pressed="false">기존 도령</button>' +
-            '<button type="button" class="dsd2d__sdchip is-on" data-dsd2d-sdmode="sd" aria-pressed="true">시트 B안<small class="dsd2d__sdtag">시험</small></button>' +
+            '<button type="button" class="dsd2d__sdchip is-on" data-dsd2d-sdmode="sd" aria-pressed="true">시트 B안<small class="dsd2d__sdtag">' + (dsdSdN ? '영상 ' + dsdSdN + '종' : '영상 도술만') + '</small></button>' +
             '<span class="dsd2d__sdnote" data-dsd2d-sdnote></span>' +
           '</div>'
         : '';

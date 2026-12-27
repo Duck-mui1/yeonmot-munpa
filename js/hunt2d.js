@@ -141,7 +141,7 @@
 
   /* ---------- 화면 상태 ---------- */
   var host = null, cv = null, ctx = null, built = false;
-  var ui = { stage: 35, speed: 1, duration: 28800, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, resultDone: false, sig: '', verdictKey: '' };
+  var ui = { stage: 35, speed: 1, duration: 28800, running: false, acc: 0, lastTs: 0, raf: 0, resultAt: -99, resultDone: false, sig: '', verdictKey: '', charmode: 'legacy' };   /* v984 — charmode: 'legacy' 기존 도령 | 'sd' 시트 B안(html.ui2 전용 · 저장 안 함) */
   var sim = null;
   var cssW = 350, cssH = 350, DPR = 1, M = 16, MFX = 24;
 
@@ -2485,6 +2485,235 @@
   var VIS_FCOL_HW = 24;      /* 열이 캔버스 좌우 끝에서 잘리지 않게 둘 반폭(px) */
   var floatCols = [];        /* [{ key, slot, nextRow, items:[float] }] — 지금 열려 있는 도술 열 */
   var visP = { face: 1, cast: null, hurtT: -9, lastX: 0, lastY: 0, shootT: -9, lastNow: 0, dashAnim: null, twinHold: null };
+
+  /* =======================================================================
+     🎨 v984 — V2.001(html.ui2 전용) 2D 자사 시뮬레이터 「캐릭터 [기존 도령] [시트 B안]」 토글
+     · 시트 B안 풀세트(img/sd_b/*.webp + .json)
+         앞모습 a1(action1 펀치) · lunge(대시 강타) · jumpatk(점프 공격) · a2(action2 점프 시전) · front_walk(달리기) · front_hit(피격) · idle
+         뒷모습 back_a1(후방 펀치) · back_a2(후방 점프 시전) · back_walk(뒷모습 달리기) · back_hit(뒷모습 피격) · back_idle
+     · html.ui2 일 때만 토글이 보이고, 「시트 B안」을 고른 뒤에만 img/sd_b/* 를 요청합니다(일반 화면은 요청 0 · 픽셀 무변경).
+     · 방향: 최근 이동·공격 목표 벡터 (dx, dy) 기준 — dy < -0.15 → 뒷모습(back_*) · 그 외 앞모습 · dx < 0 → 가로 반전(ctx.scale(-1,1))
+     · 상태 우선순위: ① 도술 시전 — 영상 도술(SDH_SKILL 54종)만 시트 B안 동작 · 영상 없는 도술은 기존 도령 fallback
+                     ② 피격 직후 0.32초(front_hit/back_hit · recoil_onset 근처부터) ③ 이동(front_walk/back_walk 루프 0.75초) ④ 대기(idle/back_idle)
+     · 상태 전환 0.10초 크로스페이드 · 타일 anchor(발바닥)를 월드 발 좌표에 그대로 맞춰 이동 시 들뜨거나 꺾이지 않게 합니다.
+     ====================================================================== */
+  var SDH_DIR = './img/sd_b/';
+  var SDH_SCALE = 1.12;                 /* 도술도감 2D 미리보기(dosul2d.js)와 같은 키 배율 */
+  var SDH_CHAR_RATIO = 447 / 512;       /* 대기 자세 캐릭터 세로 픽셀(447) / 타일 높이(512) */
+  var SDH_FADE = 0.10;                  /* 상태 전환 크로스페이드(초) */
+  var SDH_HIT_DUR = 0.32;               /* 피격 반동을 보여 주는 시간(초) */
+  var SDH_WALK_MS = 750;                /* 달리기 루프 18프레임 = 0.75초 */
+  var SDH_IDLE_ANCHOR = { x: 108.75, y: 309.375 };
+  /* 영상 도술 54종 — 준형 님이 도술 영상을 보낸 도술만 (dosul2d.js SD_MAP 과 같은 표) · 영상 없는 도술은 null → 기존 도령으로 그립니다 */
+  var SDH_SKILL = {
+    1010010: 'lunge',
+    1010011: 'lunge',
+    1010012: 'lunge',
+    1010020: 'lunge',
+    1010030: 'jumpatk',
+    1010040: 'lunge',
+    1010050: 'a1',
+    1010060: 'lunge',
+    1010070: 'jumpatk',
+    1010080: 'a2',
+    1010081: 'lunge',
+    1020010: 'a2',
+    1020011: 'a2',
+    1020012: 'a2',
+    1020013: 'a2',
+    1020020: 'a2',
+    1020030: 'a2',
+    1020040: 'a2',
+    1020050: 'a2',
+    1020060: 'a2',
+    1020070: 'a2',
+    1020080: 'a2',
+    1030010: 'a1',
+    1030020: 'a1',
+    1030030: 'a1',
+    1030031: 'a1',
+    1030040: 'a1',
+    1030050: 'a1',
+    1030060: 'a1',
+    1030070: 'a1',
+    1030080: 'a1',
+    1040050: 'lunge',
+    1040080: 'jumpatk',
+    1050070: 'a2',
+    1080010: 'a1',
+    1080020: 'lunge',
+    1080030: 'a2',
+    1080040: 'jumpatk',
+    1080050: 'a2',
+    1080060: 'a2',
+    1080080: 'jumpatk',
+    1100010: 'lunge',
+    1100020: 'a2',
+    1100030: 'a1',
+    1100040: 'a2',
+    1100050: 'a2',
+    1100051: 'a2',
+    1100060: 'a2',
+    1100070: 'a2',
+    1110010: 'lunge',
+    1110020: 'lunge',
+    1110030: 'lunge',
+    1110040: 'lunge',
+    1110050: 'lunge',
+    1110060: 'jumpatk',
+    1110070: 'lunge',
+  };
+  var SDH_ACT = {
+    a1: { file: 'action1', json: 'action1' }, a2: { file: 'action2', json: 'action2' },
+    lunge: { file: 'lunge', json: 'lunge' }, jumpatk: { file: 'jumpatk', json: 'jumpatk' },
+    back_a1: { file: 'back_a1', json: 'back_a1' }, back_a2: { file: 'back_a2', json: 'back_a2' },
+    front_walk: { file: 'front_walk', json: 'front_walk', loop: true }, back_walk: { file: 'back_walk', json: 'back_walk', loop: true },
+    front_hit: { file: 'front_hit', json: 'front_hit' }, back_hit: { file: 'back_hit', json: 'back_hit' },
+    idle: { file: 'idle' }, back_idle: { file: 'back_idle' }
+  };
+  var SDH = { on: false, loading: false, ready: false, fail: false, imgs: {}, frames: {}, meta: {}, act: {},
+    cur: null, prev: null, prevT: -9, force: null, last: null, log: { kinds: {}, acts: {}, back: 0, flip: 0 } };
+
+  function sdhUi2() {
+    return !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('ui2'));
+  }
+  function sdhLoad() {
+    if (SDH.ready || SDH.loading || SDH.fail) { return; }
+    if (typeof fetch === 'undefined' || typeof Image === 'undefined') { SDH.fail = true; return; }
+    SDH.loading = true;
+    var keys = Object.keys(SDH_ACT), jobs = [];
+    keys.forEach(function (k) {
+      var a = SDH_ACT[k];
+      jobs.push(new Promise(function (res, rej) {
+        var im = new Image();
+        im.onload = function () { res(im); };
+        im.onerror = function () { rej(new Error('sdh img ' + k)); };
+        im.src = SDH_DIR + a.file + '.webp';
+      }));
+      jobs.push(a.json ? fetch(SDH_DIR + a.json + '.json', { cache: 'force-cache' }).then(function (r) {
+        if (!r.ok) { throw new Error('sdh json ' + a.json); }
+        return r.json();
+      }) : Promise.resolve(null));
+    });
+    Promise.all(jobs).then(function (res) {
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i], a = SDH_ACT[k], im = res[i * 2], j = res[i * 2 + 1];
+        SDH.imgs[k] = im;
+        if (j) {
+          SDH.frames[k] = j.frames || []; SDH.meta[k] = j.meta || null;
+          a.dur = (j.meta && j.meta.duration_ms) ? j.meta.duration_ms / 1000 : (a.loop ? SDH_WALK_MS / 1000 : 1);
+          a.anchor = (j.meta && j.meta.anchor) ? j.meta.anchor : SDH_IDLE_ANCHOR;
+        } else {
+          a.anchor = SDH_IDLE_ANCHOR;
+        }
+        SDH.act[k] = a;
+      }
+      SDH.loading = false; SDH.ready = true;
+      SDH.resetT = visNow();
+    }, function () { SDH.loading = false; SDH.fail = true; });
+  }
+  function sdhFrameAt(frames, tMs) {
+    if (!frames || !frames.length) { return null; }
+    var lo = 0, hi = frames.length - 1;
+    if (tMs <= frames[0].t_ms) { return frames[0]; }
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (frames[mid].t_ms <= tMs) { lo = mid; } else { hi = mid - 1; }
+    }
+    return frames[lo];
+  }
+  /* 방향 벡터 — 시전 중이면 시전 대상 방향, 이동 중이면 직전 프레임 이동 벡터, 그 외에는 직전 방향 유지 */
+  function sdhDir(now, cast, active, P, px0, py0) {
+    var dx = (visP.sdDirX == null) ? 1 : visP.sdDirX;
+    var dy = (visP.sdDirY == null) ? 0 : visP.sdDirY;
+    if (cast && active) {
+      var tdx = cast.tx - P.x, tdy = cast.ty - P.y, tl = Math.hypot(tdx, tdy);
+      if (tl > 0.08) { dx = tdx / tl; dy = tdy / tl; }
+    } else if (sim && sim.moving) {
+      var mvx = P.x - px0, mvy = P.y - py0, ml = Math.hypot(mvx, mvy);
+      if (ml > 1e-4) { dx = mvx / ml; dy = mvy / ml; }
+    }
+    visP.sdDirX = dx; visP.sdDirY = dy;
+    return { dx: dx, dy: dy };
+  }
+  /* 지금 그려야 할 시트 B안 상태 — null 이면 기존 도령(시트 B안 꺼짐 · 미로딩 · 영상 없는 도술) */
+  function sdhPickState(now, cast, active, P, px0, py0) {
+    if (SDH.force) {
+      var F = SDH.force, fa = SDH_ACT[F.act] || SDH_ACT.idle;
+      return { kind: 'force', act: F.act, back: (F.act.indexOf('back_') === 0), flip: !!F.flip, e: F.e || 0, loop: !!fa.loop, skillAct: '' };
+    }
+    var dir = sdhDir(now, cast, active, P, px0, py0);
+    var back = dir.dy < -0.15;
+    var flip = dir.dx < 0;
+    /* ① 도술 시전 중 — 영상 도술만 시트 B안 동작 · 영상 없는 도술은 기존 도령 fallback */
+    if (active && cast) {
+      var san = SDH_SKILL[cast.id];
+      if (!san) { return { legacy: true }; }
+      var key = san;
+      if (back) { if (san === 'a1') { key = 'back_a1'; } else if (san === 'a2') { key = 'back_a2'; } }
+      var aa = SDH_ACT[key];
+      var speed = clamp(aa.dur / Math.max(cast.animDur || 0.6, 0.2), 0.9, 3.0);
+      return { kind: 'cast', act: key, back: back, flip: flip, e: Math.max(0, now - cast.t0) * speed, loop: false, skillAct: san };
+    }
+    /* ② 피격 직후 0.32초 — front_hit / back_hit (recoil_onset 근처부터) */
+    var ht = now - visP.hurtT;
+    if (ht >= 0 && ht < SDH_HIT_DUR) {
+      var hk = back ? 'back_hit' : 'front_hit';
+      var lead = back ? 0.25 : 0.125;
+      return { kind: 'hit', act: hk, back: back, flip: flip, e: lead + ht * (back ? 1.1 : 1.0), loop: false, skillAct: '' };
+    }
+    /* ③ 이동 중 — front_walk / back_walk 루프(18f · 0.75초) */
+    if (sim && sim.moving) {
+      return { kind: 'walk', act: back ? 'back_walk' : 'front_walk', back: back, flip: flip, e: (now % (SDH_WALK_MS / 1000)), loop: true, skillAct: '' };
+    }
+    /* ④ 정지 — 대기 */
+    return { kind: 'idle', act: back ? 'back_idle' : 'idle', back: back, flip: flip, e: 0, loop: false, skillAct: '' };
+  }
+  function sdhMake(now, cast, active, P, px0, py0) {
+    if (!SDH.on || !SDH.ready) { return null; }
+    var st = sdhPickState(now, cast, active, P, px0, py0);
+    if (!st || st.legacy) { SDH.cur = null; SDH.prev = null; return null; }
+    if (!SDH.cur || SDH.cur.act !== st.act) {
+      if (SDH.cur) { SDH.prev = { act: SDH.cur.act, e: SDH.cur.e, flip: SDH.cur.flip }; SDH.prevT = now; }
+      SDH.log.kinds[st.kind] = (SDH.log.kinds[st.kind] || 0) + 1;
+      SDH.log.acts[st.act] = (SDH.log.acts[st.act] || 0) + 1;
+    }
+    if (st.back) { SDH.log.back += 1; }
+    if (st.flip) { SDH.log.flip += 1; }
+    SDH.cur = st;
+    SDH.last = { kind: st.kind, act: st.act, e: Math.round(st.e * 1000) / 1000, back: !!st.back, flip: !!st.flip, skillAct: st.skillAct || '' };
+    return st;
+  }
+  /* 타일 한 장 그리기 — anchor(발바닥)를 (cx, cy) 에 맞추고, flip 이면 그 점 기준 좌우 반전 */
+  function sdhDrawSprite(key, e, flip, cx, cy, alpha, pxs) {
+    var im = SDH.imgs[key], a = SDH_ACT[key];
+    if (!im || a == null) { return false; }
+    var sx = 0, sy = 0, fw = im.naturalWidth, fh = im.naturalHeight, ax = SDH_IDLE_ANCHOR.x, ay = SDH_IDLE_ANCHOR.y;
+    if (a.json) {
+      var frames = SDH.frames[key];
+      if (!frames || !frames.length) { return false; }
+      var tMs = e * 1000;
+      if (a.loop) { tMs = ((tMs % a.dur) + a.dur) % a.dur; }
+      else if (tMs > frames[frames.length - 1].t_ms) { tMs = frames[frames.length - 1].t_ms; }
+      var fr = sdhFrameAt(frames, tMs);
+      if (!fr) { return false; }
+      sx = fr.x; sy = fr.y; fw = fr.w; fh = fr.h;
+      if (a.anchor) { ax = a.anchor.x; ay = a.anchor.y; }
+    }
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(cx, cy);
+    if (flip) { ctx.scale(-1, 1); }
+    ctx.drawImage(im, sx, sy, fw, fh, -ax * pxs, -ay * pxs, fw * pxs, fh * pxs);
+    ctx.restore();
+    return true;
+  }
+  function sdhPaint(now, st, cx, cy, H) {
+    var pxs = (H * SDH_SCALE / SDH_CHAR_RATIO) / 320;   /* H = 기존 도령 키 px → 시트 B안 타일 배율(320px 기본 타일) */
+    var u = SDH.prev ? clamp((now - SDH.prevT) / SDH_FADE, 0, 1) : 1;
+    if (SDH.prev && u < 1) { sdhDrawSprite(SDH.prev.act, SDH.prev.e, SDH.prev.flip, cx, cy, 1 - u, pxs); }
+    sdhDrawSprite(st.act, st.e, st.flip, cx, cy, u, pxs);
+  }
   /* v834 — 쌍검 가르기(1090030)·연계 재돌진(1090031) 연출 타이밍(초, 각 시전 시작 기준) — 실제 인게임 영상 0.1초 프레임 시트 순서
      ① 쌍검 발도 0.00~0.08 ② 관통 돌진·하얀 잔상 0.08~0.18 ③ 직선 사선 검기 섬광·피격 섬광·푸른 실루엣 0.18~0.28
      ④ 도착 원형(반원) 베기 링 0.28~0.45 ⑤ 푸른 실루엣 자세 유지 0.45~0.78 ⑥ 흰색·주황빛 세로 해제 섬광 0.78~0.90 */
@@ -3954,11 +4183,15 @@
     var tg = (sim.targetId != null) ? mobById(sim.targetId) : null;
     if (tg) { visP.face = (tg.x < dvx - 0.05) ? -1 : 1; }
     else if (sim.moving) { if (P.x < visP.lastX - 0.004) { visP.face = -1; } else if (P.x > visP.lastX + 0.004) { visP.face = 1; } }
+    /* v984 — 시트 B안 방향 벡터용 직전 프레임 좌표(visP.lastX/lastY 를 덮어쓰기 전에) */
+    var sdhPrevX = visP.lastX, sdhPrevY = visP.lastY;
     visP.lastX = P.x; visP.lastY = P.y;
 
     var pose = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, lift: 0 };
     var cast = visP.cast;
     var active = !!(cast && (now - cast.t0) < cast.animDur);
+    /* v984 — 시트 B안(html.ui2 + 토글 「시트 B안」 + 영상 도술일 때만) 상태 — null 이면 기존 도령으로 그립니다 */
+    var sdhSt = sdhMake(now, cast, active, P, sdhPrevX, sdhPrevY);
     function pulse(t, t0, d) { var u = clamp((t - t0) / d, 0, 1); return Math.sin(u * Math.PI); }
     if (active) {
       var e = now - cast.t0, h0 = cast.wind;
@@ -4021,6 +4254,11 @@
       gg.addColorStop(0, 'rgba(255,90,70,0.65)'); gg.addColorStop(1, 'rgba(255,90,70,0)');
       ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(CX, CY - H * 0.5, Wd * 0.95, 0, TAU); ctx.fill(); ctx.restore();
     }
+    if (sdhSt) {
+      /* v984 — 시트 B안 스프라이트: 발바닥 anchor 를 캐릭터 발 위치(X+pose.dx·M, Y+pose.dy·M)에 맞춰 그대로 그립니다
+         (기존 도령의 들뜸·기울기·늘어남 연출 없이 동작 프레임만으로 보여 줍니다 · 좌우 반전은 anchor 기준) */
+      sdhPaint(now, sdhSt, X + pose.dx * M, Y + pose.dy * M, H);
+    } else {
     ctx.save();
     ctx.translate(CX, CY - bob); ctx.rotate(pose.rot); ctx.scale(pose.sx, pose.sy);
     if (im) {
@@ -4059,6 +4297,7 @@
       ctx.fillText('나', 0, -H * 0.5 + 0.5);
     }
     ctx.restore();
+    }
     if (active) { drawWeaponTrail(cast, now, CX, CY - H * 0.52, H, Wd); }
     ctx.strokeStyle = 'rgba(31,59,44,0.35)'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.ellipse(X + pose.dx * M, Y + pose.dy * M + 1, Wd * 0.34, H * 0.05, 0, 0, TAU); ctx.stroke();
@@ -6057,6 +6296,16 @@
       var sb = spBox.querySelectorAll('button');
       for (var k2 = 0; k2 < sb.length; k2++) { sb[k2].classList.toggle('is-on', Number(sb[k2].getAttribute('data-speed')) === ui.speed); }
     }
+    /* v984 — 「캐릭터」 토글 상태 (html.ui2 에서만 마크업이 있음) */
+    var cmBox = $('h2d-charmode');
+    if (cmBox) {
+      var cmb = cmBox.querySelectorAll('button');
+      for (var kc = 0; kc < cmb.length; kc++) {
+        var onC = (cmb[kc].getAttribute('data-charmode') === 'sd') === (ui.charmode === 'sd');
+        cmb[kc].classList.toggle('is-on', onC);
+        cmb[kc].setAttribute('aria-pressed', onC ? 'true' : 'false');
+      }
+    }
     /* v868 — 자사 범위 슬라이더 현재 값(5~30m) 동기화 */
     var rngEl = $('h2d-range'), rngVal = $('h2d-rangeval');
     if (rngEl || rngVal) {
@@ -6374,6 +6623,18 @@
         ui.running = !ui.running; ui.lastTs = 0; sim.running = ui.running; renderHud(); return;
       }
       if (t.id === 'h2d-reset') { resetSim(); renderAll2d(); return; }
+      /* v984 — html.ui2 전용 「캐릭터 [기존 도령] [시트 B안]」 토글 */
+      var cm = t.getAttribute('data-charmode');
+      if (cm && sdhUi2()) {
+        var want = (cm === 'sd') ? 'sd' : 'legacy';
+        if (ui.charmode !== want) {
+          ui.charmode = want;
+          SDH.on = (want === 'sd');
+          if (SDH.on) { sdhLoad(); } else { SDH.cur = null; SDH.prev = null; SDH.last = null; }
+        }
+        renderStatic();
+        return;
+      }
     });
     /* v868 — 자사 범위 슬라이더(5~30m · 1m 단위): 끄는 동안 값 표시는 즉시, 저장은 잠깐 묶어(80ms) 계산기에 반영 */
     host.addEventListener('input', function (e) {
@@ -6403,11 +6664,22 @@
        ② 2D 무대 캔버스
        ③ 무대 바로 아래 「💰 사냥터 수익 · 드랍템」 카드 → 버티기 판정 → 자사계산기 비교 (#h2d-res)
        ④ 설정 요약 · 도술별 타수/피해 표 · 반영한 효과는 접힌 details(#h2d-more)로 아래에 */
+    /* v984 — V2.001(html.ui2 전용) 「캐릭터 [기존 도령] [시트 B안]」 토글. 일반 화면(html.ui2 OFF)은 이 마크업 자체를 그리지 않습니다 */
+    var sdhCtl = sdhUi2()
+      ? '<div class="h2d-seglab h2d-charlab"><span>캐릭터</span>' +
+          '<div class="h2d-seg" id="h2d-charmode" role="group" aria-label="캐릭터 스프라이트 (기존 도령 또는 시트 B안)">' +
+            '<button type="button" data-charmode="legacy" class="is-on" aria-pressed="true">기존 도령</button>' +
+            '<button type="button" data-charmode="sd" aria-pressed="false">시트 B안</button>' +
+          '</div></div>'
+      : '';
+    /* html.ui2 OFF(sdhCtl 없음)일 때는 v983 과 글자 하나까지 같은 마크업이 되도록 빈 줄을 넣지 않습니다 */
+    var h2dTopHtml = '<div class="h2d-top">\n' +
+      '  <div class="h2d-btns"><button type="button" id="h2d-play" class="h2d-btn h2d-btn--main">▶ 시작</button>\n' +
+      '  <button type="button" id="h2d-reset" class="h2d-btn">↺ 초기화</button></div>' +
+      (sdhCtl ? '\n' + sdhCtl : '') +
+      '\n</div>';
     host.innerHTML = [
-      '<div class="h2d-top">',
-      '  <div class="h2d-btns"><button type="button" id="h2d-play" class="h2d-btn h2d-btn--main">▶ 시작</button>',
-      '  <button type="button" id="h2d-reset" class="h2d-btn">↺ 초기화</button></div>',
-      '</div>',
+      h2dTopHtml,
       '<p class="h2d-stageinfo" id="h2d-stageinfo"></p>',
       '<div class="h2d-ctl">',
       '  <div class="h2d-seglab"><span>배속</span><div class="h2d-seg" id="h2d-speed" role="group" aria-label="배속">',
@@ -6804,6 +7076,9 @@
     }
     resizeCanvas();
     imgPreload();
+    /* v984 — html.ui2 에서 「시트 B안」을 골라 둔 경우에만 시트 B안 에셋을 불러옵니다(일반 화면은 요청 0) */
+    SDH.on = sdhUi2() && ui.charmode === 'sd';
+    if (SDH.on) { sdhLoad(); }
     resetSim();
     if (!global.__h2dResizeBound) {
       global.__h2dResizeBound = true;
@@ -6857,7 +7132,22 @@
       var out = [];
       for (var k in visMob) { if (Object.prototype.hasOwnProperty.call(visMob, k)) { var v = visMob[k]; out.push({ id: Number(k), kx: v.kx || 0, ky: v.ky || 0, hitT: v.hitT, alive: !!v.alive }); } }
       return { now: visNow(), mobs: out };
-    } };
+    },
+    /* v984 — 검증용: 시트 B안 캐릭터 상태(토글·에셋·지금 그린 상태·누적 통계). 인자를 주면 force 상태를 지정/해제(없으면 null) */
+    _sdh: function (force) {
+      if (arguments.length) { SDH.force = force || null; if (!force) { SDH.cur = null; SDH.prev = null; } }
+      var wNow = visNow();
+      return { ui2: sdhUi2(), on: !!SDH.on, loading: !!SDH.loading, ready: !!SDH.ready, fail: !!SDH.fail,
+        imgs: Object.keys(SDH.imgs).length, frameSets: Object.keys(SDH.frames).length, skillCount: Object.keys(SDH_SKILL).length,
+        cur: SDH.last, log: SDH.log, forced: SDH.force ? SDH.force : null, fade: SDH_FADE, hitDur: SDH_HIT_DUR,
+        acts: Object.keys(SDH_ACT), charmode: ui.charmode,
+        /* 검증용 진단 — 지금 시뮬 상태 */
+        dbg: { t: sim ? Math.round(sim.t * 100) / 100 : -1, hp: sim ? Math.round(sim.player.hp) : -1, moving: !!(sim && sim.moving),
+          hurtAgo: Math.round((wNow - visP.hurtT) * 100) / 100, dirX: Math.round((visP.sdDirX == null ? 0 : visP.sdDirX) * 100) / 100, dirY: Math.round((visP.sdDirY == null ? 0 : visP.sdDirY) * 100) / 100,
+          cast: visP.cast ? { id: visP.cast.id, age: Math.round((wNow - visP.cast.t0) * 100) / 100, animDur: Math.round(visP.cast.animDur * 100) / 100 } : null,
+          dmgTaken: sim && sim.stats ? Math.round(sim.stats.dmgTaken) : 0, mobHits: sim && sim.stats ? (sim.stats.mobHits || 0) : 0 } };
+    },
+    _sdhResetLog: function () { SDH.log = { kinds: {}, acts: {}, back: 0, flip: 0 }; return true; } };
 
   /* 열 때 한 번 붙여 둡니다 (계산기 탭이 열리면 dosul-ui 가 YM_HUNT2D.mount() 를 부릅니다) */
 })(window);
