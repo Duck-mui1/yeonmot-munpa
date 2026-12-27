@@ -378,6 +378,28 @@
     return !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('ui2'));
   }
   function sdActive() { return !!(SD.on && sdUi2() && SD.ready); }
+  /* v988 — html.ui2 전용: 미니앱 「도술 연출 시뮬레이터」 56종 전용 이펙트(js/dosul-vfx-preview.js).
+     · SD_MAP 56종과 같은 도술 id 만 → 캐릭터 모션·속도·타수 스냅(tm)은 이 파일 그대로 두고 이펙트만 교체
+     · html.ui2 OFF 이거나 모듈이 없으면 null → 예전 공용 도형 그대로(일반 문파원 화면 무변경) */
+  function vfxMod() {
+    if (!sdUi2() || typeof window === 'undefined') { return null; }
+    var m = window.YM_DOSUL_VFX;
+    return (m && m.ok && m.has) ? m : null;
+  }
+  function vfxOn(plan) {
+    var m = vfxMod();
+    return !!(m && plan && plan.it && m.has(plan.it.id));
+  }
+  var vfxLast = null;
+  function vfxCall(m, layer, seg, es, e, si, nextT0, T) {
+    var r = m.draw({ layer: layer, ctx: ctx, seg: seg, es: es, e: e, si: si, nextT0: nextT0, T: T, V: V,
+      cssW: cssW, cssH: cssH, dpr: DPR, hs: (SD.on && SD.ready) ? SD_SCALE : 1 });
+    var rec = { id: seg.plan.it.id, six: !!seg.plan.six, layer: layer, es: Math.round(es * 1000) / 1000, e: Math.round(e * 1000) / 1000,
+      drawn: !!r, a: r ? Math.round(r.a * 1000) / 1000 : null, hit: !!(r && r.hit), tab: r ? r.tab : null, tier: r && r.tier != null ? r.tier : null,
+      ks: r ? Math.round(r.ks * 1000) / 1000 : null, knock: (r && r.knock) ? r.knock : null };
+    if (layer === 'back' || !vfxLast || vfxLast.id !== rec.id || !!r) { vfxLast = rec; }
+    return r;
+  }
   /* v985 — 캐릭터가 바라보는 방향: 허수아비(첫 대상)가 캐릭터보다 위(월드 y<0 · 화면 위)면 뒷모습('back'), 옆·아래면 앞모습('front')
      · 도술도감 허수아비는 모든 도술에서 캐릭터 위(y<0)에 서므로 기본은 뒷모습입니다 · p(plan)가 없으면 도술 id 로 범위를 계산합니다 */
   function sdViewFor(p, id) {
@@ -1954,8 +1976,9 @@
       spawnFloat(T + (j % 3) * 0.012, ax, ay, txt, numCol, fsize,
         { crit: p.crit, dur: 1.15, rise: 10 + (big ? 8 : 0), key: it.id,
           stroke: numCrit ? 'rgba(255,244,214,0.98)' : 'rgba(22,26,38,0.86)' });
-      // 타격 섬광·파편 (도술 색)
+      // 타격 섬광·파편 (도술 색) — v988: 미니앱 전용 이펙트가 있는 도술은 그리지 않음(피격 반짝임·숫자는 유지)
       var colC = p.color;
+      if (!vfxOn(p)) {
       if (p.F === 'ink') burstInk(sc.x + (sc.px || 0), sc.y + (sc.py || 0) - 0.8, 8, colC);
       else if (it.elem === 'ice' || p.pat === 'triple') burstShards(sc.x + (sc.px || 0), sc.y + (sc.py || 0) - 0.8, 7, bc2);
       else if (it.elem === 'fire' || it.elem === 'ghostfire' || p.F === 'meteor') burstEmbers(sc.x + (sc.px || 0), sc.y + (sc.py || 0) - 0.8, 8, colC);
@@ -1972,6 +1995,7 @@
         soft: p.pat === 'cast' || p.F === 'ward' || p.F === 'aura' || p.pat === 'flurry',
         t: (h ? h.t : 0) + 0.001, dur: (h && h.finisher) ? 0.5 : 0.28, seg: seg.si
       });
+      }
       applyHitEffects(p, h, sc, T);
     });
     cast.hitCount++;
@@ -2053,9 +2077,26 @@
     }
     ctx.save(); ctx.translate(shx, shy);
     drawRange(p, T);
-    // 바닥 fx 먼저(지대·원) — 시작된 모든 세그먼트
+    /* v988 — html.ui2 전용: 미니앱 56종 전용 이펙트(뒤 레이어 = 허수아비·시전자보다 아래) + 허수아비 넉백 */
+    var vfxM = vfxMod();
+    var vfxKnock = null;
+    if (vfxM) {
+      if (vfxOn(p)) { p.scares.forEach(function (sc) { sc.px = 0; sc.py = 0; }); }
+      cast.segs.forEach(function (seg, si) {
+        var es = e - seg.t0; if (es < 0) return;
+        if (!vfxOn(seg.plan)) return;
+        var nx = (si + 1 < cast.segs.length) ? cast.segs[si + 1].t0 : null;
+        var r = vfxCall(vfxM, 'back', seg, es, e, si, nx, T);
+        if (r && r.knock) { vfxKnock = r.knock; }
+      });
+      if (vfxKnock) {
+        p.scares.forEach(function (sc, i) { var k = vfxKnock[i]; if (k) { sc.px = k.x; sc.py = k.y; } });
+      }
+    }
+    // 바닥 fx 먼저(지대·원) — 시작된 모든 세그먼트 (v988: 미니앱 전용 이펙트가 있는 도술은 예전 공용 도형을 건너뜀)
     cast.segs.forEach(function (seg, si) {
       var es = e - seg.t0; if (es < 0) return;
+      if (vfxM && vfxOn(seg.plan)) return;
       drawFxList(seg.plan, es, T, ['ward', 'circleGlow', 'scorch', 'meteorWarn', 'groundRing', 'wardPulse', 'barrier', 'blades', 'spiral', 'lantern', 'circle', 'harmony', 'aura', 'roar', 'landShock', 'dustPuff', 'teleportPuff', 'suction'], null, si);
     });
     drawScarecrows(p, T);
@@ -2077,13 +2118,18 @@
     });
     cast.segs.forEach(function (seg, si) {
       var es = e - seg.t0; if (es < 0) return;
+      if (vfxM && vfxOn(seg.plan)) {   /* v988 — 앞 레이어(허수아비·시전자 위) */
+        vfxCall(vfxM, 'front', seg, es, e, si, (si + 1 < cast.segs.length) ? cast.segs[si + 1].t0 : null, T);
+        return;
+      }
       drawFxList(seg.plan, es, T, null, true, si);   // 나머지 fx(공중·타격)
     });
     drawParts(T);
     drawFloats(T);
-    // '펑!' 막타 글자는 숫자 위에 확실히 보이도록 마지막에 그린다
+    // '펑!' 막타 글자는 숫자 위에 확실히 보이도록 마지막에 그린다 (v988: 미니앱 전용 이펙트 도술은 제외)
     cast.segs.forEach(function (seg, si) {
       var es = e - seg.t0; if (es < 0) return;
+      if (vfxM && vfxOn(seg.plan)) return;
       for (var bi = 0; bi < seg.plan.fx.length; bi++) {
         var bf = seg.plan.fx[bi];
         if (bf.kind === 'bigBang' && es >= bf.t && es <= bf.t + bf.dur) drawFx(bf, es - bf.t, T);
@@ -2518,7 +2564,7 @@
     var auraA = 0;
     if (e < wind + 0.32) auraA = clamp(e / Math.max(0.08, wind * 0.72), 0, 1) * (0.58 + 0.2 * Math.sin(T * 11));
     else if (castingForm && e < Math.min(Math.max(total, 0.9), 1.8)) auraA = 0.44 + 0.14 * Math.sin(T * 9);
-    if (auraA > 0.02 && !tOn) drawCastAura(p, wx(pos.x + pose.dx), wy(pos.y + pose.dy), H, W, T, auraA);
+    if (auraA > 0.02 && !tOn && !vfxOn(p)) drawCastAura(p, wx(pos.x + pose.dx), wy(pos.y + pose.dy), H, W, T, auraA);
 
     // 돌진 잔상 + 속도선 (v834: 쌍검 가르기는 흰 고스트 실루엣을 fx 로 따로 그립니다)
     if (p.move && !p.twinHold && e >= p.move.t0 && e <= p.move.t0 + p.move.dur + 0.4) {
@@ -2584,8 +2630,8 @@
     else { sdLastDraw = 'fallback'; ctx.fillStyle = '#1f6356'; ctx.beginPath(); ctx.arc(0, -H * 0.6, W * 0.3, 0, TAU); ctx.fill(); }
     ctx.restore();
 
-    // 무기 궤적 (도술 색)
-    drawWeaponTrail(p, e, X, Y, H, W, T);
+    // 무기 궤적 (도술 색) — v988: 미니앱 전용 이펙트가 있는 도술은 그리지 않음
+    if (!vfxOn(p)) drawWeaponTrail(p, e, X, Y, H, W, T);
 
     // 발밑 표식 (도술 색)
     ctx.strokeStyle = rgba(p.color, 0.6); ctx.lineWidth = 1.3; ctx.setLineDash([3, 4]);
@@ -4491,6 +4537,7 @@
   function spawnAmbient(T, e, dt) {
     if (!cast) return;
     var p = cast.plan;
+    if (vfxOn(p)) return;   /* v988 — 미니앱 전용 이펙트 도술은 예전 환경 모트를 띄우지 않음 */
     ambientAcc += dt;
     if (ambientAcc < 0.07) return;
     ambientAcc = 0;
@@ -4704,6 +4751,7 @@
       return {
         mounted: mounted, running: running, rafId: rafId, state: { id: state.id, six: state.six, chain: state.chain, pull: state.pull },
         cast: cast ? { total: cast.total, active: cast.active, segs: cast.segs.length, scares: cast.segs[0].plan.scares.length, hits: cast.plan.hits.length,
+          segList: cast.segs.map(function (sg) { return { t0: Math.round(sg.t0 * 1000) / 1000, id: sg.plan.it.id, six: !!sg.plan.six, hCount: sg.plan.hCount, totalDur: Math.round(sg.plan.totalDur * 1000) / 1000, hits: sg.plan.hits.map(function (h) { return Math.round(h.t * 1000) / 1000; }) }; }),
           heals: (cast.plan.heals || []).length, healTimes: (cast.plan.heals || []).map(function (h) { return Math.round(h.t * 100) / 100; }),
           hitTimes: cast.plan.hits.map(function (h) { return Math.round(h.t * 100) / 100; }), healed: cast.healCount, healSum: cast.healSum,
           buff: cast.plan.buff || null, e: perf() - cast.T0,
@@ -4722,6 +4770,12 @@
     _sdMode: function (on) { SD.on = !!on; if (SD.on) { sdLoad(); } if (SD.rootEl) { sdSyncBar(SD.rootEl); } if (mounted && cast) { replay(); } return SD.on; },
     /* v984 — 검증용: 시트 B안 적용 영상 도술 목록(id → 동작) 사본 */
     _sdMap: function () { var o = {}; Object.keys(SD_MAP).forEach(function (k) { o[k] = SD_MAP[k].act; }); return o; },
+    /* v988 — 검증용: 미니앱 56종 전용 이펙트 모듈 상태 */
+    _vfx: function () {
+      var m = (typeof window !== 'undefined') ? window.YM_DOSUL_VFX : null;
+      return { present: !!m, ok: !!(m && m.ok), ui2: sdUi2(), ids: (m && m.ids) ? m.ids() : [], err: (m && m._err) ? m._err() : null,
+               last: vfxLast, map: (m && m._map) ? m._map() : null };
+    },
     /* v982 — 검증용: 미리보기 시계를 시전 시작 e(초)에 고정해 그 순간을 캡처합니다(인자 없으면 해제) */
     _freeze: function (t) {
       if (!cast) { return null; }
@@ -4739,7 +4793,7 @@
       var scs = (cast && cast.plan && cast.plan.scares) ? cast.plan.scares : [];
       for (var i = 0; i < scs.length; i++) {
         var v = scs[i];
-        out.push({ i: i, kx: v.kx || 0, ky: v.ky || 0, flash: v.flash || 0, hitAt: v.hitAt == null ? -99 : v.hitAt, shake: v.shake || 0, over: !!v.over });
+        out.push({ i: i, kx: v.kx || 0, ky: v.ky || 0, px: v.px || 0, py: v.py || 0, flash: v.flash || 0, hitAt: v.hitAt == null ? -99 : v.hitAt, shake: v.shake || 0, over: !!v.over });
       }
       return { now: cast ? (perf() - cast.T0) : 0, scares: out };
     }

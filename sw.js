@@ -696,8 +696,15 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · 매핑(SD_MAP 56종 → lunge 16 · a1 9 · jumpatk 6 · a2 4 · bow 11 · flurry 4 · blast 6) — 저격 11종(1020010~1020080)→bow · 주먹 다타수 4종(1030010·1030050·1030070·1030080)→flurry · 원거리 시전형 공격 6종(1050070·1100020·1100040·1100051·1100060·1100070)→blast · 1080030 방패 충격파 a2→a1 · 버프 4종(1010080·1080050·1080060·1100050)은 a2 유지 · 편곤(1030020·1030040·1030060)·2타(1030030·1030031)는 a1 유지
      · js/hunt2d.js — SDH_SKILL 같은 매핑 · SDH_ACT 20개(앞뒤 각 10동작: a1·a2·lunge·jumpatk·bow·blast·flurry·walk·hit·idle) · bow·blast·flurry 피크를 첫 타격(cast.wind)에 맞춤
      · sw.js precache 38개 · 자산 캐시 v987(002p) · index ?v=v987 · js/ui2.js VER v987 · js/app.js APP_BUILD_VER v987 · css·일반 화면(html.ui2 OFF) 무변경
+    v988 (2026-12-27) — ✨ V2.001(html.ui2 전용) 도술도감 2D 허수아비 미리보기: 미니앱 「도술 연출 시뮬레이터」 56종 전용 이펙트 이식
+     · 새 모듈 js/dosul-vfx-preview.js — mini-apps/dosul-sim-preview/index.html(읽기 전용)의 영상 실측 타임라인 + DRAW 56탭(8그룹: 절명 10·연타 9·강타 2·척살 7·저격 11·주술 1·강인 8·기만 9 … 탭 56개 전부 사용) + 헬퍼·팔레트를 그대로 추출
+     · 좌표 어댑터: 미니앱 무대(전방 f·좌우 l, 1=1m) → 연못 도술도감(위=허수아비·아래=시전자) · 방향 DIR→위(ATK_ANG=-π/2) · 극좌표 워프로 미니앱 허수아비 자리를 연못 허수아비 자리로 일치 · 크기 ks=H_연못(1.95m×시트B안 1.12)/H_미니앱(1.355U) · 바닥 정투영 W.PY=1
+     · 시각 워프: 미니앱 타수 시각(tier.hits.at)을 연못 타수 시각(plan.hits.t·tm)에 앵커로 맞춘 구간 선형 — SD_MAP 캐릭터 모션·속도·타수 스냅(tm) 유지
+     · 레이어: DRAW 호출 순서의 drawHero/drawAllDummies/drawDummyIdx 경계 앞=뒤 레이어(허수아비·시전자 아래) / 뒤=앞 레이어 · 넉백(밀쳐내는 화살·방패 밀기·전투의 함성)은 연못 허수아비 px·py로 실제 이동
+     · js/dosul2d.js 최소 변경: 도술도감 2D 미리보기(vfxOn)에서 예전 공용 도형(fx·오라·무기 궤적·피격 파편·환경 모트)만 건너뛰고 캐릭터·숫자·HUD·범위는 그대로 · _vfx() 진단 추가
+     · html.ui2 OFF: 모듈 has/draw 즉시 false(이펙트 로직 미실행) · sd_b 요청 0 · 픽셀 0.0% · sw.js precache +1(js/dosul-vfx-preview.js) · 자산 캐시 v988(002q) · index ?v=v988 · js/ui2.js VER v988 · js/app.js APP_BUILD_VER v988
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002p';
+var CACHE_NAME = 'yeonmot-munpa-v2-002q';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -810,6 +817,7 @@ var CORE_ASSETS = [
   './js/dosul2d-data.js?v=809',
   './js/dosul2d.js',
   './js/dosul2d.js?v=809',
+  './js/dosul-vfx-preview.js',
   './img/sd_b/idle.webp',
   './img/sd_b/action1.webp',
   './img/sd_b/action2.webp',
