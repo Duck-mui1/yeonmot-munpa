@@ -675,8 +675,14 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
        · PC(비터치)·일반 화면(html.ui2 OFF)은 동작 없음
      · css/ui3-pages.css — 도술도감 정보 탭 계열 필터(.codex-chips--scroll): 4열 그리드(전체는 한 줄 · 12계열 4×3) · 개수 숫자(.codex-count) 숨김 · 아이콘 24px(360↓ 22px) · 칸 높이 42px · 글씨 13px(360↓ 12.5px) · 선택 연민트(#DDEAE3/#5B8274/#36564C) 그대로
      · 자산 캐시 v981(002j) · 홈(v974)·OFF 화면·2D 캔버스·JS 로직(규칙) 무변경
+    v985 (2026-12-27) — 🎬 V2.001(html.ui2 전용) 도술도감 2D 허수아비 미리보기 — 시트 B안 캐릭터가 **위쪽 허수아비를 향해(뒷모습 back view)** 대기·공격 (준형 님: "허수아비가 위에 있잖아" → "그러면 위를 보고 공격을 해야할거같아")
+     · js/dosul2d.js — 위/아래 배치(허수아비 위)는 그대로 두고, 캐릭터 방향을 허수아비 쪽(dy<−0.15 → 뒷모습 · 옆·아래면 앞모습)으로 고름: 대기 back_idle.webp · a1(펀치) → back_a1(후방 펀치 · 피크 0.583s · rest 0.292s · 타수 스냅 유지) · a2(점프 시전) → back_a2(후방 점프 시전 · 정점 피크 0.646s · 타일 245×340 · anchor y 329.375)
+       · 전용 뒷모습 lunge(대시 강타)·jumpatk(점프 공격) 시트가 없어 lunge→back_a1(후방 펀치 · 타격 스냅 + 대상 쪽으로 내미는 연출은 dirx·diry 2축으로 유지) · jumpatk→back_a2(후방 점프 시전 · 착지 0.792s 대신 정점 0.646s가 첫 타격 h0에 오도록 clamp(peak/h0, 0.6, 2.4) — 천벌·방패 낙하·용사비등 1.04s는 0.62배속 · 내려찍기·암습·방패 내려찍기는 1.94~2.4배속)
+       · SD_MAP 56종·SD_SNAP·영상 없는 72종은 기존 도령 그대로 · 로더: 기본(뒷모습)은 back_idle·back_a1·back_a2 5개 파일만 html.ui2 + 시트 B안을 볼 때만 요청(기존 도령 토글이면 0) · 앞모습 세트는 허수아비가 옆·아래인 특수 방향일 때만 로드(평소 요청 0) · effectChar(잔상·실루엣)도 방향의 대기 프레임 사용
+       · 안내 줄(.dsd2d__sdbar) 「시트 B안 적용 · 도술명 (뒷모습 · 후방 펀치/후방 점프 시전 동작 · 영상 도술 56종)」
+     · js/hunt2d.js(2D 자사 시뮬레이터)·img/sd_b 자산·sw.js precache 22개 그대로 · css 무변경 · index ?v=v985 · js/ui2.js VER v985 · js/app.js APP_BUILD_VER v985 · 자산 캐시 v985(002n) · 일반 화면(html.ui2 OFF) 무변경(sd_b 요청 0)
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002m';
+var CACHE_NAME = 'yeonmot-munpa-v2-002n';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
