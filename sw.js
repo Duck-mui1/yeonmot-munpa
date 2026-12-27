@@ -688,8 +688,16 @@ v536 (2026-12-16) — 앉은 포즈 1종 추가 — 연보라 유건 한복 소�
      · js/dosul2d.js — SD_ACTIONS_BACK 의 임시 대체(lunge→back_a1 · jumpatk→back_a2)를 전용 back_lunge(후방 대시 강타 · rest 0.4167s→peak 0.625s 타격 스냅) · back_jumpatk(후방 점프 공격 · 착지 강타 impact 1.2917s 가 첫 타격 h0 에 오도록 clamp(1.292/h0, 0.75, 2.4) 배속)로 교체 · 게으른 로더 sdLoad() 뒷모습 9개 파일(back_idle + back_a1/back_a2/back_lunge/back_jumpatk webp+json) · SD_MAP 56종·OFF 무변경
      · js/hunt2d.js — dy < -0.15 뒷모습 시전에서 lunge→back_lunge · jumpatk→back_jumpatk 연결 · 평타(기본 공격)도 앞·뒤 모두 공격 모션(a1/back_a1 · 0.42초)으로 · 에셋 14장(webp 14 + json 12 = 26개)
      · sw.js precache 26개 · 자산 캐시 v986(002o) · index ?v=v986 · js/ui2.js VER v986 · js/app.js APP_BUILD_VER v986 · css·일반 화면(html.ui2 OFF) 무변경
+    v987 (2026-12-27) — 🎬 V2.001(html.ui2 전용) 시트 B안 신규 6모션 — **활쏘기(bow)** · **기공 발사(blast)** · **양손 연타(flurry)** 앞·뒤 6시트 + 도술별 매핑 정교화
+     · 새 에셋 img/sd_b/ — front_bow(1960×2240 · 49f 2.0417s) · front_blast(1960×1920 · 47f 1.9583s) · back_bow(1960×1920 · 41f 1.7083s) · back_blast(1960×1920 · 42f 1.75s) · front_flurry(1960×3200 · 80f 3.3333s · 루프 #26–#37) · back_flurry(1960×2880 · 72f 3.0s · 루프 #24–#41) webp+json 12개 · 타일 245×320 · anchor 108.75, 309.375
+       · 원본 PNG 24.34MB → WebP q90 3.90MB(84.0%↓) · premultiplied-alpha LANCZOS 0.625배 · 초록 번짐(A>200 & e>20) 0개 · e>2 보이는 픽셀 0 · img/sd_b 총 38개(webp 20 + json 18 · 8.5MB)
+     · js/dosul2d.js — SD_ACTIONS/SD_ACTIONS_BACK 에 bow·blast·flurry 추가 · sdLoad() 뒷모습 15개(back_idle + 7동작 webp+json) · sdLoadFront() 앞모습 15개(필요할 때만) · 게으른 로더 유지(html.ui2 OFF · 도술도감 목록 단계 요청 0)
+       · bow: rest(조준)↔peak(릴리즈 · 앞 1.625s #39 · 뒤 1.3333s #32) 스냅 · 1타는 ct 자동 배속(1.2~2.4배)으로 릴리즈가 첫 타격 h0 에 · blast: 발사 피크(앞 0.75s #18 · 뒤 0.6667s #16)가 h0 에 · flurry: 루프 구간(앞 0.5s 2펀치 · 뒤 0.75s 2펀치)을 타격 간격에 맞춰 반복(0.8~4.5배) 후 마무리
+     · 매핑(SD_MAP 56종 → lunge 16 · a1 9 · jumpatk 6 · a2 4 · bow 11 · flurry 4 · blast 6) — 저격 11종(1020010~1020080)→bow · 주먹 다타수 4종(1030010·1030050·1030070·1030080)→flurry · 원거리 시전형 공격 6종(1050070·1100020·1100040·1100051·1100060·1100070)→blast · 1080030 방패 충격파 a2→a1 · 버프 4종(1010080·1080050·1080060·1100050)은 a2 유지 · 편곤(1030020·1030040·1030060)·2타(1030030·1030031)는 a1 유지
+     · js/hunt2d.js — SDH_SKILL 같은 매핑 · SDH_ACT 20개(앞뒤 각 10동작: a1·a2·lunge·jumpatk·bow·blast·flurry·walk·hit·idle) · bow·blast·flurry 피크를 첫 타격(cast.wind)에 맞춤
+     · sw.js precache 38개 · 자산 캐시 v987(002p) · index ?v=v987 · js/ui2.js VER v987 · js/app.js APP_BUILD_VER v987 · css·일반 화면(html.ui2 OFF) 무변경
 */
-var CACHE_NAME = 'yeonmot-munpa-v2-002o';
+var CACHE_NAME = 'yeonmot-munpa-v2-002p';
 var CACHE_PREFIX = 'yeonmot-munpa-';
 var CORE_ASSETS = [
   './',
@@ -828,6 +836,18 @@ var CORE_ASSETS = [
   './img/sd_b/front_hit.json',
   './img/sd_b/back_hit.webp',
   './img/sd_b/back_hit.json',
+  './img/sd_b/front_bow.webp',
+  './img/sd_b/front_bow.json',
+  './img/sd_b/front_blast.webp',
+  './img/sd_b/front_blast.json',
+  './img/sd_b/front_flurry.webp',
+  './img/sd_b/front_flurry.json',
+  './img/sd_b/back_bow.webp',
+  './img/sd_b/back_bow.json',
+  './img/sd_b/back_blast.webp',
+  './img/sd_b/back_blast.json',
+  './img/sd_b/back_flurry.webp',
+  './img/sd_b/back_flurry.json',
   './js/dosul-enh-effect-data.js',
   './js/blessing-data.js',
   './js/gacha-blessing-data.js',

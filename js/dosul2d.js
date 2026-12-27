@@ -11,6 +11,7 @@
    · v984: 시트 B안 풀세트(펀치 a1 · 대시 강타 lunge · 점프 공격 jumpatk · 점프 시전 a2) — **도술 영상을 보낸 54종(+연계 2종=56)만** 시트 B안, 영상 없는 도술은 기존 도령 그대로(준형 님: "내가도술영상준것만")
    · v985: 허수아비는 캐릭터 위에 있으므로 캐릭터가 위쪽을 향해(뒷모습 back_idle·back_a1·back_a2) 대기·공격 — lunge→back_a1 · jumpatk→back_a2 대체(전용 뒷모습 lunge/jumpatk 시트 없음) · 허수아비가 옆·아래면 앞모습
    · v986: 뒷모습 전용 back_lunge(대시 강타 · 32f 1.333s · rest 0.4167s→peak 0.625s 스냅) · back_jumpatk(점프 공격 · 45f 1.875s · 착지 강타 impact 1.2917s 가 첫 타격 h0 에 오도록 clamp(1.292/h0, 0.75, 2.4) 배속) 추가 — 앞·뒤 7종씩 14모션(좌우 반전 포함 4방향) 전용 시트 완성
+   · v987: 신규 6모션 — bow 활쏘기(앞 49f 2.042s · 뒤 41f 1.708s · rest 조준→peak 릴리즈 스냅 · 피크가 첫 타격 h0 에 오도록 ct 자동 배속) · blast 기공 발사(앞 47f 1.958s · 뒤 42f 1.750s · 발사 피크가 h0) · flurry 양손 연타(앞 80f 3.333s 루프 #26–#37 0.5s · 뒤 72f 3.000s 루프 #24–#41 0.75s — 타격 간격에 맞춰 루프 반복 후 마무리) · 매핑: 저격 11종→bow · 다타수 주먹 4종(1030010·1030050·1030070·1030080)→flurry · 원거리 시전형 공격 6종(1050070·1100020·1100040·1100051·1100060·1100070)→blast · 1080030 방패 충격파→a1 공격 모션 · 버프 4종(1010080·1080050·1080060·1100050)은 a2 유지
    · 다른 화면에서 부를 때는 window.YM_DOSUL2D.mount(root, { id, six }) / destroy()
    ========================================================================== */
 (function () {
@@ -254,7 +255,16 @@
     a1:      { key: 'a1',      label: '펀치',      file: 'action1', img: null, frames: null, meta: null, dur: 1.125,  enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: true },
     lunge:   { key: 'lunge',   label: '대시 강타', file: 'lunge',   img: null, frames: null, meta: null, dur: 1.0833, enterBlend: 0.09, returnBlend: 0.12, peak: 0.500, rest: 0.250, snap: true },
     jumpatk: { key: 'jumpatk', label: '점프 공격', file: 'jumpatk', img: null, frames: null, meta: null, dur: 1.3333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.792, rest: 0.292, snap: false },
-    a2:      { key: 'a2',      label: '점프 시전', file: 'action2', img: null, frames: null, meta: null, dur: 1.8333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: false }
+    a2:      { key: 'a2',      label: '점프 시전', file: 'action2', img: null, frames: null, meta: null, dur: 1.8333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: false },
+    /* v987 — 신규 앞모습 3종 (타일 245×320 · anchor 108.75, 309.375)
+       · bow   front_bow   49f 2.0417s: #18–#38(0.75–1.583s) 조준 유지 → #39(1.625s) 릴리즈(당기는 손이 떨어짐) → #43–#48 대기
+               rest 0.75s(조준 시작) ↔ peak 1.625s(릴리즈) 스냅 — 다타수 사격은 타격마다 조준→릴리즈, 1타는 peak 가 h0
+       · blast front_blast 47f 1.9583s: #0–#17(0–0.708s) 준비 → #18(0.75s) 두 손바닥 최대 신장 = 발사 피크 → #40–#46 회수
+       · flurry front_flurry 80f 3.3333s: #0–#25 인트로 → 루프 #26–#37(1.0833s~ · 0.5s = 왼손 잽 #31 · 오른손 크로스 #37 두 펀치) → #38–#79 마무리 */
+    bow:     { key: 'bow',     label: '활쏘기',    file: 'front_bow',    img: null, frames: null, meta: null, dur: 2.0417, enterBlend: 0.09, returnBlend: 0.12, peak: 1.625,  rest: 0.75,   snap: true },
+    blast:   { key: 'blast',   label: '기공 발사', file: 'front_blast',  img: null, frames: null, meta: null, dur: 1.9583, enterBlend: 0.09, returnBlend: 0.12, peak: 0.75,   rest: 0.5,    snap: false },
+    flurry:  { key: 'flurry',  label: '양손 연타', file: 'front_flurry', img: null, frames: null, meta: null, dur: 3.3333, enterBlend: 0.09, returnBlend: 0.12, peak: 1.2917, rest: 1.0833, snap: false,
+               loopSeg: { t0: 1.0833, t1: 1.5833, cycle: 0.5, firstPunch: 1.2917, punches: 2 } }
   };
   /* v985 — 시트 B안 뒷모습(back view) 동작 — 허수아비가 캐릭터보다 위(화면 위 · 월드 y<0)에 있으므로
      캐릭터가 위쪽 허수아비를 바라보며(등을 보이며) 대기·공격합니다(준형 님: "허수아비가 위에 있잖아" → "그러면 위를 보고 공격을 해야할거같아")
@@ -268,7 +278,15 @@
     a1:      { key: 'ba1', label: '후방 펀치',      file: 'back_a1', img: null, frames: null, meta: null, dur: 1.0833, enterBlend: 0.09, returnBlend: 0.12, peak: 0.583, rest: 0.292, snap: true },
     lunge:   { key: 'blunge', label: '후방 대시 강타', file: 'back_lunge', img: null, frames: null, meta: null, dur: 1.3333, enterBlend: 0.09, returnBlend: 0.12, peak: 0.625, rest: 0.4167, snap: true },
     a2:      { key: 'ba2', label: '후방 점프 시전', file: 'back_a2', img: null, frames: null, meta: null, dur: 1.4583, enterBlend: 0.09, returnBlend: 0.12, peak: 0.646, rest: 0.292, snap: false },
-    jumpatk: { key: 'bjumpatk', label: '후방 점프 공격', file: 'back_jumpatk', img: null, frames: null, meta: null, dur: 1.875, enterBlend: 0.09, returnBlend: 0.12, peak: 0.9375, rest: 0.4167, snap: false, impact: 1.2917 }
+    jumpatk: { key: 'bjumpatk', label: '후방 점프 공격', file: 'back_jumpatk', img: null, frames: null, meta: null, dur: 1.875, enterBlend: 0.09, returnBlend: 0.12, peak: 0.9375, rest: 0.4167, snap: false, impact: 1.2917 },
+    /* v987 — 신규 뒷모습 3종 (타일 245×320 · anchor 108.75, 309.375)
+       · bow   back_bow   41f 1.7083s: #12–#25(0.5–1.042s) 조준 유지 → #26–#32(1.083–1.333s) 놓기·최대 신장(피크 #32 = 1.3333s) → #33–#40 대기
+       · blast back_blast 42f 1.75s: #0–#15(0–0.625s) 준비 → #16(0.6667s) 기공 발사 자세 시작 → #32–#41 회수
+       · flurry back_flurry 72f 3.0s: #0–#23 인트로 → 루프 #24–#41(1.0s~ · 0.75s = 오른손 크로스 #25 · 왼손 잽 #33 두 펀치) → #42–#71 마무리 */
+    bow:     { key: 'bbow',    label: '후방 활쏘기',    file: 'back_bow',    img: null, frames: null, meta: null, dur: 1.7083, enterBlend: 0.09, returnBlend: 0.12, peak: 1.3333, rest: 0.5,   snap: true },
+    blast:   { key: 'bblast',  label: '후방 기공 발사', file: 'back_blast',  img: null, frames: null, meta: null, dur: 1.75,   enterBlend: 0.09, returnBlend: 0.12, peak: 0.6667, rest: 0.5,   snap: false },
+    flurry:  { key: 'bflurry', label: '후방 양손 연타', file: 'back_flurry', img: null, frames: null, meta: null, dur: 3.0,    enterBlend: 0.09, returnBlend: 0.12, peak: 1.0417, rest: 1.0,   snap: false,
+               loopSeg: { t0: 1.0, t1: 1.75, cycle: 0.75, firstPunch: 1.0417, punches: 2 } }
   };
   /* v984 — 시트 B안을 적용하는 도술 = 준형 님이 도술 영상을 보내 준 54종(+연계 2종 = 56개 항목)만
      (downloads/오둥이/도술영상/2026-12-25~27 64개 영상 ↔ mini-apps/dosul-sim-preview/index.html 영상 64개 ↔ dosul2d-data 도술 이름 54종 교차 확인)
@@ -289,44 +307,47 @@
     1010070: { act: 'jumpatk' },   /* 암습 — 변신·도약 → 4연타 내려찍기 */
     1010080: { act: 'a2' },   /* 은신 — 투명 버프(시전) */
     1010081: { act: 'lunge' },   /* 급습 (은신 연계) — 은신 영상의 「순간이동 후방 베기」 */
-    1020010: { act: 'a2' },   /* 사격 */
-    1020011: { act: 'a2' },   /* 이중 사격 */
-    1020012: { act: 'a2' },   /* 반동 사격 */
-    1020013: { act: 'a2' },   /* 밀쳐내는 화살 */
-    1020020: { act: 'a2' },   /* 쇠뇌 사격 */
-    1020030: { act: 'a2' },   /* 집중 사격 */
-    1020040: { act: 'a2' },   /* 쐐기 화살 */
-    1020050: { act: 'a2' },   /* 일점 저격 */
-    1020060: { act: 'a2' },   /* 폭발하는 화살 */
-    1020070: { act: 'a2' },   /* 꿰뚫는 저격 */
-    1020080: { act: 'a2' },   /* 정조준 */
-    1030010: { act: 'a1', lead: 0.25, speed: 2.0 },   /* 주먹 지르기 — 4연타 주먹 — v983 검증값 유지(스냅 전용, 스냅 불가 시 fallback) */
-    1030020: { act: 'a1' },   /* 휘둘러 내려치기 — 3연타 휘두르기 */
+    /* v987 — 저격 11종 → bow(활쏘기): 조준 유지 → 릴리즈가 첫 타격(투사체 발사) 시점에 오도록 자동 배속 */
+    1020010: { act: 'bow' },   /* 사격 */
+    1020011: { act: 'bow' },   /* 이중 사격 */
+    1020012: { act: 'bow' },   /* 반동 사격 */
+    1020013: { act: 'bow' },   /* 밀쳐내는 화살 */
+    1020020: { act: 'bow' },   /* 쇠뇌 사격 */
+    1020030: { act: 'bow' },   /* 집중 사격 */
+    1020040: { act: 'bow' },   /* 쐐기 화살 */
+    1020050: { act: 'bow' },   /* 일점 저격 */
+    1020060: { act: 'bow' },   /* 폭발하는 화살 */
+    1020070: { act: 'bow' },   /* 꿰뚫는 저격 */
+    1020080: { act: 'bow' },   /* 정조준 */
+    /* v987 — 연타 계열 다타수(3타 이상) 주먹/맨손 4종 → flurry(양손 연타). 편곤 계열(1030020·1030040·1030060)과 2타(1030030·1030031)는 a1 유지 */
+    1030010: { act: 'flurry' },   /* 주먹 지르기 — 4연타 주먹 */
+    1030020: { act: 'a1' },   /* 휘둘러 내려치기 — 편곤 3연타 휘두르기 */
     1030030: { act: 'a1' },   /* 묵직한 주먹 — 돌진 주먹 2연타 */
     1030031: { act: 'a1' },   /* 추가타 (묵직한 주먹 연계) — 묵직한 주먹 영상의 주먹 2연타 */
-    1030040: { act: 'a1' },   /* 연쇄 타격 — 5연타 휘두르기 */
-    1030050: { act: 'a1' },   /* 집중 연타 — 6연타 주먹 */
-    1030060: { act: 'a1' },   /* 회전 난격 — 회전 7연타 */
-    1030070: { act: 'a1' },   /* 난타 — 14연타 주먹 */
-    1030080: { act: 'a1' },   /* 폭주 — 10연타 + 최후 강타 */
+    1030040: { act: 'a1' },   /* 연쇄 타격 — 편곤 5연타 */
+    1030050: { act: 'flurry' },   /* 집중 연타 — 6연타 주먹 */
+    1030060: { act: 'a1' },   /* 회전 난격 — 편곤 회전 7연타 */
+    1030070: { act: 'flurry' },   /* 난타 — 14연타 주먹 */
+    1030080: { act: 'flurry' },   /* 폭주 — 10연타 주먹 + 최후 강타 */
     1040050: { act: 'lunge' },   /* 대검 강타 — 회전 기 모으기 → 전방 강타 */
     1040080: { act: 'jumpatk' },   /* 천벌 — 하늘로 도약 → 내리꽂기 */
-    1050070: { act: 'a2' },   /* 황천의 부름 — 지대 장판 */
+    1050070: { act: 'blast' },   /* 황천의 부름 — 원거리 지대 장판 시전 */
     1080010: { act: 'a1' },   /* 방패 치기 — 근접 타격 */
     1080020: { act: 'lunge' },   /* 방패 밀기 — 방패 돌진 */
-    1080030: { act: 'a2' },   /* 방패 충격파 — 사방 충격 방출 */
+    1080030: { act: 'a1' },   /* 방패 충격파 — v987 a2(점프 시전)→a1 공격 모션(제자리에서 방패 충격 방출) */
     1080040: { act: 'jumpatk' },   /* 방패 내려찍기 — 지면에 내리꽂기 */
     1080050: { act: 'a2' },   /* 강인한 의지 — 기운 방출 */
     1080060: { act: 'a2' },   /* 전투의 함성 — 함성 시전 */
     1080080: { act: 'jumpatk' },   /* 방패 낙하 — 하늘에서 방패 낙하 */
     1100010: { act: 'lunge' },   /* 슬쩍 베기 — 베기 */
-    1100020: { act: 'a2' },   /* 어지럼 유발 — 환영 단검 회오리 */
+    /* v987 — 원거리 기공/시전형 공격 5종 + 자기 주변 지속 공격(궁극기) 1종 → blast(기공 발사). 버프 4종(1010080·1080050·1080060·1100050)은 a2 유지 */
+    1100020: { act: 'blast' },   /* 어지럼 유발 — 환영 단검 회오리 */
     1100030: { act: 'a1' },   /* 광기의 칼놀림 — 3연타 난도질 */
-    1100040: { act: 'a2' },   /* 솟아오르는 창 — 지대 창 */
+    1100040: { act: 'blast' },   /* 솟아오르는 창 — 지대 창 */
     1100050: { act: 'a2' },   /* 간파의 눈 — 버프 */
-    1100051: { act: 'a2' },   /* 공간 결계 — 깃창 강림 시전 */
-    1100060: { act: 'a2' },   /* 환상술 — 환영 단검 7연타 시전 */
-    1100070: { act: 'a2' },   /* 회전하는 칼날 — 14회 회전 칼날 */
+    1100051: { act: 'blast' },   /* 공간 결계 — 깃창 강림 시전 */
+    1100060: { act: 'blast' },   /* 환상술 — 환영 단검 7연타 시전 */
+    1100070: { act: 'blast' },   /* 회전하는 칼날 — 14회 회전 칼날 */
     1110010: { act: 'lunge' },   /* 먹 베기 — 베기 */
     1110020: { act: 'lunge' },   /* 삼묵법 — 세 획 베기 4연타 */
     1110030: { act: 'lunge' },   /* 무수불축 — 연속 발도 6연타 */
@@ -343,6 +364,7 @@
     post: 0.15,     /* 마지막 타격 뒤 대기로 돌아오는 시간 — 화면 초 */
     minGap: 0.03,   /* 이보다 가까운 타격은 한 번으로 합침 */
     maxHits: 16,    /* 스냅 타수 상한 */
+    maxLoopHits: 20, /* v987 — 양손 연타(flurry) 루프 타수 상한(6돌 난타 17타 포함) */
     maxSpan: 2.6,   /* 첫~마지막 타격 간격 상한(초) */
     lungeM: 0.10    /* 피크 순간 대상 쪽으로 살짝 내미는 거리(m) */
   };
@@ -372,14 +394,43 @@
     return SD_ACTIONS[mact] || null;
   }
   function sdIdleImgFor(view) { return view === 'back' ? SD.backIdleImg : SD.idleImg; }
-  /* v984 — 영상 도술(SD_MAP 56개)만 시트 B안 동작을 돌려줍니다. 없으면 null → sdDrawChar 가 false → 기존 도령으로 그립니다 */
-  function sdActionFor(it, hit0, view) {
+  /* v984 — 영상 도술(SD_MAP 56개)만 시트 B안 동작을 돌려줍니다. 없으면 null → sdDrawChar 가 false → 기존 도령으로 그립니다
+     v987 — p(계획: it·six·hCount)를 넘기면 flurry 는 타수 타임라인(tm/tm6)으로 루프 배속·진입 시점을 계산합니다 */
+  function sdActionFor(it, hit0, view, p) {
     var m = it ? SD_MAP[it.id] : null;
     if (!m) { return null; }
     var act = sdActFor(m.act, view || 'front');
     if (!act) { return null; }
     var h0 = (hit0 == null ? act.peak : hit0);
+    /* v987 — 황천의 부름처럼 mot.hit0 이 마지막 타격을 가리키는 도술은 계획의 첫 타격(p.hits[0].t)을 씁니다
+       (기존 a1·lunge·jumpatk·a2 는 v986 그대로 — 새 동작 bow·blast·flurry 에만 적용) */
+    if ((m.act === 'bow' || m.act === 'blast' || m.act === 'flurry') && p && p.hits && p.hits.length && p.hits[0].t < h0) { h0 = p.hits[0].t; }
     var speed, lead;
+    if (m.act === 'flurry' && act.loopSeg) {
+      /* v987 — 양손 연타(flurry): 루프 구간(앞 #26–#37 = 0.5s·2펀치 / 뒤 #24–#41 = 0.75s·2펀치)을 타격 간격에 맞춰 반복
+         · speed = 루프 한 바퀴 / (평균 타격 간격 × 2펀치) → clamp(0.8, 4.5)배
+         · lead: 루프 첫 펀치 피크(firstPunch)가 첫 타격 h0 에 오도록
+         · 마지막 타격 + post(0.15s) 뒤 루프를 빠져나와 마무리 구간(loopSeg.t1 → dur)을 이어 재생 */
+      var hits = sdHitTimes(p, { act: act });
+      if (!hits) { hits = [h0]; }
+      var n = hits.length, hf = hits[0], hl = hits[n - 1];
+      var avgGap = n > 1 ? (hl - hf) / (n - 1) : 0.12;
+      var sp = Math.round(clamp(act.loopSeg.cycle / Math.max(avgGap * act.loopSeg.punches, 0.02), 0.8, 4.5) * 100) / 100;
+      var ld = Math.ceil(clamp(act.loopSeg.firstPunch - hf * sp, 0, act.loopSeg.firstPunch) * 1000) / 1000;   /* 0.001s 올림 — 첫 펀치 피크 프레임에 정확히 닿게 */
+      var exitT = hl + SD_SNAP.post;
+      var endT = exitT + (act.dur - act.loopSeg.t1) / sp;
+      return { act: act, lead: ld, speed: sp, mapped: true,
+               fl: { hits: hits, h0: hf, hn: hl, exitT: exitT, endT: endT } };
+    }
+    if (m.act === 'bow' || m.act === 'blast') {
+      /* v987 — 활쏘기(bow)·기공 발사(blast): 피크(릴리즈·발사 자세)가 첫 타격 h0 에 오도록 ct 기준 자동 배속(1.2~2.4배)
+         · h0 가 커서 ct 배속만으로는 피크가 h0 보다 빨리 지나가면 h0 에 맞춰 배속을 낮춥니다(lead 0 · 하한 1.2배) */
+      var ctB = (it.ct != null && it.ct > 0) ? it.ct : 0.25;
+      speed = Math.round(clamp(act.dur / Math.max(ctB, 0.25), 1.2, 2.4) * 100) / 100;
+      if (speed * h0 > act.peak) { speed = Math.round(clamp(act.peak / Math.max(h0, 0.05), 1.2, 2.4) * 100) / 100; }
+      lead = Math.ceil(clamp(act.peak - h0 * speed, 0, act.peak) * 1000) / 1000;   /* 0.001s 올림 — 피크 프레임에 정확히 닿게 */
+      return { act: act, lead: lead, speed: speed, mapped: true };
+    }
     if (m.act === 'jumpatk' && m.speed == null) {
       /* v984 — 점프 공격(jumpatk)은 '내려찍기 착지(0.792s)'가 첫 타격(h0)에 오도록 배율을 맞춥니다(앞모습 jumpatk)
          · v986 — 뒷모습은 전용 back_jumpatk 의 '착지 강타(impact 1.2917s)'가 첫 타격(h0)에 오도록 배속합니다: clamp(1.292 / h0, 0.75, 2.4)
@@ -425,13 +476,13 @@
       if (act.meta.return_blend_ms) { act.returnBlend = act.meta.return_blend_ms / 1000; }
     }
   }
-  /* v986 — 기본(뒷모습) 세트만 읽습니다: back_idle.webp + back_a1·back_a2·back_lunge·back_jumpatk (webp 5 + json 4) = 9개 파일
-     (html.ui2 에서 시트 B안을 볼 때만 호출 — OFF·기존 도령 모드는 요청 0 · sw.js precache 26개 · 앞모습 세트는 필요할 때만 sdLoadFront) */
+  /* v987 — 기본(뒷모습) 세트만 읽습니다: back_idle.webp + 7동작(back_a1·back_a2·back_lunge·back_jumpatk·back_bow·back_blast·back_flurry webp+json) = 15개 파일
+     (html.ui2 에서 시트 B안을 볼 때만 호출 — OFF·기존 도령 모드는 요청 0 · sw.js precache 38개 · 앞모습 세트는 필요할 때만 sdLoadFront) */
   function sdLoad() {
     if (!sdUi2() || SD.ready || SD.loading || SD.fail) { return; }
     if (typeof fetch === 'undefined' || typeof Image === 'undefined') { SD.fail = true; return; }
     SD.loading = true;
-    var keys = ['a1', 'a2', 'lunge', 'jumpatk'];
+    var keys = ['a1', 'a2', 'lunge', 'jumpatk', 'bow', 'blast', 'flurry'];   /* v987 — 신규 bow·blast·flurry 추가(뒷모습 15개 파일) */
     var jobs = [sdLoadImg(SD_DIR + 'back_idle.webp')];
     keys.forEach(function (k) {
       var file = SD_ACTIONS_BACK[k].file;
@@ -450,7 +501,7 @@
     if (!sdUi2() || SD.frontReady || SD.frontLoading || SD.frontFail || SD.fail) { return; }
     if (typeof fetch === 'undefined' || typeof Image === 'undefined') { SD.frontFail = true; return; }
     SD.frontLoading = true;
-    var keys = ['a1', 'a2', 'lunge', 'jumpatk'];
+    var keys = ['a1', 'a2', 'lunge', 'jumpatk', 'bow', 'blast', 'flurry'];   /* v987 — 신규 3종 추가(앞모습 15개 파일) */
     var jobs = [sdLoadImg(SD_DIR + 'idle.webp')];
     keys.forEach(function (k) {
       jobs.push(sdLoadImg(SD_DIR + SD_ACTIONS[k].file + '.webp'));
@@ -494,23 +545,45 @@
     var pxs = sdPxs();
     return { pxs: pxs, dx: -SD_IDLE_ANCHOR.x * pxs, dy: -SD_IDLE_ANCHOR.y * pxs, tw: 245 * pxs, th: 320 * pxs };
   }
-  /* v983 — 다타수 근접(a1) 도술의 스냅 타격 시각(초) — tm(돌파0) / 6돌은 tm6 */
-  function sdSnapTimes(p, pick) {
-    if (!pick || !pick.act || !pick.act.snap || !p || !p.it) { return null; }   /* v984 — a1·lunge(스냅 지정 동작)만 */
+  /* v987 — 타수 타임라인(초) — tm(돌파0) / 6돌은 tm6 · 스냅(a1·lunge·bow)과 양손 연타(flurry) 공용 */
+  function sdHitTimes(p, pick) {
+    if (!pick || !pick.act || !p || !p.it) { return null; }
     var it = p.it;
     var tm = (p.six && it.tm6 && it.tm6.length >= 2) ? it.tm6 : it.tm;
     if (!tm || tm.length < 2) { return null; }
     /* 타격 수가 미리보기 타수(p.hCount)와 다르면(예: 6돌 1110050 tm6 7개 ↔ 2타) 타임라인이 어긋나므로 스냅을 쓰지 않습니다 */
     if (p.hCount != null && tm.length !== p.hCount) { return null; }
+    var lim = pick.act.loopSeg ? SD_SNAP.maxLoopHits : SD_SNAP.maxHits;
     var out = [];
     for (var i = 0; i < tm.length; i++) {
       var t = tm[i] / 1000;
       if (out.length && t - out[out.length - 1] < SD_SNAP.minGap) { continue; }
       out.push(t);
-      if (out.length >= SD_SNAP.maxHits) { break; }
+      if (out.length >= lim) { break; }
     }
     if (out.length < 2 || (out[out.length - 1] - out[0]) > SD_SNAP.maxSpan) { return null; }
     return out;
+  }
+  /* v983 — 다타수 근접(a1 · lunge · bow) 도술의 스냅 타격 시각(초) */
+  function sdSnapTimes(p, pick) {
+    if (!pick || !pick.act || !pick.act.snap || !p || !p.it) { return null; }   /* v984 — 스냅 지정 동작만(a1·lunge·bow) */
+    return sdHitTimes(p, pick);
+  }
+  /* v987 — 양손 연타(flurry) 루프 재생 자세: 인트로(0→loopSeg.t0) → 루프 구간 반복(exitT 까지) → 마무리(loopSeg.t1→dur) → 대기 크로스페이드 */
+  function sdLoopPose(e, pick) {
+    var act = pick.act, L = act.loopSeg, fl = pick.fl, dur = act.dur;
+    if (e < 0 || e >= fl.endT) { return { act: act, tt: -1, f: null, aF: 1, snap: false, loop: true, u: 0, hit: -1, hits: fl.hits, idle: true }; }
+    var tt;
+    if (e < fl.exitT) {
+      var raw = pick.lead + Math.max(0, e) * pick.speed;
+      if (raw < L.t0) { tt = Math.max(0, raw); }
+      else { tt = L.t0 + ((raw - L.t0) % L.cycle); }
+    } else {
+      tt = Math.min(dur - 0.001, L.t1 + (e - fl.exitT) * pick.speed);
+    }
+    var aIn = act.enterBlend > 0 ? clamp(e / act.enterBlend, 0, 1) : 1;
+    var aOut = act.returnBlend > 0 ? clamp((fl.endT - e) / act.returnBlend, 0, 1) : 1;
+    return { act: act, tt: tt, f: sdFrameAt(act, tt), aF: Math.min(aIn, aOut), snap: false, loop: true, u: 0, hit: -1, hits: fl.hits, idle: false };
   }
   /* v983 — 지금(e) 그려야 할 스프라이트 자세
      · 다타수 스냅(hits 있음): 각 타격 시점(h)마다 u=1(피크) 이 되고 타격 사이에는 준비 자세(u=0)로 되돌아가는 삼각 왕복 — u 로 restT~peakT 프레임을 오갑니다
@@ -518,6 +591,7 @@
   function sdPoseAt(p, e, pick) {
     var act = pick.act;
     var dur = act.dur;
+    if (pick.fl) { return sdLoopPose(e, pick); }   /* v987 — 양손 연타(flurry) 루프 */
     var hits = sdSnapTimes(p, pick);
     if (hits) {
       var h0 = hits[0], hn = hits[hits.length - 1];
@@ -547,7 +621,7 @@
   }
   function sdDrawChar(p, e) {
     var view = sdViewFor(p);
-    var pick = sdActionFor(p.it, p.mot ? p.mot.hit0 : null, view);
+    var pick = sdActionFor(p.it, p.mot ? p.mot.hit0 : null, view, p);
     if (!pick) { return false; }   /* v984 — 영상이 없는 도술은 시트 B안을 쓰지 않고 기존 도령으로 그립니다 */
     var act = pick.act;
     if (view === 'front' && !SD.frontReady) { sdLoadFront(); return false; }   /* v985 — 앞모습은 필요할 때만 로드 */
@@ -4572,7 +4646,7 @@
     var it = plan ? plan.it : BY[state.id];
     var h0 = plan && plan.mot ? plan.mot.hit0 : null;
     var view = sdViewFor(plan);
-    var pick = sdActionFor(it, h0, view);
+    var pick = sdActionFor(it, h0, view, plan || { it: it, six: false });
     var e = cast ? (cast.freezeAt != null ? cast.freezeAt : (perf() - cast.T0)) : 0;
     var pose = null;
     if (pick && pick.act && pick.act.frames && pick.act.frames.length) {
@@ -4596,6 +4670,10 @@
       lead: pick ? pick.lead : 0, speed: pick ? pick.speed : 0, hit0: h0, animT: Math.round(tt * 1000) / 1000,
       snap: !!(pose && pose.snap), snapU: pose ? Math.round((pose.u || 0) * 1000) / 1000 : 0,
       snapHit: pose && pose.hit != null ? pose.hit : -1, snapHits: pose && pose.hits ? pose.hits : null,
+      /* v987 — 양손 연타(flurry) 루프 진단값 */
+      loop: !!(pose && pose.loop), loopT: pose && pose.loop ? Math.round((pose.tt || 0) * 1000) / 1000 : null,
+      fl: (pick && pick.fl) ? { hits: pick.fl.hits, exitT: Math.round(pick.fl.exitT * 1000) / 1000, endT: Math.round(pick.fl.endT * 1000) / 1000,
+                                cycle: pick.act.loopSeg.cycle, t0: pick.act.loopSeg.t0, t1: pick.act.loopSeg.t1 } : null,
       alpha: pose ? Math.round((pose.aF == null ? 1 : pose.aF) * 1000) / 1000 : 0,
       frameIdx: fr ? fr.i : -1, frameSrc: fr ? fr.src_frame : -1,
       hitTimes: cast && cast.plan ? cast.plan.hits.map(function (h) { return Math.round(h.t * 1000) / 1000; }) : [],
@@ -4604,7 +4682,9 @@
       idleFront: SD.idleImg ? [SD.idleImg.naturalWidth, SD.idleImg.naturalHeight] : null,
       backIdle: SD.backIdleImg ? [SD.backIdleImg.naturalWidth, SD.backIdleImg.naturalHeight] : null,
       ba1: actInfo(SD_ACTIONS_BACK.a1), ba2: actInfo(SD_ACTIONS_BACK.a2), blunge: actInfo(SD_ACTIONS_BACK.lunge), bjumpatk: actInfo(SD_ACTIONS_BACK.jumpatk),
-      a1: actInfo(SD_ACTIONS.a1), a2: actInfo(SD_ACTIONS.a2), lunge: actInfo(SD_ACTIONS.lunge), jumpatk: actInfo(SD_ACTIONS.jumpatk)
+      a1: actInfo(SD_ACTIONS.a1), a2: actInfo(SD_ACTIONS.a2), lunge: actInfo(SD_ACTIONS.lunge), jumpatk: actInfo(SD_ACTIONS.jumpatk),
+      bbow: actInfo(SD_ACTIONS_BACK.bow), bblast: actInfo(SD_ACTIONS_BACK.blast), bflurry: actInfo(SD_ACTIONS_BACK.flurry),
+      bow: actInfo(SD_ACTIONS.bow), blast: actInfo(SD_ACTIONS.blast), flurry: actInfo(SD_ACTIONS.flurry)
     };
   }
 

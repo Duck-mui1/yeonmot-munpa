@@ -2500,6 +2500,9 @@
      · 상태 우선순위: ① 도술 시전 — 영상 도술(SDH_SKILL 54종)만 시트 B안 동작 · 영상 없는 도술은 기존 도령 fallback
                      ② 피격 직후 0.32초(front_hit/back_hit · recoil_onset 근처부터) ③ 평타 0.42초(a1/back_a1 공격 모션 · v986) ④ 이동(front_walk/back_walk 루프 0.75초) ⑤ 대기(idle/back_idle)
      · v986 — 뒷모습 상태에서 lunge→back_lunge · jumpatk→back_jumpatk 전용 시트 · 평타(기본 공격)도 앞·뒤 모두 공격 모션(a1/back_a1)으로
+     · v987 — 시트 B안 20모션(앞 10 · 뒤 10): bow 활쏘기 · blast 기공 발사 · flurry 양손 연타 3종 추가(앞뒤 6시트 webp+json)
+       · SDH_SKILL 매핑은 dosul2d.js SD_MAP 과 동일 — 저격 11종→bow · 다타수 주먹 4종→flurry · 원거리 시전형 공격 6종→blast · 1080030 방패 충격파→a1 · 버프 4종은 a2 유지
+       · bow·blast 는 피크(릴리즈·발사)가 hunt2d 첫 타격 시각(cast.wind)에 오도록 배속·lead 조정 · flurry 는 첫 펀치 피크를 lead 로 맞춰 배속 재생
      · 상태 전환 0.10초 크로스페이드 · 타일 anchor(발바닥)를 월드 발 좌표에 그대로 맞춰 이동 시 들뜨거나 꺾이지 않게 합니다.
      ====================================================================== */
   var SDH_DIR = './img/sd_b/';
@@ -2523,44 +2526,44 @@
     1010070: 'jumpatk',
     1010080: 'a2',
     1010081: 'lunge',
-    1020010: 'a2',
-    1020011: 'a2',
-    1020012: 'a2',
-    1020013: 'a2',
-    1020020: 'a2',
-    1020030: 'a2',
-    1020040: 'a2',
-    1020050: 'a2',
-    1020060: 'a2',
-    1020070: 'a2',
-    1020080: 'a2',
-    1030010: 'a1',
+    1020010: 'bow',   /* v987 — 저격 11종 → 활쏘기 */
+    1020011: 'bow',
+    1020012: 'bow',
+    1020013: 'bow',
+    1020020: 'bow',
+    1020030: 'bow',
+    1020040: 'bow',
+    1020050: 'bow',
+    1020060: 'bow',
+    1020070: 'bow',
+    1020080: 'bow',
+    1030010: 'flurry',   /* v987 — 다타수 주먹 4종 → 양손 연타 (편곤 1030020·1030040·1030060 · 2타 1030030·1030031 은 a1) */
     1030020: 'a1',
     1030030: 'a1',
     1030031: 'a1',
     1030040: 'a1',
-    1030050: 'a1',
+    1030050: 'flurry',
     1030060: 'a1',
-    1030070: 'a1',
-    1030080: 'a1',
+    1030070: 'flurry',
+    1030080: 'flurry',
     1040050: 'lunge',
     1040080: 'jumpatk',
-    1050070: 'a2',
+    1050070: 'blast',   /* v987 — 원거리 시전형 공격 6종 → 기공 발사 */
     1080010: 'a1',
     1080020: 'lunge',
-    1080030: 'a2',
+    1080030: 'a1',   /* v987 — 방패 충격파: a2 → a1 공격 모션 */
     1080040: 'jumpatk',
     1080050: 'a2',
     1080060: 'a2',
     1080080: 'jumpatk',
     1100010: 'lunge',
-    1100020: 'a2',
+    1100020: 'blast',
     1100030: 'a1',
-    1100040: 'a2',
+    1100040: 'blast',
     1100050: 'a2',
-    1100051: 'a2',
-    1100060: 'a2',
-    1100070: 'a2',
+    1100051: 'blast',
+    1100060: 'blast',
+    1100070: 'blast',
     1110010: 'lunge',
     1110020: 'lunge',
     1110030: 'lunge',
@@ -2576,6 +2579,11 @@
     back_lunge: { file: 'back_lunge', json: 'back_lunge' }, back_jumpatk: { file: 'back_jumpatk', json: 'back_jumpatk' },
     front_walk: { file: 'front_walk', json: 'front_walk', loop: true }, back_walk: { file: 'back_walk', json: 'back_walk', loop: true },
     front_hit: { file: 'front_hit', json: 'front_hit' }, back_hit: { file: 'back_hit', json: 'back_hit' },
+    /* v987 — 신규 앞·뒤 각 3종(활쏘기 · 기공 발사 · 양손 연타) · peak = 피크 시각(초) · alignSpeed = hunt2d 첫 타격(cast.wind)에 피크를 맞춤 */
+    bow: { file: 'front_bow', json: 'front_bow', peak: 1.625, alignSpeed: true }, blast: { file: 'front_blast', json: 'front_blast', peak: 0.75, alignSpeed: true },
+    flurry: { file: 'front_flurry', json: 'front_flurry', peak: 1.2917 },
+    back_bow: { file: 'back_bow', json: 'back_bow', peak: 1.3333, alignSpeed: true }, back_blast: { file: 'back_blast', json: 'back_blast', peak: 0.6667, alignSpeed: true },
+    back_flurry: { file: 'back_flurry', json: 'back_flurry', peak: 1.0417 },
     idle: { file: 'idle' }, back_idle: { file: 'back_idle' }
   };
   var SDH = { on: false, loading: false, ready: false, fail: false, imgs: {}, frames: {}, meta: {}, act: {},
@@ -2657,10 +2665,18 @@
       var san = SDH_SKILL[cast.id];
       if (!san) { return { legacy: true }; }
       var key = san;
-      if (back) { if (san === 'a1') { key = 'back_a1'; } else if (san === 'a2') { key = 'back_a2'; } else if (san === 'lunge') { key = 'back_lunge'; } else if (san === 'jumpatk') { key = 'back_jumpatk'; } }
+      if (back) { if (san === 'a1') { key = 'back_a1'; } else if (san === 'a2') { key = 'back_a2'; } else if (san === 'lunge') { key = 'back_lunge'; } else if (san === 'jumpatk') { key = 'back_jumpatk'; } else if (san === 'bow') { key = 'back_bow'; } else if (san === 'blast') { key = 'back_blast'; } else if (san === 'flurry') { key = 'back_flurry'; } }
       var aa = SDH_ACT[key];
       var speed = clamp(aa.dur / Math.max(cast.animDur || 0.6, 0.2), 0.9, 3.0);
-      return { kind: 'cast', act: key, back: back, flip: flip, e: Math.max(0, now - cast.t0) * speed, loop: false, skillAct: san };
+      var e0 = Math.max(0, now - cast.t0);
+      var lead = 0;
+      if (aa.peak != null) {
+        /* v987 — bow·blast·flurry: 피크(릴리즈·발사·첫 펀치)가 hunt2d 첫 타격 시각(cast.wind)에 오도록 배속·lead 조정 */
+        var wind = Math.max(0.05, cast.wind || 0.25);
+        if (aa.alignSpeed && speed * wind > aa.peak) { speed = clamp(aa.peak / wind, 0.9, 3.0); }
+        lead = clamp(aa.peak - wind * speed, 0, aa.peak);
+      }
+      return { kind: 'cast', act: key, back: back, flip: flip, e: lead + e0 * speed, loop: false, skillAct: san };
     }
     /* ② 피격 직후 0.32초 — front_hit / back_hit (recoil_onset 근처부터) */
     var ht = now - visP.hurtT;
