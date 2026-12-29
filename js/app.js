@@ -7,7 +7,7 @@
  */
 /* 빌드 버전 — 배포할 때 이 한 곳만 올립니다. 헤더 표시와 내정보 하단이 같은 값을 씁니다.
    sw.js 의 CACHE_NAME 도 같은 번호로 함께 올려 주세요. */
-var APP_BUILD_VER = 'v988';
+var APP_BUILD_VER = 'v664';
 
 (function () {
   'use strict';
@@ -63,12 +63,7 @@ var APP_BUILD_VER = 'v988';
     coupons: [],
     guides: [],
     guideOpen: false,
-    guideHomeOpen: false,   // v972: 미리보기(html.ui2) 홈 「공략 영상」 더보기 펼침 상태 (기본 2개 → 나머지 이어서)
-    couponOpen: false,     // v692: 홈 쿠폰 섹션 — 기본 숨김, 바로가기 「쿠폰」으로 펼침
-    couponModalOpen: false, // v967: 미리보기(html.ui2) 바로가기 「쿠폰」 팝업 창(품앗이 창과 같은 .pc__ 모달)
-    aboutModalOpen: false, // v968: 미리보기(html.ui2) 「연못 소개 · 개인정보 안내」 팝업 창
     absences: [],
-    absUpcomingOpen: false, // v966: 미리보기(html.ui2) 문파원 화면 「예정」 자리비움 카드 접기/펼치기 상태
     members: [],
     pnoMap: {},
     album: [],
@@ -117,75 +112,27 @@ var APP_BUILD_VER = 'v988';
   }
 
   var AVATAR_OPEN = false;
-  var AVATAR_STYLE = null;   // v738: 프로필 그림 선택 창에서 고른 스타일 ('water' | 'cute')
-  /* ---------- 프로필 그림 (v738: 한지 수채화 9종 + 동화 일러스트 9종 · 내 사진) ----------
-     저장 값은 'preset:lotus' … 'preset:duck'(한지 수채화) / 'preset:lotus_cute' … 'preset:duck_cute'(동화 일러스트).
-     그림은 assets/img/avatars/<kind>.webp — 200×200 원형 메달리온(바깥은 투명) 입니다. */
-  var AVATAR_BASE = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
-  var AVATAR_STYLES = {
-    water: { label: '한지 수채화', emoji: '🎨', suffix: '' },
-    cute: { label: '동화 일러스트', emoji: '🐣', suffix: '_cute' }
-  };
-  var AVATAR_PRESETS = AVATAR_BASE.concat(AVATAR_BASE.map(function (k) { return k + '_cute'; }));
+  /* ---------- 프로필 그림 (일러스트 preset: / 내 사진 data:image/) ---------- */
+  var AVATAR_PRESETS = ['lotus', 'koi', 'frog', 'firefly', 'moon', 'leaf', 'turtle', 'lantern', 'duck'];
 
   function presetName(value) {
     if (typeof value !== 'string' || value.indexOf('preset:') !== 0) { return null; }
     var kind = value.slice(7);
     return AVATAR_PRESETS.indexOf(kind) === -1 ? null : kind;
   }
-  function avatarKindBase(kind) { return String(kind || '').replace(/_cute$/, ''); }
-  function avatarKindStyle(kind) { return /_cute$/.test(String(kind || '')) ? 'cute' : 'water'; }
-  function avatarKindLabel(kind) { return ART.avatarLabel[avatarKindBase(kind)] || avatarKindBase(kind); }
-  function avatarSrc(kind) { return './assets/img/avatars/' + kind + '.webp'; }
   function isImageAvatar(value) {
     return typeof value === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
   }
-
-  /* DB(update_my_avatar)가 아직 동화 일러스트 프리셋 키를 모를 때에는
-     같은 그림을 webp data URL 로 대신 저장합니다 — SQL 마이그레이션 전에도 고를 수 있게 하는 길입니다.
-     supabase/migration-avatar-cute.sql 을 실행해 DB가 새 키(preset:lotus_cute…)를 받아들이게 되면
-     아래 AVATAR_CUTE_PRESET_SQL_READY 를 true 로 바꿔 주세요(그 전에는 거절 400 응답이 콘솔에 남지 않도록
-     처음부터 data URL 로 저장하고, true 인데도 거절되면 그때 data URL 로 넘어갑니다). */
-  var AVATAR_CUTE_PRESET_SQL_READY = false;
-  var CUTE_DATA_URLS = {};
-  var CUTE_DATA_URL_PROMISES = {};
-  function cuteKindHint(avatar) {
-    if (!isImageAvatar(avatar)) { return null; }
-    var hint = store.get('avatarCuteHint', null);
-    if (!hint) { return null; }
-    var preset = presetName('preset:' + hint);
-    return preset && avatarKindStyle(preset) === 'cute' ? preset : null;
-  }
-  function loadCuteDataUrl(kind) {
-    if (CUTE_DATA_URLS[kind]) { return Promise.resolve(CUTE_DATA_URLS[kind]); }
-    if (!CUTE_DATA_URL_PROMISES[kind]) {
-      CUTE_DATA_URL_PROMISES[kind] = window.fetch(avatarSrc(kind)).then(function (res) {
-        if (!res.ok) { throw new Error('그림을 불러오지 못했어요.'); }
-        return res.blob();
-      }).then(function (blob) {
-        return new Promise(function (resolve, reject) {
-          var reader = new FileReader();
-          reader.onload = function () { CUTE_DATA_URLS[kind] = String(reader.result || ''); resolve(CUTE_DATA_URLS[kind]); };
-          reader.onerror = function () { reject(new Error('그림을 읽지 못했어요.')); };
-          reader.readAsDataURL(blob);
-        });
-      }).catch(function (err) { delete CUTE_DATA_URL_PROMISES[kind]; throw err; });
-    }
-    return CUTE_DATA_URL_PROMISES[kind];
-  }
-
   function avatarInner(name, avatar) {
     var preset = presetName(avatar);
-    if (preset) { return '<img class="avatar__img" src="' + avatarSrc(preset) + '" alt="" loading="lazy" decoding="async">'; }
+    if (preset) { return ART.avatar(preset); }
     if (isImageAvatar(avatar)) { return '<img class="avatar__img" src="' + esc(avatar) + '" alt="">'; }
     return esc(initial(name));
   }
   /** 아바타 한 칸 — 일러스트/사진이 없으면 닉네임 첫 글자 */
   function avatarSpan(cls, name, avatar, inner) {
-    var preset = presetName(avatar);
-    var painted = !!preset || isImageAvatar(avatar);
-    var medal = !!preset || !!cuteKindHint(avatar);
-    return '<span class="' + cls + (painted ? ' avatar--art' : '') + (medal ? ' avatar--medal' : '') + '" aria-hidden="true"' +
+    var painted = !!presetName(avatar) || isImageAvatar(avatar);
+    return '<span class="' + cls + (painted ? ' avatar--art' : '') + '" aria-hidden="true"' +
       (painted ? '' : ' style="background:' + avatarStyle(name) + '"') + '>' +
       avatarInner(name, avatar) + (inner || '') + '</span>';
   }
@@ -345,33 +292,6 @@ var APP_BUILD_VER = 'v988';
     return String(text || '').split(/\n{2,}/).map(function (p) { return p.trim(); }).filter(Boolean);
   }
 
-  /* v968 — 미리보기(html.ui2 전용) 섹션 헤더: 「제목  N개」 왼쪽 / 추가 버튼 오른쪽.
-     일반 화면(html.ui2 OFF)은 v967 그대로의 마크업을 씁니다. */
-  function ui2SecHead(titleId, title, count, haddHtml) {
-    return '<div class="section__head"><h3 class="section__title"' + (titleId ? ' id="' + titleId + '"' : '') + '>' + title +
-      (count ? '<span class="section__count">' + count + '</span>' : '') + '</h3>' +
-      '<span class="section__hadd">' + (haddHtml || '') + '</span></div>';
-  }
-
-  /* v968 — 미리보기(html.ui2) 공지 미리보기·본문 마크다운: **굵게** → <strong> (먼저 esc 해서 XSS 안전 유지) */
-  function mdInlineHtml(text) {
-    var s = esc(text);
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
-    s = s.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
-    s = s.replace(/\*\*/g, '');
-    return s;
-  }
-
-  /* v968 — 「이 연못에 대해」 안내 문구 (홈 맨 아래 팝업 · 일반 화면의 섹션 · 설정 화면이 함께 씁니다) */
-  function aboutBodyHtml() {
-    return isLive()
-      ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 도술공유 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
-        '<p>이름 · 전화번호 · 이메일은 받지 않아요. 닉네임과 PIN 만 쓰고, PIN 은 되돌릴 수 없는 암호로만 저장돼요. 중복 가입 확인용으로 복원 불가능한 접속 식별값만 저장하며 실제 IP는 보관하지 않아요.</p>'
-      : '<p>연못을 위한 작은 커뮤니티 앱의 체험 모드예요. 공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 도술공유 · 대화는 예시로 채워져 있습니다.</p>' +
-        '<p>입력한 닉네임과 기록은 이 기기에만 저장돼요.</p>';
-  }
-
   /* ============================================================
      토스트 / 모달
      ============================================================ */
@@ -430,30 +350,6 @@ var APP_BUILD_VER = 'v988';
      ============================================================ */
   function isLive() { return S.mode === 'live'; }
   function isAdmin() { return isLive() && S.me && S.me.role === 'admin'; }
-  /* v898 — 가호 뽑기 시뮬레이터(운영진 미리보기): 문주·운영진·AI관리자만. 체험판·일반 문파원은 항상 false.
-     renderAdminPage()·pinballApi().isStaff 와 같은 문주/운영진/AI관리자 판별을 그대로 씁니다. */
-  function isGachaAdmin() {
-    if (!isLive() || trialLinkFromUrl()) { return false; }
-    if (document.body.classList.contains('is-trial') || document.body.classList.contains('is-trial-link')) { return false; }
-    var r = myRole();
-    return r === 'admin' || r === 'officer' || r === 'ai_admin';
-  }
-  /* v919 — 내면의 길은 12/24 문파원 공개(서버 게이트 admin_only=false). 로그인한 문파원이면 누구나 보고 들어갈 수 있고,
-     체험판(?trial=1 · 체험 모드)과 로그인 전에는 열리지 않습니다. 가호 뽑기(운영진 미리보기)는 그대로 isGachaAdmin() 잠금입니다. */
-  function isInnerPathAllowed() {
-    if (!isLive() || trialLinkFromUrl()) { return false; }
-    if (document.body.classList.contains('is-trial') || document.body.classList.contains('is-trial-link')) { return false; }
-    return !!(S.me && S.me.id);
-  }
-  /* 미니게임 목록의 「가호 뽑기 시뮬레이션」 카드는 운영진에게만, 「내면의 길 시뮬레이션」 카드는 로그인한 문파원 모두에게 보이게 합니다. */
-  function syncGachaCard() {
-    var card = document.getElementById('gm-card-gacha');
-    if (card) { card.hidden = !isGachaAdmin(); }
-    var ip = document.getElementById('gm-card-innerpath');
-    if (ip) { ip.hidden = !isInnerPathAllowed(); }
-  }
-  window.YM_GACHA_ADMIN_CHECK = isGachaAdmin;
-  window.YM_INNERPATH_ALLOWED = isInnerPathAllowed;
   function myId() { return S.me ? S.me.id : null; }
   function myNick() { return S.me ? S.me.nickname : ''; }
   function myRole() { return S.me ? S.me.role : null; }
@@ -463,10 +359,10 @@ var APP_BUILD_VER = 'v988';
     return isLive() && (!POINTS_STAFF_ONLY || myRole() === 'admin' || myRole() === 'officer');
   }
   function fmtPoints(n) { return String(Number(n) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' P'; }
-  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상', pinball_prize: '핀볼 경품', pinball_dup_item: '핀볼 중복 아이템 환급', inner_path_buy: '내면의 길 재화 구매' };
+  var POINT_REASON = { signup: '가입 보상', attendance: '출석 보상', attendance_streak: '연속 출석 보상', guide_retro: '공략 보상', purchase: '상점 구매', purchase_set: '세트 구매', lottery_buy: '복권 구매', lottery_prize: '복권 당첨', lottery_dup_refund: '복권 중복 환급', game_weekly: '미니게임 달성 보상', resale: '되팔기 환급', event_lottery: '이벤트 추첨 당첨', game_rank: '주간 순위 보상', game_participation: '미니게임 참여 보상', pinball_prize: '핀볼 경품', pinball_dup_item: '핀볼 중복 아이템 환급' };
   /* v488 (준형님 12/14 08:30 지시): 포인트 내역에 '무엇으로 받았는지'를 적는다.
      원장의 reason·ref 만 읽어서 문구를 만들고 새로 저장하지 않는다. 사유를 모르면 추측하지 않는다. */
-  var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', mole: '연못 두더지 뿅', battle: '연못배틀보글' };
+  var POINT_GAME = { gyeongdan: '경단만들기', sinsupang: '신수팡', sinsumoa: '신수모아', survival: '연못 생존기', duckrun: '오리 대모험', bobble: '연못보글', battle: '연못배틀보글' };
   function pointReasonText(r) {
     var reason = String((r && r.reason) || '');
     var ref = String((r && r.ref) || '');
@@ -577,10 +473,7 @@ var APP_BUILD_VER = 'v988';
      공략: 올린 본인 또는 운영진(삭제와 같은 권한)
      앨범: 올린 본인 또는 운영진 — 글만 고칩니다(사진은 그대로)
      자리비움: 수정 없음 — 기간·이유를 바꾸려면 지우고 다시 등록합니다. */
-  /* v939 — 공지 쓰기: 서버(require_admin)는 이미 문주·AI관리자를 받는데 화면만 문주로 막혀 있었습니다.
-     그래서 AI관리자 계정으로 들어가면 「+ 공지 추가」 버튼이 보이지 않았습니다(준형 님 12/24 지시로 맞춤). */
-  function canWriteNotice() { return !isLive() || myRole() === 'admin' || myRole() === 'ai_admin'; }
-  function canEditNotice() { return canWriteNotice(); }
+  function canEditNotice() { return !isLive() || isAdmin(); }
   function canEditEvent() { return !isLive() || isAdmin(); }
   function canEditCoupon() { return !isLive() || isAdmin(); }
   function canEditGuide(guide) { return !isLive() || canDeleteGuide(guide); }
@@ -975,54 +868,6 @@ var APP_BUILD_VER = 'v988';
     });
   }
 
-  /* v942 — 새 디자인 미리보기 스위치.
-     서버 값이 all 이면 모든 문파원, owner 이면 지정한 계정(준형 님)만 새 화면을 봅니다.
-     값이 없거나 실패하면 예전 화면 그대로 둡니다(앱이 깨지지 않게). */
-  /* v948 A안: 하단 탭에서 숙제(컨텐츠)·계산기를 숨깁니다 — 둘 다 홈에서 들어갑니다 */
-  /* v949 V2.001: 하단 탭은 홈·도감·놀이·내방 4개 — 내정보(me)도 숨기고 홈 톱니·내방 프로필 단추로 들어갑니다 */
-  function applyUi2Tabs(on) {
-    ['contents', 'dosul', 'members', 'me'].forEach(function (tk) {
-      var b = document.querySelector('.tab[data-tab="' + tk + '"]');
-      if (b) { b.classList.toggle('tab--ui2-hide', !!on); }
-    });
-  }
-
-  function applyUiPreview() {
-    /* v948: 스위치가 켜지면 홈을 그 자리에서 다시 그립니다.
-       (예전에는 스위치가 켜져도 홈을 다시 그리기 전까지 예전 카드가 남아 있었습니다) */
-    function apply(on) {
-      var root = document.documentElement;
-      var changed = root.classList.contains('ui2') !== !!on;
-      if (on) { root.classList.add('ui2'); } else { root.classList.remove('ui2'); }
-      S.ui2 = !!on;
-      /* v972: 미리보기(html.ui2) 컨텐츠 첫 구역은 「공지」 — 홈으로 돌아올 때도 switchTab 이 CSEG = 'notice' 로 되돌립니다.
-         스위치가 꺼진 계정은 공지 구역이 없으니(구역 5개) 보던 구역이 없으면 기록으로. */
-      if (on) { CSEG = 'notice'; S.guideHomeOpen = false; }
-      else if (!CSEG_SECS[CSEG]) { CSEG = 'rec'; S.guideHomeOpen = false; }
-      /* v948 A안: 탭 이름을 숙제로 바꾸고, 도감 위에 계산기 바로가기를 붙입니다 */
-      /* v949 V2.001: 도감의 「도술 계산기 열기」 단추는 renderCodex 가 화면을 그릴 때 직접 넣습니다 */
-      applyUi2Tabs(on);
-      var oldCalc = document.getElementById('ui2-calc-link');
-      if (!on && oldCalc) { oldCalc.remove(); }
-      if (changed && S.ready && typeof renderHome === 'function') {
-        var scr = document.getElementById('screen-home');
-        if (!scr || !scr.hidden) { renderHome(); }
-      }
-      /* v960: 스위치가 켜진 계정은 앱을 켤 때 출석 체크를 자동으로 한 번 남깁니다(켜진 시점이 늦어도 여기서 한 번) */
-      if (on) { v2AutoAttendance(); }
-    }
-    /* 개발용: 내 컴퓨터에서만(localhost) 주소 뒤에 ?ui2=1 을 붙이면 새 화면을 켜서 볼 수 있습니다. */
-    var host = String(location.hostname || '');
-    if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
-      apply(true);
-      return;
-    }
-    if (!DB.uiPreview) { return; }
-    DB.uiPreview().then(function (r) {
-      apply(!!(r && (r.mode === 'all' || (r.mode === 'owner' && r.mine))));
-    }, function () { apply(false); });
-  }
-
   function loadLiveAll() {
     return DB.overview().then(function (data) {
       S.clan = data.clan;
@@ -1067,8 +912,6 @@ var APP_BUILD_VER = 'v988';
     }).then(function () {
       S.notices = (S.noticeRows || []).map(mapNotice);
       S.ready = true;
-      applyUiPreview();
-      if (S.devTab && document.getElementById('screen-' + S.devTab)) { switchTab(S.devTab); }
     });
   }
 
@@ -1116,29 +959,6 @@ var APP_BUILD_VER = 'v988';
   function init() {
     buildFireflies();
 
-    /* v948 개발용: 내 컴퓨터(localhost)에서 주소 뒤에 ?ui2=1 을 붙이면 데이터를 불러오기 전에
-       바로 새 화면으로 그립니다. (실제 서비스 주소에서는 아무 일도 없습니다) */
-    (function () {
-      var host = String(location.hostname || '');
-      if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('tab=') >= 0) {
-        var m = /[?&]tab=([a-z]+)/.exec(location.search);
-        if (m) {
-          S.devTab = m[1];
-          /* 데이터 로드 경로와 상관없이 그 화면을 엽니다(로컬 시안 촬영용) */
-          window.setTimeout(function () {
-            if (document.getElementById('screen-' + S.devTab)) { switchTab(S.devTab); }
-          }, 2500);
-        }
-      }
-      if ((host === 'localhost' || host === '127.0.0.1') && location.search.indexOf('ui2=1') >= 0) {
-        document.documentElement.classList.add('ui2');
-        S.ui2 = true;
-        applyUi2Tabs(true);
-        /* 시안 확인용: ?d3d=1 이면 살짝 입체감을 준 변형으로 그립니다 (서비스 화면에는 영향 없음) */
-        if (location.search.indexOf('d3d=1') >= 0) { document.documentElement.classList.add('ui2-d3d'); }
-      }
-    })();
-
     /* 🔗 외부 체험 링크(?guest=TOKEN) — 문파 자료를 하나도 불러오지 않고 체험 화면만 그립니다. */
     var guestToken = guestTokenFromUrl();
     if (guestToken) {
@@ -1148,9 +968,7 @@ var APP_BUILD_VER = 'v988';
 
     $('#auth-art').innerHTML = ART.hero();
     $('#auth-mark').innerHTML = ART.mark(40);
-    /* v951: V2.001(html.ui2)에서는 연꽃+노란 오리 점토 그림이 로고 자리를 대신합니다 (CSS 가 svg 를 숨기고 img 를 보임) */
-    $('#topbar-mark').innerHTML = ART.mark(32) +
-      '<img class="topbar__mark-img ui2-only" src="./assets/v2/header-lotus-duck.png" alt="" width="38" height="38" decoding="async">';
+    $('#topbar-mark').innerHTML = ART.mark(32);
     (function () {   /* 연못 글씨 옆 빌드 버전 — 값은 파일 최상단 APP_BUILD_VER 한 곳에서 옵니다 */
       var v = $('#topbar-ver');
       if (v) { v.textContent = APP_BUILD_VER; }
@@ -1160,12 +978,6 @@ var APP_BUILD_VER = 'v988';
     bindTabs();
     bindChat();
     bindGlobal();
-
-    /* v949 V2.001: 홈 우측 위 톱니 → 내 정보(설정) 화면. html.ui2 일 때만 보입니다 */
-    (function () {
-      var gear = $('#ui2-gear');
-      if (gear) { gear.addEventListener('click', function () { switchTab('me'); }); }
-    })();
 
     var settings = store.get('settings', null);
     if (settings && settings.theme === 'moon') { document.documentElement.setAttribute('data-theme', 'moon'); }
@@ -1252,12 +1064,9 @@ var APP_BUILD_VER = 'v988';
   function afterEnter() {
     renderAll();
     updateTopbar();
-    syncGachaCard();
     switchTab(S.tab || 'home', true);
     startRealtime();
     startChatPoll();
-    /* v960: 로그인한 계정(미리보기 스위치 html.ui2 가 켜진 경우)은 오늘의 물결(출석 체크)을 자동으로 남깁니다 */
-    v2AutoAttendance();
   }
 
   /** 서버에서 문파 자료를 끝까지 못 받았을 때 — 다시 시도할 수 있는 자리 */
@@ -1617,7 +1426,6 @@ var APP_BUILD_VER = 'v988';
       S.user = null;
       S.me = null;
       S.clan = null;
-      v2AutoAttendTried = false;
       S.ready = false;
       S.notices = [];
       S.events = [];
@@ -1629,9 +1437,6 @@ var APP_BUILD_VER = 'v988';
       S.chat = [];
       S.realtime = 'off';
       store.remove('session');
-      if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); }
-      if (window.YM_INNERPATH && window.YM_INNERPATH.close) { window.YM_INNERPATH.close(); }
-      syncGachaCard();
       closeModal();
       showAuth();
       $('#login-pin').value = '';
@@ -1641,15 +1446,7 @@ var APP_BUILD_VER = 'v988';
     };
 
     if (wasLive) {
-      /* v866 — 로그아웃 전에 계산기 설정의 남은 자동 저장을 한 번에 보내고 계정 표시를 떼어 둡니다 */
-      var flushCalc = null;
-      try {
-        if (window.YM_DOSUL_UI && typeof window.YM_DOSUL_UI.detachAccount === 'function') {
-          flushCalc = window.YM_DOSUL_UI.detachAccount();
-        }
-      } catch (e) { flushCalc = null; }
-      Promise.resolve(flushCalc).then(function () { return DB.logout(); }, function () { return DB.logout(); })
-        .then(finish, finish);
+      DB.logout().then(finish, finish);
     } else {
       finish();
     }
@@ -1687,13 +1484,6 @@ var APP_BUILD_VER = 'v988';
       toast: toast,
       myId: myId(),
       myNick: myNick(),
-      /* v949 V2.001 내방 맨 위 프로필 카드 — 이름·직책 배지·포인트·「내 정보·설정」 단추 */
-      me: {
-        nickname: (S.me && S.me.nickname) || myNick(),
-        role: (S.me && S.me.role) || '',
-        roleLabel: ROLE_LABEL[(S.me && S.me.role) || ''] || '문파원',
-        avatar: (S.me && S.me.avatar) || null
-      },
       showPoints: canSeePoints(),
       visit: (function () { var v = S.pendingVisit; S.pendingVisit = null; return v; })(),
       members: function () {
@@ -1715,8 +1505,6 @@ var APP_BUILD_VER = 'v988';
     D.mount({
       live: isLive(),
       nickname: isLive() ? myNick() : '',
-      /* v866 — 계정별 스펙·도술 설정 자동 저장은 문파원 id 로 한 사람 것을 구분합니다 */
-      memberId: isLive() ? myId() : null,
       api: isLive() ? {
         list: function () {
           /* v575: 공유 조합은 5분 캐시 — 계산기 탭을 오갈 때마다 다시 받지 않습니다 */
@@ -1736,9 +1524,7 @@ var APP_BUILD_VER = 'v988';
         remove: function (id) {
           S.dosulBuildsAt = 0;
           return DB.deleteDosulBuild(id);
-        },
-        settingsGet: function () { return DB.dosulSettingsGet(); },
-        settingsSet: function (state) { return DB.dosulSettingsSet(state); }
+        }
       } : null,
       toast: toast
     });
@@ -1758,7 +1544,6 @@ var APP_BUILD_VER = 'v988';
       weeklyGet: function (week) { return DB.adminWeeklyGet(week); },
       excuseList: function (week) { return DB.adminWeeklyExcuseList(week); },
       mgLog: function (days) { return DB.adminMgLog(days); },
-      mgArchive: function () { return DB.mgArchive(); },
       excuseSet: function (week, key, memberId, on) { return DB.adminWeeklyExcuseSet(week, key, memberId, on); },
       grant: function (m, amt, note, req) { return DB.adminGrantPoints(m, amt, note, req); },
       grants: function (n) { return DB.adminListPointGrants(n); },
@@ -1774,10 +1559,6 @@ var APP_BUILD_VER = 'v988';
 
   function switchTab(tab, silent) {
     if (tab === 'chat') { tab = 'contents'; } /* v81: 문파채팅 탭은 컨텐츠 탭으로 대체 (채팅 기록은 그대로 보존) */
-    if (tab !== 'codex') { dsd2dStop(); }
-    /* v964: 미리보기(html.ui2)에서 홈으로 돌아오면 컨텐츠 구역(일정·숙제·공략) 선택·펼침 상태를 비워 둡니다 —
-       뒤로가기로 홈에 온 뒤 어떤 바로가기를 눌러도 이전에 보던 구역이 남아 같은 화면이 보이지 않게. */
-    if (S.ui2 && tab === 'home') { CSEG = 'notice'; HWS.seg = 'daily'; HWS.open = {}; S.guideOpen = false; S.guideHomeOpen = false; }
     S.tab = tab;
     document.body.setAttribute('data-tab-now', tab); /* v302: 반딧불은 홈에서만 (발열 — 준형 님 12/8) */
     $$('.tab').forEach(function (btn) {
@@ -1801,7 +1582,6 @@ var APP_BUILD_VER = 'v988';
     if (tab === 'dosul') { renderDosul(); }
     if (tab === 'myhome') { renderMyhome(); }
     if (tab === 'admin') { renderAdminPage(); }
-    if (tab === 'games') { syncGachaCard(); }
     if (tab === 'games' && window.YM_PINBALL) {
       if (window.YM_PINBALL.setApi) { window.YM_PINBALL.setApi(pinballApi()); }
       if (window.YM_PINBALL.gate) { window.YM_PINBALL.gate(); }
@@ -1833,36 +1613,21 @@ var APP_BUILD_VER = 'v988';
   /** 홈 바로가기 4버튼 — 공지 · 공략 · 쿠폰 · 자리비움 (각 섹션 개수 표시) */
   function shortcutBar() {
     var items = [
-      /* v735: 「공지」가 마이홈 카드·공지 섹션과 겹쳐 바로가기는 「일정」(문파컨텐츠 일정 탭)으로 바꿉니다 */
-      { target: 'sec-events', label: '일정', count: S.events.length,
-        icon: '<rect x="4" y="5.4" width="16" height="14.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M8.4 3.4v3.6M15.6 3.4v3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
+      { target: 'sec-notices', label: '공지', count: S.notices.length,
+        icon: '<path d="M12 4a5.2 5.2 0 0 0-5.2 5.2c0 4.1-1.6 5.5-1.6 5.5h13.6s-1.6-1.4-1.6-5.5A5.2 5.2 0 0 0 12 4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.2 18a2 2 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
       { target: 'sec-guides', label: '공략', count: S.guides.length,
         icon: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.2 8.7 16.2 12l-6 3.3z" fill="currentColor"/>' },
       { target: 'sec-coupons', label: '쿠폰', count: S.coupons.length,
         icon: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5v1.9a1.9 1.9 0 0 0 0 3.7v1.9A1.5 1.5 0 0 1 18.5 17h-13A1.5 1.5 0 0 1 4 15.5v-1.9a1.9 1.9 0 0 0 0-3.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.2v5.6" stroke="currentColor" stroke-width="1.4" stroke-dasharray="1.4 1.8" stroke-linecap="round"/>' },
-      /* v948 A안: 바로가기 4열×2줄(8칸) — 공지·마이홈·문파원을 더합니다 */
-      { target: 'tab-shop', label: '포인트 샵', count: 0, noCount: true,
-        icon: '<path d="M6 8.6h12l-1.2 9.4a1.6 1.6 0 0 1-1.6 1.4H8.8a1.6 1.6 0 0 1-1.6-1.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 8.6V7a3 3 0 0 1 6 0v1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
-      { target: 'tab-myhome', label: '마이홈', count: 0, noCount: true,
-        icon: '<path d="M4.6 11.2 12 4.8l7.4 6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.6 10.2v8.4h10.8v-8.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.2 18.6v-4.4h3.6v4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' },
-      { target: 'tab-members', label: '문파원', count: S.members.length, noCount: true,
-        icon: '<circle cx="9.5" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 19c0-3 2.5-4.6 5.5-4.6S15 16 15 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16.6" cy="9.8" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16.2 14.4c2.3.1 3.9 1 4.4 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
-      /* v948: 탭에서 계산기를 빼더라도 홈에서 들어갈 길은 남깁니다 (준형 님: 계산기는 앱 핵심 기능) */
-      { target: 'tab-dosul', label: '계산기', count: 0, noCount: true,
-        icon: '<rect x="5" y="3.4" width="14" height="17.2" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.2 7.6h7.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M8.6 12h1.4M11.3 12h1.4M14 12h1.4M8.6 15.4h1.4M11.3 15.4h1.4M14 15.4h1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
-      /* v948 (준형 님 12/25 결정): 숙제는 하단 탭에서 빼고 홈에서 들어갑니다 */
-      { target: 'tab-contents', label: '숙제', count: 0, noCount: true,
-        icon: '<path d="M6 4.4h12v15.2H6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 9.2l1.4 1.4 2.6-2.6M8.6 14.2l1.4 1.4 2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.4 9.6h2.2M14.4 14.6h2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' },
-      /* v948: 자리비움은 아래 「문파원 자리비움」 섹션에서 그대로 볼 수 있어 바로가기에서는 뺐습니다 */
+      { target: 'sec-absences', label: '자리비움', count: S.absences.length,
+        icon: '<path d="M15.6 4.7a8 8 0 1 0 3.7 12.4 6.3 6.3 0 0 1-3.7-12.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' }
     ];
     var html = '<nav class="shortcuts" aria-label="홈 바로가기">';
     items.forEach(function (it) {
-      var isCoupon = it.target === 'sec-coupons';
-      html += '<button type="button" class="shortcut' + (isCoupon && S.couponOpen ? ' is-open' : '') + '" data-jump="' + it.target + '" aria-controls="' + it.target + '"' +
-        (isCoupon ? ' aria-expanded="' + (S.couponOpen ? 'true' : 'false') + '"' : '') + '>' +
+      html += '<button type="button" class="shortcut" data-jump="' + it.target + '" aria-controls="' + it.target + '">' +
         '<span class="shortcut__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" focusable="false">' + it.icon + '</svg></span>' +
         '<span class="shortcut__label">' + esc(it.label) + '</span>' +
-        (it.noCount ? '' : '<span class="shortcut__count' + (it.count ? '' : ' is-zero') + '">' + fmtNum(it.count) + '</span>') +
+        '<span class="shortcut__count' + (it.count ? '' : ' is-zero') + '">' + fmtNum(it.count) + '</span>' +
         '</button>';
     });
     html += '</nav>';
@@ -1877,22 +1642,11 @@ var APP_BUILD_VER = 'v988';
     var today = S.events.filter(isTodayEvent).sort(function (a, b) {
       return eventMoment(a) - eventMoment(b);
     });
-    if (!today.length) {
-      /* 오즈 결정(12/25 00:21): 열리는 일정이 없어도 칸을 통째로 숨기지 않고 한 줄로 남깁니다 */
-      if (!S.ui2) { return ''; }
-      var D3 = hwData(); var st3 = hwLoad();
-      var dList = (D3 && D3.daily) || []; var dDone = (st3.daily && st3.daily.done) || {};
-      var dCnt = dList.filter(function (x) { return dDone[hwItemKey(x)]; }).length;
-      return '<section class="today today--empty" id="today-contents" aria-labelledby="today-contents-title">' +
-        '<p class="today__head"><span class="today__eyebrow" id="today-contents-title">오늘의 문파컨텐츠</span>' +
-        '<span class="today__more">일정 보기 ›</span></p>' +
-        '<p class="today__none"><span class="today__none-ico" aria-hidden="true">☾</span>' +
-        '오늘 열리는 콘텐츠 없음 · 숙제 ' + fmtNum(dCnt) + '/' + fmtNum(dList.length) + '</p></section>';
-    }
+    if (!today.length) { return ''; }
 
     var html = '<section class="today" id="today-contents" aria-labelledby="today-contents-title">' +
       '<p class="today__head"><span class="today__eyebrow" id="today-contents-title">🔥 오늘의 문파컨텐츠</span>' +
-      '<span class="today__more">일정 보기 ›</span></p>' +
+      '<span class="today__more" aria-hidden="true">문파컨텐츠로 가기</span></p>' +
       '<div class="today__list">';
     today.forEach(function (ev) {
       var when = eventMoment(ev);
@@ -1911,645 +1665,38 @@ var APP_BUILD_VER = 'v988';
   }
 
   /**
-   * v729: 홈 마이홈 카드 오른쪽 3버튼(공지 · 숙제 · 만귀비경)의 상태 요약 글.
-   * 공지 = 새 소식 개수 · 숙제 = 오늘 일일 숙제 완료 수 · 만귀비경 = 오늘 품앗이 파티 요약.
-   */
-  function mhCardSummary(kind) {
-    if (kind === 'notice') {
-      var n = (S.notices || []).length;
-      return n ? ('새 소식 ' + fmtNum(n) + '개') : '공지 없음';
-    }
-    if (kind === 'hw') {
-      /* v752 (준형님 12/20 16:49): 홈 숙제 칸은 개수 대신 일일·주간·매칭 퍼센트를 보여 줍니다.
-         분모는 항목 목록 길이에서 그대로 오므로 하드코딩이 없습니다. */
-      var D2 = hwData();
-      var st = hwLoad();
-      var parts = [];
-      [['daily', '일일'], ['weekly', '주간'], ['server', '매칭']].forEach(function (r) {
-        var list2 = (D2 && D2[r[0]]) || [];
-        var done2 = (st[r[0]] && st[r[0]].done) || {};
-        var c2 = list2.filter(function (x) { return done2[hwItemKey(x)]; }).length;
-        var pct2 = list2.length ? Math.round(c2 / list2.length * 100) : 0;
-        parts.push(r[1] + ' ' + pct2 + '%');
-      });
-      /* v753 (준형님 12/20 16:56): 한 줄로 나오게 합니다. 폭이 모자라면 아래 fitHwSummary 가 글자 크기를 줄입니다. */
-      return parts.join(' · ');
-    }
-    if (kind === 'mg') {
-      if (!isLive()) { return '품앗이 보기'; }
-      if (MG.status === 'ok') {
-        var parties = MG.parties || [];
-        var people = 0;
-        parties.forEach(function (p) { people += 1 + ((p.accepted || []).length); });
-        if (!parties.length) { return '오늘 파티 없음'; }
-        return '파티 ' + parties.length + '개 · 참여 ' + people + '명';
-      }
-      if (MG.status === 'loading' || MG.status === 'idle') { return '불러오는 중…'; }
-      return '품앗이 보기';
-    }
-    return '';
-  }
-  /* 숙제 체크·서버 동기화·만귀비경 명단이 바뀌면 홈 마이홈 카드의 요약 글도 함께 갱신 */
-  function updateMhCardSummary() {
-    var strip = document.querySelector('[data-ui2-hw]');
-    if (strip) { strip.textContent = mhCardSummary('hw'); }
-    updateV2Homework();   /* v949 V2.001 오늘 카드 숙제 막대·숫자 */
-    var card = $('#myhome-card');
-    if (!card) { return; }
-    $$('[data-mh-sum]', card).forEach(function (el) {
-      el.textContent = mhCardSummary(el.getAttribute('data-mh-sum'));
-      if (el.getAttribute('data-mh-sum') === 'hw') { fitHwSummary(el); }
-    });
-  }
-  /* v753 (준형님 12/20 16:56): 홈 숙제 칸 퍼센트가 한 줄에 들어가도록 필요할 때만 글자를 줄입니다.
-     11px에서 시작해 9px까지만 줄이고, 그래도 넘치면 말줄임 없이 그대로 둡니다. */
-  function fitHwSummary(el) {
-    if (!el) { return; }
-    var sizes = [11, 10.5, 10, 9.5, 9];
-    el.style.whiteSpace = 'nowrap';
-    for (var i = 0; i < sizes.length; i++) {
-      el.style.fontSize = sizes[i] + 'px';
-      if (el.scrollWidth <= el.clientWidth) { return; }
-    }
-  }
-
-  /**
-   * 🏠 마이홈 카드 — v729: 왼쪽 1/4 크기 방 미리보기 + 오른쪽 공지·숙제·만귀비경 3버튼.
-   * · 방을 한 번 누르면 3버튼이 숨고 방이 원래 크기(가로 100%, 4:3)로 확대됩니다.
-   * · 확대된 상태에서 방을 다시 누르면 마이홈 화면으로 이동합니다.
-   * · 확대 상태 우상단 「접기」로 작은 상태로 돌아갑니다.
-   * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 줍니다.
+   * 🏠 마이홈 카드 (v49 시안) — 초기 마이홈 그림 위에 말풍선과 포인트 배지.
+   * v107: 로그인했으면 내 실제 방을 읽기 전용으로 보여 주고, 누르면 마이홈 탭으로 이동합니다.
    */
   function myHomeCard() {
-    /* v948 — A안 「맑은 연못」: 미리보기 스위치가 켜진 계정에서는 마이홈을 홈의 주인공으로 크게 보여 줍니다.
-       스위치가 꺼진 문파원 화면은 지금 그대로입니다. */
-    if (S.ui2) { return myHomeCardBig(); }
     /* v187: 「체험 모드로 둘러보기」(body.is-trial)에서만 크리스마스 세트 방 위에 버니 산타 아바타를
        오른쪽 구석에 세워 보여 줍니다. 실제 문파원(isLive)은 아래에서 renderCard()가 본인 방을 그리고,
        ?trial=1 외부 체험 링크는 is-trial 이 붙지 않으므로 둘 다 그대로입니다. */
     var trial = isTrialBrowse();
-    var acts = [
-      { kind: 'notice', label: '공지' },
-      { kind: 'hw', label: '숙제' },
-      { kind: 'mg', label: '만귀비경' }
-    ];
-    var side = '';
-    acts.forEach(function (a) {
-      side += '<button type="button" class="myhome__act" data-mh-act="' + a.kind + '">' +
-        '<span class="myhome__act-k">' + a.label + '</span>' +
-        '<span class="myhome__act-v" data-mh-sum="' + a.kind + '">' + esc(mhCardSummary(a.kind)) + '</span>' +
-        '</button>';
-    });
-    return '<section class="myhome' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈">' +
-      '<div class="myhome__row">' +
-      '<button type="button" class="myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 한 번 누르면 크게 보고, 다시 누르면 마이홈으로 이동해요">' +
+    return '<button type="button" class="myhome' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
       '<span class="myhome__room" data-room-slot>' +
       (trial
-        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.webp" width="800" height="600" ' +
+        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.png" width="800" height="600" ' +
           'alt="연못 크리스마스 마이홈" loading="lazy" decoding="async">' +
-          '<img class="myhome__xmas-avatar" src="./assets/myhome/avatars/av_32_snow_bunny.webp" width="739" height="900" ' +
+          '<img class="myhome__xmas-avatar" src="./assets/myhome/avatars/av_32_snow_bunny.png" width="739" height="900" ' +
           'alt="버니 산타 아바타" loading="lazy" decoding="async">'
         : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" ' +
           'alt="연못 마이홈" loading="lazy" decoding="async">') +
       '</span>' +
       '<span class="myhome__veil" aria-hidden="true"></span>' +
-      /* v733 (준형님 12/19 11:01): 방 그림 위에 겹쳐 보이던 포인트 배지를 뺍니다. 카드 레이아웃은 그대로. */
-      '</button>' +
-      '<div class="myhome__side" id="myhome-side">' + side + '</div>' +
-      '</div>' +
-      '<button type="button" class="myhome__collapse" id="myhome-collapse" aria-label="작게 접기">' +
-      '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>접기</button>' +
-      '</section>';
-  }
-
-  /* v948 — A안 홈: 마이홈 카드를 16:10으로 크게. 방을 작은 썸네일로 줄이지 않고,
-     아래쪽에 이름·배지와 「내 방 꾸미기」「놀러 가기」 버튼을 얹습니다. */
-  function myHomeCardBig() {
-    var trial = isTrialBrowse();
-    var me = S.me || {};
-    var nick = me.nickname || '내 방';
-    /* 오즈 결정(12/25 00:21): 실제 성장 값이 아닌 Lv.0 은 빼고, 데이터에 있는 직책만 씁니다.
-       값은 회원 정보의 role 하나이고, 화면에는 ROLE_LABEL 로 한국어 이름을 씁니다.
-       일반 문파원·체험은 이름만 나옵니다. */
-    var roleKey = String(me.role || '').trim();
-    var roleTxt = ROLE_LABEL[roleKey] || (roleKey === '문주' || roleKey === '운영진' || roleKey === 'AI관리자' ? roleKey : '');
-    var badge = (roleTxt && roleTxt !== '문파원' && roleTxt !== '체험') ? roleTxt : '';
-    var side = '';
-    [{ kind: 'notice', label: '공지' }, { kind: 'hw', label: '숙제' }, { kind: 'mg', label: '만귀비경' }].forEach(function (a) {
-      side += '<button type="button" class="myhome__act" data-mh-act="' + a.kind + '">' +
-        '<span class="myhome__act-k">' + a.label + '</span>' +
-        '<span class="myhome__act-v" data-mh-sum="' + a.kind + '">' + esc(mhCardSummary(a.kind)) + '</span>' +
-        '</button>';
-    });
-    return '<section class="myhome myhome--big' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈">' +
-      '<button type="button" class="myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
-      '<span class="myhome__room" data-room-slot>' +
-      (trial
-        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.webp" width="800" height="600" alt="연못 마이홈" loading="lazy" decoding="async">'
-        : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" alt="연못 마이홈" loading="lazy" decoding="async">') +
-      '</span>' +
-      '<span class="myhome__veil" aria-hidden="true"></span>' +
-      '<span class="myhome__meta">' +
-      '<span class="myhome__hi">오늘도 반가워요</span>' +
-      '<span class="myhome__nick">' + esc(nick) + '</span>' +
-      (badge ? '<span class="myhome__lv">' + esc(badge) + '</span>' : '') +
-      '</span>' +
-      '</button>' +
-      '<div class="myhome__cta">' +
-      '<button type="button" class="myhome__btn myhome__btn--main" data-mh-go="room">내 방 꾸미기</button>' +
-      '<button type="button" class="myhome__btn" data-mh-go="visit">놀러 가기</button>' +
-      '</div>' +
-      '<div class="myhome__side" id="myhome-side" hidden>' + side + '</div>' +
-      '</section>';
-  }
-
-  /* v948 — A안 「오늘 한 줄」: 출석 · 포인트 · 숙제 3칸 얇은 띠. 출석 칸은 그대로 눌러서 남길 수 있습니다. */
-  function todayStrip(wave) {
-    var hw = mhCardSummary('hw');
-    return '<section class="home-brief ui2-strip" id="home-brief" aria-label="오늘 한 줄">' +
-      '<div class="ui2-strip__cell ui2-strip__cell--wave">' + waveBar(wave) + '</div>' +
-      (canSeePoints()
-        ? '<button type="button" class="ui2-strip__cell ui2-strip__cell--pt" data-ui2-points><span class="ui2-strip__k">포인트</span><span class="pt-chip">💰 <b data-points>–</b></span></button>'
-        : '') +
-      '<div class="ui2-strip__cell"><span class="ui2-strip__k">숙제</span><span class="ui2-strip__v" data-ui2-hw>' + esc(hw) + '</span></div>' +
-      '</section>';
-  }
-
-  /* ============================================================
-     v949 — V2.001 「맑은 연못 점토 3D」 홈 (미리보기 스위치가 켜진 계정에만)
-     · 마이홈 카드(방 그림 + 좌상단 「마이홈」 라벨 + 우하단 「오늘의 물결」 알약)
-     · 오늘 카드 2줄 — 윗줄: 오늘 콘텐츠(당일 일정 칩) / 아랫줄: 숙제 진행률 막대 + 완료/전체
-     · 바로가기 4×2 — 오즈 점토 아이콘 8종(assets/v2/icon-*.png)
-     · 공지 1줄 카드
-     아래의 기존 섹션(공지 목록·만귀비경·자리비움 등)은 그대로 이어집니다.
-     ============================================================ */
-  function v2HomeworkStat() {
-    var D = hwData();
-    var st = hwLoad();
-    var list = (D && D.daily) || [];
-    var done = (st.daily && st.daily.done) || {};
-    var cnt = list.filter(function (x) { return done[hwItemKey(x)]; }).length;
-    return { done: cnt, total: list.length, pct: list.length ? Math.round(cnt / list.length * 100) : 0 };
-  }
-
-  /* v957: V2.001 홈 — 마이홈 방은 처음엔 접어 둡니다(위쪽이 깔끔하고 한 화면에 들어오도록).
-     바로가기 「마이홈」 첫 탭 = 홈에서 마이홈 방을 펼침 · 펼친 상태에서 「마이홈」을 다시 누르거나
-     펼쳐진 방을 누르면(2번째 탭) 마이홈 꾸미기 화면으로 갑니다(기존 handler 그대로).
-     펼친 방 머리 오른쪽 위 「접기」로 다시 접을 수 있습니다.
-     v958 (준형 님 12-25 22:43): 마이홈 방 카드는 바로가기 8칸 카드 **바로 아래**(「마이홈」 버튼 자리)에서
-     펼쳐지고 접힙니다 — 공지 1줄·오늘 카드·바로가기 8칸은 그대로 자리에 있고, 펼침/접힘 어느 쪽도
-     자동 스크롤(scrollIntoView)을 하지 않습니다(화면 위치 그대로).
-     v960 (준형 님 12-25 23:30): 마이홈 카드를 바로가기 8칸 카드 **위**(오늘 카드 바로 아래)로 올립니다 —
-     「마이홈」을 누르면 펼쳐진 방이 8칸 카드를 밑으로 밀어 내립니다(접힌 기본 화면은 v959 그대로).
-     마이홈 카드 안 「오늘의 물결」 알약은 지웠습니다 — 출석 체크는 로그인하면 자동으로 남습니다(v2AutoAttendance). */
-  var V2_MH_OPEN = false;
-  var v2MhCloseTimer = 0;
-  function v2MyHomeGoRoom() {
-    V2_MH_OPEN = false;
-    if (v2MhCloseTimer) { window.clearTimeout(v2MhCloseTimer); v2MhCloseTimer = 0; }
-    if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
-    switchTab('myhome');
-  }
-  function v2MyHomeSetOpen(open) {
-    V2_MH_OPEN = !!open;
-    var card = document.getElementById('myhome-card');
-    var btn = document.querySelector('.v2-sc__btn[data-jump="v2-myhome"]');
-    if (card) {
-      if (v2MhCloseTimer) { window.clearTimeout(v2MhCloseTimer); v2MhCloseTimer = 0; }
-      card.classList.remove('is-in', 'is-out');
-      if (V2_MH_OPEN) {
-        card.hidden = false;
-        void card.offsetWidth;
-        card.classList.add('is-in');
-      } else if (!card.hidden) {
-        /* v958: 접을 때도 제자리에서 부드럽게 사라진 뒤 hidden — 스크롤은 건드리지 않습니다 */
-        card.classList.add('is-out');
-        v2MhCloseTimer = window.setTimeout(function () {
-          v2MhCloseTimer = 0;
-          if (!V2_MH_OPEN) {
-            card.hidden = true;
-            card.classList.remove('is-out');
-          }
-        }, 200);
-      } else {
-        card.hidden = true;
-      }
-    }
-    if (btn) {
-      btn.classList.toggle('is-open', V2_MH_OPEN);
-      btn.setAttribute('aria-expanded', V2_MH_OPEN ? 'true' : 'false');
-    }
-  }
-
-  function v2MyHomeCard() {
-    var trial = isTrialBrowse();
-    return '<section class="v2-card v2-mh' + (trial ? ' myhome--xmas' : '') + '" id="myhome-card" aria-label="마이홈"' + (V2_MH_OPEN ? '' : ' hidden') + '>' +
-      '<button type="button" class="v2-mh__room myhome__roombtn" id="myhome-room" aria-label="내 마이홈 방 — 누르면 마이홈으로 이동해요">' +
-      '<span class="myhome__room" data-room-slot>' +
-      (trial
-        ? '<img class="myhome__img" src="./assets/myhome/rooms/set_xmas_2026.webp" width="800" height="600" alt="연못 마이홈" loading="lazy" decoding="async">'
-        : '<img class="myhome__img" src="./assets/img/myhome-starter-empty.webp" width="724" height="543" alt="연못 마이홈" loading="lazy" decoding="async">') +
-      '</span>' +
-      '<span class="v2-mh__label">마이홈</span>' +
-      '</button>' +
-      '<button type="button" class="v2-mh__fold" id="v2-mh-fold" aria-label="마이홈 접기">' +
-        '<span aria-hidden="true">접기</span>' +
-        '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-      '</button>' +
-      '</section>';
-  }
-
-  function v2TodayCard() {
-    var today = (S.events || []).filter(isTodayEvent).sort(function (a, b) { return eventMoment(a) - eventMoment(b); });
-    var chips = '';
-    if (!today.length) {
-      chips = '<button type="button" class="v2-chip v2-chip--none" data-jump="sec-events">오늘 예정 일정 없음</button>';
-    } else {
-      today.slice(0, 3).forEach(function (ev, i) {
-        var when = eventMoment(ev);
-        chips += '<button type="button" class="v2-chip v2-chip--event" data-jump="sec-events">' +
-          esc(ev.title) + '<span>' + esc(timeLabel(when)) + '</span></button>';
-        if (i === 0 && ev.tag) { chips += '<span class="v2-chip v2-chip--tag">' + esc(ev.tag) + '</span>'; }
-      });
-    }
-    var hw = v2HomeworkStat();
-    return '<section class="v2-card v2-today" id="v2-today" aria-label="오늘">' +
-      '<div class="v2-today__row">' +
-        '<span class="v2-today__k">오늘 콘텐츠</span>' +
-        '<div class="v2-today__chips">' + chips + '</div>' +
-      '</div>' +
-      '<button type="button" class="v2-today__row v2-today__hw" id="v2-hw-row" aria-label="숙제 화면 열기">' +
-        '<span class="v2-today__k">숙제</span>' +
-        '<span class="v2-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + hw.total + '" aria-valuenow="' + hw.done + '">' +
-          '<span class="v2-bar__fill" data-v2-hw-fill style="width:' + hw.pct + '%"></span></span>' +
-        '<span class="v2-today__num" data-v2-hw-num>' + fmtNum(hw.done) + '/' + fmtNum(hw.total) + '</span>' +
-      '</button>' +
-      '</section>';
-  }
-
-  function v2ShortcutBar() {
-    /* v957: 바로가기 8칸 순서 — 1줄: 마이홈 · 일정 · 숙제 · 품앗이 / 2줄: 계산기 · 공략 · 문파원 · 쿠폰 (상점 자리를 품앗이로) */
-    var items = [
-      { target: 'v2-myhome', label: '마이홈', icon: 'myhome' },
-      { target: 'sec-events', label: '일정', icon: 'schedule' },
-      { target: 'tab-contents', label: '숙제', icon: 'homework' },
-      { target: 'v2-mg', label: '품앗이', icon: 'pumasi' },
-      { target: 'tab-dosul', label: '계산기', icon: 'calc' },
-      { target: 'sec-guides', label: '공략', icon: 'guide' },
-      { target: 'tab-members', label: '문파원', icon: 'members' },
-      { target: 'sec-coupons', label: '쿠폰', icon: 'coupon' }
-    ];
-    /* v973: 5차 시안 카드(.ui3-sc · css/ui3.css ②) — v972 점토 카드(.v2-card .v2-sc) 대신. 버튼 클래스 v2-sc__btn 는 그대로(핸들러·펼침 상태). */
-    var html = '<nav class="ui3-sc" aria-label="홈 바로가기">';
-    items.forEach(function (it) {
-      var isMh = it.target === 'v2-myhome';
-      html += '<button type="button" class="v2-sc__btn' + (isMh && V2_MH_OPEN ? ' is-open' : '') + '" data-jump="' + it.target + '"' +
-        (isMh ? ' aria-controls="myhome-card" aria-expanded="' + (V2_MH_OPEN ? 'true' : 'false') + '"' : '') + '>' +
-        '<img class="v2-sc__ic" src="assets/v2/ui3/icons/icon-' + it.icon + '.png" alt="" width="56" height="56" decoding="async">' +
-        '<span class="v2-sc__lb">' + esc(it.label) + '</span></button>';
-    });
-    html += '</nav>';
-    return html;
-  }
-
-  /* v952: 홈 맨 위 점토 연못 배너(오즈 그림, 연꽃·「연못 문파」·오리) + 문파원 수 · 톱니.
-     v953: 배너는 상단 머리띠처럼 셸 맨 위·좌우 가장자리까지 꽉 채우고 각진 모서리(배치는 v2001.css).
-     v954: 문파원 알약·톱니를 배너 안으로 옮기고(왼쪽 아래 · 오른쪽 위), 배너는 홈 스크롤 맨 위에 고정(sticky).
-       배너는 #home-body 바로 아래 첫 자식이라 홈을 끝까지 스크롤해도 맨 위에 붙어 있습니다.
-     v955: 오즈의 새 수평 정렬 배너(연꽃·「연못 문파」·흰 오리)로 교체 · 2200×474 슬림 띠(모바일 84px 높이) · 비홈 탭도 같은 배너.
-     v956: 문파원 N 알약을 배너 오른쪽 톱니 바로 아래로(오른쪽 정렬) · 왼쪽 아래에 비홈 탭과 같은 작은 버전 글자(v956 = 새로고침 버튼) ·
-           배너 빈 곳을 누르면 비홈 탭의 버전 글자/#refresh-app-btn 과 똑같은 새로고침(알약·톱니·버전 글자는 각자 동작하고 배너로 퍼지지 않음).
-     문파원 수는 clan.member_count 실데이터이고, 톱니는 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 갑니다. */
-  function v2PondBanner(clan) {
-    var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
-    return '<div class="v2-pond" id="v2-pond">' +
-        '<img class="v2-pond__img" src="./assets/v2/pond-banner.webp" alt="연못 문파" width="2200" height="474" decoding="async">' +
-        '<span class="v2-pond__pill" id="v2-pond-members" aria-label="문파원 수">문파원 <b>' + count + '</b></span>' +
-        '<button type="button" class="topbar__gear v2-pond__gear" id="v2-home-gear" aria-label="내 정보 · 설정">' +
-          '<img class="topbar__gear-img" src="./assets/v2/header-gear.png" alt="" width="24" height="24" decoding="async">' +
-        '</button>' +
-        '<button type="button" class="v2-pond__ver" id="v2-pond-ver" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">' + esc(APP_BUILD_VER) + '</button>' +
-      '</div>';
-  }
-
-  function v2NoticeLine() {
-    var top = (S.notices || [])[0];
-    var title = top ? top.title : '아직 공지가 없어요';
-    return '<button type="button" class="v2-card v2-nt" id="v2-notice-line" data-jump="sec-notices" aria-label="공지 — ' + esc(title) + '">' +
-      '<span class="v2-nt__badge">공지</span>' +
-      '<span class="v2-nt__text">' + esc(title) + '</span>' +
-      '<span class="v2-nt__chev" aria-hidden="true">›</span>' +
+      (canSeePoints() ? '<span class="myhome__points" data-points>–</span>' : '') +
       '</button>';
-  }
-
-  /* v973 — 홈 리디자인 「A안 상단 + 5차(오둥이) 아래」 혼합안 (미리보기 html.ui2 전용 · 일반 화면은 v972 그대로)
-     ① 상단 블록(.ui3-top) = 혜민 님 A안: 수채화 hero(제목·부제 PNG + 낙관) → 공지 한 줄 띠 → 오늘 콘텐츠·숙제 카드.
-        · 한 함수(ui3TopBlock) · 한 CSS 블록(css/ui3.css ①) · 한 상자(.ui3-top)로 묶어 두어, 나중에 A안 PNG 에셋이 오면
-          이 함수와 CSS 블록만 통째로 갈아 끼우면 됩니다.
-        · .ui3-top 은 display:contents — hero(#v2-pond)가 #home-body 기준 sticky 로 홈 끝까지 맨 위에 붙도록(상자 없음).
-        · 기존 v972 핸들러 id 를 그대로 씁니다: v2-pond(빈 곳=새로고침) · v2-home-gear(설정) · v2-pond-members · v2-pond-ver(새로고침) ·
-          v2-notice-line(공지 → 컨텐츠 공지) · v2-today · v2-hw-row(숙제) · [data-v2-hw-fill] · [data-v2-hw-num].
-        · v974: hero 바로 아래 .ui3-hero-art(장식) — bg_A 수채화를 공지 띠·오늘 카드 뒤(앱 y 156..303)까지 이어 그림. */
-  function ui3TopBlock(clan) {
-    var count = (clan && clan.member_count != null) ? fmtNum(clan.member_count) : '–';
-    return '<div class="ui3-top" id="ui3-top">' +
-      '<section class="ui3-hero" id="v2-pond" aria-label="연못 문파">' +
-        '<img class="ui3-hero__title" src="./assets/v2/ui3/title_iconm.png" alt="연못 문파" width="315" height="97" decoding="async">' +
-        '<img class="ui3-hero__sub" src="./assets/v2/ui3/subtitle_A.png" alt="함께하는 연못, 더 즐거운 문파" width="262" height="35" decoding="async">' +
-        '<button type="button" class="ui3-hero__gear" id="v2-home-gear" aria-label="내 정보 · 설정">' +
-          '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01A1.7 1.7 0 0 0 10.05 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01c.26.63.87 1.05 1.56 1.05H21a2 2 0 1 1 0 4h-.09c-.69 0-1.3.42-1.51 1.03Z"/></svg>' +
-        '</button>' +
-        '<span class="ui3-hero__members" id="v2-pond-members" aria-label="문파원 수">문파원 <b>' + count + '</b></span>' +
-        '<button type="button" class="ui3-hero__ver" id="v2-pond-ver" aria-label="연못 새로고침 — 누르면 최신 버전을 받아 새로고침해요">' + esc(APP_BUILD_VER) + '</button>' +
-      '</section>' +
-      /* v974: hero 바로 아래(공지 띠·오늘 카드 뒤)로 A안 수채화가 이어지는 조각 — 장식(읽을 것 없음) · 클릭 통과 */
-      '<div class="ui3-hero-art" aria-hidden="true"></div>' +
-      ui3NoticeLine() +
-      ui3TodayCard() +
-      '</div>';
-  }
-
-  function ui3NoticeLine() {
-    var top = (S.notices || [])[0];
-    var title = top ? top.title : '아직 공지가 없어요';
-    return '<button type="button" class="ui3-notice" id="v2-notice-line" data-jump="sec-notices" aria-label="공지 — ' + esc(title) + '">' +
-      '<span class="ui3-notice__badge">공지</span>' +
-      '<svg class="ui3-notice__ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="19.6" rx="8.6" ry="2.5" fill="var(--primary-soft)"/><path d="M12 3.6c-2.2 3-2.6 6.2 0 9.2 2.6-3 2.2-6.2 0-9.2Z" fill="var(--accent)"/><path d="M12 12.8C8.4 11.6 6 9 6 5.9c3 .5 5.2 2.7 6 6.9Z" fill="var(--accent-soft)"/><path d="M12 12.8c3.6-1.2 6-3.8 6-6.9-3 .5-5.2 2.7-6 6.9Z" fill="var(--accent-soft)"/><path d="M12 13.4c-4 .4-7.6-1-9.2-3.7 3.2-.1 7 1 9.2 3.7Z" fill="var(--accent)" opacity=".8"/><path d="M12 13.4c4 .4 7.6-1 9.2-3.7-3.2-.1-7 1-9.2 3.7Z" fill="var(--accent)" opacity=".8"/></svg>' +
-      '<span class="ui3-notice__text">' + esc(title) + '</span>' +
-      '<span class="ui3-notice__chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 5.5 15.5 12 9 18.5"/></svg></span>' +
-      '</button>';
-  }
-
-  function ui3TodayCard() {
-    var today = (S.events || []).filter(isTodayEvent).sort(function (a, b) { return eventMoment(a) - eventMoment(b); });
-    var chips = '';
-    if (!today.length) {
-      chips = '<button type="button" class="ui3-chip ui3-chip--none" data-jump="sec-events">' +
-        '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 1.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-        '오늘 예정 일정 없음</button>';
-    } else {
-      today.slice(0, 3).forEach(function (ev, i) {
-        var when = eventMoment(ev);
-        chips += '<button type="button" class="ui3-chip ui3-chip--event" data-jump="sec-events">' +
-          esc(ev.title) + '<span>' + esc(timeLabel(when)) + '</span></button>';
-        if (i === 0 && ev.tag) { chips += '<span class="ui3-chip ui3-chip--alt">' + esc(ev.tag) + '</span>'; }
-      });
-    }
-    var hw = v2HomeworkStat();
-    return '<section class="ui3-today" id="v2-today" aria-label="오늘">' +
-      '<div class="ui3-today__row ui3-today__row--top">' +
-        '<svg class="ui3-today__ic ui3-today__ic--leaf" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="19.4" rx="8.8" ry="2.6" fill="var(--primary-soft)"/><path d="M12 3.4c-2.5 3.2-2.6 6.6 0 9.6 2.6-3 2.5-6.4 0-9.6Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 13c-3.8-1-6.2-3.6-6.4-6.8 3.2.5 5.4 2.8 6.4 6.8Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13c3.8-1 6.2-3.6 6.4-6.8-3.2.5-5.4 2.8-6.4 6.8Z" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.4" stroke-linejoin="round"/></svg>' +
-        '<span class="ui3-today__k">오늘 콘텐츠</span>' +
-        '<span class="ui3-today__chips">' + chips + '</span>' +
-        '<span class="ui3-today__cloud" aria-hidden="true"><svg viewBox="0 0 56 30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M13 24h31a6.5 6.5 0 0 0 .8-12.95A9 9 0 0 0 27.6 8.4 7.5 7.5 0 0 0 13.4 13 5.6 5.6 0 0 0 13 24Z"/><path d="M20 28.5h16"/></svg></span>' +
-      '</div>' +
-      '<div class="ui3-today__div" aria-hidden="true"></div>' +
-      '<button type="button" class="ui3-today__row ui3-today__row--hw" id="v2-hw-row" aria-label="숙제 화면 열기">' +
-        '<svg class="ui3-today__ic ui3-today__ic--hw" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="19.6" rx="8.6" ry="2.5" fill="var(--primary-soft)"/><path d="M12 3.6c-2.2 3-2.6 6.2 0 9.2 2.6-3 2.2-6.2 0-9.2Z" fill="var(--accent)"/><path d="M12 12.8C8.4 11.6 6 9 6 5.9c3 .5 5.2 2.7 6 6.9Z" fill="var(--accent-soft)"/><path d="M12 12.8c3.6-1.2 6-3.8 6-6.9-3 .5-5.2 2.7-6 6.9Z" fill="var(--accent-soft)"/><path d="M12 13.4c-4 .4-7.6-1-9.2-3.7 3.2-.1 7 1 9.2 3.7Z" fill="var(--accent)" opacity=".8"/><path d="M12 13.4c4 .4 7.6-1 9.2-3.7-3.2-.1-7 1-9.2 3.7Z" fill="var(--accent)" opacity=".8"/></svg>' +
-        '<span class="ui3-today__lab">숙제</span>' +
-        '<span class="ui3-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + hw.total + '" aria-valuenow="' + hw.done + '">' +
-          '<span class="ui3-bar__fill" data-v2-hw-fill style="width:' + hw.pct + '%"></span></span>' +
-        '<span class="ui3-today__num" data-v2-hw-num>' + fmtNum(hw.done) + ' / ' + fmtNum(hw.total) + '</span>' +
-      '</button>' +
-      '</section>';
-  }
-
-  function updateV2Homework() {
-    var num = document.querySelector('[data-v2-hw-num]');
-    var fill = document.querySelector('[data-v2-hw-fill]');
-    if (!num && !fill) { return; }
-    var hw = v2HomeworkStat();
-    if (num) { num.textContent = fmtNum(hw.done) + ' / ' + fmtNum(hw.total); }
-    if (fill) {
-      fill.style.width = hw.pct + '%';
-      if (fill.parentNode) { fill.parentNode.setAttribute('aria-valuenow', String(hw.done)); }
-    }
-  }
-
-  /** v692: 쿠폰 섹션 펼치기/접기 — 홈 바로가기 「쿠폰」과 섹션 안 「접기」 버튼이 함께 씁니다
-      (일반 화면 전용 · 미리보기 html.ui2 는 v967 부터 품앗이 창과 같은 팝업 창으로 엽니다) */
-  function toggleCoupons(open) {
-    S.couponOpen = !!open;
-    var sec = document.getElementById('sec-coupons');
-    QH('.shortcut').forEach(function (b) { b.classList.remove('is-active'); });
-    if (sec) {
-      sec.hidden = !S.couponOpen;
-      if (S.couponOpen) {
-        sec.classList.remove('is-flash');
-        void sec.offsetWidth;
-        sec.classList.add('is-flash');
-        window.setTimeout(function () { sec.classList.remove('is-flash'); }, 1300);
-        if (typeof sec.scrollIntoView === 'function') {
-          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }
-    }
-    QH('.shortcut[data-jump="sec-coupons"]').forEach(function (b) {
-      b.classList.toggle('is-open', S.couponOpen);
-      b.setAttribute('aria-expanded', String(S.couponOpen));
-      if (!S.couponOpen && typeof b.scrollIntoView === 'function') {
-        b.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    });
-  }
-
-  /* ── v967: 미리보기(html.ui2) 「쿠폰」 팝업 창 ──
-     준형 님 12-26 「쿠폰누르면 반귀비경 창처럼 나오게해주고」 → 품앗이(#mg-modal) 창과 같은
-     .pc__backdrop(배경 딤) + .pc__dialog(둥근 흰 카드 · 상단 제목+닫기 · 안쪽 스크롤) 구조 그대로.
-     목록·복사·관리자 추가/수정/삭제는 홈 인라인 섹션과 같은 couponListHtml() 을 씁니다.
-     body 에 붙였다 떼는 방식이라 뒤로가기(popstate)는 bindBackGuard 가 받아 창만 닫습니다. */
-  function pcModalSyncLock() {
-    var on = !!(document.getElementById('mg-modal') || document.getElementById('coupon-modal') || document.getElementById('about-modal'));
-    document.body.classList.toggle('is-pc-modal', on);
-  }
-  function couponCardHtml(c) {
-    var until = c.expires_on ? String(c.expires_on).replace(/-/g, '.').replace(/^(\d{4})\./, '') + '까지'
-      : (c.until ? c.until + '까지' : '기한 없음');
-    var title = couponText(c.title);
-    var reward = couponText(c.reward);
-    return '<article class="coupon">' +
-      '<div class="coupon__head">' +
-      (title ? '<span class="coupon__title">' + esc(title) + '</span>' : '') +
-      '<span class="badge badge--lotus">' + esc(until) + '</span></div>' +
-      (reward ? '<p class="coupon__reward">' + esc(reward) + '</p>' : '') +
-      '<div class="coupon__code"><span>' + esc(c.code) + '</span>' +
-      '<button type="button" class="coupon__copy" data-copy="' + esc(c.code) + '">복사</button></div>' +
-      '<p class="coupon__until">게임 내 쿠폰 등록창에 입력해 보세요</p>' +
-      (canEditCoupon() ? '<div class="item-tools">' +
-        (isAdmin() ? '<button type="button" class="tool tool--danger" data-del-coupon="' + esc(c.id) + '">쿠폰 삭제</button>' : '') +
-        '<button type="button" class="tool tool--edit" data-edit-coupon="' + esc(c.id) + '">수정</button></div>' : '') +
-      '</article>';
-  }
-  function couponListHtml() {
-    if (!S.coupons.length) { return '<div class="empty">지금은 쓸 수 있는 쿠폰이 없어요.</div>'; }
-    var html = '<div class="coupons">';
-    S.coupons.forEach(function (c) { html += couponCardHtml(c); });
-    html += '</div>';
-    if (!isLive()) { html += '<p class="section__note">체험 모드의 예시 쿠폰이에요. 실제 게임에서 쓰이는 코드가 아닙니다.</p>'; }
-    return html;
-  }
-  function couponModalHtml() {
-    if (!S.couponModalOpen) { return ''; }
-    var n = S.coupons.length;
-    var html = '<div class="pc__backdrop" data-coupon-close="1"></div>' +
-      '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="coupon-modal-title">' +
-      '<div class="pc__dhead"><h3 class="pc__dtitle" id="coupon-modal-title">도깨비의 세계 쿠폰</h3>' +
-      '<button type="button" class="pc__dclose" data-coupon-close="1">닫기</button></div>' +
-      '<p class="pc__dsum">' + (n ? '쿠폰 ' + n + '개 · 코드를 복사해 게임 안 쿠폰 등록창에 붙여 넣어 주세요.' : '지금은 쓸 수 있는 쿠폰이 없어요.') + '</p>';
-    if (isAdmin()) {
-      html += '<div class="coupon-modal__tools"><button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button></div>';
-    }
-    html += couponListHtml();
-    html += '</div>';
-    return html;
-  }
-  function couponModalUpdate() {
-    var el = document.getElementById('coupon-modal');
-    var html = couponModalHtml();
-    if (!html) {
-      if (el) { el.parentNode.removeChild(el); }
-      pcModalSyncLock();
-      return;
-    }
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'coupon-modal';
-      document.body.appendChild(el);
-    }
-    el.innerHTML = html;
-    document.body.classList.add('is-pc-modal');
-    wireCouponModal();
-  }
-  function wireCouponModal() {
-    var root = document.getElementById('coupon-modal');
-    if (!root) { return; }
-    $$('[data-coupon-close]', root).forEach(function (b) {
-      b.addEventListener('click', function () { closeCouponModal(); });
-    });
-    $$('[data-copy]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () { copyCouponText(btn.getAttribute('data-copy')); });
-    });
-    $$('[data-add="coupon"]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () { openCouponForm(); });
-    });
-    $$('[data-edit-coupon]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var id = btn.getAttribute('data-edit-coupon');
-        var coupon = S.coupons.filter(function (x) { return x.id === id; })[0];
-        if (coupon) { openCouponForm(coupon); }
-      });
-    });
-    if (isAdmin()) {
-      $$('[data-del-coupon]', root).forEach(function (btn) {
-        btn.addEventListener('click', function () { confirmDeleteCoupon(btn.getAttribute('data-del-coupon')); });
-      });
-    }
-  }
-  function openCouponModal() {
-    if (!S.ui2) { return; }
-    S.couponModalOpen = true;
-    couponModalUpdate();
-  }
-  function closeCouponModal() {
-    if (!S.couponModalOpen && !document.getElementById('coupon-modal')) { return; }
-    S.couponModalOpen = false;
-    couponModalUpdate();
-  }
-
-  /* ── v968: 미리보기(html.ui2) 「연못 소개 · 개인정보 안내」 팝업 창 ──
-     홈 맨 아래 한 줄 버튼(#about-open)과 설정 화면의 같은 줄(#about-row)에서 엽니다.
-     품앗이·쿠폰 창과 같은 .pc__ 모달(뒤로가기 popstate 로 창만 닫힘)이고, 안내 문구는 예전 홈
-     「이 연못에 대해」 카드와 같은 aboutBodyHtml() 입니다. */
-  function aboutModalHtml() {
-    if (!S.aboutModalOpen) { return ''; }
-    return '<div class="pc__backdrop" data-about-close="1"></div>' +
-      '<div class="pc__dialog" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">' +
-      '<div class="pc__dhead"><h3 class="pc__dtitle" id="about-modal-title">연못 소개 · 개인정보 안내</h3>' +
-      '<button type="button" class="pc__dclose" data-about-close="1">닫기</button></div>' +
-      '<div class="about-modal__body"><strong class="about-modal__lead">이 연못에 대해</strong>' + aboutBodyHtml() + '</div>' +
-      '</div>';
-  }
-  function aboutModalUpdate() {
-    var el = document.getElementById('about-modal');
-    var html = aboutModalHtml();
-    if (!html) {
-      if (el) { el.parentNode.removeChild(el); }
-      pcModalSyncLock();
-      return;
-    }
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'about-modal';
-      document.body.appendChild(el);
-    }
-    el.innerHTML = html;
-    document.body.classList.add('is-pc-modal');
-    $$('[data-about-close]', el).forEach(function (b) { b.addEventListener('click', closeAboutModal); });
-  }
-  function openAboutModal() {
-    if (!S.ui2) { return; }
-    S.aboutModalOpen = true;
-    aboutModalUpdate();
-  }
-  function closeAboutModal() {
-    if (!S.aboutModalOpen && !document.getElementById('about-modal')) { return; }
-    S.aboutModalOpen = false;
-    aboutModalUpdate();
   }
 
   /** 바로가기 → 해당 섹션으로 부드럽게 스크롤 · 잠깐 테두리로 알려 줍니다 */
   function jumpToSection(btn) {
     var jump = btn.getAttribute('data-jump');
-    /* v957: 「마이홈」 첫 탭 = 홈에서 마이홈 방 펼침 · 펼친 상태에서 다시 탭 = 마이홈 꾸미기 화면 */
-    if (jump === 'v2-myhome') {
-      if (V2_MH_OPEN) { v2MyHomeGoRoom(); }
-      else { v2MyHomeSetOpen(true); }
-      return;
-    }
-    /* v957: 「품앗이」 = 만귀비경 품앗이 모달 (홈 품앗이 카드·컨텐츠와 같은 기존 handler) */
-    if (jump === 'v2-mg') { MG.open = true; mgLoad(); mgModalUpdate(); return; }
-    /* v948: 「계산기」처럼 탭으로 바로 가는 바로가기 */
-    if (jump === 'tab-shop') {
-      if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('shop'); }
-      switchTab('myhome');
-      return;
-    }
-    /* v964: 홈 바로가기 「숙제」(tab-contents) — 컨텐츠 화면의 숙제 구역(오늘의 숙제)을 바로 엽니다.
-       예전에는 아래 tab- 분기로 switchTab('contents') 만 해서, 직전에 보던 구역(일정·공략)이 그대로 남았습니다. */
-    if (jump === 'tab-contents') {
-      HWS.seg = 'daily';
-      HWS.open = {};
-      CSEG = 'hw';
-      switchTab('contents');
-      setContentsSeg('hw');
-      return;
-    }
-    if (jump && jump.indexOf('tab-') === 0) { switchTab(jump.slice(4)); return; }
-    /* v972: 미리보기(html.ui2)에서 「공지」는 컨텐츠 탭의 첫 구역(공지)으로 — 홈 맨 위 「공지 한 줄 띠」와 마이홈 카드 「공지」 버튼이
-       함께 씁니다(홈에는 #sec-notices 가 없어졌습니다). 일반 화면(OFF)은 지금처럼 홈의 공지 섹션으로 스크롤합니다. */
-    if (jump === 'sec-notices' && S.ui2) {
-      CSEG = 'notice';
-      switchTab('contents');
-      setContentsSeg('notice');
-      return;
-    }
     var segOf = { 'sec-pinned': 'rec', 'sec-events': 'events', 'sec-guides': 'guides' };
     if (segOf[jump]) {
       /* v81: 기록 · 일정 · 공략은 컨텐츠 탭으로 */
-      /* v964: 「일정」「공략」도 누를 때마다 자기 구역으로 확실히 전환 — 공략 접힘 상태를 초기화하고
-         컨텐츠 화면 구역 머리(맨 위)에서 시작합니다. */
-      var segKey = segOf[jump];
-      if (segKey === 'guides') { S.guideOpen = false; }
-      CSEG = segKey;
+      CSEG = segOf[jump];
       switchTab('contents');
-      setContentsSeg(segKey);
-      return;
-    }
-    /* v692: 쿠폰은 평소에 접혀 있어 「쿠폰」을 누르면 펼침 ↔ 다시 누르면 접힘
-       v967: 미리보기(html.ui2)에서는 품앗이 창과 같은 팝업 창으로 열립니다 */
-    if (jump === 'sec-coupons') {
-      if (S.ui2) { openCouponModal(); return; }
-      toggleCoupons(!S.couponOpen);
+      setContentsSeg(CSEG);
       return;
     }
     var target = document.getElementById(jump);
@@ -2570,24 +1717,19 @@ var APP_BUILD_VER = 'v988';
    * 🏠 홈 상단 — 연못 일러스트(연꽃·잉어·물결)를 제목 뒤 배경으로 은은하게 깔고,
    * 그 위에 「도깨비의 세계 · 문파 / 연못 / 물결이 모여…」를 놓습니다 (v50 시안).
    */
-  /**
-   * v735: 홈 대문 배너를 상단바에 합칩니다 — 슬로건은 상단바 둘째 줄, 문파원 배지는 오른쪽.
-   * (준형 님 승인 시안 yeonmot_compact_header_mockup.png — 홈 첫 화면이 바로 오늘의 문파컨텐츠로 시작)
-   */
-  function paintTopbarHome(clan) {
-    var motto = $('#topbar-motto');
-    var pills = $('#topbar-pills');
-    if (motto) { motto.textContent = (clan && clan.motto) || ''; }
-    if (pills) {
-      /* v949 V2.001: 문파 Lv.·문파원 수 칩 (실제 값) — 스위치가 꺼진 문파원은 예전 알약 그대로 */
-      if (S.ui2) {
-        /* v952: V2.001 홈은 점토 배너 아래 줄에서 문파원 수(실데이터)만 보여 줍니다 (문파 Lv. 칩 없음) */
-        pills.innerHTML = (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + '</span>' : '');
-      } else {
-        pills.innerHTML = (clan && clan.level ? '<span class="pill pill--gold">문파 레벨 ' + esc(clan.level) + '</span>' : '') +
-          (clan ? '<span class="pill">문파원 ' + fmtNum(clan.member_count) + ' / ' + fmtNum(clan.capacity) + '</span>' : '');
-      }
-    }
+  function homeHead(clan) {
+    return '<header class="home-head" aria-label="연못">' +
+      '<div class="home-head__pond" aria-hidden="true">' + ART.hero({ back: true }) + '</div>' +
+      '<div class="home-head__text">' +
+      '<p class="kicker">도깨비의 세계' + (isLive() ? ' · 문파' : ' · 체험') + '</p>' +
+      '<h2 class="screen__title">' + esc(clan.name || '연못') + '</h2>' +
+      '<p class="screen__sub">' + esc(clan.motto || '') + '</p>' +
+      '</div>' +
+      '<div class="home-head__pills">' +
+      (clan.level ? '<span class="pill pill--gold">문파 레벨 ' + esc(clan.level) + '</span>' : '') +
+      '<span class="pill">문파원 ' + fmtNum(clan.member_count) + ' / ' + fmtNum(clan.capacity) + '</span>' +
+      '</div>' +
+      '</header>';
   }
 
   /**
@@ -2813,22 +1955,19 @@ var APP_BUILD_VER = 'v988';
     return found;
   }
   function mgSectionHtml() {
-    var sub, people = 0, ok = false;
+    var sub;
     if (!isLive()) { sub = '문파원으로 로그인하면 신청할 수 있어요'; }
     else if (MG.status === 'loading' || MG.status === 'idle') { sub = '명단을 불러오는 중이에요…'; }
     else if (MG.status === 'none') { sub = '품앗이 명단은 준비 중이에요'; }
     else if (MG.status === 'error') { sub = '명단을 불러오지 못했어요'; }
     else {
-      ok = true;
+      var people = 0;
       MG.parties.forEach(function (p) { people += 1 + (p.accepted || []).length; });
       sub = mgDayLabel() + ' · 파티 ' + MG.parties.length + '개 · 참여 ' + people + '명';
     }
     var mine = mgMyParty() || (mgMyApp() ? mgMyApp().party : null);
-    /* v980 — 미리보기(html.ui2 전용): 「만귀비경」 구역 머리 + 「오늘의 만귀파티」 카드 + 내 만귀파티 + 열린 파티 목록.
-       일반 화면(OFF)은 v979 그대로입니다. */
-    if (S.ui2) { return mgSectionUi2Html(ok, sub, people); }
     return '<section class="section" id="sec-mg" aria-labelledby="mg-title">' +
-      '<div class="section__head"><h3 class="section__title" id="mg-title">품앗이 파티</h3>' +
+      '<div class="section__head"><h3 class="section__title" id="mg-title">만귀비경 품앗이</h3>' +
       '<span class="section__hadd"></span></div>' +
       '<button type="button" class="mg-card" data-mg-open="1">' +
       '<span class="mg-card__t">오늘 품앗이</span>' +
@@ -2836,92 +1975,11 @@ var APP_BUILD_VER = 'v988';
       '<span class="mg-card__tag">' + (mine ? '참여 중인 파티 있음' : '파티 보기 · 만들기') + '</span>' +
       '</button></section>';
   }
-  /* v980 — 미리보기(html.ui2 전용) 만귀비경 탭: 새 DB 호출·규칙 없이 기존 MG 상태와 위임 handler
-     (data-mg-open · data-mg-new · data-mg-openjoin → #mg-modal)만 씁니다. */
-  function mgSectionUi2Html(ok, sub, people) {
-    var myP = mgMyParty();
-    var html = '<section class="section mg-tab" id="sec-mg" aria-labelledby="mg-title">' +
-      '<div class="section__head mg-tab__head"><h3 class="section__title" id="mg-title">만귀비경</h3>' +
-      '<span class="section__hadd"><span class="mg-tab__day">' + esc(mgDayLabel()) + '</span></span></div>' +
-      '<div class="mg-tab__card">' +
-        '<p class="mg-tab__ct">오늘의 만귀파티</p>' +
-        '<p class="mg-tab__sum">' + (ok ? (MG.parties.length ? ('파티 ' + MG.parties.length + '개 · 참여 ' + people + '명') : '아직 열린 파티가 없어요') : esc(sub)) + '</p>' +
-        '<p class="mg-tab__note">4명이 한 파티 · 하루 한 번 · 매일 오전 5시에 새로 시작해요</p>' +
-        '<div class="mg-tab__btns">' +
-          '<button type="button" class="mg-tab__btn" data-mg-open="1">파티 보기</button>' +
-          '<button type="button" class="mg-tab__btn mg-tab__btn--primary" data-mg-new="1">파티 만들기</button>' +
-        '</div>' +
-      '</div>';
-    if (ok && myP) {
-      var acc = myP.accepted || [];
-      var pend = myP.pending || [];
-      var total = 1 + acc.length;
-      var mem = [{ n: myP.host_name || '문파원', u: !!myP.host_used }].concat(acc.map(function (a) {
-        return { n: a.nickname || '문파원', u: !!a.ticket_used };
-      }));
-      var used = mem.filter(function (x) { return x.u; }).length;
-      var dep = myP.depart_date
-        ? (myP.depart_date === MG.today ? '오늘' : (myP.depart_date > MG.today ? '내일' : myP.depart_date))
-        : '미정';
-      html += '<button type="button" class="mg-tab__mine" data-mg-open="1" aria-label="내 만귀파티 보기">' +
-        '<span class="mg-tab__mine-top"><span class="mg-tab__mine-t">내 만귀파티</span>' +
-        '<span class="mg-tab__mine-n">' + total + '/4명' + (pend.length ? ' · 신청 대기 ' + pend.length + '명' : '') + '</span></span>' +
-        '<span class="mg-tab__mine-p">' + esc(myP.host_name || '문파원') + ' 파티' + (myP.done ? ' · 완료' : '') + '</span>' +
-        '<span class="mg-tab__mine-m">티켓 ' + used + '/' + total + ' 사용 · 출발일 ' + esc(dep) + '</span>' +
-        '<span class="mg-tab__chips">' + mem.map(function (x) {
-          return '<span class="mg-tab__chip' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
-        }).join('') + '</span></button>';
-    }
-    if (ok) {
-      if (!MG.parties.length) {
-        html += '<p class="mg-tab__empty">아직 열린 파티가 없어요. 첫 파티를 만들어 보세요.</p>';
-      } else {
-        html += '<div class="mg-tab__list"><div class="mg-tab__list-h"><span>열린 파티</span><span class="mg-tab__list-n">' + MG.parties.length + '개</span></div>' +
-          MG.parties.map(function (p) {
-            var acc2 = p.accepted || [];
-            var pend2 = p.pending || [];
-            var n = 1 + acc2.length;
-            var iAmHost = p.host_id === MG.me;
-            var iAmIn = iAmHost || acc2.some(function (a) { return a.member_id === MG.me; });
-            var wait = pend2.some(function (a) { return a.member_id === MG.me; });
-            var act;
-            if (iAmIn) { act = '<span class="mg-tab__state is-in">' + (iAmHost ? '내 파티' : '참여 중') + '</span>'; }
-            else if (wait) { act = '<span class="mg-tab__state">신청함</span>'; }
-            else if (n >= 4) { act = '<span class="mg-tab__state">4/4명</span>'; }
-            else { act = '<button type="button" class="mg-tab__join" data-mg-openjoin="' + esc(p.id) + '">신청</button>'; }
-            return '<div class="mg-tab__row' + (iAmIn ? ' is-mine' : '') + '">' +
-              '<span class="mg-tab__who"><b>' + esc(p.host_name || '문파원') + '</b>' + (iAmHost ? ' <small>파티장</small>' : '') + '</span>' +
-              mgGradeIcon(p.host_grade, p.host_ticket) +
-              '<span class="mg-tab__cnt">' + n + '/4명</span>' + act + '</div>';
-          }).join('') + '</div>';
-      }
-    }
-    html += '</section>';
-    return html;
-  }
   function mgTomorrow() {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(MG.today || '');
     if (!m) { return ''; }
     var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + 86400000);
     return d.toISOString().slice(0, 10);
-  }
-  /* v839 (준형님 12/22): 파티장이 「티켓 4개 다 사용됨」으로 표시하면 ① 품앗이 파티가 끝났는지
-     ② 목록에서 지울지 묻고, 둘 다 확인했을 때만 지웁니다. 확인 없이 자동으로 지우지 않습니다. */
-  function mgUsedCount(p) {
-    var n = (p && p.host_used) ? 1 : 0;
-    ((p && p.accepted) || []).forEach(function (a) { if (a.ticket_used) { n += 1; } });
-    return n;
-  }
-  function mgAllUsed(p) {
-    if (!p) { return false; }
-    return (1 + ((p.accepted || []).length)) >= 4 && mgUsedCount(p) >= 4;
-  }
-  function mgAskClose(pid) {
-    var fin = window.confirm('품앗이 파티가 끝났나요?\n\n확인을 누르면 「티켓 4개 사용됨」으로 표시합니다.');
-    if (!fin) { return Promise.resolve(); }
-    var del = window.confirm('이 파티를 목록에서 지울까요?\n\n취소를 누르면 목록에 그대로 남습니다.');
-    if (!del) { return Promise.resolve(); }
-    return DB.mgCancel(pid);
   }
   function mgPartyHtml(p) {
     var accepted = p.accepted || [];
@@ -2933,7 +1991,7 @@ var APP_BUILD_VER = 'v988';
     var html = '<div class="mg-party' + (p.done ? ' is-done' : '') + '">' +
       '<div class="mg-party__head">' +
       '<span class="mg-party__no">' + esc(p.host_name || '문파원') + ' 파티</span>' +
-      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (p.done ? ' · 완료' : (mgAllUsed(p) ? ' · 티켓 4개 사용됨' : '')) + '</span>' +
+      '<span class="mg-party__meta">' + (1 + accepted.length) + '/4명' + (pending.length ? ' · 신청대기 ' + pending.length + '명' : '') + (p.done ? ' · 완료' : '') + '</span>' +
       (iAmIn ? '<button type="button" class="mg-btn mg-btn--sm' + (p.done ? ' is-on' : '') + '" data-mg-done="' + esc(p.id) + '" data-mg-done-val="' + (p.done ? '0' : '1') + '">' + (p.done ? '완료 취소' : '완료 체크') + '</button>' : '') +
       '</div>';
     html += '<div class="mg-rows">' +
@@ -3061,7 +2119,7 @@ var APP_BUILD_VER = 'v988';
     var html = mgModalHtml();
     if (!html) {
       if (el) { el.parentNode.removeChild(el); }
-      pcModalSyncLock();
+      document.body.classList.remove('is-pc-modal');
       return;
     }
     if (!el) {
@@ -3073,51 +2131,6 @@ var APP_BUILD_VER = 'v988';
     document.body.classList.add('is-pc-modal');
     wireMgModal();
   }
-  /* v740 (준형님 12/19, 오둥이 합의 B안): 홈 마이홈 카드 아래 만귀비경 파티 현황 카드.
-     파티가 있을 때만 그리고, 티켓은 사람별 사용 여부(✓)와 「티켓 n/4 사용」이 항상 같이 움직입니다. */
-  /* 준형님 12/19 14:18: 카드는 파티장·수락된 파티원에게만. 신청 대기자와 남의 파티는 홈에 뜨지 않습니다. */
-  function mgHomeMyParties() {
-    return (MG.parties || []).filter(function (p) {
-      return p.host_id === MG.me || (p.accepted || []).some(function (a) { return a.member_id === MG.me; });
-    });
-  }
-  function mgHomeParty() {
-    return mgHomeMyParties()[0] || null;
-  }
-  function mgHomeCardInner() {
-    if (!isLive() || MG.status !== 'ok') { return ''; }
-    var p = mgHomeParty();
-    if (!p) { return ''; }
-    var acc = p.accepted || [];
-    var pend = p.pending || [];
-    var total = 1 + acc.length;
-    var people = [{ n: p.host_name || '문파원', u: !!p.host_used }].concat(acc.map(function (a) {
-      return { n: a.nickname || '문파원', u: !!a.ticket_used };
-    }));
-    var used = people.filter(function (x) { return x.u; }).length;
-    var dep = p.depart_date
-      ? (p.depart_date === MG.today ? '오늘' : (p.depart_date > MG.today ? '내일' : p.depart_date))
-      : '미정';
-    var extra = mgHomeMyParties().length - 1;
-    /* 준형님 12/19 14:24: 이름에 테두리 상자를 두지 않고, 티켓을 쓴 사람만 배경을 채우고 ✓를 붙입니다. */
-    var chips = people.map(function (x) {
-      return '<span class="mg-home__who' + (x.u ? ' is-used' : '') + '">' + (x.u ? '✓ ' : '') + esc(x.n) + '</span>';
-    }).join('');
-    return '<button type="button" class="mg-home" id="mg-home-btn" aria-label="' + (S.ui2 ? '만귀파티 현황 보기' : '만귀비경 파티 현황 보기') + '">' +
-      '<span class="mg-home__top"><span class="mg-home__t">' + (S.ui2 ? '만귀파티' : '만귀비경 파티') + '</span>' +
-      '<span class="mg-home__n">' + total + '/4명' + (pend.length ? ' · 신청 대기 ' + pend.length + '명' : '') +
-      (extra > 0 ? ' · 외 ' + extra + '개' : '') + '</span></span>' +
-      '<span class="mg-home__party">' + esc(p.host_name || '문파원') + ' 파티</span>' +
-      '<span class="mg-home__meta">티켓 ' + used + '/' + total + ' 사용 · 출발일 ' + esc(dep) + '</span>' +
-      '<span class="mg-home__people">' + chips + '</span></button>';
-  }
-  function mgHomeCardPaint() {
-    var el = $('#mg-home');
-    if (!el) { return; }
-    el.innerHTML = mgHomeCardInner();
-    var b = $('#mg-home-btn');
-    if (b) { b.addEventListener('click', function () { MG.open = true; mgLoad(); mgModalUpdate(); }); }
-  }
   function mgRerender() {
     var el = $('#sec-mg');
     if (el) {
@@ -3127,8 +2140,6 @@ var APP_BUILD_VER = 'v988';
       wireMgSection();
     }
     mgModalUpdate();
-    updateMhCardSummary();
-    mgHomeCardPaint();
   }
   function mgAct(promise) {
     MG.busy = true;
@@ -3154,19 +2165,6 @@ var APP_BUILD_VER = 'v988';
     if (!root) { return; }
     $$('[data-mg-open]', root).forEach(function (b) {
       b.addEventListener('click', function () { MG.open = true; mgLoad(); mgModalUpdate(); });
-    });
-    /* v980 — 미리보기(html.ui2) 만귀비경 탭의 「파티 만들기」·「신청」: 모달(#mg-modal)의 같은 data 속성과 같은 동작 */
-    $$('[data-mg-new]', root).forEach(function (b) {
-      b.addEventListener('click', function () { MG.open = true; MG.view = 'create'; MG.err = ''; MG.grade = null; MG.ticket = false; mgModalUpdate(); });
-    });
-    $$('[data-mg-openjoin]', root).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var pid = b.getAttribute('data-mg-openjoin');
-        var p = MG.parties.filter(function (x) { return x.id === pid; })[0];
-        MG.open = true; MG.view = 'join'; MG.joinParty = pid; MG.err = '';
-        MG.grade = (p && p.host_grade) || null; MG.ticket = false;
-        mgModalUpdate();
-      });
     });
   }
   function wireMgModal() {
@@ -3219,27 +2217,7 @@ var APP_BUILD_VER = 'v988';
     });
     $$('[data-mg-used]', root).forEach(function (b) {
       b.addEventListener('click', function () {
-        var pid = b.getAttribute('data-mg-used');
-        var mid = b.getAttribute('data-mg-used-m');
-        var used = b.getAttribute('data-mg-used-val') === '1';
-        var p = (MG.parties || []).filter(function (x) { return x.id === pid; })[0];
-        var isHost = !!(p && p.host_id === MG.me);
-        /* v839: 이번 체크로 4명 전원 사용이 되는지 먼저 계산합니다. */
-        var willAll = false;
-        if (p && used) {
-          var acc = p.accepted || [];
-          var total = 1 + acc.length;
-          var usedAfter;
-          if (mid === p.host_id) {
-            usedAfter = 1 + acc.filter(function (a) { return a.ticket_used; }).length;
-          } else {
-            usedAfter = (p.host_used ? 1 : 0) + acc.filter(function (a) { return a.member_id === mid ? used : a.ticket_used; }).length;
-          }
-          willAll = total >= 4 && usedAfter >= 4;
-        }
-        var work = DB.mgUsed(pid, mid, used);
-        if (willAll && isHost) { mgAct(work.then(function () { return mgAskClose(pid); })); }
-        else { mgAct(work); }
+        mgAct(DB.mgUsed(b.getAttribute('data-mg-used'), b.getAttribute('data-mg-used-m'), b.getAttribute('data-mg-used-val') === '1'));
       });
     });
     $$('[data-mg-depart]', root).forEach(function (b) {
@@ -3257,57 +2235,26 @@ var APP_BUILD_VER = 'v988';
      숙제 데이터(js/homework-data.js)와 그리는 코드는 그대로 두었습니다. */
   var HW_ON = true;
   var HW_STORE = 'ym.hw.v1';
-  /* v717 (준형님 12/18): 숙제 체크를 문파원마다 따로 저장합니다(같은 기기에서 닉네임별). */
-  function hwStoreKey() {
-    var nk = (typeof myNick === 'function') ? myNick() : '';
-    return HW_STORE + (nk ? '.' + nk : '');
-  }
-  var HWS = { seg: 'daily', open: {} };
+  var HWS = { seg: 'daily' };
   function hwData() {
     return (typeof window !== 'undefined' && window.YM_HOMEWORK) || { daily: [], weekly: [], server: [] };
   }
-  /* v750: 이름이 같은 항목(연단술 교환 5개)은 k 로 구분합니다. 화면에는 이름만 보입니다. */
-  function hwItemKey(it) { return (it && it.k) ? it.k : (it && it.n) || ''; }
   function hwNow() { return new Date(Date.now() + 9 * 3600000); } /* KST 벽시계 */
-  function hwPad2(n) { return (n < 10 ? '0' : '') + n; }
-  function hwKeyOf(d) { return d.getUTCFullYear() + '-' + hwPad2(d.getUTCMonth() + 1) + '-' + hwPad2(d.getUTCDate()); }
-  /* 매칭서버 주기 — 2026-12-30 05시에 한 번 초기화하고 2주마다 반복합니다(준형님 12/19).
-     기준일은 그 2주 전 수요일인 2026-12-16 으로 잡아 계산합니다. */
-  var HW_SERVER_ANCHOR = Date.UTC(2026, 11, 16);
   function hwPeriodKey(seg) {
-    /* 일일은 매일 05시, 주간은 매주 수요일 05시, 매칭서버는 2주마다 수요일 05시에 새로 시작합니다. */
+    /* 일일은 매일 05시, 주간은 매주 수요일 05시에 새로 시작합니다(원본 event 표 문구). */
     var d = hwNow();
     d.setUTCHours(d.getUTCHours() - 5);
-    if (seg === 'daily') { return hwKeyOf(d); }
+    if (seg === 'daily') {
+      return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+    }
     var back = (d.getUTCDay() - 3 + 7) % 7;
-    var wed = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - back * 86400000);
-    if (seg !== 'server') { return hwKeyOf(wed); }
-    var weeks = Math.floor((wed.getTime() - HW_SERVER_ANCHOR) / (7 * 86400000));
-    if (weeks % 2 !== 0) { weeks -= 1; }
-    return hwKeyOf(new Date(HW_SERVER_ANCHOR + weeks * 7 * 86400000));
-  }
-  /* 이번 주기가 끝나고 체크가 비워지는 시각(KST 벽시계) */
-  function hwNextReset(seg) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(hwPeriodKey(seg));
-    if (!m) { return null; }
-    var span = seg === 'daily' ? 1 : (seg === 'server' ? 14 : 7);
-    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + span * 86400000 + 5 * 3600000);
-  }
-  function hwResetLabel(seg) {
-    var d = hwNextReset(seg);
-    if (!d) { return ''; }
-    var wd = ['일', '월', '화', '수', '목', '금', '토'][d.getUTCDay()];
-    return '다음 초기화 ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일(' + wd + ') 05:00';
-  }
-  /* 서버가 예전 형식(0 없는 날짜)으로 저장한 값과도 맞물리도록 숫자로 비교합니다. */
-  function hwNormKey(v) {
-    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || ''));
-    return m ? (+m[1]) + '-' + (+m[2]) + '-' + (+m[3]) : String(v || '');
+    var wed = new Date(d.getTime() - back * 86400000);
+    return wed.getUTCFullYear() + '-' + (wed.getUTCMonth() + 1) + '-' + wed.getUTCDate();
   }
   function hwLoad() {
     var st = { daily: { key: '', done: {} }, weekly: { key: '', done: {} }, server: { key: '', done: {} } };
     try {
-      var raw = window.localStorage.getItem(hwStoreKey());
+      var raw = window.localStorage.getItem(HW_STORE);
       if (raw) {
         var o = JSON.parse(raw);
         ['daily', 'weekly', 'server'].forEach(function (k) {
@@ -3323,52 +2270,8 @@ var APP_BUILD_VER = 'v988';
     });
     return st;
   }
-  /* v724 (준형님 12/19): 체크를 서버에 저장해 다른 기기에서도 보이게 합니다. */
-  var HW_SYNC = { loaded: false, loading: false, fail: 0 };
-  function hwSyncLoad(force) {
-    if (!isLive() || !window.YM_DB || !window.YM_DB.homeworkState) { return; }
-    if (HW_SYNC.loading || (HW_SYNC.loaded && !force)) { return; }
-    HW_SYNC.loading = true;
-    window.YM_DB.homeworkState().then(function (rows) {
-      HW_SYNC.loading = false;
-      HW_SYNC.loaded = true;
-      HW_SYNC.fail = 0;
-      var st = hwLoad();
-      var changed = false;
-      (rows || []).forEach(function (r) {
-        if (!r || !st[r.seg]) { return; }
-        if (hwNormKey(r.period) !== hwNormKey(st[r.seg].key)) { return; }
-        if (r.on && !st[r.seg].done[r.item]) { st[r.seg].done[r.item] = 1; changed = true; }
-        if (!r.on && st[r.seg].done[r.item]) { delete st[r.seg].done[r.item]; changed = true; }
-      });
-      if (changed) { hwSave(st); hwRerender(); }
-    }).catch(function () { HW_SYNC.loading = false; HW_SYNC.fail += 1; });
-  }
-  function hwSyncPush(seg, period, item, on) {
-    if (!isLive() || !window.YM_DB || !window.YM_DB.homeworkSet) { return; }
-    window.YM_DB.homeworkSet(seg, period, item, on).catch(function () {
-      /* 한 번 실패하면 3초 뒤 다시 한 번 보냅니다. */
-      window.setTimeout(function () {
-        try { window.YM_DB.homeworkSet(seg, period, item, on).catch(function () { }); } catch (e) { }
-      }, 3000);
-    });
-  }
   function hwSave(st) {
-    try { window.localStorage.setItem(hwStoreKey(), JSON.stringify(st)); } catch (e) { /* 무시 */ }
-  }
-  /* 12/22 준형님: 「주황아이콘 단각교환 · 엽전아이콘 엽전」 — 아이템 아이콘은 구분 라벨 뒤, 이름 바로 앞. */
-  function hwNameHtml(it) {
-    var ic = it.ic2 ? '<img class="hw__ic hw__ic2" src="' + esc(it.ic2) + '" alt="" width="18" height="18">' : '';
-    var n = String(it.n || '');
-    if (!ic) { return esc(n); }
-    var k = n.indexOf(' · ');
-    if (k >= 0) { return esc(n.slice(0, k + 3)) + ic + esc(n.slice(k + 3)); }
-    /* 12/22 준형님: 「연단술 요혼석 교환」처럼 구분 낱말이 앞에 붙은 줄은 그 낱말 뒤·이름 앞. */
-    var pre = ['연단술'];
-    for (var i = 0; i < pre.length; i++) {
-      if (n.indexOf(pre[i] + ' ') === 0) { return esc(pre[i] + ' ') + ic + esc(n.slice(pre[i].length + 1)); }
-    }
-    return ic + esc(n);
+    try { window.localStorage.setItem(HW_STORE, JSON.stringify(st)); } catch (e) { /* 무시 */ }
   }
   function homeworkHtml() {
     if (!HW_ON) { return ''; }
@@ -3377,85 +2280,47 @@ var APP_BUILD_VER = 'v988';
     var seg = HWS.seg === 'server' ? 'server' : (HWS.seg === 'weekly' ? 'weekly' : 'daily');
     var list = D[seg] || [];
     var done = (st[seg] && st[seg].done) || {};
-    var count = list.filter(function (x) { return done[hwItemKey(x)]; }).length;
-    /* v735: 탭 이름 「숙제」와 같은 제목을 피하고, 구분별 제목으로 바꿈 · 하위탭 숫자는 제목 옆 완료 수만 남김 */
-    var hwTitle = seg === 'weekly' ? '이번 주 숙제' : (seg === 'server' ? '매칭서버 숙제' : '오늘의 숙제');
+    var count = list.filter(function (x) { return done[x.n]; }).length;
     var html = '<section class="section" id="sec-homework" aria-labelledby="hw-title">' +
-      (S.ui2
-        ? ui2SecHead('hw-title', hwTitle, count + ' / ' + list.length, '')
-        : '<div class="section__head"><h3 class="section__title" id="hw-title">' + hwTitle + '</h3>' +
-          '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>') +
+      '<div class="section__head"><h3 class="section__title" id="hw-title">숙제</h3>' +
+      '<span class="section__hadd"><span class="section__more">' + count + ' / ' + list.length + '</span></span></div>' +
       '<div class="hw__seg" role="group" aria-label="숙제 구분">' +
-      /* v736 (준형님 12/19 11:12): 세 구분 버튼 모두 「이름 + 개수」로 같은 표기를 씁니다. */
       '<button type="button" class="hw__segbtn' + (seg === 'daily' ? ' is-on' : '') + '" data-hw-seg="daily" aria-pressed="' + (seg === 'daily' ? 'true' : 'false') + '">일일 ' + (D.daily || []).length + '</button>' +
       '<button type="button" class="hw__segbtn' + (seg === 'weekly' ? ' is-on' : '') + '" data-hw-seg="weekly" aria-pressed="' + (seg === 'weekly' ? 'true' : 'false') + '">주간 ' + (D.weekly || []).length + '</button>' +
-      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">매칭서버 ' + (D.server || []).length + '</button>' +
-      '</div>' +
-      '<p class="hw__reset">' + esc(hwResetLabel(seg)) + '</p>';
+      '<button type="button" class="hw__segbtn' + (seg === 'server' ? ' is-on' : '') + '" data-hw-seg="server" aria-pressed="' + (seg === 'server' ? 'true' : 'false') + '">서버매칭</button>' +
+      '</div>';
     if (!list.length) {
       html += '<p class="hw__note" style="margin:0 0 8px;">' + (seg === 'server'
-        ? '원본 임무 표에는 일일·주간 구분만 있고 매칭서버 구분이 없어, 여기에 넣을 항목을 아직 확인하지 못했어요.'
+        ? '원본 임무 표에는 일일·주간 구분만 있고 서버매칭 구분이 없어, 여기에 넣을 항목을 아직 확인하지 못했어요.'
         : '아직 항목이 없어요.') + '</p></section>';
       return html;
     }
     html += '<div class="hw__list">';
     list.forEach(function (it) {
-      var on = !!done[hwItemKey(it)];
-      html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(hwItemKey(it)) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      var on = !!done[it.n];
+      html += '<button type="button" class="hw__row' + (on ? ' is-done' : '') + '" data-hw-item="' + esc(it.n) + '" data-hw-seg="' + seg + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         '<span class="hw__box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
-        (it.ic ? '<img class="hw__ic' + (it.glyph ? ' hw__ic--glyph' : '') + '" src="' + esc(it.ic) + '" alt="" width="22" height="22">' : '') +
-        '<span class="hw__main"><span class="hw__name">' + hwNameHtml(it) + '</span>' +
+        '<span class="hw__main"><span class="hw__name">' + esc(it.n) + '</span>' +
         '<span class="hw__goal">' + esc(it.g) + '</span></span></button>';
-      /* v717 (준형님 12/18): 일일 임무·주간 임무를 누르면 예전 16개 목록이 펼쳐집니다. */
-      if (it.sub && HWS.open[it.n]) {
-        var subList = D[it.sub] || [];
-        var subDone = 0;
-        html += '<div class="hw__sub">' +
-          '<p class="hw__subhead">' + esc(it.n) + ' 세부 ' + subList.length + '개</p>';
-        subList.forEach(function (x) {
-          var k = 'sub:' + it.sub + ':' + x.n;
-          var son = !!done[k];
-          if (son) { subDone++; }
-          html += '<button type="button" class="hw__row hw__row--sub' + (son ? ' is-done' : '') + '" data-hw-item="' + esc(k) + '" data-hw-seg="' + seg + '" aria-pressed="' + (son ? 'true' : 'false') + '">' +
-            '<span class="hw__box" aria-hidden="true">' + (son ? '✓' : '') + '</span>' +
-            '<span class="hw__main"><span class="hw__name">' + esc(x.n) + '</span>' +
-            '<span class="hw__goal">' + esc(x.g) + '</span></span></button>';
-        });
-        html += '</div>';
-      }
     });
     html += '</div>';
-    /* v732 (준형님 12/19): 초기화 시점은 위 줄이 알려 주고, 체크는 v724부터 계정(서버)에 저장됩니다. */
-    html += '<p class="hw__note">체크는 계정에 저장돼요. 다른 기기에서도 같게 보여요.</p>';
+    html += '<p class="hw__note">' + (seg === 'daily'
+      ? '일일 숙제는 매일 05시에 새로 시작해요. 체크는 이 기기에만 저장돼요.'
+      : '주간 숙제는 매주 새로 시작해요. 체크는 이 기기에만 저장돼요.') + '</p>';
     html += '</section>';
     return html;
   }
   function hwRerender() {
     var el = $('#sec-homework');
-    if (el) {
-      var tmp = document.createElement('div');
-      tmp.innerHTML = homeworkHtml();
-      el.parentNode.replaceChild(tmp.firstChild, el);
-      wireHomework();
-    }
-    updateMhCardSummary();
+    if (!el) { return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = homeworkHtml();
+    el.parentNode.replaceChild(tmp.firstChild, el);
+    wireHomework();
   }
   function wireHomework() {
     var root = $('#sec-homework');
     if (!root) { return; }
-    $$('[data-hw-item]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var name = btn.getAttribute('data-hw-item') || '';
-        var segNow = btn.getAttribute('data-hw-seg') || 'daily';
-        var D2 = hwData();
-        var found = null;
-        (D2[segNow] || []).forEach(function (x) { if (hwItemKey(x) === name) { found = x; } });
-        if (found && found.sub) {
-          HWS.open[name] = !HWS.open[name];
-          hwRerender();
-        }
-      });
-    });
     $$('[data-hw-seg]', root).forEach(function (btn) {
       if (btn.classList.contains('hw__row')) { return; }
       btn.addEventListener('click', function () { HWS.seg = btn.getAttribute('data-hw-seg'); hwRerender(); });
@@ -3464,15 +2329,9 @@ var APP_BUILD_VER = 'v988';
       btn.addEventListener('click', function () {
         var seg = btn.getAttribute('data-hw-seg') === 'weekly' ? 'weekly' : 'daily';
         var name = btn.getAttribute('data-hw-item');
-        /* 세부 목록을 여는 항목(일일 임무·주간 임무)은 체크가 아니라 펼치기만 합니다. */
-        var D3 = hwData();
-        var hasSub = (D3[seg] || []).some(function (x) { return hwItemKey(x) === name && x.sub; });
-        if (hasSub) { return; }
         var st = hwLoad();
-        var nowOn;
-        if (st[seg].done[name]) { delete st[seg].done[name]; nowOn = false; } else { st[seg].done[name] = 1; nowOn = true; }
+        if (st[seg].done[name]) { delete st[seg].done[name]; } else { st[seg].done[name] = 1; }
         hwSave(st);
-        hwSyncPush(seg, st[seg].key, name, nowOn);
         hwRerender();
       });
     });
@@ -3480,10 +2339,8 @@ var APP_BUILD_VER = 'v988';
 
   function pinnedHtml() {
     var html = '<section class="section" id="sec-pinned" aria-labelledby="pinned-title">' +
-      (S.ui2
-        ? ui2SecHead('pinned-title', '고정 문파컨텐츠', PINNED.length + '개 · 참여자 기록', '')
-        : '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
-          '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>');
+      '<div class="section__head"><h3 class="section__title" id="pinned-title">고정 문파컨텐츠</h3>' +
+      '<span class="section__hadd"><span class="section__more">참여자 기록</span></span></div>';
     var msg = '';
     if (!isLive()) { msg = '체험 모드에서는 기록이 보이지 않아요'; }
     else if (PC.status === 'loading' || PC.status === 'idle') { msg = '기록을 불러오는 중이에요…'; }
@@ -3652,7 +2509,6 @@ var APP_BUILD_VER = 'v988';
   function QH(sel) { return $$(sel, $('#home-body')).concat($$(sel, $('#contents-body'))); }
   var CSEG = 'rec';
   function setContentsSeg(seg) {
-    if (!csegSecs()[seg]) { seg = 'rec'; }
     CSEG = seg;
     var body = $('#contents-body');
     if (!body) { return; }
@@ -3663,226 +2519,15 @@ var APP_BUILD_VER = 'v988';
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    applyContentsSeg();
-    /* 구역을 바꾸면 그 구역 첫머리로 올려 줍니다 */
-    var head = $('.contents-head', body);
-    if (head && head.scrollIntoView) { head.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }
-  /* v723: 구역 버튼을 다섯으로 — 기록 · 숙제 · 만귀비경 · 일정 · 공략
-     (준형님 지시: 숙제와 만귀비경도 버튼으로)
-     v972: 미리보기(html.ui2)는 「공지」를 홈에서 옮겨 컨텐츠 탭의 첫 구역(맨 앞 버튼)으로 — 여섯 개
-           (공지 · 기록 · 숙제 · 만귀비경 · 일정 · 공략). 일반 화면(html.ui2 OFF)은 다섯 그대로입니다. */
-  var CSEG_SECS = {
-    rec: ['sec-pinned'],
-    hw: ['sec-homework'],
-    mg: ['sec-mg'],
-    events: ['sec-events'],
-    guides: ['sec-guides']
-  };
-  var CSEG_SECS_UI2 = {
-    notice: ['sec-notices'],
-    rec: ['sec-pinned'],
-    hw: ['sec-homework'],
-    mg: ['sec-mg'],
-    events: ['sec-events'],
-    guides: ['sec-guides']
-  };
-  function csegSecs() { return S.ui2 ? CSEG_SECS_UI2 : CSEG_SECS; }
-  function applyContentsSeg() {
-    var body = $('#contents-body');
-    if (!body) { return; }
-    var secs = csegSecs();
-    Object.keys(secs).forEach(function (k) {
-      secs[k].forEach(function (id) {
-        var el = $('#' + id, body);
-        if (!el) { return; }
-        el.style.display = (k === CSEG) ? '' : 'none';
-      });
-    });
-  }
-  function contentsShell(cNo, rec, ev, gd) {
-    var segs = S.ui2
-      ? [['notice', '공지'], ['rec', '기록'], ['hw', '숙제'], ['mg', '만귀비경'], ['events', '일정'], ['guides', '공략']]
-      : [['rec', '기록'], ['hw', '숙제'], ['mg', '만귀비경'], ['events', '일정'], ['guides', '공략']];
+  function contentsShell(rec, ev, gd) {
+    var segs = [['rec', '기록'], ['events', '일정'], ['guides', '공략']];
     return '<header class="contents-head"><h2 class="screen__title">컨텐츠</h2>' +
-      '<p class="screen__sub">문파의 기록·일정·공략을 모아 봐요.</p></header>' +
-      '<div class="cseg' + (segs.length > 5 ? ' cseg--6' : '') + '" role="group" aria-label="컨텐츠 구분">' + segs.map(function (x) {
+      '<p class="screen__sub">이번 주 기록과 지난 회차, 일정, 공략을 한곳에서 봐요.</p></header>' +
+      '<div class="cseg" role="group" aria-label="컨텐츠 구분">' + segs.map(function (x) {
         return '<button type="button" class="cseg__btn' + (CSEG === x[0] ? ' is-on' : '') + '" data-cseg="' + x[0] + '" aria-pressed="' + (CSEG === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
-      '<div class="contents-segs" data-seg="' + CSEG + '">' + (cNo || '') + rec + ev + gd + '</div>';
-  }
-
-  /* v966 — 자리비움 카드 한 장의 마크업(미리보기·일반 화면이 같은 카드를 씁니다) */
-  function absenceCardHtml(a) {
-    var state = absenceState(a);
-    return '<article class="absence">' +
-      avatarSpan('avatar--xs', a.nickname, a.avatar) +
-      '<div class="absence__main">' +
-      '<div class="absence__top"><span class="absence__name">' + esc(a.nickname) + '</span>' +
-      '<span class="badge ' + (state === '자리비움 중' ? 'badge--lotus' : 'badge--jade') + '">' + state + '</span>' +
-      (a.is_proxy ? '<span class="badge badge--proxy">대리</span>' : '') + '</div>' +
-      '<div class="absence__period">' + esc(shortDate(a.start_date)) + ' ~ ' + esc(shortDate(a.end_date)) + '</div>' +
-      '<p class="absence__reason">' + esc(a.reason) + '</p>' +
-      (a.is_proxy && a.proxy_by ? '<p class="absence__proxy">' + esc(a.proxy_by) + ' 님이 대신 올렸어요</p>' : '') +
-      '</div>' +
-      (canDeleteAbsence() ? '<button type="button" class="absence__del" data-del-absence="' + esc(a.id) + '" aria-label="' + esc(a.nickname) + ' 자리비움 삭제">×</button>' : '') +
-      '</article>';
-  }
-
-  /* v961 (준형 님 12-25 23:59 「문파원 자리비움 문파원안으로 들어가자」):
-     「문파원 자리비움」 섹션(잠시 연못을 비우는 문파원 알림 · 수정 없음, 지우고 다시 등록).
-     · 일반 화면(html.ui2 OFF): 예전처럼 홈 아래쪽(공략 다음 · 「이 연못에 대해」 앞)에 그대로 그립니다.
-     · 미리보기(html.ui2 ON): 홈에서는 아예 빼고(아래 내용이 위로 올라옴) 문파원 화면 안에 그립니다.
-     같은 함수 · 같은 마크업 · 같은 S.absences · 같은 DB 호출을 두 화면이 함께 씁니다. */
-  function absenceSectionHtml() {
-    /* v965 — 미리보기(html.ui2) 문파원 화면: 「문파원 자리비움 3건」처럼 건수를 제목 옆에 은은하게 두고,
-       「+ 자리비움 등록」 버튼만 오른쪽 끝에 정렬합니다. 일반 화면(html.ui2 OFF)은 v964 그대로.
-       v966 — 준형 님 12-26 「접었다 폈다로 해주는데 자리비움중 기간인 사람은 안접히게 해줘」:
-       미리보기(html.ui2)에서는 「자리비움 중」 카드는 항상 보이고, 「예정」 카드는 기본 접힘 +
-       「예정 N건 보기 ▾」 토글로 펼칩니다(펼치면 「예정 접기 ▴」). 펼침 상태는 S.absUpcomingOpen 에 기억해
-       필터·검색·등록/삭제로 다시 그려도 유지됩니다. 일반 화면(html.ui2 OFF)은 v965 그대로입니다. */
-    var absHeadHtml;
-    if (S.ui2) {
-      absHeadHtml = '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움' +
-        '<span class="abs-count">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></h3>' +
-        '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') + '</span></div>';
-    } else {
-      absHeadHtml = '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움</h3>' +
-        '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') +
-        '<span class="section__more">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></span></div>';
-    }
-    var html = '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' + absHeadHtml;
-
-    if (!S.absences.length) {
-      html += '<div class="empty">지금은 자리비움 중인 문파원이 없어요.' +
-        (isLive() ? ' 위의 <b>+ 자리비움 등록</b>으로 잠시 비우는 기간을 알려 주세요.' : '') + '</div>';
-    } else if (S.ui2) {
-      var nowList = [], soonList = [];
-      S.absences.forEach(function (a) {
-        if (absenceState(a) === '예정') { soonList.push(a); } else { nowList.push(a); }
-      });
-      if (nowList.length) {
-        html += '<div class="absences absences--now">' + nowList.map(absenceCardHtml).join('') + '</div>';
-      }
-      if (soonList.length) {
-        var soonOpen = !!S.absUpcomingOpen;
-        html += '<button type="button" class="abs-toggle" data-abs-toggle aria-expanded="' + (soonOpen ? 'true' : 'false') + '" aria-controls="absences-upcoming">' +
-          '<span class="abs-toggle__label">' + (soonOpen ? '예정 접기' : '예정 ' + soonList.length + '건 보기') + '</span>' +
-          '<span class="abs-toggle__chev" aria-hidden="true">' + (soonOpen ? '▴' : '▾') + '</span></button>' +
-          '<div class="absences absences--upcoming" id="absences-upcoming"' + (soonOpen ? '' : ' hidden') + '>' + soonList.map(absenceCardHtml).join('') + '</div>';
-      }
-      if (!isLive()) {
-        html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
-      }
-    } else {
-      html += '<div class="absences">' + S.absences.map(absenceCardHtml).join('') + '</div>';
-      if (!isLive()) {
-        html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
-      }
-    }
-    html += '</section>';
-    return html;
-  }
-
-  /* v966: 미리보기(html.ui2) 「예정」 카드 접기/펼치기 — 화면을 다시 그리지 않고 그 자리에서 열고 닫습니다 */
-  function toggleAbsUpcoming(btn) {
-    var panel = document.getElementById('absences-upcoming');
-    if (!panel) { return; }
-    var willOpen = panel.hidden;
-    panel.hidden = !willOpen;
-    S.absUpcomingOpen = willOpen;
-    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-    var label = btn.querySelector('.abs-toggle__label');
-    var chev = btn.querySelector('.abs-toggle__chev');
-    if (label) { label.textContent = willOpen ? '예정 접기' : '예정 ' + panel.querySelectorAll('.absence').length + '건 보기'; }
-    if (chev) { chev.textContent = willOpen ? '▴' : '▾'; }
-  }
-
-  /* v961: 자리비움 섹션의 「+ 자리비움 등록」·「×」 버튼을 그 섹션이 그려진 화면(root) 안에서만 연결합니다.
-     (홈의 QH 는 #home-body·#contents-body 만 보므로, 문파원 화면의 같은 버튼은 여기서 따로 연결합니다) */
-  function wireAbsenceSection(root) {
-    if (!root) { return; }
-    $$('[data-add="absence"]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () { openAbsenceForm(); });
-    });
-    $$('[data-del-absence]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () { confirmDeleteAbsence(btn.getAttribute('data-del-absence')); });
-    });
-    $$('[data-abs-toggle]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () { toggleAbsUpcoming(btn); });
-    });
-  }
-
-  /* v961: 자리비움을 등록·삭제한 뒤 지금 보고 있는 화면을 다시 그립니다.
-     일반 화면은 홈(예전 그대로), 미리보기(html.ui2)에서 문파원 화면에 있을 때는 문파원 화면을 다시 그립니다. */
-  function refreshAbsenceViews() {
-    renderHome();
-    if (S.ui2 && S.tab === 'members') { renderMembers(); }
-  }
-
-  /* v972 — 「공략 영상」 섹션: 미리보기(html.ui2) 홈(#home-guides · 2개 + 더보기)과 컨텐츠 공략 구역
-     (#sec-guides · 4개 + 더보기)이 같은 데이터 S.guides·같은 카드·같은 핸들러를 씁니다.
-     두 블록이 #home-body·#contents-body 에 함께 있으므로 id 는 서로 다르게 (home: home-guide-*, 컨텐츠: 기존 그대로).
-     homeSection=true 면 기본 2개(2열 한 줄) + 「공략 더 보기 (N-2)」 → 펼침 S.guideHomeOpen, 컨텐츠는 4개 + S.guideOpen. */
-  function guideSectionHtml(homeSection) {
-    var secId = homeSection ? 'home-guides' : 'sec-guides';
-    var titleId = homeSection ? 'home-guide-home-title' : 'home-guide-title';
-    var gridId = homeSection ? 'home-guide-grid' : 'guide-grid';
-    var moreId = homeSection ? 'home-guide-more' : 'guide-more';
-    var limit = homeSection ? 2 : 4;
-    var opened = homeSection ? !!S.guideHomeOpen : !!S.guideOpen;
-    /* v973: 미리보기(html.ui2) 홈의 「공략 영상」 머리 — 5차 시안 그대로 연꽃 아이콘 + Gowun Batang 제목 + 민트 개수 + 목재 알약 버튼.
-       컨텐츠 탭의 공략 구역(S.ui2 · homeSection=false)은 v972 그대로 ui2SecHead 를 씁니다. */
-    var ui3HomeHead = '<div class="section__head ui3-sec-head">' +
-        '<h3 class="section__title ui3-sec-title" id="' + titleId + '">' +
-          '<svg class="ui3-sec-lotus" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><ellipse cx="16" cy="25.6" rx="12.4" ry="3.6" fill="#A9C9B4"/><path d="M16 23.6C9.2 22.2 5.8 17 6.6 12.2c4.6 1.6 8.3 5.4 9.4 11.4Z" fill="#F4C7C7"/><path d="M16 23.6c6.8-1.4 10.2-6.6 9.4-11.4-4.6 1.6-8.3 5.4-9.4 11.4Z" fill="#F4C7C7"/><path d="M16 24.6c-4.8-5.4-4.2-12.8 0-16.6 4.2 3.8 4.8 11.2 0 16.6Z" fill="#ECA6AA"/><path d="M16 23.4c-2-4.2-1.8-9.6 0-12.6 1.8 3 2 8.4 0 12.6Z" fill="#F9DBD8"/></svg>' +
-          '<span class="ui3-sec-t">공략 영상</span>' +
-          '<span class="section__count ui3-sec-n">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span>' +
-        '</h3>' +
-        '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add ui3-sec-add" data-add="guide">+ 공략 추가</button>' : '') + '</span>' +
-      '</div>';
-    var html = '<section class="section" id="' + secId + '" aria-labelledby="' + titleId + '">' +
-      (S.ui2
-        ? (homeSection ? ui3HomeHead : ui2SecHead(titleId, '공략 영상', S.guides.length ? S.guides.length + '개' : '영상으로 보기',
-            isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : ''))
-        : '<div class="section__head"><h3 class="section__title" id="' + titleId + '">공략 영상</h3>' +
-          '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
-          '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>');
-
-    if (!S.guides.length) {
-      html += '<div class="empty">아직 올라온 공략 영상이 없어요.' +
-        (isLive() ? ' 위의 <b>+ 공략 추가</b>에 유튜브 주소를 붙여 넣어 보세요.' : ' 문파원이 공략 영상을 올리면 이곳에서 볼 수 있어요.') + '</div>';
-    } else {
-      var shown = opened ? S.guides : S.guides.slice(0, limit);
-      html += '<div class="guides" id="' + gridId + '">';
-      shown.forEach(function (g) {
-        var thumb = g.video_id ? 'https://i.ytimg.com/vi/' + g.video_id + '/hqdefault.jpg' : '';
-        var open = g.youtube_url
-          ? '<a class="guide__link" href="' + esc(g.youtube_url) + '" target="_blank" rel="noopener noreferrer" data-guide="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 유튜브에서 열기">'
-          : '<div class="guide__link guide__link--sample" role="button" tabindex="0" data-sample="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 예시 카드">';
-        html += '<div class="guide">' + open +
-          '<span class="guide__thumb">' + ART.scene(g.kind || 'moon') +
-          (thumb ? '<img class="guide__img" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">' : '') +
-          '<span class="guide__play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M9 6.4 18.6 12 9 17.6z" fill="currentColor"/></svg></span>' +
-          '</span>' +
-          '<span class="guide__title">' + esc(g.title) + '</span>' +
-          (g.youtube_url ? '</a>' : '</div>') +
-          (canDeleteGuide(g) ? '<button type="button" class="guide__del" data-del-guide="' + esc(g.id) + '" aria-label="공략 삭제">×</button>' : '') +
-          (canEditGuide(g) ? '<button type="button" class="guide__edit" data-edit-guide="' + esc(g.id) + '" aria-label="공략 수정">' +
-            '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0-3-3L5.2 17 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>' : '') +
-          '</div>';
-      });
-      html += '</div>';
-      if (S.guides.length > limit) {
-        html += '<button type="button" class="btn btn--ghost btn--small guides__more" id="' + moreId + '">' +
-          (opened ? '접어 두기' : '공략 더 보기 (' + (S.guides.length - limit) + ')') + '</button>';
-      }
-      if (!isLive()) {
-        html += '<p class="section__note">체험 모드의 예시 카드예요. 실제 문파에서는 문파원 누구나 유튜브 주소를 붙여 넣어 공략을 올릴 수 있어요.</p>';
-      }
-    }
-    html += '</section>';
-    return html;
+      '<div class="contents-segs" data-seg="' + CSEG + '">' + rec + ev + gd + '</div>';
   }
 
   function renderHome() {
@@ -3896,73 +2541,43 @@ var APP_BUILD_VER = 'v988';
     var admin = isAdmin();
     var html = '';
 
-    /* v735: 상단 대문 배너는 상단바에 합쳐(슬로건·문파원 배지) 홈 첫 화면이 바로 오늘의 문파컨텐츠로 시작합니다 */
-    paintTopbarHome(clan);
+    /* 상단 — 연못 일러스트를 배경으로 깔아 랜딩 화면처럼 (v50) */
+    html += homeHead(clan);
 
-    /* v949 V2.001: 미리보기 스위치가 켜진 계정은 새 홈 배치
-       v952: 점토 연못 배너(+문파원·톱니 줄) → 공지 1줄 → 마이홈 카드 → 오늘 카드(오늘 콘텐츠 2줄 + 숙제) → 바로가기 8칸 → (기존 섹션들)
-       v957: 마이홈 카드는 기본 접힘(hidden) — 바로가기 「마이홈」 첫 탭에 펼침 · 다시 탭(또는 펼친 방) = 마이홈 꾸미기 화면 · 「접기」로 다시 접기
-       v958: 마이홈 카드 자리를 오늘 카드 뒤 · 바로가기 8칸 카드 바로 아래로 — 「마이홈」 버튼 자리에서 펼쳐지고 접힘(자동 스크롤 없음)
-       v960 (준형 님 12-25 23:30): 마이홈 카드를 오늘 카드 바로 아래 · 바로가기 8칸 카드 **위**로 — 「마이홈」을 누르면
-         펼쳐진 방이 8칸 카드를 밑으로 밀어 내립니다(숨김 상태 기본 화면은 v959 그대로). 마이홈 카드 안 「오늘의 물결」 알약 삭제.
-       (v952 홈에서는 v951 상단바를 접습니다 — 배너가 「연못 문파」 제목 자리를 대신해 글씨가 두 번 나오지 않습니다)
-       스위치가 꺼진 계정은 예전 화면 그대로입니다. */
-    if (S.ui2) {
-      /* v954: 배너(#v2-pond)는 #home-body 바로 아래 첫 자식 — sticky 가 홈 스크롤 전체(#home-body) 높이 동안 맨 위에 붙도록
-         .v2-home-top 바깥에 둡니다. 문파원·톱니는 배너 안으로 들어가고 그 아래 공지 1줄부터 이어집니다. */
-      /* v973: 「A안 상단 + 5차(오둥이) 아래」 혼합안 — 상단 블록(.ui3-top · ui3TopBlock: hero → 공지 띠 → 오늘·숙제 카드).
-         .ui3-top 은 display:contents 라 hero(#v2-pond)가 #home-body 직계일 때처럼 홈 스크롤 끝까지 sticky 로 맨 위에 붙습니다. */
-      html += ui3TopBlock(clan);
-      /* v960: 마이홈 카드(#myhome-card)는 오늘 카드 바로 아래 · 바로가기 8칸 카드 **위**에 둡니다 —
-         「마이홈」을 누르면 펼쳐진 방이 8칸 카드를 밑으로 밀어 내리고, 접으면(기본 hidden) 8칸이 제자리입니다.
-         자동 스크롤은 v958 그대로 하지 않습니다(scrollY 그대로). */
-      /* v973: 그 아래 5차 시안 — 마이홈 카드(기본 hidden) + 8칸 바로가기(.ui3-sc) + 공략 영상(#home-guides) + 연못 소개 줄 */
-      html += '<div class="v2-home-top ui3-below">' + v2MyHomeCard() + v2ShortcutBar() + '</div>';
-    } else {
-      /* 오늘의 문파컨텐츠 (없으면 통째로 숨김) */
-      html += todayBar();
-      /* 시안처럼 문파컨텐츠와 통계 사이에 마이홈 카드 (v691: 높이만 컴팩트하게 유지) */
-      html += myHomeCard();
-    }
+    /* 오늘의 문파컨텐츠 — 연못 일러스트 바로 아래에 이어지도록 (없으면 통째로 숨김) */
+    html += todayBar();
 
-    /* v740: 마이홈 카드 바로 아래 만귀비경 파티 현황 (파티가 있을 때만 내용이 채워집니다) */
-    html += '<div id="mg-home"></div>';
-    /* v949 V2.001: 오늘 콘텐츠는 위 오늘 카드의 윗줄에 이미 넣었습니다 (아래 todayBar 는 미리보기 OFF 분만) */
-    var ui2TodayHtml = '';
+    /* 시안처럼 문파컨텐츠와 통계 사이에 큰 마이홈 카드 */
+    html += myHomeCard();
 
-    /* v691 — 문파 현황 + 오늘의 물결: 3칸 박스 + 큰 버튼 → 한 줄 요약 바 + 얇은 버튼 + 포인트 배지 한 묶음
-       v693 — 준형님 지시: 숫자 요약 줄(오늘의 물결 · 이번 주 출석 · 새 문파원)은 빼고
-              「오늘의 물결 남기기」 버튼과 포인트 배지만 한 줄로 남깁니다 */
-    if (!S.ui2) {
-      html += '<section class="home-brief" id="home-brief" aria-label="오늘의 문파 현황">' +
-        '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>' +
-        '</section>';
-    }
+    html += '<div class="stats">' +
+      '<div class="stat"><strong>' + fmtNum(clan.today_waves) + '</strong><span>오늘의 물결</span></div>' +
+      '<div class="stat"><strong>' + fmtNum(clan.week_waves) + '</strong><span>이번 주 출석</span></div>' +
+      '<div class="stat"><strong>+' + fmtNum(clan.new_members_7d) + '</strong><span>새 문파원</span></div>' +
+      '</div>';
 
-    /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 (V2.001 은 위 8칸 그리드가 맡음) */
-    if (!S.ui2) { html += shortcutBar(); }
+    /* 오늘의 물결 남기기 — 예전 연못 배너 안에 있던 버튼 (기능 유지) */
+    html += '<div class="wave-row">' + waveBar(wave) + (canSeePoints() ? '<span class="pt-chip" aria-label="내 포인트">💰 <b data-points>–</b></span>' : '') + '</div>';
 
-    /* 공지 — v972: 미리보기(html.ui2)는 「공지」를 컨텐츠 탭의 첫 구역(맨 앞 버튼)으로 옮겼습니다.
-       홈(#home-body)에는 넣지 않고 contentsShell 첫 구역(cNo)으로 넘깁니다. 일반 화면(OFF)은 예전처럼 홈에 그대로. */
-    var noticeSec = '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
-      (S.ui2
-        ? ui2SecHead('home-notice-title', '공지', S.notices.length + '개',
-            canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '')
-        : '<div class="section__head"><h3 class="section__title" id="home-notice-title">공지</h3>' +
-          '<span class="section__hadd">' + (canWriteNotice() ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '') +
-          '<span class="section__more">' + S.notices.length + '개</span></span></div>');
+    /* 바로가기 — 통계 카드 아래 · 공지 위에서 섹션으로 부드럽게 내려갑니다 */
+    html += shortcutBar();
+
+    /* 공지 */
+    html += '<section class="section" id="sec-notices" aria-labelledby="home-notice-title">' +
+      '<div class="section__head"><h3 class="section__title" id="home-notice-title">공지</h3>' +
+      '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="notice">+ 공지 추가</button>' : '') +
+      '<span class="section__more">' + S.notices.length + '개</span></span></div>';
 
     if (!S.notices.length) {
-      noticeSec += '<div class="empty">아직 공지가 없어요.' + (canWriteNotice() ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
+      html += '<div class="empty">아직 공지가 없어요.' + (admin ? ' 위의 <b>+ 공지 추가</b>로 첫 공지를 남겨 보세요.' : '') + '</div>';
     }
 
     var noticeList = S.noticeAll ? S.notices : S.notices.slice(0, 1);
     noticeList.forEach(function (n, i) {
-      /* v691 — 홈 길이를 줄이려고 공지는 접힌 카드로 시작합니다(누르면 펼쳐짐) */
-      var open = false;
+      var open = i === 0;
       var body = '';
-      paragraphs(n.body).forEach(function (p) { body += '<p>' + (S.ui2 ? mdInlineHtml(p).replace(/\n/g, '<br>') : esc(p)) + '</p>'; });
-      noticeSec += '<article class="notice' + (open ? ' is-open' : '') + '">' +
+      paragraphs(n.body).forEach(function (p) { body += '<p>' + esc(p) + '</p>'; });
+      html += '<article class="notice' + (open ? ' is-open' : '') + '">' +
         '<button type="button" class="notice__head" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="notice-body-' + esc(n.id) + '">' +
         '<span class="notice__pin" aria-hidden="true">' +
         (n.pinned
@@ -3977,7 +2592,7 @@ var APP_BUILD_VER = 'v988';
         '</span>' +
         '<span class="notice__meta">' + avatarSpan('avatar--xs', n.author, n.author_avatar) +
         '<span>' + esc(n.author) + (n.roleLabel ? ' · ' + esc(n.roleLabel) : '') + ' · ' + relDayLabel(n.created_at) + '</span></span>' +
-        '<span class="notice__summary">' + (S.ui2 ? mdInlineHtml(String(n.body || '').split('\n')[0]) : esc(String(n.body || '').split('\n')[0])) + '</span>' +
+        '<span class="notice__summary">' + esc(String(n.body || '').split('\n')[0]) + '</span>' +
         '</span>' +
         '<span class="notice__chevron" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -3991,11 +2606,9 @@ var APP_BUILD_VER = 'v988';
         '</article>';
     });
     if (S.notices.length > 1) {
-      noticeSec += '<button type="button" class="tool tool--edit notice-more" id="notice-more">' + (S.noticeAll ? '공지 접기' : '지난 공지 ' + (S.notices.length - 1) + '개 더 보기') + '</button>';
+      html += '<button type="button" class="tool tool--edit notice-more" id="notice-more">' + (S.noticeAll ? '공지 접기' : '지난 공지 ' + (S.notices.length - 1) + '개 더 보기') + '</button>';
     }
-    noticeSec += '</section>';
-    var cNo = S.ui2 ? noticeSec : '';
-    if (!S.ui2) { html += noticeSec; }
+    html += '</section>';
 
     /* 고정 문파컨텐츠 4개 + 참여자 기록 (v80) → v81: 컨텐츠 탭으로 이동 */
     var homeA = html;
@@ -4005,11 +2618,9 @@ var APP_BUILD_VER = 'v988';
 
     /* 문파컨텐츠 (예전 이름: 모임 일정) */
     html += '<section class="section" id="sec-events" aria-labelledby="home-event-title">' +
-      (S.ui2
-        ? ui2SecHead('home-event-title', '다가오는 일정', S.events.length + '개',
-            admin ? '<button type="button" class="tool tool--add" data-add="event">+ 문파컨텐츠 추가</button>' : '')
-        : '<div class="section__head"><h3 class="section__title" id="home-event-title">다가오는 일정</h3>' +
-          '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="event">+ 문파컨텐츠 추가</button>' : '') + '</span></div>');
+      '<div class="section__head"><h3 class="section__title" id="home-event-title">문파컨텐츠</h3>' +
+      '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="event">+ 문파컨텐츠 추가</button>' : '') +
+      '<span class="section__more">다가오는 문파컨텐츠</span></span></div>';
 
     if (!S.events.length) {
       html += '<div class="empty">아직 올라온 문파컨텐츠가 없어요.' + (admin ? ' 위의 <b>+ 문파컨텐츠 추가</b>로 첫 컨텐츠를 남겨 보세요.' : '') + '</div>';
@@ -4047,74 +2658,135 @@ var APP_BUILD_VER = 'v988';
     var cEv = html;
     html = homeA;
 
-    /* 쿠폰 — v692: 평소엔 접어 두고 바로가기 「쿠폰」을 누르면 펼쳐집니다
-       v967: 미리보기(html.ui2)는 홈 아래 인라인 섹션 대신 팝업 창(#coupon-modal) 하나로 일원화합니다. */
-    if (!S.ui2) {
-      html += '<section class="section" id="sec-coupons"' + (S.couponOpen ? '' : ' hidden') + ' aria-labelledby="home-coupon-title">' +
-        '<div class="section__head"><h3 class="section__title" id="home-coupon-title">도깨비의 세계 쿠폰</h3>' +
-        '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button>' : '') +
-        '<button type="button" class="tool coupon-close" id="coupon-close" aria-controls="sec-coupons">접기</button>' +
-        '<span class="section__more">옆으로 넘겨보세요</span></span></div>';
-      html += couponListHtml();
-      html += '</section>';
+    /* 쿠폰 */
+    html += '<section class="section" id="sec-coupons" aria-labelledby="home-coupon-title">' +
+      '<div class="section__head"><h3 class="section__title" id="home-coupon-title">도깨비의 세계 쿠폰</h3>' +
+      '<span class="section__hadd">' + (admin ? '<button type="button" class="tool tool--add" data-add="coupon">+ 쿠폰 추가</button>' : '') +
+      '<span class="section__more">옆으로 넘겨보세요</span></span></div>';
+
+    if (!S.coupons.length) {
+      html += '<div class="empty">지금은 쓸 수 있는 쿠폰이 없어요.</div>';
+    } else {
+      html += '<div class="coupons">';
+      S.coupons.forEach(function (c) {
+        var until = c.expires_on ? String(c.expires_on).replace(/-/g, '.').replace(/^(\d{4})\./, '') + '까지'
+          : (c.until ? c.until + '까지' : '기한 없음');
+        var title = couponText(c.title);
+        var reward = couponText(c.reward);
+        html += '<article class="coupon">' +
+          '<div class="coupon__head">' +
+          (title ? '<span class="coupon__title">' + esc(title) + '</span>' : '') +
+          '<span class="badge badge--lotus">' + esc(until) + '</span></div>' +
+          (reward ? '<p class="coupon__reward">' + esc(reward) + '</p>' : '') +
+          '<div class="coupon__code"><span>' + esc(c.code) + '</span>' +
+          '<button type="button" class="coupon__copy" data-copy="' + esc(c.code) + '">복사</button></div>' +
+          '<p class="coupon__until">게임 내 쿠폰 등록창에 입력해 보세요</p>' +
+          (canEditCoupon() ? '<div class="item-tools">' +
+            (isAdmin() ? '<button type="button" class="tool tool--danger" data-del-coupon="' + esc(c.id) + '">쿠폰 삭제</button>' : '') +
+            '<button type="button" class="tool tool--edit" data-edit-coupon="' + esc(c.id) + '">수정</button></div>' : '') +
+          '</article>';
+      });
+      html += '</div>';
+      if (!isLive()) { html += '<p class="section__note">체험 모드의 예시 쿠폰이에요. 실제 게임에서 쓰이는 코드가 아닙니다.</p>'; }
     }
+    html += '</section>';
 
     var homeB = html;
-    /* 공략 — 유튜브 영상 2×2 (v81: 컨텐츠 탭)
-       v972: 미리보기(html.ui2) 홈에도 「공략 영상」 2개 + 더보기를 그립니다(guideSectionHtml(true) → #home-guides).
-       컨텐츠 탭의 공략 구역은 예전 그대로 4개 + 「공략 더 보기」입니다. */
-    var cGd = guideSectionHtml(false);
+    html = '';
+    /* 공략 — 유튜브 영상 2×2 (v81: 컨텐츠 탭) */
+    html += '<section class="section" id="sec-guides" aria-labelledby="home-guide-title">' +
+      '<div class="section__head"><h3 class="section__title" id="home-guide-title">공략</h3>' +
+      '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="guide">+ 공략 추가</button>' : '') +
+      '<span class="section__more">' + (S.guides.length ? S.guides.length + '개' : '영상으로 보기') + '</span></span></div>';
 
-    html = homeB;
-    /* v972: 미리보기(html.ui2) 홈 — 예전 공지 자리(8칸 바로가기 아래 · 「연못 소개 · 개인정보 안내」 위)에 「공략 영상」 2개 + 더보기 */
-    if (S.ui2) { html += guideSectionHtml(true); }
-
-    /* v961: 미리보기(html.ui2) 홈에서는 「문파원 자리비움」을 아예 빼고 문파원 화면 안으로 옮겼습니다(renderMembers).
-       일반 화면(OFF)은 예전처럼 바로 여기(공략 다음 · 「이 연못에 대해」 앞)에 그대로 둡니다 — 자리·마크업 그대로. */
-    if (!S.ui2) { html += absenceSectionHtml(); }
-
-    /* v968: 미리보기(html.ui2) 홈에서는 「이 연못에 대해」 6줄 카드를 빼고 맨 아래 한 줄 버튼으로 → 누르면 팝업(#about-modal).
-       일반 화면(OFF)은 v967 그대로의 「이 연못에 대해」 섹션 카드를 둡니다. */
-    if (S.ui2) {
-      html += '<div class="ui2-about-line"><button type="button" class="ui2-about-btn" id="about-open" aria-haspopup="dialog">연못 소개 · 개인정보 안내</button></div>';
+    if (!S.guides.length) {
+      html += '<div class="empty">아직 올라온 공략 영상이 없어요.' +
+        (isLive() ? ' 위의 <b>+ 공략 추가</b>에 유튜브 주소를 붙여 넣어 보세요.' : ' 문파원이 공략 영상을 올리면 이곳에서 볼 수 있어요.') + '</div>';
     } else {
-      html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
-        aboutBodyHtml() +
-        '</div></section>';
-    }
-
-    if (S.ui2) { html += ui2TodayHtml; }
-    $('#home-body').innerHTML = html;
-    /* v952: 점토 배너 안 톱니 — 상단바 톱니(#ui2-gear)와 같은 내 정보(설정) 화면으로 (v956 배너 안 오른쪽 위)
-       v956: 톱니·문파원 알약·버전 글자는 각자 동작하고 배너로 퍼지지 않음(stopPropagation).
-             배너 빈 곳·버전 글자를 누르면 비홈 탭의 새로고침(#refresh-app-btn)과 똑같은 handler 를 그대로 부릅니다. */
-    var v2HomeGear = $('#v2-home-gear');
-    if (v2HomeGear) { v2HomeGear.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) { ev.stopPropagation(); } switchTab('me'); }); }
-    var v2PondMembers = $('#v2-pond-members');
-    if (v2PondMembers) { v2PondMembers.addEventListener('click', function (ev) { ev.stopPropagation(); }); }
-    var v2PondVer = $('#v2-pond-ver');
-    if (v2PondVer) { v2PondVer.addEventListener('click', function (ev) { ev.stopPropagation(); var rb = $('#refresh-app-btn'); if (rb) { rb.click(); } }); }
-    var v2PondEl = $('#v2-pond');
-    if (v2PondEl) {
-      v2PondEl.addEventListener('click', function (ev) {
-        var t = ev.target;
-        if (t && t.closest && t.closest('#v2-home-gear, #v2-pond-members, #v2-pond-ver')) { return; }
-        var rb = $('#refresh-app-btn');
-        if (rb) { rb.click(); }
+      var shown = S.guideOpen ? S.guides : S.guides.slice(0, 4);
+      html += '<div class="guides" id="guide-grid">';
+      shown.forEach(function (g) {
+        var thumb = g.video_id ? 'https://i.ytimg.com/vi/' + g.video_id + '/hqdefault.jpg' : '';
+        var open = g.youtube_url
+          ? '<a class="guide__link" href="' + esc(g.youtube_url) + '" target="_blank" rel="noopener noreferrer" data-guide="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 유튜브에서 열기">'
+          : '<div class="guide__link guide__link--sample" role="button" tabindex="0" data-sample="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' — 예시 카드">';
+        html += '<div class="guide">' + open +
+          '<span class="guide__thumb">' + ART.scene(g.kind || 'moon') +
+          (thumb ? '<img class="guide__img" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">' : '') +
+          '<span class="guide__play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M9 6.4 18.6 12 9 17.6z" fill="currentColor"/></svg></span>' +
+          '</span>' +
+          '<span class="guide__title">' + esc(g.title) + '</span>' +
+          (g.youtube_url ? '</a>' : '</div>') +
+          (canDeleteGuide(g) ? '<button type="button" class="guide__del" data-del-guide="' + esc(g.id) + '" aria-label="공략 삭제">×</button>' : '') +
+          (canEditGuide(g) ? '<button type="button" class="guide__edit" data-edit-guide="' + esc(g.id) + '" aria-label="공략 수정">' +
+            '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0-3-3L5.2 17 4 20z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>' : '') +
+          '</div>';
       });
+      html += '</div>';
+      if (S.guides.length > 4) {
+        html += '<button type="button" class="btn btn--ghost btn--small guides__more" id="guide-more">' +
+          (S.guideOpen ? '접어 두기' : '공략 더 보기 (' + (S.guides.length - 4) + ')') + '</button>';
+      }
+      if (!isLive()) {
+        html += '<p class="section__note">체험 모드의 예시 카드예요. 실제 문파에서는 문파원 누구나 유튜브 주소를 붙여 넣어 공략을 올릴 수 있어요.</p>';
+      }
     }
+    html += '</section>';
+
+    var cGd = html;
+    html = homeB;
+
+    /* 문파원 자리비움 — 잠시 연못을 비우는 문파원 알림 (수정 없음 — 지우고 다시 등록) */
+    html += '<section class="section" id="sec-absences" aria-labelledby="home-absence-title">' +
+      '<div class="section__head"><h3 class="section__title" id="home-absence-title">문파원 자리비움</h3>' +
+      '<span class="section__hadd">' + (isLive() ? '<button type="button" class="tool tool--add" data-add="absence">+ 자리비움 등록</button>' : '') +
+      '<span class="section__more">' + (S.absences.length ? S.absences.length + '건' : '지금은 모두 함께') + '</span></span></div>';
+
+    if (!S.absences.length) {
+      html += '<div class="empty">지금은 자리비움 중인 문파원이 없어요.' +
+        (isLive() ? ' 위의 <b>+ 자리비움 등록</b>으로 잠시 비우는 기간을 알려 주세요.' : '') + '</div>';
+    } else {
+      html += '<div class="absences">';
+      S.absences.forEach(function (a) {
+        var state = absenceState(a);
+        html += '<article class="absence">' +
+          avatarSpan('avatar--xs', a.nickname, a.avatar) +
+          '<div class="absence__main">' +
+          '<div class="absence__top"><span class="absence__name">' + esc(a.nickname) + '</span>' +
+          '<span class="badge ' + (state === '자리비움 중' ? 'badge--lotus' : 'badge--jade') + '">' + state + '</span>' +
+          (a.is_proxy ? '<span class="badge badge--proxy">대리</span>' : '') + '</div>' +
+          '<div class="absence__period">' + esc(shortDate(a.start_date)) + ' ~ ' + esc(shortDate(a.end_date)) + '</div>' +
+          '<p class="absence__reason">' + esc(a.reason) + '</p>' +
+          (a.is_proxy && a.proxy_by ? '<p class="absence__proxy">' + esc(a.proxy_by) + ' 님이 대신 올렸어요</p>' : '') +
+          '</div>' +
+          (canDeleteAbsence() ? '<button type="button" class="absence__del" data-del-absence="' + esc(a.id) + '" aria-label="' + esc(a.nickname) + ' 자리비움 삭제">×</button>' : '') +
+          '</article>';
+      });
+      html += '</div>';
+      if (!isLive()) {
+        html += '<p class="section__note">체험 모드의 예시예요. 실제 문파에서는 로그인한 문파원 누구나 자리비움을 올리고, 삭제는 운영진만 할 수 있어요.</p>';
+      }
+    }
+    html += '</section>';
+
+    html += '<section class="section section--about"><div class="privacy"><strong>이 연못에 대해</strong>' +
+      (isLive()
+        ? '<p>연못 문파원이 함께 쓰는 공간이에요. 공지 · 문파컨텐츠 · 쿠폰은 문주가, 채팅 · 도술공유 · 공략 · 자리비움은 문파원 모두가 채웁니다.</p>' +
+          '<p>이름 · 전화번호 · 이메일은 받지 않아요. 닉네임과 PIN 만 쓰고, PIN 은 되돌릴 수 없는 암호로만 저장돼요. 중복 가입 확인용으로 복원 불가능한 접속 식별값만 저장하며 실제 IP는 보관하지 않아요.</p>'
+        : '<p>연못을 위한 작은 커뮤니티 앱의 체험 모드예요. 공지 · 문파컨텐츠 · 쿠폰 · 공략 · 자리비움 · 도술공유 · 대화는 예시로 채워져 있습니다.</p>' +
+          '<p>입력한 닉네임과 기록은 이 기기에만 저장돼요.</p>') +
+      '</div></section>';
+
+    $('#home-body').innerHTML = html;
     paintPoints(); loadPoints();
-    $('#contents-body').innerHTML = contentsShell(cNo, cRec, cEv, cGd);
+    $('#contents-body').innerHTML = contentsShell(cRec, cEv, cGd);
     wirePinned();
     wireHomework();
-    hwSyncLoad(false);
     wireMgSection();
     mgLoad();
-    mgHomeCardPaint();
     $$('[data-cseg]', $('#contents-body')).forEach(function (b) {
       b.addEventListener('click', function () { setContentsSeg(b.getAttribute('data-cseg')); });
     });
-    applyContentsSeg();
     pcLoadRuns();
 
     var waveBtn = $('#wave-btn');
@@ -4130,98 +2802,10 @@ var APP_BUILD_VER = 'v988';
     if (noticeMore) { noticeMore.addEventListener('click', function () { S.noticeAll = !S.noticeAll; renderHome(); }); }
 
     var myHomeEl = $('#myhome-card');
-    var myHomeRoom = $('#myhome-room');
-    if (myHomeEl && myHomeRoom) {
-      /* v949 V2.001: 홈 마이홈 카드는 누르면 바로 마이홈(내방)으로 — 카드 자체가 공간을 다 보여 주므로 확대 단계 없음
-         v957: V2.001 홈은 기본 접힘 — 펼쳐진 방(2번째 탭)을 누르면 마이홈 꾸미기 화면으로 (기존 handler 그대로) */
-      myHomeRoom.addEventListener('click', function () {
-        if (S.ui2) {
-          v2MyHomeGoRoom();
-          return;
-        }
-        /* v729: 첫 탭 = 확대(3버튼 숨김, 방 가로 100%·4:3 원래 크기) · 확대 상태에서 다시 탭 = 마이홈 화면으로 */
-        if (!myHomeEl.classList.contains('is-expanded')) {
-          myHomeEl.classList.add('is-expanded');
-          myHomeRoom.setAttribute('aria-expanded', 'true');
-          return;
-        }
+    if (myHomeEl) {
+      myHomeEl.addEventListener('click', function () {
         if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
         switchTab('myhome');
-      });
-      /* v949 V2.001: 오늘 카드 아랫줄 「숙제」 → 숙제 화면(컨텐츠 탭 일일 숙제)으로 */
-      var v2HwRow = $('#v2-hw-row');
-      if (v2HwRow) {
-        v2HwRow.addEventListener('click', function () {
-          HWS.seg = 'daily';
-          CSEG = 'hw';
-          switchTab('contents');
-          setContentsSeg('hw');
-        });
-      }
-      /* v948 A안: 「오늘 한 줄」 포인트 칸을 누르면 내 정보의 포인트 내역으로 (오즈 결정 12/25) */
-      var ptCell = document.querySelector('[data-ui2-points]');
-      if (ptCell) {
-        ptCell.addEventListener('click', function () {
-          switchTab('me');
-          var card = document.getElementById('points-card');
-          if (card && typeof card.scrollIntoView === 'function') { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-        });
-      }
-      /* v948 A안 큰 카드: 「내 방 꾸미기」·「놀러 가기」 */
-      $$('[data-mh-go]', myHomeEl).forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var go = btn.getAttribute('data-mh-go');
-          if (go === 'visit') {
-            if (window.YM_MYHOME && window.YM_MYHOME.visitRandom) { window.YM_MYHOME.visitRandom(); switchTab('myhome'); }
-            return;
-          }
-          if (window.YM_MYHOME && window.YM_MYHOME.go) { window.YM_MYHOME.go('room'); }
-          switchTab('myhome');
-        });
-      });
-      var mhCollapse = $('#myhome-collapse');
-      if (mhCollapse) {
-        mhCollapse.addEventListener('click', function (e) {
-          e.stopPropagation();
-          myHomeEl.classList.remove('is-expanded');
-          myHomeRoom.setAttribute('aria-expanded', 'false');
-        });
-      }
-      /* v957: 펼쳐진 마이홈 방 머리 오른쪽 위 「접기」 — 다시 접고 바로가기 「마이홈」 자리로 */
-      var v2MhFold = $('#v2-mh-fold');
-      if (v2MhFold) {
-        v2MhFold.addEventListener('click', function (e) {
-          e.stopPropagation();
-          v2MyHomeSetOpen(false);
-        });
-      }
-      /* 오른쪽 3버튼 — 공지: 공지 섹션으로 · 숙제: 컨텐츠 → 숙제 탭 · 만귀비경: 컨텐츠 → 만귀비경 탭 */
-      $$('[data-mh-act]', myHomeEl).forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var act = btn.getAttribute('data-mh-act');
-          if (act === 'notice') {
-            /* v972: 미리보기(html.ui2)는 「공지」가 컨텐츠 탭 첫 구역으로 옮겨졌으므로 그 화면으로 */
-            if (S.ui2) { CSEG = 'notice'; switchTab('contents'); setContentsSeg('notice'); return; }
-            var sec = document.getElementById('sec-notices');
-            if (!sec) { return; }
-            if (typeof sec.scrollIntoView === 'function') { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-            sec.classList.remove('is-flash');
-            void sec.offsetWidth;
-            sec.classList.add('is-flash');
-            window.setTimeout(function () { sec.classList.remove('is-flash'); }, 1300);
-          } else if (act === 'hw') {
-            HWS.seg = 'daily';
-            CSEG = 'hw';
-            switchTab('contents');
-            setContentsSeg('hw');
-          } else if (act === 'mg') {
-            CSEG = 'mg';
-            switchTab('contents');
-            setContentsSeg('mg');
-          }
-        });
       });
       if (isLive() && myId() && window.YM_MYHOME && window.YM_MYHOME.renderCard) {
         window.YM_MYHOME.renderCard(myHomeEl, { api: DB.myhome, myId: myId() });
@@ -4238,14 +2822,9 @@ var APP_BUILD_VER = 'v988';
 
     QH('[data-copy]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        copyCouponText(btn.getAttribute('data-copy'));
+        copyText(btn.getAttribute('data-copy'));
       });
     });
-
-    var couponClose = $('#coupon-close');
-    if (couponClose) {
-      couponClose.addEventListener('click', function () { toggleCoupons(false); });
-    }
 
     /* 공략 썸네일 — 외부 썸네일이 안 뜨면 연못 그림이 그대로 비치게 */
     QH('.guide__img').forEach(function (img) {
@@ -4254,15 +2833,13 @@ var APP_BUILD_VER = 'v988';
       if (img.complete && img.naturalWidth) { img.classList.add('is-loaded'); }
     });
 
-    /* v972: 컨텐츠 공략 「더보기」(#guide-more · S.guideOpen) · 홈 공략 「더보기」(#home-guide-more · S.guideHomeOpen) */
-    [['#guide-more', 'guideOpen'], ['#home-guide-more', 'guideHomeOpen']].forEach(function (pair) {
-      var more = $(pair[0]);
-      if (!more) { return; }
-      more.addEventListener('click', function () {
-        S[pair[1]] = !S[pair[1]];
+    var guideMore = $('#guide-more');
+    if (guideMore) {
+      guideMore.addEventListener('click', function () {
+        S.guideOpen = !S.guideOpen;
         renderHome();
       });
-    });
+    }
 
     QH('.guide__link--sample').forEach(function (card) {
       var note = function () {
@@ -4286,10 +2863,6 @@ var APP_BUILD_VER = 'v988';
     QH('[data-jump]').forEach(function (btn) {
       btn.addEventListener('click', function () { jumpToSection(btn); });
     });
-
-    /* v968: 미리보기(html.ui2) 홈 맨 아래 「연못 소개 · 개인정보 안내」 한 줄 버튼 → 팝업 창 */
-    var aboutOpenBtn = $('#about-open');
-    if (aboutOpenBtn) { aboutOpenBtn.addEventListener('click', openAboutModal); }
 
     QH('[data-edit-notice]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -4356,8 +2929,6 @@ var APP_BUILD_VER = 'v988';
         btn.addEventListener('click', function () { confirmDeleteCoupon(btn.getAttribute('data-del-coupon')); });
       });
     }
-    /* v967: 미리보기(html.ui2) 쿠폰 팝업 창이 열려 있으면 목록을 새로 그립니다(추가·수정·삭제 뒤 renderHome 이 불릴 때) */
-    if (S.ui2) { couponModalUpdate(); aboutModalUpdate(); }
   }
 
   function waveLabel(wave) {
@@ -4407,57 +2978,7 @@ var APP_BUILD_VER = 'v988';
     if (label) { label.textContent = waveLabel(wave); }
   }
 
-  /* v960 (준형 님 12-25 23:30): 로그인하면 「오늘의 물결」(출석 체크)을 자동으로 남깁니다.
-     · 미리보기 스위치(html.ui2)가 켜진 계정에서만 동작합니다 — OFF 화면은 v959 그대로입니다.
-     · 앱을 켜거나 로그인했을 때 한 번만 시도합니다(오늘 이미 남겼으면 아무 것도 안 함).
-     · 성공하면 markAttendance 와 똑같이 S.me.wave · 문파 오늘/이번 주 물결 수를 갱신하고
-       「출석 체크 완료 · N일 연속 🪷」 토스트를 한 번 보여 줍니다. 서버 오류는 조용히 넘어갑니다.
-     · 체험 둘러보기(연못손님)는 실제 문파에 출석을 남기지 않습니다. */
-  var v2AutoAttendTried = false;
-  function v2AutoAttendance() {
-    if (!S.ui2) { return; }
-    if (!S.me || !S.me.wave) { return; }
-    if (S.me.wave.today_done) { return; }
-    if (v2AutoAttendTried) { return; }
-
-    if (isLive()) {
-      if (isTrialBrowse()) { return; }
-      v2AutoAttendTried = true;
-      DB.markAttendance().then(function (res) {
-        var streak = (res && res.streak) || 1;
-        S.me.wave = { today_done: true, streak: streak, total: (res && res.total) || streak };
-        if (S.clan) {
-          S.clan.today_waves = (S.clan.today_waves || 0) + (res && res.already ? 0 : 1);
-          S.clan.week_waves = (S.clan.week_waves || 0) + (res && res.already ? 0 : 1);
-        }
-        var wb = document.getElementById('wave-btn');
-        if (wb) { updateWaveButton(wb, S.me.wave); }
-        if (document.body.getAttribute('data-tab-now') === 'me' && typeof renderMe === 'function') { renderMe(); }
-        toast('출석 체크 완료 · ' + streak + '일 연속 🪷');
-      }, function () { /* 조용히 — 다음에 열 때 다시 확인합니다 */ });
-      return;
-    }
-
-    /* 로컬(체험 데이터)에서도 손님이 아닌 내 세션으로 들어와 있으면 이 기기의 출석부에 남깁니다 */
-    if (!S.user || !S.user.nick || S.user.guest) { return; }
-    v2AutoAttendTried = true;
-    var prev = store.get('attendance', null);
-    var yesterday = dayKey(addDays(-1));
-    var streak = prev && prev.date === yesterday ? (prev.streak || 1) + 1 : 1;
-    var today = dayKey(new Date());
-    store.set('attendance', { date: today, streak: streak });
-    S.attendance = { date: today, streak: streak };
-    S.me.wave = { today_done: true, streak: streak, total: streak };
-    if (S.clan) { S.clan.today_waves = (S.clan.today_waves || 0) + 1; }
-    var wb2 = document.getElementById('wave-btn');
-    if (wb2) { updateWaveButton(wb2, S.me.wave); }
-    if (document.body.getAttribute('data-tab-now') === 'me' && typeof renderMe === 'function') { renderMe(); }
-    toast('출석 체크 완료 · ' + streak + '일 연속 🪷');
-  }
-
-  /* v967: 아래 손님 초대 링크용 copyText 와 이름이 같아 이 함수가 가려지던 문제를 바로잡습니다 —
-     (쿠폰 「복사」는 복사는 되었지만 「복사했어요」 토스트가 뜨지 않았습니다) */
-  function copyCouponText(text) {
+  function copyText(text) {
     var done = function () { toast('쿠폰 코드 ' + text + ' 를 복사했어요'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
@@ -4638,20 +3159,19 @@ var APP_BUILD_VER = 'v988';
   var CODEX_SECTIONS = [
     { key: 'gear', title: '장비', sub: '강화 · 돌파 · 각성', mark: '검', ready: true },
     { key: 'dosul', title: '도술', sub: '도술 아이콘·등급·쿨', mark: '술', ready: true },
-    { key: 'buff', title: '버프도감', sub: '버프·디버프 380종 · 아이콘', mark: '버', ready: true },
-    { key: 'blessing', title: '가호', sub: '가호 100종 · 강화·개방·돌파', mark: '호', ready: true },
+    { key: 'blessing', title: '가호', sub: '가호 장식 100종 · 강화 · 개방 · 돌파', mark: '호', ready: true },
     { key: 'field', title: '사냥터', sub: '권장 전투력 · 몬스터 목록', mark: '터', ready: true },
     { key: 'monster', title: '몬스터', sub: '몬스터 능력치 · 아이콘', mark: '몬', ready: true },
     { key: 'treasure', title: '보물상자', sub: '지역 19곳 · 상자 91개', mark: '상', ready: true },
-    { key: 'yeondan', title: '연단', sub: '개방 30 · Lv.300', mark: '단', ready: true }
+    { key: 'yeondan', title: '연단', sub: '연단 성장 30단계', mark: '단', ready: true }
   ];
 
   /* v540 — 도감 · 장비. 값은 클라이언트 표(fbdata*.bytes)에서 뽑아 js/codex-gear-data.js 에 넣었습니다.
      강화·개방·돌파는 도깨비툴·게임라운지 표와 대조해 일치했습니다. */
   var GEAR = (typeof window !== 'undefined' && window.CODEX_GEAR) || null;
   var CODEX = { gearOpen: false, dosulOpen: false, monOpen: false, monStyle: '전체', dosulStyle: '전체',
-    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulCalcCur: 0, dosulCalcGoal: 10, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, buffOpen: false, buffId: null, buffQ: '', buffFilter: '전체', yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전설', monQ: '', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, fieldQ: '', fieldStage: '전체', fieldDrop: null, fieldStageNo: null, nakwhaDrop: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, fieldNoMon: false, ydCalcOpen: 0, ydCalcLv: 10, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
-  var CODEX_CREDIT = '도감 내 게임 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
+    gearTab: 'info', gearEnh: 0, gearItem: 0, gearTr: 0, kind: 'Weapon', enhRange: '전체', dosulTab: 'info', dosulRange: '전체', dosulSkill: null, dosulDetailTab: 'info', dosulLv: 0, dosulTrans: 0, dosulChainOpen: false, blessingOpen: false, yeondanOpen: false, ydGroup: 0, blessingId: null, blessingLv: 0, blessingTr: 0, blessTab: 'info', blessRange: '전체', blessGrade: '전체', blessSlot: '전체', blessMoon: '전체', fieldOpen: false, fieldZone: null, treasureOpen: false, treasureRegion: null, fieldCat: 'field', monName: null, grade: 'Legendary', part: 'Sword', from: 0, to: 10 };
+  var CODEX_CREDIT = '도술·가호·몬스터 이미지의 저작권은 「도깨비의 세계」에 있습니다.<br>관리자 요청 시 즉시 삭제될 수 있습니다.';
   var GEAR_RATE_GROUP = { Normal: 'DefaultProb_Max1', Rare: 'DefaultProb_Max3', Heroic: 'DefaultProb_Max5', Legendary: 'DefaultProb' };
   var GEAR_MAT_KO = { '110000000': '요혼석', '110000040': '금강 요혼석' };
 
@@ -4667,11 +3187,10 @@ var APP_BUILD_VER = 'v988';
     soul_heaven: './assets/mat/soul_heaven.webp',
     soul_diamond: './assets/mat/soul_diamond.webp',
     /* v643 — 12/18 오전 패치로 서광·청휘·하광의 곡옥이 「초승달 곡옥」 한 종류로 합쳐졌습니다.
-       v759 — 초승달 곡옥 그림을 연단 상점의 「초승달 곡옥」 칸 아이콘(준형 님 12/18 게임 화면에서 확인한 그림)으로 바꿨습니다.
-       은색 임시 그림을 쓰던 것을 초록 곡옥 그림으로 교체합니다. 세 키 모두 같은 그림을 가리킵니다. */
-    orb_cheonghwi: './assets/mat/orb_crescent.png',
-    orb_seogwang: './assets/mat/orb_crescent.png',
-    orb_hagwang: './assets/mat/orb_crescent.png',
+       그림은 기존 곡옥 세 장 중 은색(하광) 그림을 임시로 씁니다 — 색은 아직 확인 전(추정)입니다. */
+    orb_cheonghwi: './assets/mat/orb_hagwang.webp',
+    orb_seogwang: './assets/mat/orb_hagwang.webp',
+    orb_hagwang: './assets/mat/orb_hagwang.webp',
     /* 임시: 게임 화면에서 잘라낸 도술강화요령서 아이콘. 진짜 아이콘 리소스가 나오면 이 파일만 교체 */
     tmp_dosul_manual: './assets/mat/tmp_dosul_manual.webp'
   };
@@ -4800,677 +3319,64 @@ var APP_BUILD_VER = 'v988';
     return html;
   }
 
-  /* v664 — 연단 성장. 계열 이름은 준형 님 지시대로, 값은 원본 표에서 확인한 것만 채웁니다. */
+  /* v663 — 연단 성장. 원본 표에서 확인한 값만 채우고, 확인 못 한 칸은 「미확인」으로 둡니다. */
   var YEONDAN = (typeof window !== 'undefined' && window.YM_YEONDAN) || null;
   function ydpNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function ydpAttr(v) {
-    if (v === null || v === undefined) { return '미확인'; }
-    return (Math.round(v * 100) / 100).toString();
-  }
-  function ydOpenData(n) {
-    var lb = (YEONDAN && YEONDAN.lb) || [];
-    var i = Math.max(0, Math.min(lb.length - 1, (n || 1) - 1));
-    return lb[i] || null;
-  }
-  /* 개방 탭 드래그 중 가벼운 텍스트(구간·조건·개방 후) 갱신 */
-  function paintOpenLight(n) {
-    var body = $('#codex-body');
-    if (!body) { return; }
-    var lb = YEONDAN.lb || [];
-    var canOpen = n < lb.length;
-    var lo = n * 10 + 1, hi = n * 10 + 10;
-    var cur = canOpen ? (lb[n] || {}) : {};
-    var stg = $('[data-yd-stagelabel]', body);
-    if (stg) { stg.textContent = '현재 ' + n + '개방'; }
-    var stv = $('[data-yd-stagelv]', body);
-    if (stv) { stv.textContent = '올리는 구간 Lv.' + lo + '~' + hi; }
-    var cond = $('[data-yd-opencond]', body);
-    if (cond) {
-      var costTxt = (cur.count == null) ? '확인 중' : (YD_MAT.low + ' ' + ydpNum(cur.count) + '개');
-      var coinTxt = (cur.coin == null) ? '확인 중' : ('엽전 ' + ydpNum(cur.coin));
-      cond.innerHTML = '<span>' + (canOpen
-          ? ('여섯 능력치 <b>Lv.' + hi + '</b> 채우면 <b>' + (n + 1) + '개방 가능</b>')
-          : ('여섯 능력치 <b>Lv.' + hi + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
-        (canOpen ? ('<span>비용: <b>' + costTxt + '</b> · <b>' + coinTxt + '</b></span>' +
-          '<span>개방 후 <b>Lv.' + (hi + 1) + '</b></span>') : '');
-    }
-    var sub = $('[data-yd-lbsub]', body);
-    if (sub) {
-      sub.textContent = canOpen
-        ? (n + '개방에서 개방하면 ' + (n + 1) + '개방이 됩니다. 값은 ' + (n + 1) + '회차 기준입니다.')
-        : (n + '개방은 개방 없이 성장만 하는 구간입니다.');
-    }
-  }
-
   function renderYeondanScreen() {
-    var ydTabs = [['growth', '성장'], ['table', '표'], ['shop', '상점']];
-    var tab = 'growth';
-    ydTabs.forEach(function (t) { if (CODEX.ydTab === t[0]) { tab = t[0]; } });
-    /* v742 (준형 님 지시): 화살표 옆 한 줄 제목 「연단도감」 · 중복 큰 제목 제거 · 성장 안내 부제는 성장 탭에서만 */
-    var ydSub = tab === 'growth' ? '<p class="screen__sub">연단 성장은 30단계(레벨 Lv.1~300)이고, 개방은 29회까지입니다. 능력치 여섯 가지를 따로 올립니다.</p>' : '';
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">연단도감</span></div>' +
-      (ydSub ? '<header class="screen__head">' + ydSub + '</header>' : '');
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 연단</span></div>' +
+      '<header class="screen__head">' +
+      '<h2 class="screen__title">연단 성장</h2>' +
+      '<p class="screen__sub">연단 성장 30단계입니다. 계열 6가지가 있고, 계열마다 재료와 엽전은 같고 오르는 능력치가 다릅니다.</p>' +
+      '</header>';
     if (!YEONDAN || !YEONDAN.groups) {
       return html + '<p class="screen__sub">연단 자료를 불러오지 못했어요.</p>';
     }
-    html += '<div class="yd-tabs">';
-    ydTabs.forEach(function (t) {
-      html += '<button type="button" class="yd-tab' + (tab === t[0] ? ' is-on' : '') + '" data-yd-tab="' + t[0] + '">' + t[1] + '</button>';
+    var gi = Math.max(0, Math.min(YEONDAN.groups.length - 1, CODEX.ydGroup || 0));
+    html += '<div class="codex-chips">';
+    YEONDAN.groups.forEach(function (g, idx) {
+      html += '<button type="button" class="codex-chip' + (idx === gi ? ' is-on' : '') + '" data-yd-group="' + idx + '">계열 ' + (idx + 1) + '</button>';
     });
     html += '</div>';
-    if (tab === 'table') { return html + renderYeondanTable(); }
-    if (tab === 'shop') { return html + renderYeondanShop(); }
-    return html + renderYeondanGrowth();
-  }
-  /* 연단 개방 재료 이름 — 한 곳에서 바꾸면 화면 전체에 반영됩니다.
-     v715(준형님 12/18): 1~19회차는 요혼석, 20~29회차는 금강요혼석.
-     12/19 준형님 지시 「연단은 무결한 화금석」 반영 대기 — 아래 두 값만 바꾸면 됩니다. */
-  var YD_MAT = {
-    low: '요혼석',
-    high: '금강요혼석',
-    highNote: '20회차부터 개방 재료가 금강요혼석으로 바뀝니다.'
-  };
-  function ydOpenMatName(n) { return (n + 1) <= 19 ? YD_MAT.low : YD_MAT.high; }
-  /* v906 (2026-12-24): 연단 등급 범위 — 하급 Lv.1~100 · 중급 Lv.101~200 · 상급 Lv.201~300 (클라이언트 표 기준) */
-  function ydTierName(n) { return (n + 1) <= 10 ? '하급 연단고' : ((n + 1) <= 20 ? '중급 연단고' : '상급 연단고'); }
-  function ydTierRange(n) { return (n + 1) <= 10 ? 'Lv.1~100' : ((n + 1) <= 20 ? 'Lv.101~200' : 'Lv.201~300'); }
-  function ydOpenMatSummary() {
-    var lb = YEONDAN.lb || [];
-    var a = 0, b = 0;
-    lb.forEach(function (x, i) { if ((i + 1) <= 19) { a += x.count || 0; } else { b += x.count || 0; } });
-    return YD_MAT.low + ' ' + ydpNum(a) + '개 · ' + YD_MAT.high + ' ' + ydpNum(b) + '개';
-  }
-
-  /* v713 (준형님 12/18): 개방·계산 탭을 「성장」 하나로 합쳤습니다.
-     두 바 → 조건 줄 → 다음 개방에서 오르는 능력치 → 여기까지 누적 능력치 → 필요한 재화 순서입니다. */
-  function renderYeondanGrowth() {
-    var lb = YEONDAN.lb || [];
-    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-    var openMax = lb.length || (stages - 1);
-    var N = Math.max(0, Math.min(openMax, (CODEX.ydCalcOpen == null ? 0 : CODEX.ydCalcOpen)));
-    var M = Math.max(1, Math.min(10, CODEX.ydCalcLv || 10));
-    var lo = N * 10 + 1;
-    var lvAbs = lo + M - 1;
-    var canOpen = N < openMax;
-    var t = ydCalcTotals(N + 1, M);
-    var html = '';
-
-    html += '<div class="yd-openpick">' +
-      '<div class="yd-openpick__row"><span class="yd-openpick__lab">개방</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="-1" aria-label="개방 하나 줄이기">−</button>' +
-        '<input type="number" class="yd-numin" data-yd-calcopeninput inputmode="numeric" min="0" max="' + openMax + '" step="1" value="' + N + '" aria-label="개방"><span class="yd-numunit">개방</span>' +
-        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="1" aria-label="개방 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + N + '" data-yd-calcopen aria-label="개방">' +
-      '<div class="yd-openpick__row" style="margin-top:10px"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="-1" aria-label="레벨 하나 줄이기">−</button>' +
-        '<span class="yd-numunit">Lv.</span><input type="number" class="yd-numin" data-yd-calclvinput inputmode="numeric" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" aria-label="올리는 레벨"><span class="yd-numsub" data-yd-calclvsub>(' + M + '/10)</span>' +
-        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="1" aria-label="레벨 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
-      '</div>';
-
-    if (N >= 18) {
-      html += '<p class="yd-matnote">' + YD_MAT.highNote + '</p>';
-    }
-    html += '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpen
-        ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
-        : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
-      '<span data-yd-calccond2>' + (canOpen ? ('개방 후 <b>Lv.' + (lo + 10) + '</b>') : '') + '</span></div>';
-
-    var prevIdx = canOpen ? (N - 1) : (openMax - 2);
-    var prevVals = (prevIdx >= 0 && lb[prevIdx] && lb[prevIdx].vals) ? lb[prevIdx].vals : [0, 0, 0, 0, 0, 0];
-    var showVals = canOpen
-      ? ((lb[N] || {}).vals || [])
-      : (((lb[openMax - 1] || {}).vals) || [0, 0, 0, 0, 0, 0]);
-    html += '<div class="menu-card"><h3 class="menu-card__title">' + (canOpen ? '다음 개방에서 바뀌는 능력치' : (openMax + '개방 능력치')) + '</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + (canOpen
-        ? ((N + 1) + '회차 개방 후 값입니다. 앞 숫자는 지금 ' + N + '개방 값이고, 괄호는 오르는 만큼입니다.')
-        : ('개방 값은 회차마다 그 값으로 바뀌고 더하지 않습니다. 괄호는 직전 개방보다 오르는 만큼입니다.')) +
-      ' <span class="yd-est">개방 능력치가 누적 표시값인지는 클라이언트 표에 표기가 없어 추정입니다.</span></p>';
-    YEONDAN.names.forEach(function (nm, i) {
-      var v = showVals[i] == null ? null : Math.round(showVals[i] * 100) / 100;
-      var pv = prevVals[i] == null ? null : Math.round(prevVals[i] * 100) / 100;
-      var inc = (v == null || pv == null) ? null : Math.round((v - pv) * 100) / 100;
-      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val">' + ((canOpen && pv != null) ? '<span class="yd-statrow__from">' + ydpNum(pv) + ' →</span> ' : '') +
-        '<b>' + (v == null ? '확인 중' : ydpNum(v)) + '</b>' +
-        (inc == null ? '' : ' <span class="yd-statrow__from">(+' + ydpNum(inc) + ')</span>') + '</span></div>';
+    var grp = YEONDAN.groups[gi];
+    var rows = grp.rows.map(function (r) {
+      var st = YEONDAN.steps[r.n - 1] || {};
+      var mat = (r.count === null || r.count === undefined) ? '미확인' : (r.slots + '칸 × ' + r.count + '개');
+      var coin = (r.cost === null || r.cost === undefined) ? '미확인' : (ydpNum(r.cost) + ' (칸당)');
+      return [String(r.n), (st.point === null || st.point === undefined) ? '미확인' : ydpNum(st.point), '미확인', mat, coin];
     });
-    /* v735: 개방 1회 비용은 아래 「필요한 재화」 카드의 「다음 개방」 줄에 있어 여기서는 뺍니다 */
-    html += '</div>';
-
-    /* (3-2) 능력치 1레벨당 (steps 표 값) */
-    var gr = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? (YEONDAN.groups[0].rows[N] || {}) : {};
-    var tierNm = ydTierName(N) + ' · ' + ydTierRange(N);
-    html += '<div class="menu-card"><h3 class="menu-card__title">능력치 1레벨당 오르는 값</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">Lv.' + lo + '~' + (lo + 9) + ' 구간에서 한 칸 오를 때입니다. 클라이언트 표에 단위 표기가 없어, 이 값이 레벨마다 오르는 값인지 구간 합계인지는 추정입니다.</p>';
-    YEONDAN.names.forEach(function (nm, i) {
-      var g = YEONDAN.groups[i] || YEONDAN.groups[0];
-      var row = (g && g.rows) ? (g.rows[N] || {}) : {};
-      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val">+<b>' + (row.attr == null ? '확인 중' : ydpNum(row.attr)) + '</b></span></div>';
-    });
-    html += '<div class="yd-costline"><span>' + tierNm + ' ' + (gr.count == null ? '확인 중' : ydpNum(gr.count) + '개') + ' · 엽전 ' + (gr.cost == null ? '확인 중' : ydpNum(gr.cost)) + '</span></div>';
-    html += '</div>';
-
-    html += '<div class="menu-card"><h3 class="menu-card__title">여기까지 누적 능력치 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>성장 능력치에 그 회차 개방 값을 더한 총합입니다. 개방 값은 회차마다 그 값으로 바뀝니다.</p>';
-    YEONDAN.names.forEach(function (nm, i) {
-      var grow = Math.round(t.attrs[i] * 100) / 100;
-      var bonus = Math.round(t.openVals[i] * 100) / 100;
-      html += '<div class="yd-statrow yd-statrow--calc"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round((grow + bonus) * 100) / 100) + '</b>' +
-        '<span class="yd-statrow__from">성장 +' + ydpNum(grow) + ' · 개방 ' + ydpNum(bonus) + '</span></span></div>';
-    });
-    html += '</div>';
-
-    html += '<div class="menu-card"><h3 class="menu-card__title">필요한 재화 <span class="codex-count">' + N + '개방 Lv.' + lvAbs + ' 기준</span></h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">위 누적 능력치와 같은 목표까지 드는 값입니다.</p>' +
-      (t.openMatLow || t.openMatHigh
-        ? ('<div class="yd-costline"><span>' +
-            (t.openMatLow ? matInline('soul_common', '요혼석 ' + ydpNum(t.openMatLow) + '개') : '') +
-            (t.openMatHigh ? ((t.openMatLow ? ' ' : '') + matInline('soul_diamond', '금강요혼석 ' + ydpNum(t.openMatHigh) + '개')) : '') +
-            '</span><span class="yd-costline__note">개방 ' + (t.N - 1) + '회차까지</span></div>')
-        : '') +
-      '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + ydpNum(t.coinAll) + '</span>' +
-      '<span class="yd-costline__note">성장 ' + ydpNum(t.coinGrow) + ' + 개방 ' + ydpNum(t.coinOpen) + '</span></div>' +
-      '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
-      '<span>중급 연단고 ' + ydpNum(t.mats.mid) + '개</span>' +
-      '<span>상급 연단고 ' + ydpNum(t.mats.high) + '개</span></div>';
-    if (canOpen) {
-      var nx = lb[N] || {};
-      html += '<div class="yd-costline yd-costline--next"><span>다음 개방(' + (N + 1) + '회차): ' + ydOpenMatName(N) + ' ' + (nx.count == null ? '확인 중' : ydpNum(nx.count) + '개') + ' · 엽전 ' + (nx.coin == null ? '확인 중' : ydpNum(nx.coin)) + '</span></div>';
-    }
-    html += '</div>';
+    html += gearTable(['단계', '필요 연단 포인트', '능력치', '재료', '엽전'], rows);
+    html += '<p class="screen__sub" style="margin-top:10px">확인된 값: 단계별 필요 연단 포인트, 재료 칸 수와 개수, 엽전.</p>';
+    html += '<p class="screen__sub">재료는 단계 구간마다 다른 재료로 바뀝니다. 1~10단계·11~20단계·21~30단계가 각각 다른 재료입니다.</p>';
+    html += '<p class="screen__sub">계열 이름·재료 이름·능력치 항목은 원본 표와 대조 중이라 「미확인」으로 둡니다. 확인되는 대로 채웁니다.</p>';
+    html += '<p class="screen__sub">연단술·연단 상점은 넣지 않았습니다.</p>';
     return html;
   }
-
-  function renderYeondanOpen() {
-    var lb = YEONDAN.lb || [];
-    /* v706 (준형님 12/18 확정): 개방 회차는 0개방에서 시작합니다.
-       n개방의 올리는 구간은 Lv.(10n+1)~10(n+1)이고, 개방하면 Lv.10(n+1)+1이 됩니다.
-       개방은 0~28개방에서 할 수 있고(비용·보상은 lb[n]), 29개방은 개방 없이 성장만 하는 구간입니다. */
-    var growthStages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-    var openMax = lb.length || (growthStages - 1);
-    var open = Math.max(0, Math.min(openMax, CODEX.ydOpen || 0));
-    var canOpen = open < openMax;
-    var cur = canOpen ? (lb[open] || {}) : {};
-    var lo = open * 10 + 1, hi = open * 10 + 10;
-    var lv = Math.max(lo, Math.min(hi, CODEX.ydLv || hi));
-    var html = '';
-    html += '<div class="yd-openpick">' +
-      '<div class="yd-openpick__row"><span class="yd-openpick__lab">개방 회차</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-yd-step="open" data-dir="-1" aria-label="개방 하나 줄이기">−</button>' +
-        '<input type="number" class="yd-numin" data-yd-openinput inputmode="numeric" min="0" max="' + openMax + '" step="1" value="' + open + '" aria-label="개방 회차"><span class="yd-numunit">개방</span>' +
-        '<button type="button" class="yd-step" data-yd-step="open" data-dir="1" aria-label="개방 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + open + '" data-yd-openrange aria-label="개방 회차">' +
-      '</div>';
-    var sumVals = [0, 0, 0, 0, 0, 0], sumMat = 0, sumCoin = 0;
-    lb.forEach(function (x) {
-      (x.vals || []).forEach(function (v, i) { sumVals[i] += v; });
-      sumMat += x.count || 0;
-      sumCoin += x.coin || 0;
-    });
-    var vals = canOpen ? (cur.vals || []) : sumVals;
-    html += '<div class="menu-card yd-lbcard"><h3 class="menu-card__title">' +
-      (canOpen ? '개방 획득 능력치' : (open + '개방까지 개방 보상 합계')) + '</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px" data-yd-lbsub>' + (canOpen
-        ? (open + '개방에서 개방하면 ' + (open + 1) + '개방이 됩니다. 값은 ' + (open + 1) + '회차 기준입니다.')
-        : (open + '개방은 마지막이라 더 개방이 없습니다. 위 값은 ' + lb.length + '번 개방해서 받은 보상 합계입니다.')) + '</p>';
-    YEONDAN.names.forEach(function (nm, i) {
-      var v = vals[i] == null ? null : Math.round(vals[i] * 100) / 100;
-      var txt = (v == null) ? '확인 중' : ydpNum(v);
-      html += '<div class="yd-statrow"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val">' + (canOpen ? '<span class="yd-statrow__from">0</span> → ' : '') +
-        '<b data-yd-lbval="' + i + '">' + txt + '</b></span></div>';
-    });
-    if (!canOpen) {
-      html += '<div class="yd-costline yd-costline--total"><span>개방 ' + lb.length + '회 총 필요: ' + ydOpenMatSummary() + ' · 엽전 ' + ydpNum(sumCoin) + '</span></div>';
-    }
-    html += '</div>';
-    var afterLv = hi + 1;
-    html += '<div class="yd-stage"><b data-yd-stagelabel>현재 ' + open + '개방</b> <span class="yd-lv" data-yd-stagelv>올리는 구간 Lv.' + lo + '~' + hi + '</span></div>';
-    html += '<div class="yd-lvpick"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-yd-step="lv" data-dir="-1" aria-label="레벨 하나 줄이기">−</button>' +
-        '<span class="yd-numunit">Lv.</span><input type="number" class="yd-numin" data-yd-lvinput inputmode="numeric" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" aria-label="올리는 레벨">' +
-        '<button type="button" class="yd-step" data-yd-step="lv" data-dir="1" aria-label="레벨 하나 늘리기">+</button>' +
-      '</span>' +
-      '<input type="range" class="yd-range" min="' + lo + '" max="' + hi + '" step="1" value="' + lv + '" data-yd-lvrange aria-label="올리는 레벨">' +
-      '</div>';
-    var costTxt = (cur.count == null) ? '확인 중' : ('요혼석 ' + ydpNum(cur.count) + '개');
-    var coinTxt = (cur.coin == null) ? '확인 중' : ('엽전 ' + ydpNum(cur.coin));
-    html += '<div class="yd-opencond" data-yd-opencond><span>' + (canOpen
-        ? ('여섯 능력치 <b>Lv.' + hi + '</b> 채우면 <b>' + (open + 1) + '개방 가능</b>')
-        : ('여섯 능력치 <b>Lv.' + hi + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
-      (canOpen ? ('<span>비용: <b>' + costTxt + '</b> · <b>' + coinTxt + '</b></span>' +
-        '<span>개방 후 <b>Lv.' + afterLv + '</b></span>') : '') + '</div>';
-    html += '<div class="yd-cards">';
-    YEONDAN.names.forEach(function (nm, i) {
-      var g = YEONDAN.groups[i] || YEONDAN.groups[0];
-      var row = g && g.rows ? (g.rows[open] || {}) : {};
-      var tier = (open + 1) <= 10 ? '하급' : ((open + 1) <= 20 ? '중급' : '상급');
-      html += '<div class="yd-card"><div class="yd-card__nm">' + esc(nm) + '</div>' +
-        '<div class="yd-card__lv" data-yd-cardlv="' + i + '">Lv.' + lv + '</div>' +
-        '<div class="yd-card__up">능력치<br><b data-yd-cardup="' + i + '">+' + (row.attr == null ? '확인 중' : ydpNum(row.attr)) + '</b></div>' +
-        '<div class="yd-card__cost">' + tier + ' 연단고 ' + (row.count == null ? '?' : ydpNum(row.count)) + '개 · 엽전 ' + (row.cost == null ? '?' : ydpNum(row.cost)) + '</div>' +
-        '<div class="yd-card__prog"><span data-yd-cardprog="' + i + '">' + (lv - lo + 1) + '</span>/10</div>' +
-        '<div class="yd-card__bar"><span data-yd-cardbar="' + i + '" style="width:' + ((lv - lo + 1) * 10) + '%"></span></div>' +
-        '</div>';
-    });
-    html += '</div>';
-    html += '<p class="screen__sub">개방은 레벨업 다음에 옵니다. 여섯 능력치를 그 회차 구간 끝(1개방은 Lv.10)까지 올린 뒤 개방을 누르면 Lv.11이 되고, 다음 구간은 Lv.11~20입니다. 능력치 값은 Lv 하나 오를 때 오르는 값입니다. 회차별 재화는 표 탭에서 볼 수 있어요.</p>';
-    return html;
-  }
-  /* v683 (오즈 기준 12/18): 목표 개방·Lv까지 누적 능력치와 총 필요 재화를 셉니다.
-     성장 능력치(단계별 Lv 값)와 개방 보상 능력치(개방 비용표 값)는 원본에서 따로 오는 값이라
-     한 칸에 합치지 않고 나눠서 보여 줍니다. */
-  function ydCalcTotals(openN, lvM) {
-    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-    var N = Math.max(1, Math.min(stages, openN || 1));
-    var M = Math.max(1, Math.min(10, lvM || 10));
-    var attrs = [0, 0, 0, 0, 0, 0];
-    var mats = { low: 0, mid: 0, high: 0 };
-    var coinGrow = 0;
-    YEONDAN.names.forEach(function (nm, i) {
-      var g = YEONDAN.groups[i] || YEONDAN.groups[0];
-      var rows = (g && g.rows) || [];
-      for (var st = 1; st <= N; st += 1) {
-        var r = rows[st - 1] || {};
-        var lvs = (st < N) ? (r.slots || 10) : M;
-        if (r.attr != null) { attrs[i] += r.attr * lvs; }
-        if (r.count != null) {
-          if (st <= 10) { mats.low += r.count * lvs; } else if (st <= 20) { mats.mid += r.count * lvs; } else { mats.high += r.count * lvs; }
-        }
-        if (r.cost != null) { coinGrow += r.cost * lvs; }
-      }
-    });
-    var openMat = 0, openMatLow = 0, openMatHigh = 0, coinOpen = 0, openVals = [0, 0, 0, 0, 0, 0];
-    /* v743 (준형 님 12/19, 오즈 클뜯 정정): 개방 능력치는 회차마다 「개방 후 값」으로 바뀝니다.
-       원본 attributealchemygrowth는 개방 회차마다 묶음 하나만 가리키고(합산 아님),
-       게임 화면도 1개방 25 → 2개방 30처럼 바뀌는 값으로 보여 줍니다.
-       재료·엽전은 회차마다 드는 값이라 그대로 더합니다. */
-    for (var k = 0; k < N - 1; k += 1) {
-      var lb = (YEONDAN.lb || [])[k];
-      if (!lb) { break; }
-      openMat += lb.count || 0;
-      /* v760 (준형님 12/20 지적): 개방 재료도 회차에 따라 요혼석(1~19회차)과 금강요혼석(20~29회차)으로 나눠 셉니다. */
-      if ((k + 1) <= 19) { openMatLow += lb.count || 0; } else { openMatHigh += lb.count || 0; }
-      coinOpen += lb.coin || 0;
-    }
-    if (N >= 2) {
-      openVals = (((YEONDAN.lb || [])[N - 2] || {}).vals || [0, 0, 0, 0, 0, 0]).slice();
-    }
-    return { N: N, M: M, attrs: attrs, mats: mats, coinGrow: coinGrow, openMat: openMat, openMatLow: openMatLow, openMatHigh: openMatHigh, coinOpen: coinOpen, openVals: openVals, coinAll: coinGrow + coinOpen };
-  }
-  /* v709 (준형님 12/18): 드래그 중에도 조건 줄·설명 문장은 바로 갱신해 값이 어긋나 보이지 않게 합니다. */
-  function paintCalcLight(N, M) {
-    var body = $('#codex-body');
-    if (!body) { return; }
-    var lbLen = (YEONDAN.lb || []).length || 29;
-    var lo = N * 10 + 1;
-    var lvAbs = lo + M - 1;
-    var canOpen = N < lbLen;
-    var c1 = $('[data-yd-calccond1]', body);
-    if (c1) {
-      c1.innerHTML = canOpen
-        ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
-        : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · <b>마지막 구간</b>');
-    }
-    var c2 = $('[data-yd-calccond2]', body);
-    if (c2) { c2.innerHTML = canOpen ? ('개방 후 <b>Lv.' + (lo + 10) + '</b>') : ''; }
-    var sub = $('[data-yd-calcsub]', body);
-    if (sub) {
-      sub.textContent = '성장 능력치에 그 회차 개방 값을 더한 총합입니다. 개방 값은 회차마다 그 값으로 바뀝니다.';
-    }
-  }
-
-  function renderYeondanCalc() {
-    var stages = (YEONDAN.groups[0] && YEONDAN.groups[0].rows) ? YEONDAN.groups[0].rows.length : 30;
-    var openMax = (YEONDAN.lb || []).length || (stages - 1);   /* 개방은 29회까지 (v705) */
-    var N = Math.max(0, Math.min(openMax, CODEX.ydCalcOpen || 0));   /* 0개방부터 (v706) */
-    var M = Math.max(1, Math.min(10, CODEX.ydCalcLv || 10));
-    var t = ydCalcTotals(N + 1, M);
-    var lo = N * 10 + 1;
-    var lvAbs = lo + M - 1;
-    var canOpenC = N < openMax;
-    var html = '<div class="yd-openpick">' +
-      '<div class="yd-openpick__row"><span class="yd-openpick__lab">목표 개방</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="-1" aria-label="목표 개방 하나 줄이기">−</button>' +
-        '<input type="number" class="yd-numin" data-yd-calcopeninput inputmode="numeric" min="0" max="' + openMax + '" step="1" value="' + N + '" aria-label="목표 개방"><span class="yd-numunit">개방</span>' +
-        '<button type="button" class="yd-step" data-yd-step="calcopen" data-dir="1" aria-label="목표 개방 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '<input type="range" class="yd-range" min="0" max="' + openMax + '" step="1" value="' + N + '" data-yd-calcopen aria-label="목표 개방">' +
-      '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">올리는 레벨</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="-1" aria-label="레벨 하나 줄이기">−</button>' +
-        '<span class="yd-numunit">Lv.</span><input type="number" class="yd-numin" data-yd-calclvinput inputmode="numeric" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" aria-label="올리는 레벨"><span class="yd-numsub" data-yd-calclvsub>(' + M + '/10)</span>' +
-        '<button type="button" class="yd-step" data-yd-step="calclv" data-dir="1" aria-label="레벨 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '<input type="range" class="yd-range" min="1" max="' + (stages * 10) + '" step="1" value="' + lvAbs + '" data-yd-calclv aria-label="올리는 레벨">' +
-      '<div class="yd-opencond"><span data-yd-calccond1>' + (canOpenC
-        ? ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b> 채우면 <b>' + (N + 1) + '개방 가능</b>')
-        : ('여섯 능력치 <b>Lv.' + (lo + 9) + '</b>까지 · <b>마지막 구간</b>')) + '</span>' +
-      '<span data-yd-calccond2>' + (canOpenC ? ('개방 후 <b>Lv.' + (lo + 10) + '</b>') : '') + '</span></div>' +
-      '</div>';
-    /* v684 (오즈 기준 12/18): 개방 보상 능력치를 성장 능력치와 합쳐 총합으로 보여 줍니다. */
-    html += '<div class="menu-card"><h3 class="menu-card__title">누적 능력치</h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px" data-yd-calcsub>' + N + '개방 Lv.' + lvAbs + '까지 여섯 능력치를 모두 올린 값입니다. 성장 능력치와 개방 보상 능력치를 더한 총합입니다.</p>';
-    YEONDAN.names.forEach(function (nm, i) {
-      var grow = Math.round(t.attrs[i] * 100) / 100;
-      var bonus = Math.round(t.openVals[i] * 100) / 100;
-      html += '<div class="yd-statrow yd-statrow--calc"><span class="yd-statrow__nm">' + esc(nm) + '</span>' +
-        '<span class="yd-statrow__val"><b>+' + ydpNum(Math.round((grow + bonus) * 100) / 100) + '</b>' +
-        '<span class="yd-statrow__from"> 성장 +' + ydpNum(grow) + ' · 개방 +' + ydpNum(bonus) + '</span></span></div>';
-    });
-    html += '<div class="yd-costline"><span>하급 연단고 ' + ydpNum(t.mats.low) + '개</span>' +
-      '<span>중급 연단고 ' + ydpNum(t.mats.mid) + '개</span>' +
-      '<span>상급 연단고 ' + ydpNum(t.mats.high) + '개</span></div>';
-    html += '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + ydpNum(t.coinGrow) + '</span>' +
-      '<span class="yd-costline__note">성장에 드는 엽전</span></div>';
-    html += '</div>';
-    html += '<div class="menu-card"><h3 class="menu-card__title">개방 비용 <span class="codex-count">' + (N - 1) + '회</span></h3>' +
-      '<p class="screen__sub" style="margin:0 0 6px">' + N + '개방을 여는 데 드는 값입니다(1~' + (N - 1) + '개방).</p>';
-    html += '<div class="yd-costline"><span>재료 ' + ydpNum(t.openMat) + '개</span>' +
-      '<span class="yd-costline__coin">엽전 ' + ydpNum(t.coinOpen) + '</span></div>';
-    html += '<div class="yd-costline"><span class="yd-costline__coin">엽전 합계 ' + ydpNum(t.coinAll) + '</span>' +
-      '<span class="yd-costline__note">성장 + 개방</span></div>';
-    html += '</div>';
-    html += '<p class="screen__sub">누적 능력치는 성장 능력치와 개방 보상 능력치를 더한 총합이고, 줄마다 성장분과 개방분을 나눠 적었습니다. 엽전 합계는 성장 엽전과 개방 엽전을 더한 값입니다.</p>';
-    return html;
-  }
-
-  /* v695 (오즈 시안 12/18): 연단 상점 — 화금석 3종 구역 표.
-     시안 모양(품목·수량·가격·주간 한정 4칸 표)을 그대로 따르고, 글씨색만 앱의 밝은 배경에 맞춥니다. */
-  function renderYeondanShop() {
-    var shop = (typeof window !== 'undefined' && window.YM_YEONDAN_SHOP) || [];
-    if (!shop.length) { return '<p class="screen__sub">연단 상점 자료를 불러오지 못했어요.</p>'; }
-    function shopIcon(file, size) {
-      return file ? '<img class="yd-shop__img" src="./assets/yeondan-shop/' + esc(file) + '" alt="" loading="lazy" width="' + size + '" height="' + size + '">' : '';
-    }
-    /* v735: 그룹 제목에 이미 재화 이름이 있어 범례 3종은 뺐습니다 */
-    var html = '';
-    shop.forEach(function (grp) {
-      html += '<div class="yd-shop__group">' +
-        '<div class="yd-shop__ghead">' + shopIcon(grp.icon, 22) + '<b>' + esc(grp.title) + '</b></div>' +
-        '<div class="yd-shop__cols"><span>품목</span><span>수량</span><span>가격</span><span>주간 한정</span></div>';
-      grp.items.forEach(function (it) {
-        var qty = it.qty ? esc(it.qty) : '<i class="yd-shop__unk">미확인</i>';
-        var price = (it.price === null || it.price === undefined)
-          ? '<i class="yd-shop__unk">미확인</i>'
-          : shopIcon(grp.icon, 15) + '<b>' + ydpNum(it.price) + '</b>';
-        var week = it.week === 'none' ? '—'
-          : ((it.week === null || it.week === undefined) ? '<i class="yd-shop__unk">미확인</i>' : ydpNum(it.week));
-        var nmIcon = it.icon ? shopIcon(it.icon, 26)
-          : '<span class="yd-shop__letter">' + esc((it.name || '?').slice(0, 1)) + '</span>';
-        html += '<div class="yd-shop__row">' +
-          '<span class="yd-shop__nm">' + nmIcon + '<span>' + esc(it.name) + '</span></span>' +
-          '<span class="yd-shop__qty">' + qty + '</span>' +
-          '<span class="yd-shop__price">' + price + '</span>' +
-          '<span class="yd-shop__week">' + week + '</span>' +
-          '</div>';
-      });
-      html += '</div>';
-    });
-    html += '<p class="screen__sub">가격·수량·주간 한정은 게임 화면에서 확인한 값입니다. 선녀의 행운 상자와 도술 강화 요령서는 확인이 덜 돼 「미확인」으로 적었습니다.</p>';
-    return html;
-  }
-
-  function renderYeondanTable() {
-    var first = YEONDAN.groups[0] && YEONDAN.groups[0].rows ? YEONDAN.groups[0].rows : [];
-    var html = '<p class="screen__sub" style="margin:0 0 8px">한 줄이 한 개방 구간입니다. 칸 하나는 Lv 하나 기준입니다.</p>' +
-      '<p class="screen__sub" style="margin:0 0 8px">등급 범위는 하급 Lv.1~100 · 중급 Lv.101~200 · 상급 Lv.201~300입니다. 클라이언트 표에 단위 표기가 없어, 성장 값이 레벨마다 오르는 값인지 구간 합계인지와 개방 능력치가 누적 표시값인지는 추정입니다.</p>';
-    var lbLen = (YEONDAN.lb || []).length || (first.length - 1);
-    for (var n = 0; n <= lbLen; n++) {
-      var lo = n * 10 + 1, hi = n * 10 + 10;
-      var base = first[n] || {};
-      var canOpen = n < lbLen;
-      var attrLine = YEONDAN.groups.map(function (g) {
-        var r = g.rows[n] || {};
-        return '<span class="yd-row__at"><i>' + esc(g.name) + '</i> +' + (r.attr == null ? '?' : ydpNum(r.attr)) + '</span>';
-      }).join('');
-      var matNm = ydTierName(n);
-      var mat = (base.count === null || base.count === undefined) ? '미확인' : (matNm + ' ' + ydpNum(base.count) + '개');
-      var coin = (base.cost === null || base.cost === undefined) ? '미확인' : ydpNum(base.cost);
-      /* v711 (준형님 12/18): 각 행에 그 회차 개방 비용을 같이 적습니다. */
-      var lbRow = canOpen ? ((YEONDAN.lb || [])[n] || {}) : null;
-      var openCost = lbRow
-        ? '<div class="yd-row__cost yd-row__cost--open">개방 비용: ' + ydOpenMatName(n) + ' ' + (lbRow.count == null ? '미확인' : ydpNum(lbRow.count) + '개') + ' · 엽전 ' + (lbRow.coin == null ? '미확인' : ydpNum(lbRow.coin)) + '</div>'
-        : '';
-      /* v743 (준형 님 12/19): 구간마다 개방 후 값과 그때 오르는 만큼을 함께 적습니다. */
-      var prevLbRow = (n >= 1) ? (((YEONDAN.lb || [])[n - 1] || {}).vals || []) : [];
-      var lbValLine = (lbRow && lbRow.vals)
-        ? '<div class="yd-row__cost yd-row__cost--lb">개방 후 값: ' + lbRow.vals.map(function (v, i) {
-            var pv = prevLbRow[i] == null ? 0 : prevLbRow[i];
-            var inc = Math.round((v - pv) * 100) / 100;
-            return esc(YEONDAN.names[i]) + ' ' + ydpNum(Math.round(v * 100) / 100) + ' (+' + ydpNum(inc) + ')';
-          }).join(' · ') + '</div>'
-        : '';
-      if (n === 19) {
-        html += '<p class="yd-matnote">여기부터 개방 재료가 금강요혼석으로 바뀝니다(20회차~).</p>';
-      }
-      html += '<div class="yd-row"><div class="yd-row__head"><b>' + n + '개방</b>' +
-        ' <span class="yd-lv">올리는 구간 Lv.' + lo + '~' + hi + '</span>' +
-        ' <span class="yd-lv">' + (canOpen ? ('개방 후 Lv.' + (hi + 1)) : '마지막 구간') + '</span></div>' +
-        '<div class="yd-row__attrs">' + attrLine + '</div>' +
-        '<div class="yd-row__cost">' + mat + ' · 엽전 ' + coin + '</div>' + openCost + lbValLine + '</div>';
-    }
-    html += '<p class="screen__sub">0개방부터 시작합니다. 각 회차 구간 끝(0개방은 Lv.10)까지 올리면 다음 개방이 가능해지고, 개방하면 레벨이 하나 올라갑니다(0개방 → Lv.11). 29개방은 Lv.291~300으로 더 개방이 없습니다.</p>';
-    /* v735: 행마다 이미 「개방 비용」이 있으니 이 카드는 개방 보상 능력치만 보여 줍니다 */
-    if (YEONDAN.lb && YEONDAN.lb.length) {
-      html += '<div class="menu-card" style="margin-top:14px"><h3 class="menu-card__title">개방 값 <span class="codex-count">' + YEONDAN.lb.length + '회</span></h3>';
-      html += '<p class="screen__sub" style="margin:0 0 6px">개방하면 그 회차 값으로 바뀝니다(더하지 않습니다). 괄호는 직전 개방보다 오르는 만큼입니다.</p>';
-      YEONDAN.lb.forEach(function (x, xi) {
-        var prev = (xi >= 1 && YEONDAN.lb[xi - 1].vals) ? YEONDAN.lb[xi - 1].vals : [];
-        var stat = x.vals ? x.vals.map(function (v, i) {
-          var pv = prev[i] == null ? 0 : prev[i];
-          var inc = Math.round((v - pv) * 100) / 100;
-          return YEONDAN.names[i] + ' ' + (Math.round(v * 100) / 100) + ' (+' + inc + ')';
-        }).join(' · ') : '미확인';
-        html += '<div class="yd-lb"><span class="yd-lb__n">' + x.n + '개방</span>' +
-          '<span class="yd-lb__stat">' + esc(stat) + '</span></div>';
-      });
-      html += '</div>';
-    }
-    html += '<p class="screen__sub">성장 재료는 구간마다 하급·중급·상급 연단고로 바뀝니다.</p>';
-    return html;
-  }
-
   function bindYeondanScreen() {
     var body = $('#codex-body');
     if (!body) { return; }
     var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.yeondanOpen = false; renderCodex(); }); }
-    $$('[data-yd-tab]', body).forEach(function (b) {
-      b.addEventListener('click', function () {
-        CODEX.ydTab = b.getAttribute('data-yd-tab');
-        renderCodex();
-      });
-    });
     $$('[data-yd-group]', body).forEach(function (b) {
       b.addEventListener('click', function () {
         CODEX.ydGroup = Number(b.getAttribute('data-yd-group')) || 0;
         renderCodex();
       });
     });
-    /* v708 (준형님 12/18): 드래그 중에는 라벨만 바꾸고, 손을 뗄 때 화면을 다시 그립니다(끊김 방지). */
-    var openRange = $('[data-yd-openrange]', body);
-    if (openRange) {
-      openRange.addEventListener('input', function () {
-        var n = Number(openRange.value) || 0;
-        var oi = $('[data-yd-openinput]', body);
-        if (oi) { oi.value = n; }
-        paintOpenLight(n);
-      });
-      openRange.addEventListener('change', function () {
-        var lbLen = (YEONDAN.lb || []).length || 29;
-        var n = Math.max(0, Math.min(lbLen, Number(openRange.value) || 0));
-        CODEX.ydOpen = n;
-        CODEX.ydLv = null;
-        renderCodex();
-      });
-    }
-    /* v704 (준형님 12/18): 두 바를 맞물립니다.
-       개방 바를 N으로 옮기면 목표 레벨이 그 구간 끝(10N), 레벨 바를 옮기면 그 레벨이 속한 회차로 개방이 따라옵니다. */
-    var calcOpen = $('[data-yd-calcopen]', body);
-    if (calcOpen) {
-      calcOpen.addEventListener('input', function () {
-        var n = Number(calcOpen.value) || 0;
-        var oi = $('[data-yd-calcopeninput]', body);
-        if (oi) { oi.value = n; }
-        var li = $('[data-yd-calclvinput]', body);
-        if (li) { li.value = n * 10 + 1; }
-        var ls = $('[data-yd-calclvsub]', body);
-        if (ls) { ls.textContent = '(1/10)'; }
-        paintCalcLight(n, 1);
-      });
-      calcOpen.addEventListener('change', function () {
-        var n = Number(calcOpen.value) || 0;
-        CODEX.ydCalcOpen = n;
-        CODEX.ydCalcLv = 1;              /* n개방을 마친 직후 = Lv.10n+1 (v707) */
-        renderCodex();
-      });
-    }
-    var calcLv = $('[data-yd-calclv]', body);
-    if (calcLv) {
-      calcLv.addEventListener('input', function () {
-        var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
-        var n = Math.min(29, Math.floor((abs - 1) / 10));
-        var oi = $('[data-yd-calcopeninput]', body);
-        if (oi) { oi.value = n; }
-        var li = $('[data-yd-calclvinput]', body);
-        if (li) { li.value = abs; }
-        var ls = $('[data-yd-calclvsub]', body);
-        if (ls) { ls.textContent = '(' + (((abs - 1) % 10) + 1) + '/10)'; }
-        paintCalcLight(n, ((abs - 1) % 10) + 1);
-      });
-      calcLv.addEventListener('change', function () {
-        var abs = Math.max(1, Math.min(300, Number(calcLv.value) || 1));
-        var lbLen = (YEONDAN.lb || []).length || 29;
-        var n = Math.min(lbLen, Math.floor((abs - 1) / 10));   /* 개방 = floor((레벨-1)/10) */
-        CODEX.ydCalcOpen = n;
-        CODEX.ydCalcLv = ((abs - 1) % 10) + 1;
-        renderCodex();
-      });
-    }
-    /* v710 (준형님 12/18): 값(개방·레벨)을 직접 입력하거나 −/+ 로 한 칸씩 움직일 수 있게. 슬라이더와 같은 상태를 씁니다. */
-    function clampNum(v, lo, hi, dflt) {
-      var n = Number(v);
-      if (!isFinite(n)) { n = dflt; }
-      n = Math.round(n);
-      return Math.max(lo, Math.min(hi, n));
-    }
-    var lbLen2 = (YEONDAN.lb || []).length || 29;
-    var openInput = $('[data-yd-openinput]', body);
-    if (openInput) {
-      openInput.addEventListener('input', function () { paintOpenLight(clampNum(openInput.value, 0, lbLen2, 0)); });
-      openInput.addEventListener('change', function () {
-        CODEX.ydOpen = clampNum(openInput.value, 0, lbLen2, 0);
-        CODEX.ydLv = null;
-        renderCodex();
-      });
-    }
-    var lvInput = $('[data-yd-lvinput]', body);
-    if (lvInput) {
-      lvInput.addEventListener('change', function () {
-        var lo2 = Number(lvInput.min) || 1, hi2 = Number(lvInput.max) || 10;
-        CODEX.ydLv = clampNum(lvInput.value, lo2, hi2, hi2);
-        renderCodex();
-      });
-    }
-    var cOpenInput = $('[data-yd-calcopeninput]', body);
-    if (cOpenInput) {
-      cOpenInput.addEventListener('input', function () {
-        paintCalcLight(clampNum(cOpenInput.value, 0, lbLen2, 0), 1);
-      });
-      cOpenInput.addEventListener('change', function () {
-        CODEX.ydCalcOpen = clampNum(cOpenInput.value, 0, lbLen2, 0);
-        CODEX.ydCalcLv = 1;
-        renderCodex();
-      });
-    }
-    var cLvInput = $('[data-yd-calclvinput]', body);
-    if (cLvInput) {
-      cLvInput.addEventListener('input', function () {
-        var abs = clampNum(cLvInput.value, 1, 300, 1);
-        paintCalcLight(Math.min(lbLen2, Math.floor((abs - 1) / 10)), ((abs - 1) % 10) + 1);
-      });
-      cLvInput.addEventListener('change', function () {
-        var abs = clampNum(cLvInput.value, 1, 300, 1);
-        var n = Math.min(lbLen2, Math.floor((abs - 1) / 10));
-        CODEX.ydCalcOpen = n;
-        CODEX.ydCalcLv = ((abs - 1) % 10) + 1;
-        renderCodex();
-      });
-    }
-    $$('[data-yd-step]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var kind = btn.getAttribute('data-yd-step');
-        var dir = Number(btn.getAttribute('data-dir')) || 1;
-        if (kind === 'open') {
-          CODEX.ydOpen = Math.max(0, Math.min(lbLen2, (CODEX.ydOpen || 0) + dir));
-          CODEX.ydLv = null;
-        } else if (kind === 'lv') {
-          var curOpen = Math.max(0, Math.min(lbLen2, CODEX.ydOpen || 0));
-          var lo3 = curOpen * 10 + 1, hi3 = curOpen * 10 + 10;
-          CODEX.ydLv = Math.max(lo3, Math.min(hi3, (CODEX.ydLv || hi3) + dir));
-        } else if (kind === 'calcopen') {
-          CODEX.ydCalcOpen = Math.max(0, Math.min(lbLen2, (CODEX.ydCalcOpen || 0) + dir));
-          CODEX.ydCalcLv = 1;
-        } else if (kind === 'calclv') {
-          var n2 = Math.max(0, Math.min(lbLen2, CODEX.ydCalcOpen || 0));
-          var abs2 = Math.max(1, Math.min(300, n2 * 10 + (CODEX.ydCalcLv || 1) + dir));
-          var nn = Math.min(lbLen2, Math.floor((abs2 - 1) / 10));
-          CODEX.ydCalcOpen = nn;
-          CODEX.ydCalcLv = ((abs2 - 1) % 10) + 1;
-        }
-        renderCodex();
-      });
-    });
-    var lvRange = $('[data-yd-lvrange]', body);
-    if (lvRange) {
-      lvRange.addEventListener('input', function () {
-        var li = $('[data-yd-lvinput]', body);
-        if (li) { li.value = lvRange.value; }
-        $$('[data-yd-cardlv]', body).forEach(function (el) { el.textContent = 'Lv.' + lvRange.value; });
-      });
-      lvRange.addEventListener('change', function () {
-        var lo = Number(lvRange.min) || 1, hi = Number(lvRange.max) || 10;
-        CODEX.ydLv = Math.max(lo, Math.min(hi, Number(lvRange.value) || hi));
-        renderCodex();
-      });
-    }
   }
 
-  /* 도감 칸 아이콘 — 준형님 12/19 지시(오즈 전달): 보물상자 칸은 「선녀의 행운 상자」 아이콘,
-     연단 칸은 「무결한 화금석」 아이콘으로 바꾸고, 재료 이름(요혼석·금강요혼석)은 그대로 둡니다. */
-  var CODEX_ICON_TREASURE = '<img src="./assets/yeondan-shop/item_event_box_000002_thumb.png" alt="" width="30" height="30">';
-  var CODEX_ICON_YEONDAN = '<img src="./assets/yeondan-shop/alchemy_ston_03.png" alt="" width="30" height="30">';
-
   function codexSectionIcon(key) {
-    if (key === 'yeondan') { return CODEX_ICON_YEONDAN; }
-    if (key === 'treasure') { return CODEX_ICON_TREASURE; }
+    if (key === 'yeondan') { return '<span class="codex-item__emoji">단</span>'; }
+    if (key === 'treasure') { return '<span class="codex-item__emoji">◆</span>'; }
     if (key === 'dosul') {
       var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
-      if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 42, lazy: true, label: '도술' }); }
+      if (icons && icons.has && icons.has(1010020)) { return icons.html(1010020, { size: 30, lazy: true, label: '도술' }); }
       return '<span class="codex-item__emoji">🔮</span>';
     }
     if (key === 'monster') {
       return '<img src="./assets/mon/mon_cmn_000073_thumb.webp" alt="" width="34" height="34">';
     }
-    /* v758 (준형 님 12/20): OS 이모지로 남아 있던 장비·가호·사냥터 카드 아이콘을 실제 게임 이미지로 바꿉니다.
-       장비=전설 검, 가호=전설 봉황 가호, 사냥터=게임 지역 지도(타바로 성 상자 지도에서 범례를 뺀 부분). */
-    if (key === 'gear') { return '<img src="./assets/gear/Sword_Legendary.webp" alt="" width="42" height="42">'; }
-    if (key === 'buff') { return '<img src="./assets/buff/icon_buff_sword_master.webp" alt="" width="42" height="42">'; }
-    if (key === 'blessing') { return '<img src="./assets/blessing/1AL.webp" alt="" width="42" height="42">'; }
-    if (key === 'field') { return '<img src="./assets/img/codex/codex-field-map.webp" alt="" width="42" height="42">'; }
-    return '<span class="codex-item__emoji">•</span>';
+    var emo = { gear: '⚔️', blessing: '🛡️', field: '🗺️' }[key] || '•';
+    return '<span class="codex-item__emoji">' + emo + '</span>';
   }
 
   function codexBack(label) {
@@ -5480,23 +3386,17 @@ var APP_BUILD_VER = 'v988';
   /* v580 (준형님 12/17 신고): 도감 하위 화면에서 폰 뒤로가기가 도감이 아니라 홈으로 튀던 문제.
      하위 화면과 그 위 상세 창을 단계로 세어, 뒤로가기가 한 단계 위로 가게 합니다. */
   function codexDepth() {
-    /* v698 (준형님 12/18 신고): 가호 화면이 목록에 빠져 있어 가호에서 폰 뒤로가기를 누르면 홈으로 튀었습니다. */
-    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen || CODEX.blessingOpen || CODEX.buffOpen)) { return 0; }
+    if (!(CODEX.gearOpen || CODEX.dosulOpen || CODEX.monOpen || CODEX.fieldOpen || CODEX.treasureOpen || CODEX.yeondanOpen)) { return 0; }
     var n = 1;                                   /* 하위 화면 자체 */
     if (CODEX.dosulSkill) { n += 1; }            /* 도술 상세 창 */
     if (CODEX.fieldZone) { n += 1; }             /* 사냥터 상세 창 */
-    if (CODEX.fieldDrop) { n += 1; }             /* 사냥터 드랍 상세 창 */
     if (CODEX.monName) { n += 1; }               /* 사냥터 몬스터 상세 창 */
-    if (CODEX.blessingId) { n += 1; }            /* 가호 상세 창 */
-    if (CODEX.buffId) { n += 1; }                /* 버프 상세 창 */
     return n;
   }
   function codexBackOne() {
     if (CODEX.monName) { CODEX.monName = null; renderCodex(); return true; }
-    if (CODEX.fieldDrop) { CODEX.fieldDrop = null; renderCodex(); return true; }
     if (CODEX.fieldZone) { CODEX.fieldZone = null; renderCodex(); return true; }
     if (CODEX.dosulSkill) { CODEX.dosulSkill = null; renderCodex(); return true; }
-    if (CODEX.buffId) { CODEX.buffId = null; renderCodex(); return true; }
     if (CODEX.gearOpen) { CODEX.gearOpen = false; renderCodex(); return true; }
     if (CODEX.dosulOpen) { CODEX.dosulOpen = false; renderCodex(); return true; }
     if (CODEX.monOpen) { CODEX.monOpen = false; renderCodex(); return true; }
@@ -5504,40 +3404,27 @@ var APP_BUILD_VER = 'v988';
     if (CODEX.treasureRegion) { CODEX.treasureRegion = null; renderCodex(); return true; }
     if (CODEX.treasureOpen) { CODEX.treasureOpen = false; renderCodex(); return true; }
     if (CODEX.yeondanOpen) { CODEX.yeondanOpen = false; renderCodex(); return true; }
-    if (CODEX.blessingId) { CODEX.blessingId = null; renderCodex(); return true; }
-    if (CODEX.buffOpen) { CODEX.buffOpen = false; CODEX.buffId = null; renderCodex(); return true; }
-    if (CODEX.blessingOpen) { CODEX.blessingOpen = false; renderCodex(); return true; }
     return false;
-  }
-
-  /* v809 — 도술도감 상세창 2D 허수아비 미리보기 정리 (창을 닫거나 다른 도술·탭으로 옮길 때 RAF·타이머 누수 방지) */
-  function dsd2dStop() {
-    try {
-      if (typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.destroy) { window.YM_DOSUL2D.destroy(); }
-    } catch (e) {}
   }
 
   function renderCodex() {
     var body = $('#codex-body');
     if (!body) { return; }
-    dsd2dStop();
     if (CODEX.gearOpen) { body.innerHTML = renderGearScreen(); bindGearScreen(); return; }
     if (CODEX.dosulOpen) { body.innerHTML = renderDosulScreen(); bindDosulScreen(); return; }
     if (CODEX.blessingOpen) { body.innerHTML = renderBlessingScreen(); bindBlessingScreen(); return; }
-    if (CODEX.buffOpen) { body.innerHTML = renderBuffScreen(); bindBuffScreen(); return; }
     if (CODEX.monOpen) { body.innerHTML = renderMonScreen(); bindMonScreen(); return; }
     if (CODEX.fieldOpen) { body.innerHTML = renderFieldScreen(); bindFieldScreen(); return; }
     if (CODEX.treasureOpen) { body.innerHTML = renderTreasureScreen(); bindTreasureScreen(); return; }
     if (CODEX.yeondanOpen) { body.innerHTML = renderYeondanScreen(); bindYeondanScreen(); return; }
 
     var html = '<header class="screen__head">' +
+      '<p class="kicker">도감</p>' +
       '<h2 class="screen__title">연못 도감</h2>' +
-      '<p class="screen__sub">강화 재료·사냥터·몬스터 자료를 한곳에 모읍니다. 확인되지 않은 값은 「미확인」으로 표시합니다.</p>' +
+      '<p class="screen__sub">강화 재료와 사냥터·몬스터 자료를 한곳에 모읍니다</p>' +
       '</header>';
-    /* v949 V2.001: 도감 상단 「도술 계산기 열기」 알약 단추 (미리보기 스위치가 켜진 계정에만) */
-    if (S.ui2) {
-      html += '<button type="button" class="v2-btn v2-btn--ghost ui2-calc-link" id="ui2-calc-link">도술 계산기 열기 ›</button>';
-    }
+
+    html += '<p class="screen__sub codex-lead">확인한 칸부터 차례로 엽니다. 확인되지 않은 값은 「미확인」으로 표시합니다.</p>';
 
     html += '<div class="codex-list">';
     var dosulCnt = (typeof window !== 'undefined' && window.YM_DOSUL_DATA && window.YM_DOSUL_DATA.skills)
@@ -5560,15 +3447,11 @@ var APP_BUILD_VER = 'v988';
 
     body.innerHTML = html;
 
-    var codexCalcLink = $('#ui2-calc-link', body);
-    if (codexCalcLink) { codexCalcLink.addEventListener('click', function () { switchTab('dosul'); }); }
-
     $$('[data-codex]', body).forEach(function (card) {
       var openCard = function () {
         var key = card.getAttribute('data-codex');
         if (key === 'gear') { CODEX.gearOpen = true; }
         else if (key === 'dosul') { CODEX.dosulOpen = true; }
-        else if (key === 'buff') { CODEX.buffOpen = true; CODEX.buffId = null; CODEX.buffQ = ''; CODEX.buffFilter = '전체'; }
         else if (key === 'blessing') { CODEX.blessingOpen = true; }
         else if (key === 'monster') { CODEX.monOpen = true; }
         else if (key === 'field') { CODEX.fieldOpen = true; }
@@ -5584,228 +3467,6 @@ var APP_BUILD_VER = 'v988';
     });
   }
 
-  /* ── 도감 · 버프도감 (v869) ──
-     클라 원본 fbdatabuff · fbdatabuffaffect · fbdatastringbuffs + 도술 스킬 그래프 역매핑(오즈 추출).
-     이름 있는 380종(이름 없는 내부·더미 37행 제외). 아이콘은 assets/buff/*.webp 78종, 아틀라스에 없는 2종은 빈 타일(?)로 둡니다. */
-  var YMBUFF = (typeof window !== 'undefined' && window.YM_BUFF) || null;
-
-  function buffKindLabel(b) {
-    if (b.rawKind === 'CC') { return '군중제어'; }
-    if (b.rawKind === 'ITEMBUFF') { return '아이템 버프'; }
-    if (b.rawKind === 'INDIVIDUAL') { return '기타'; }
-    if (b.rawKind === 'DEBUFF') { return '디버프'; }
-    return '버프';
-  }
-  function buffDurText(ms) {
-    var n = Number(ms);
-    if (!isFinite(n) || n < 0) { return '지속 없음'; }
-    if (n >= 86400000) { return '장기(' + (Math.round(n / 864000) / 100) + '일)'; }
-    if (n >= 60000) { var m = Math.floor(n / 60000); var s = Math.round((n % 60000) / 1000); return m + '분' + (s ? ' ' + s + '초' : ''); }
-    return (Math.round(n / 100) / 10) + '초';
-  }
-  function buffStackText(b) {
-    var s = b.stack || '';
-    var out = '교체';
-    if (s === 'Stack') { out = '중첩'; }
-    else if (s === 'StackLifeReset') { out = '중첩 · 지속시간 갱신'; }
-    else if (s === 'Impossible') { out = '중첩 불가'; }
-    else if (s === 'Individual') { out = '개별'; }
-    if (b.maxStack && b.maxStack > 1) { out += ' · 최대 ' + b.maxStack + '중첩'; }
-    return out;
-  }
-  function buffIconHtml(b, size) {
-    var sh = size || 44;
-    if (b.icon) {
-      return '<span class="bf-ic" style="width:' + sh + 'px;height:' + sh + 'px">' +
-        '<img src="./assets/buff/' + esc(b.icon) + '" alt="" width="' + sh + '" height="' + sh + '" loading="lazy"></span>';
-    }
-    var tip = b.iconName ? (' title="아이콘 미확인 · ' + esc(b.iconName) + '"') : ' title="아이콘 없음"';
-    return '<span class="bf-ic bf-ic--none" style="width:' + sh + 'px;height:' + sh + 'px"' + tip + '>' +
-      '<span class="bf-ic__q">' + (b.iconName ? '?' : '·') + '</span></span>';
-  }
-  function buffItem(id) {
-    if (!YMBUFF || !YMBUFF.buffs) { return null; }
-    for (var i = 0; i < YMBUFF.buffs.length; i++) {
-      if (YMBUFF.buffs[i].id === id) { return YMBUFF.buffs[i]; }
-    }
-    return null;
-  }
-  function buffHay(b) {
-    if (b._hay == null) {
-      var parts = [b.name, b.desc || '', b.id, b.rawKind || '', buffKindLabel(b)];
-      (b.effects || []).forEach(function (e) { parts.push(e.txt || '', e.raw || '', e.t || ''); });
-      (b.linkedSkills || []).forEach(function (s) { parts.push(s.name || '', s.cond || ''); });
-      b._hay = parts.join(' ').toLowerCase();
-    }
-    return b._hay;
-  }
-  function buffCounts(list) {
-    var c = { '전체': list.length, '버프': 0, '디버프': 0, '도술 연계': 0 };
-    list.forEach(function (b) {
-      if (b.kind === 'BUFF') { c['버프'] += 1; }
-      if (b.kind === 'DEBUFF') { c['디버프'] += 1; }
-      if (b.linkedSkills && b.linkedSkills.length) { c['도술 연계'] += 1; }
-    });
-    return c;
-  }
-  function buffListHtml() {
-    if (!YMBUFF || !YMBUFF.buffs) { return ''; }
-    var q = String(CODEX.buffQ || '').trim().toLowerCase();
-    var f = CODEX.buffFilter || '전체';
-    var rows = YMBUFF.buffs.filter(function (b) {
-      if (f === '버프' && b.kind !== 'BUFF') { return false; }
-      if (f === '디버프' && b.kind !== 'DEBUFF') { return false; }
-      if (f === '도술 연계' && !(b.linkedSkills && b.linkedSkills.length)) { return false; }
-      if (q && buffHay(b).indexOf(q) < 0) { return false; }
-      return true;
-    });
-    var html = '<div class="bf-count">' + rows.length + '종 표시' + (q ? ' · 「' + esc(String(CODEX.buffQ || '').trim()) + '」 검색' : '') + '</div>';
-    if (!rows.length) {
-      return html + '<p class="screen__sub">조건에 맞는 버프가 없습니다.</p>';
-    }
-    html += '<div class="bf-list">';
-    rows.forEach(function (b) {
-      var fx = (b.effects || []).map(function (e) { return e.txt; });
-      var sum = fx.length ? (fx.slice(0, 2).join(' · ') + (fx.length > 2 ? ' 외 ' + (fx.length - 2) : '')) : (b.desc || '수치 효과 없음');
-      var sk = (b.linkedSkills || []).map(function (s) { return s.name; });
-      var meta = buffDurText(b.durationMs) + (sk.length ? ' · 도술 ' + sk.slice(0, 2).join(', ') + (sk.length > 2 ? ' 외 ' + (sk.length - 2) : '') : '');
-      html += '<button type="button" class="bf-row" data-buff="' + esc(b.id) + '">' +
-        buffIconHtml(b, 44) +
-        '<span class="bf-row__body">' +
-        '<span class="bf-row__top"><span class="bf-row__name">' + esc(b.name) + '</span>' +
-        '<span class="bf-badge bf-badge--' + esc(b.rawKind) + '">' + esc(buffKindLabel(b)) + '</span>' +
-        (b.inCalc2D ? '<span class="bf-badge bf-badge--c2d">2D 반영</span>' : '') +
-        '</span>' +
-        '<span class="bf-row__fx">' + esc(sum) + '</span>' +
-        '<span class="bf-row__meta">' + esc(meta) + '</span>' +
-        '</span><span class="bf-row__end">›</span></button>';
-    });
-    html += '</div>';
-    return html;
-  }
-  function renderBuffScreen() {
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">버프도감</span></div>' +
-      '<header class="screen__head">' +
-      '<p class="screen__sub">클라이언트 원본 버프 표(fbdatabuff)에서 이름 있는 ' + (YMBUFF && YMBUFF.buffs ? YMBUFF.buffs.length : 0) +
-      '종을 모았습니다. 효과 수치는 fbdatabuffaffect 기준이고, 아이콘 80종 중 78종을 넣었습니다(아틀라스에 없는 2종은 「?」 빈 타일).</p>' +
-      '</header>';
-    if (!YMBUFF || !YMBUFF.buffs || !YMBUFF.buffs.length) {
-      return html + '<p class="screen__sub">버프 자료를 불러오지 못했어요.</p>';
-    }
-    var counts = buffCounts(YMBUFF.buffs);
-    html += '<div class="codex-chips">';
-    ['전체', '버프', '디버프', '도술 연계'].forEach(function (c) {
-      html += '<button type="button" class="codex-chip' + (CODEX.buffFilter === c ? ' is-on' : '') + '" data-buff-filter="' + esc(c) + '">' +
-        esc(c) + ' <span class="codex-count">' + counts[c] + '</span></button>';
-    });
-    html += '</div>';
-    html += '<div class="codex-search"><input type="search" class="codex-search__input" data-buff-search placeholder="버프 이름 · 도술 이름으로 찾기" value="' + esc(CODEX.buffQ || '') + '" aria-label="버프 검색"></div>';
-    html += '<div id="codex-bufflist">' + buffListHtml() + '</div>';
-    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
-    html += renderBuffDetail();
-    return html;
-  }
-  function renderBuffDetail() {
-    var b = buffItem(CODEX.buffId);
-    if (!b) { return ''; }
-    var html = '<div class="dsd" data-buff-close>' +
-      '<div class="dsd__card" role="dialog" aria-modal="true" aria-label="' + esc(b.name) + ' 상세">' +
-      '<div class="dsd__top"><div class="dsd__tabs dsd__tabs--one"><span class="dsd__tab is-on">버프 상세</span></div>' +
-      '<button type="button" class="dsd__x" data-buff-close aria-label="닫기">×</button></div>' +
-      '<div class="dsd__head">' + buffIconHtml(b, 62) +
-      '<div class="dsd__id"><h3 class="dsd__name">' + esc(b.name) + '</h3>' +
-      '<div class="dsd__badges">' +
-      '<span class="dsd-badge bf-badge--' + esc(b.rawKind) + '">' + esc(buffKindLabel(b)) + '</span>' +
-      '<span class="dsd-badge dsd-badge--pve">' + esc(buffDurText(b.durationMs)) + '</span>' +
-      (b.inCalc2D ? '<span class="dsd-badge dsd-badge--grade is-top">2D 계산 반영</span>' : '') +
-      (b.maxStack > 1 ? '<span class="dsd-badge dsd-badge--moon">최대 ' + b.maxStack + '중첩</span>' : '') +
-      '</div></div></div>';
-    if (b.desc) {
-      html += '<p class="dsd__desc">' + esc(b.desc) + '</p>';
-    } else {
-      html += '<p class="dsd__desc dsd__sub">원본 버프 문자열 표에 설명이 없는 항목입니다.</p>';
-    }
-    html += '<div class="bf-facts">' +
-      '<div><span>버프 ID</span><b>' + esc(b.id) + '</b></div>' +
-      '<div><span>지속시간</span><b>' + esc(buffDurText(b.durationMs)) + '</b></div>' +
-      '<div><span>종류</span><b>' + esc(b.rawKind) + '</b></div>' +
-      '<div><span>중첩 방식</span><b>' + esc(buffStackText(b)) + '</b></div>' +
-      '</div>';
-    html += '<div class="dsd__dict"><div class="dsd__dict-t">효과</div>';
-    if (b.effects && b.effects.length) {
-      html += '<div class="bf-fx">';
-      b.effects.forEach(function (e) {
-        html += '<div class="bf-fx__row"><div class="bf-fx__txt">' + esc(e.txt) + '</div></div>';
-      });
-      html += '</div>';
-    } else {
-      html += '<p class="codex-modal__note">fbdatabuffaffect에 수치 효과 행이 없는 항목입니다(표식·상태·판정 전용).</p>';
-    }
-    html += '</div>';
-    if (b.linkedSkills && b.linkedSkills.length) {
-      html += '<div class="dsd__dict"><div class="dsd__dict-t">연결 도술</div><div class="bf-links">';
-      b.linkedSkills.forEach(function (s) {
-        html += '<div class="bf-link"><span class="bf-link__name">' + esc(s.name) + '</span>' +
-          (s.cond ? '<span class="bf-link__cond">' + esc(s.cond) + '</span>' : '') + '</div>';
-      });
-      html += '</div></div>';
-    }
-    if (b.iconMissing || !b.icon) {
-      html += '<p class="codex-modal__note">아이콘 미확인: ' + (b.iconName ? esc(b.iconName) : 'fbdatabuff 아이콘 열 없음') +
-        ' — 아틀라스 스프라이트 목록에 없어 기본 타일로 표시합니다.</p>';
-    }
-    html += '</div></div>';
-    return html;
-  }
-  function bindBuffScreen() {
-    var body = $('#codex-body');
-    if (!body) { return; }
-    var back = $('[data-codex-back]', body);
-    if (back) { back.addEventListener('click', function () { CODEX.buffOpen = false; CODEX.buffId = null; renderCodex(); }); }
-    var search = $('[data-buff-search]', body);
-    if (search) {
-      var composing = false;
-      var applyBuffSearch = function () {
-        CODEX.buffQ = search.value;
-        var box = document.getElementById('codex-bufflist');
-        if (box) { box.innerHTML = buffListHtml(); bindBuffRows(box); }
-      };
-      search.addEventListener('compositionstart', function () { composing = true; });
-      search.addEventListener('compositionend', function () { composing = false; applyBuffSearch(); });
-      search.addEventListener('input', function (e) {
-        if (composing || (e && e.isComposing)) { return; }
-        applyBuffSearch();
-      });
-    }
-    $$('[data-buff-filter]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        CODEX.buffFilter = btn.getAttribute('data-buff-filter');
-        $$('[data-buff-filter]', body).forEach(function (x) {
-          x.classList.toggle('is-on', x.getAttribute('data-buff-filter') === CODEX.buffFilter);
-        });
-        var box = document.getElementById('codex-bufflist');
-        if (box) { box.innerHTML = buffListHtml(); bindBuffRows(box); }
-      });
-    });
-    bindBuffRows(body);
-    $$('[data-buff-close]', body).forEach(function (el) {
-      el.addEventListener('click', function (ev) {
-        if (ev.target === el || el.classList.contains('dsd__x')) {
-          CODEX.buffId = null;
-          renderCodex();
-        }
-      });
-    });
-  }
-  function bindBuffRows(root) {
-    $$('[data-buff]', root).forEach(function (row) {
-      row.addEventListener('click', function () {
-        CODEX.buffId = row.getAttribute('data-buff');
-        renderCodex();
-      });
-    });
-  }
-
   /* ── 도감 · 보물상자 (v611) — 오즈 추출 상자 지도 19지역·91개 ── */
   /* 점 색은 원본 상자 지도 이미지의 범례를 그대로 따릅니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. */
   function treasureGradeColor(g) {
@@ -5815,7 +3476,7 @@ var APP_BUILD_VER = 'v988';
   }
   function renderTreasureScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_TREASURE) || [];
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">보물상자도감</span></div>';
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 보물상자</span></div>';
     if (!list.length) { return html + '<p class="screen__sub">상자 지도 자료를 불러오지 못했어요.</p>'; }
     var cur = null;
     if (CODEX.treasureRegion) {
@@ -5824,23 +3485,19 @@ var APP_BUILD_VER = 'v988';
     if (!cur) {
       var tot = 0;
       list.forEach(function (x) { tot += x.boxes.length; });
-      /* v742: 중복 큰 제목 「보물상자」 제거 — 화살표 옆 「보물상자도감」 한 줄로 정리 */
       html += '<header class="screen__head">' +
+        '<h2 class="screen__title">보물상자</h2>' +
         '<p class="screen__sub">지역 ' + list.length + '곳 · 상자 ' + tot + '개. 지역을 고르면 지도에 상자 자리가 나옵니다.</p>' +
         '</header>';
       html += '<div class="codex-mons">';
       list.forEach(function (x) {
         var cnt = {};
         x.boxes.forEach(function (b) { cnt[b.g] = (cnt[b.g] || 0) + 1; });
-        var gOrder = ['일반', '희귀', '영웅', '전설'];
-        var sum = Object.keys(cnt).sort(function (a, b) {
-          var ia = gOrder.indexOf(a), ib = gOrder.indexOf(b);
-          return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-        }).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
-        html += '<button type="button" class="codex-mon codex-mon--region" data-treasure="' + x.i + '">' +
-          '<span class="codex-mon__body">' +
+        var sum = Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ');
+        html += '<button type="button" class="codex-mon codex-mon--oneline" data-treasure="' + x.i + '">' +
+          '<span class="codex-mon__body" style="display:flex;flex-direction:row;align-items:baseline;gap:6px;flex:1 1 auto;min-width:0;text-align:left;">' +
           '<span class="codex-mon__name">' + esc(x.name) + '</span>' +
-          '<span class="codex-mon__sub">상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
+          '<span class="codex-mon__sub codex-mon__sub--inline">· 상자 ' + x.boxes.length + '개 · ' + esc(sum) + '</span>' +
           '</span><span class="codex-item__end">›</span></button>';
       });
       html += '</div>';
@@ -5858,6 +3515,7 @@ var APP_BUILD_VER = 'v988';
         'display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);">' + b.no + '</span>';
     });
     html += '</div>';
+    html += '<p class="codex-credit" style="margin-bottom:10px;">상자 색은 지도 범례와 같습니다 — 일반 하늘 · 희귀 금색 · 전설 분홍. 등급은 상자 표 등급 칸 기준입니다.</p>';
     return html;
   }
   function bindTreasureScreen() {
@@ -5883,19 +3541,17 @@ var APP_BUILD_VER = 'v988';
   /* ── 도감 · 도술 (v544) — 이미 있는 도술 아이콘(assets/dosul)을 그대로 씁니다 ── */
   function renderFieldScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_ZONE) || [];
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">사냥터도감</span></div>' +
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 사냥터</span></div>' +
       '<header class="screen__head">' +
-      '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 곳이고, 확인되지 않은 곳은 「미확인」으로 적습니다.</p>' +
+      '<h2 class="screen__title">사냥터</h2>' +
+      '<p class="screen__sub">지역별 권장 전투력입니다. 같은 이름은 단계가 다른 사냥터입니다. 권장 전투력이 확인되지 않은 지역은 「권장 전투력 미확인」으로 적습니다.</p>' +
       '</header>';
     if (!list.length) { return html + '<p class="screen__sub">사냥터 자료를 불러오지 못했어요.</p>'; }
     /* v588 (준형님 12/17): 사냥터를 필드 · 비경 · 낙화로 나눕니다. 클라 존 타입이 기준입니다. */
     /* v613: 원본 존 타입을 그대로 카테고리로 나눕니다. 퀘스트 던전·승천의 탑·레이드가
        필드에 섞이지 않게 타입별로 갈랐습니다. */
-    /* v893 (준형님 12/23 16:55): 왼쪽 목록을 큰 묶음으로 접었다 펴지게 합니다.
-       사냥터(이면)는 112곳이라 묶음 위에 단계 숫자 입력칸을 둡니다. */
-    var GROUPS = [['field', '필드', ['field']], ['abyss', '사냥터', ['abyss']],
-      ['nakwha', '낙화', ['nakwha']], ['dungeon', '비경', ['dungeon']],
-      ['etc', '기타', ['quest', 'tower', 'raid', 'etc']]];
+    var CATS = [['field', '필드'], ['dungeon', '비경'], ['abyss', '이면'], ['nakwha', '낙화'],
+      ['quest', '퀘스트'], ['tower', '승천탑'], ['raid', '레이드'], ['etc', '기타']];
     function catOf(z) {
       var t = String(z.type || '');
       if (t === 'INTERSERVERBOSS') { return 'nakwha'; }
@@ -5907,47 +3563,16 @@ var APP_BUILD_VER = 'v988';
       if (t === 'FIELD') { return 'field'; }
       return 'etc';
     }
-    function groupOfCat(cat) {
-      for (var gi = 0; gi < GROUPS.length; gi++) { if (GROUPS[gi][2].indexOf(cat) >= 0) { return GROUPS[gi][0]; } }
-      return 'etc';
-    }
-    if (CODEX.fieldCat === null || CODEX.fieldCat === undefined) { CODEX.fieldCat = 'abyss'; }
-    var openGroup = CODEX.fieldCat ? groupOfCat(CODEX.fieldCat) : null;
-    /* v895 (준형님 12/23 17:26): 접었다 펴는 모양이 버튼과 다를 게 없어서 가로 버튼 5개로 되돌립니다. */
+    if (!CODEX.fieldCat) { CODEX.fieldCat = 'field'; }
     html += '<div class="field-cats">';
-    GROUPS.forEach(function (g) {
-      var open = (openGroup === g[0]);
-      html += '<button type="button" class="field-cat' + (open ? ' is-on' : '') + '" data-field-group="' + g[0] + '" aria-pressed="' + (open ? 'true' : 'false') + '">' + g[1] + '</button>';
+    CATS.forEach(function (c) {
+      html += '<button type="button" class="field-cat' + (CODEX.fieldCat === c[0] ? ' is-on' : '') + '" data-field-cat="' + c[0] + '">' + c[1] + '</button>';
     });
     html += '</div>';
-    if (openGroup) { html += '<div class="field-group__body">'; }
     var byName = {};
     var isAbyss = CODEX.fieldCat === 'abyss';
-    var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
-    /* v890 (오둥이 결정 12/23): 이면 112곳은 검색·단계 필터로 좁혀 보고, 한 곳만 펼쳐 봅니다. */
-    if (isAbyss) {
-      html += '<div class="field-tools">' +
-        '<input type="search" class="field-q" data-field-q placeholder="사냥터 이름 검색" value="' + esc(CODEX.fieldQ || '') + '" aria-label="사냥터 이름 검색">' +
-        '<input type="number" class="field-no" data-field-no min="1" max="112" inputmode="numeric" placeholder="단계 숫자" value="' + esc(CODEX.fieldNo || '') + '" aria-label="사냥터 단계 숫자">' +
-        '<select class="field-stage" data-field-stage aria-label="단계 구간">';
-      [['전체', '단계 전체'], ['1-20', '1~20단계'], ['21-40', '21~40단계'], ['41-60', '41~60단계'],
-       ['61-80', '61~80단계'], ['81-100', '81~100단계'], ['101-112', '101~112단계']].forEach(function (o) {
-        html += '<option value="' + o[0] + '"' + ((CODEX.fieldStage || '전체') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-      });
-      html += '</select></div>';
-    }
-    function stageOk(step) {
-      if (CODEX.fieldNo) {
-        var nn = Number(CODEX.fieldNo);
-        if (nn && Number(step) !== nn) { return false; }
-      }
-      var f = String(CODEX.fieldStage || '전체');
-      if (f === '전체') { return true; }
-      var p = f.split('-');
-      return step >= Number(p[0]) && step <= Number(p[1]);
-    }
     list.forEach(function (z) {
-      if (groupOfCat(catOf(z)) !== openGroup) { return; }
+      if (catOf(z) !== CODEX.fieldCat) { return; }
       /* v592 (준형님 12/17): 이름이 확인되지 않은 지역은 행은 남기고 화면에서만 숨깁니다. 이름이 확인되면 hidden을 지우면 됩니다. */
       if (z.hidden) { return; }
       /* 이름이 표에서 확인되지 않은 지역은 임의로 이름을 붙이지 않고 「미확인」으로 표시합니다. */
@@ -5963,232 +3588,38 @@ var APP_BUILD_VER = 'v988';
     });
     /* v582 (준형님 12/17): 권장 전투력 내림차순으로 전체를 한 줄로 정렬합니다.
        같은 값이면 이름 가나다순. 묶음 구분 없이 전체 기준입니다. */
-    if (isAbyss) {
-      var q = String(CODEX.fieldQ || '').trim();
-      Object.keys(byName).forEach(function (nm) {
-        var arr = byName[nm];
-        var step = arr[0] && arr[0].step ? Number(arr[0].step) : 0;
-        if (q && nm.indexOf(q) < 0) { delete byName[nm]; return; }
-        if (!stageOk(step)) { delete byName[nm]; }
-      });
-    }
     var rows = Object.keys(byName).map(function (nm) {
       var arr = byName[nm].slice().sort(function (a, b) { return (a.power || 0) - (b.power || 0); });
-      return { nm: nm, arr: arr, lo: arr[0].power || 0, no: (arr[0] && arr[0].step) ? Number(arr[0].step) : 0 };
+      return { nm: nm, arr: arr, lo: arr[0].power || 0 };
     }).sort(function (a, b) {
       if ((b.lo || 0) !== (a.lo || 0)) { return (b.lo || 0) - (a.lo || 0); }
       /* v613: 숫자가 든 이름(승천의 탑 2층, 10층)은 숫자 크기 순으로 정렬합니다. */
       return a.nm.localeCompare(b.nm, 'ko', { numeric: true });
     });
-    var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
-    /* v581: 몬스터 목록은 지역 id 또는 그 지역의 맵 번호(mk)로 찾습니다.
-       낙화의 전장 심처처럼 맵 번호로만 연결된 지역도 목록이 나오게 하려는 것입니다. */
+    html += '<div class="codex-mons">';
     rows.forEach(function (row) {
+      var nm = row.nm, arr = row.arr;
+      var pw = gearNum(row.lo);
+      var monMap = (typeof window !== 'undefined' && window.CODEX_ZONE_MON) || {};
+      /* v581: 몬스터 목록은 지역 id 또는 그 지역의 맵 번호(mk)로 찾습니다.
+         낙화의 전장 심처처럼 맵 번호로만 연결된 지역도 목록이 나오게 하려는 것입니다. */
       var ids = [];
-      row.arr.forEach(function (z) {
+      arr.forEach(function (z) {
         [String(z.id), z.mk ? String(z.mk) : ''].forEach(function (k) {
           if (k && monMap[k] && ids.indexOf(k) < 0) { ids.push(k); }
         });
       });
-      row.ids = ids;
-    });
-    /* v683 (오즈 기준 12/18): 비경 탭에서 몬스터 자료가 없는 구역은 목록 아래로 접어 둡니다. */
-    var foldedRows = [];
-    if (CODEX.fieldCat === 'dungeon') {
-      rows = rows.filter(function (row) {
-        if (row.ids.length) { return true; }
-        foldedRows.push(row);
-        return false;
-      });
-    }
-    function fieldRowHtml(row) {
-      var nm = row.nm, ids = row.ids || [];
-      var pw = gearNum(row.lo);
-      /* v896 (오즈 교차검증 12/23): 낙화의 전장 심처는 확정 9종 드랍표가 있어 줄을 누르면 상세가 열립니다. */
-      var NDROP = (typeof window !== 'undefined' && window.CODEX_NAKWHA_DROP) || {};
-      if (row.arr && row.arr[0] && NDROP[String(row.arr[0].id)]) {
-        var nz = row.arr[0];
-        var ng = NDROP[String(nz.id)].groups || [];
-        var ncnt = ng.length ? (ng[0].d || []).length : 0;
-        return '<div class="field-drop-row" data-nakwha-drop="' + esc(String(nz.id)) + '" data-zone-title="' + esc(nm) + '" role="button" tabindex="0">' +
-          '<span class="codex-mon__name">' + esc(nm) + '</span>' +
-          '<span class="codex-mon__cnt"><span class="drop-dot"></span>드랍 ' + ncnt + '종</span>' +
-          '<span class="codex-mon__pt">권장 전투력 미확인</span>' +
-          '</div>';
-      }
-      if (isAbyss && row.arr && row.arr[0] && FDROP[String(row.arr[0].id)]) {
-        var dz = row.arr[0];
-        var dn = (FDROP[String(dz.id)].d || []).length;
-        return '<div class="field-drop-row" data-zone-drop="' + esc(String(dz.id)) + '"' +
-          (ids.length ? ' data-zone-mon="' + esc(ids[0]) + '"' : '') +
-          (row.no ? ' data-zone-stage="' + esc(String(row.no)) + '"' : '') +
-          ' data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0">' +
-          '<span class="codex-mon__name">' + esc(nm) + '</span>' +
-          '<span class="codex-mon__cnt"><span class="drop-dot"></span>드랍 ' + dn + '종</span>' +
-          '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
-          '</div>';
-      }
       var attr = ids.length ? ' data-zone-mon="' + ids[0] + '" data-zone-title="' + esc(nm) + '" data-zone-power="' + esc(pw && pw !== '0' ? pw : '권장 전투력 미확인') + '" role="button" tabindex="0"' : '';
-      return '<div class="codex-mon"' + attr + '>' +
+      html += '<div class="codex-mon"' + attr + '>' +
         '<span class="codex-mon__name">' + esc(nm) + '</span>' +
-        (ids.length ? '<span class="codex-mon__cnt"><img class="codex-mon__cnt-ico" src="./assets/mon/mon_cmn_000073_thumb.webp" alt="" width="13" height="13" loading="lazy">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">자료 없음</span>') +
+        (ids.length ? '<span class="codex-mon__cnt">몬스터</span>' : '<span class="codex-mon__cnt codex-mon__cnt--none">몬스터 자료 없음</span>') +
         '<span class="codex-mon__pt">' + (pw && pw !== '0' ? pw : '권장 전투력 미확인') + '</span>' +
         '</div>';
-    }
-    html += '<div class="codex-mons">';
-    rows.forEach(function (row) { html += fieldRowHtml(row); });
+    });
     html += '</div>';
-    if (foldedRows.length) {
-      html += '<button type="button" class="field-fold' + (CODEX.fieldNoMon ? ' is-on' : '') + '" data-field-nomon aria-expanded="' + (CODEX.fieldNoMon ? 'true' : 'false') + '">' +
-        '몬스터 자료 없음 ' + foldedRows.length + '곳 <span class="field-fold__mark">' + (CODEX.fieldNoMon ? '접기' : '펼치기') + '</span></button>';
-      if (CODEX.fieldNoMon) {
-        html += '<div class="codex-mons codex-mons--folded">';
-        foldedRows.forEach(function (row) { html += fieldRowHtml(row); });
-        html += '</div>';
-      }
-    }
-    if (openGroup) { html += '</div>'; }
     html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
-    html += renderNakwhaDropModal();
-    html += renderFieldDropModal();
     html += renderZoneMonDetail();
     return html;
-  }
-
-  /* ── 사냥터 드랍 상세 (v890) — 이면 112곳의 몹·드랍을 한 화면에 ── */
-  /* v896 — 낙화의 전장 심처 드랍 상세 (몹 묶음별 표) */
-  function renderNakwhaDropModal() {
-    if (!CODEX.nakwhaDrop) { return ''; }
-    var N = (typeof window !== 'undefined' && window.CODEX_NAKWHA_DROP) || {};
-    var z = N[String(CODEX.nakwhaDrop)];
-    var nm = CODEX.fieldTitle || (z ? z.name : ('낙화 ' + CODEX.nakwhaDrop));
-    var html = '<div class="fd-modal" data-nakwha-close>' +
-      '<div class="fd-card" role="dialog" aria-modal="true">' +
-      '<div class="fd-head"><h3 class="fd-title">' + esc(nm) +
-      '<span class="fd-power">확정 9종</span></h3>' +
-      '<button type="button" class="fd-x" data-nakwha-close aria-label="닫기">×</button></div>';
-    if (!z) { return html + '<p class="zone-set__name">자료를 불러오지 못했어요.</p></div></div>'; }
-    if (z.mobs && z.mobs.length) {
-      html += '<div class="drop-mons">';
-      z.mobs.forEach(function (m) { html += '<span class="drop-mon">' + esc(m) + '</span>'; });
-      html += '</div>';
-    }
-    html += '<p class="drop-cap">확률은 한 마리당 확률입니다. 몹 묶음마다 드랍표가 다릅니다.</p>';
-    (z.groups || []).forEach(function (g) {
-      html += '<div class="drop-block"><p class="drop-cap"><b>' + esc(g.label) + '</b></p>' +
-        '<table class="ds-hunt__tbl hp-tbl drop-tbl"><thead><tr><th>아이템</th><th>등급</th><th>개수</th><th>확률</th></tr></thead><tbody>';
-      (g.d || []).forEach(function (it) {
-        var p = it.p;
-        html += '<tr><td class="hp-itname">' +
-          (it.i ? '<img class="hp-itico" src="./assets/drop/' + esc(it.i) + '.webp" alt="" width="18" height="18" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '') +
-          esc(it.n) + '</td><td>' + esc(it.g || '') + '</td><td>' + esc(it.q) + '개</td><td>' +
-          (p < 0.0001 ? '0.000%' : (p < 0.001 ? p.toFixed(4) : p.toFixed(3)) + '%') + '</td></tr>';
-      });
-      html += '</tbody></table></div>';
-    });
-    html += '</div></div>';
-    return html;
-  }
-
-  function renderFieldDropModal() {
-    if (!CODEX.fieldDrop) { return ''; }
-    /* v893: 지도가 있는 사냥터는 지역 상세 안에 맵 → 드랍표 순서로 붙이므로 따로 띄우지 않습니다. */
-    if (CODEX.fieldZone) { return ''; }
-    var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
-    var d = FDROP[String(CODEX.fieldDrop)];
-    var nm = CODEX.fieldTitle || ('사냥터 ' + CODEX.fieldDrop);
-    var pw = CODEX.fieldPower || '권장 전투력 미확인';
-    var html = '<div class="fd-modal" data-drop-close>' +
-      '<div class="fd-card" role="dialog" aria-modal="true">' +
-      '<div class="fd-head"><h3 class="fd-title">' + esc(nm) +
-      '<span class="fd-power">' + esc(pw) + '</span></h3>' +
-      '<button type="button" class="fd-x" data-drop-close aria-label="닫기">×</button></div>';
-    if (!d) { return html + '<p class="zone-set__name">드랍 자료를 불러오지 못했어요.</p></div></div>'; }
-    if (d.m && d.m.length) {
-      html += '<div class="drop-mons">';
-      d.m.forEach(function (m) { html += '<span class="drop-mon">' + esc(m) + '</span>'; });
-      html += '</div>';
-    }
-    html += '<p class="drop-cap">사냥터 전체 기준 · 드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>';
-    html += '<div class="drop-list">';
-    d.d.forEach(function (it) {
-      html += '<div class="drop-row">' +
-        (it.i ? '<img class="drop-row__ic" src="./assets/drop/' + esc(it.i) + '.webp" alt="" loading="lazy" width="30" height="30">' : '<span class="drop-row__ic drop-row__ic--none">?</span>') +
-        '<span class="drop-row__name">' + esc(it.n) + (it.g ? '<em class="drop-row__grade">' + esc(it.g) + '</em>' : '') + '</span>' +
-        '<span class="drop-row__q">' + esc(it.q) + '개</span>' +
-        '<span class="drop-row__p">' + (it.p < 0.0001 ? '0.000' : it.p.toFixed(4)) + '%</span>' +
-        '</div>';
-    });
-    html += '</div></div></div>';
-    return html;
-  }
-
-  /* v908 (준형님 12/24 지시): 사냥터 상세에서 몹을 고르면 그 몹이 주는 것을 보여 줍니다.
-     자료 = 게임 클라이언트 표(fbdatadropitemgroup)에서 뽑은 몹별 드랍. 확률은 한 마리 잡았을 때이고,
-     묶음 확률을 그 묶음의 서로 다른 아이템 수로 나눈 값입니다. 사냥터 단위 드랍표는 그대로 둡니다. */
-  function monDropHtml(name) {
-    var D = (typeof window !== 'undefined' && window.CODEX_MON_DROP) || null;
-    if (!D || !name) { return ''; }
-    var rows = D.mobs && D.mobs[name];
-    var head = '<div class="drop-block drop-block--mon"><p class="drop-cap">이 몹이 주는 것';
-    if (!rows || !rows.length) {
-      return head + ' · 확률 자료 확인 중</p></div>';
-    }
-    var html = head + ' · ' + rows.length + '종</p>' +
-      '<p class="drop-cap">이 몹 하나 기준 · 확률은 한 마리 잡았을 때입니다.</p>' +
-      '<div class="drop-list">';
-    rows.forEach(function (r) {
-      var it = D.items[r[0]] || {};
-      var p = Number(r[2]) || 0;
-      html += '<div class="drop-row">' +
-        (it.i ? '<img class="drop-row__ic" src="./assets/drop/' + esc(it.i) + '.webp" alt="" loading="lazy" width="30" height="30">' : '<span class="drop-row__ic drop-row__ic--none">?</span>') +
-        '<span class="drop-row__name">' + esc(it.n || '?') + (it.g ? '<em class="drop-row__grade">' + esc(it.g) + '</em>' : '') + '</span>' +
-        '<span class="drop-row__q">' + esc(r[1]) + '개</span>' +
-        '<span class="drop-row__p">' + (p < 0.0001 ? '0.000' : p.toFixed(4)) + '%</span>' +
-        '</div>';
-    });
-    html += '</div></div>';
-    return html;
-  }
-
-  /* v893 (준형님 12/23 16:57): 사냥터를 고르면 맵이 먼저 보이고, 그 아래에 아이템 드랍표가 옵니다. */
-  function dropTableHtml(zoneId) {
-    var FDROP = (typeof window !== 'undefined' && window.CODEX_FIELD_DROP) || {};
-    var d = FDROP[String(zoneId)];
-    var API = (typeof window !== 'undefined' && window.YM_HUNT_PROFIT_API) || null;
-    var stageNo = CODEX.fieldStageNo ? Number(CODEX.fieldStageNo) : 0;
-    var rows = (API && API.dropRows && stageNo) ? API.dropRows(stageNo) : null;
-    var pctTxt = function (p) { return p < 0.0001 ? '0.000%' : (p < 0.001 ? p.toFixed(4) : p.toFixed(3)) + '%'; };
-    /* v895 (준형님 12/23 17:26): 수익계산기와 같은 순서(분류 묶음 → 확률 높은 순)와 같은 크기로 적습니다. */
-    if (rows && rows.length) {
-      var html = '<div class="drop-block">' +
-        '<p class="drop-cap">사냥터 전체 기준 · 드랍 ' + rows.length + '종 · 확률은 한 마리당 확률입니다.</p>' +
-        '<table class="ds-hunt__tbl hp-tbl drop-tbl"><thead><tr><th>아이템</th><th>분류</th><th>개수</th><th>확률</th></tr></thead><tbody>';
-      var lastCls = null;
-      rows.forEach(function (r) {
-        if (r.c !== lastCls) { html += '<tr class="hp-tbl__grp"><td colspan="4">' + esc(r.c || '기타') + '</td></tr>'; lastCls = r.c; }
-        var cnt = (r.lo === 1 && r.hi === 1) ? '1개' : (r.lo === r.hi ? r.lo + '개' : r.lo + '~' + r.hi + '개');
-        html += '<tr><td class="hp-itname">' +
-          (r.ico ? '<img class="hp-itico" src="' + esc(r.ico) + '" alt="" width="18" height="18" loading="lazy">' : '') +
-          esc(r.n) + '</td><td>' + esc(r.c || '기타') + '</td><td>' + esc(cnt) + '</td><td>' + pctTxt(r.p) + '</td></tr>';
-      });
-      html += '</tbody></table></div>';
-      return html;
-    }
-    if (!d || !d.d || !d.d.length) { return ''; }
-    var html2 = '<div class="drop-block">' +
-      '<p class="drop-cap">사냥터 전체 기준 · 드랍 ' + d.d.length + '종 · 확률은 한 번 사냥에 떨어질 기대값입니다.</p>' +
-      '<div class="drop-list">';
-    d.d.forEach(function (it) {
-      html2 += '<div class="drop-row">' +
-        (it.i ? '<img class="drop-row__ic" src="./assets/drop/' + esc(it.i) + '.webp" alt="" loading="lazy" width="30" height="30">' : '<span class="drop-row__ic drop-row__ic--none">?</span>') +
-        '<span class="drop-row__name">' + esc(it.n) + (it.g ? '<em class="drop-row__grade">' + esc(it.g) + '</em>' : '') + '</span>' +
-        '<span class="drop-row__q">' + esc(it.q) + '개</span>' +
-        '<span class="drop-row__p">' + (it.p < 0.0001 ? '0.000' : it.p.toFixed(4)) + '%</span>' +
-        '</div>';
-    });
-    html2 += '</div></div>';
-    return html2;
   }
 
   function renderZoneMonDetail() {
@@ -6214,68 +3645,43 @@ var APP_BUILD_VER = 'v988';
     var rowsMode = (list.length === 1 && list[0].rows && list[0].rows.length);
     if (rowsMode) {
       html += '<div class="zone-rows">';
-      list[0].rows.forEach(function (m, ri) {
+      list[0].rows.forEach(function (m) {
         var meta = [];
         if (m.pw) { meta.push('전투력 ' + gearNum(m.pw)); }
         if (m.sc) { meta.push(m.sc + '점'); }
-        if (!m.pw && m.hp !== null && m.hp !== undefined) {
-          meta.push('체 ' + gearNum(m.hp) + (m.atk === null || m.atk === undefined ? '' : ' · 공 ' + gearNum(m.atk)));
-        }
-        /* v913 (준형님 12/24): 이 화면도 다른 사냥터처럼 몹을 누르면 그 몹이 주는 것이 나오게 */
-        var rowOn = sel && sel.z === CODEX.fieldZone && sel.g === 0 && sel.l === 0 && sel.i === ri;
-        html += '<button type="button" class="zone-row' + (rowOn ? ' is-on' : '') + '" data-zone-mon-name="0:0:' + ri + '" aria-label="' + esc(m.n) + '">' +
+        if (!m.pw && m.hp !== null && m.hp !== undefined) { meta.push('체 ' + gearNum(m.hp) + ' · 공 ' + gearNum(m.atk)); }
+        html += '<div class="zone-row">' +
           (m.ic ? '<img class="zone-row__ic" src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="28" height="28">'
                 : '<span class="zone-row__ic zone-row__ic--none">' + esc((m.n || '?').slice(0, 1)) + '</span>') +
           '<span class="zone-row__name">' + esc(m.n) + '</span>' +
           '<span class="zone-row__meta">' + esc(meta.join(' · ')) + '</span>' +
-          '</button>';
+          '</div>';
       });
       html += '</div>';
-      var rowSel = (sel && sel.z === CODEX.fieldZone && sel.g === 0 && sel.l === 0 && list[0].rows[sel.i]) ? list[0].rows[sel.i].n : '';
-      html += '<p class="zone-set__name">' + (rowSel ? esc(rowSel) : '몹을 누르면 그 몹이 주는 것이 나옵니다.') + '</p>';
-      if (rowSel) { html += monDropHtml(rowSel); }
     }
-    /* v781 (준형님 12/21): 지역 상세 순서 — 제목 → 지도 → 지도 조작 → 종족별 몹 아이콘 → 안내문 → 능력치.
-       지도는 hunt-profit.js가 제목(head) 바로 뒤에 붙이고, 안내문은 아래 빈 칸(data-zone-notes)에 들어갑니다. */
-    if (!rowsMode) {
-      var gradeName = function (g) {
-        var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
-        return gradeKo + (g.lv ? ' Lv' + g.lv : '');
-      };
-      var multi = list.length > 1;
-      html += '<div class="zone-fam">';
-      list.forEach(function (g, gi) {
-        g.lines.forEach(function (ln, li) {
-          html += '<div class="zone-lin"><span class="zone-lin__name">' + esc(ln.lin) +
-            (multi ? '<em class="zone-lin__grade">' + esc(gradeName(g)) + '</em>' : '') +
-            '</span><div class="zone-icons">';
-          ln.mons.forEach(function (m, mi) {
-            var on = sel && sel.z === CODEX.fieldZone && sel.g === gi && sel.l === li && sel.i === mi;
-            html += '<button type="button" class="zone-icon' + (on ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + li + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
-              (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
-              '</button>';
-            if (on) { selText = m.n; }
-          });
-          html += '</div></div>';
+    list.forEach(function (g, gi) {
+      if (rowsMode) { return; }
+      var gradeKo = g.grade === 'Normal' ? '일반' : (g.grade === 'Elite' ? '희귀' : (g.grade || ''));
+      var head = gradeKo + (g.lv ? ' Lv' + g.lv : '');
+      html += '<div class="zone-set">' +
+        '<p class="zone-set__line"><b>' + esc(head) + '</b>' +
+        '<span>체 ' + gearNum(g.hp) + '</span><span>공 ' + gearNum(g.atk) + '</span><span>방 ' + gearNum(g.def) + '</span></p>';
+      g.lines.forEach(function (ln, li) {
+        html += '<div class="zone-lin"><span class="zone-lin__name">' + esc(ln.lin) + '</span><div class="zone-icons">';
+        ln.mons.forEach(function (m, mi) {
+          var on = sel && sel.z === CODEX.fieldZone && sel.g === gi && sel.l === li && sel.i === mi;
+          html += '<button type="button" class="zone-icon' + (on ? ' is-on' : '') + '" data-zone-mon-name="' + gi + ':' + li + ':' + mi + '" aria-label="' + esc(m.n) + '">' +
+            (m.ic ? '<img src="./assets/mon/' + esc(m.ic) + '.webp" alt="" loading="lazy" width="34" height="34">' : '<span>' + esc((m.n || '?').slice(0, 1)) + '</span>') +
+            '</button>';
+          if (on) { selText = m.n; }
         });
+        html += '</div></div>';
       });
       html += '</div>';
-      html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
-      if (selText) { html += monDropHtml(selText); }
-    }
-    html += '<div class="zone-notes" data-zone-notes></div>';
+    });
     if (!rowsMode) {
-      /* 능력치 — 등급·레벨과 일반 체·공·방은 맨 아래에 모아 적습니다 */
-      html += '<div class="zone-stats">';
-      list.forEach(function (g) {
-        var statSpans = (g.hp === null || g.hp === undefined ? '' : '<span>체 ' + gearNum(g.hp) + '</span>') +
-          (g.atk === null || g.atk === undefined ? '' : '<span>공 ' + gearNum(g.atk) + '</span>') +
-          (g.def === null || g.def === undefined ? '' : '<span>방 ' + gearNum(g.def) + '</span>');
-        html += '<p class="zone-set__line"><b>' + esc(gradeName(g)) + '</b>' + statSpans + '</p>';
-      });
-      html += '</div>';
+      html += '<p class="zone-set__name">' + (selText ? esc(selText) : '아이콘을 누르면 이름이 나옵니다.') + '</p>';
     }
-    if (CODEX.fieldDrop) { html += dropTableHtml(CODEX.fieldDrop); }
     html += '</div></div>';
     return html;
   }
@@ -6313,35 +3719,28 @@ var APP_BUILD_VER = 'v988';
     if (!D) { return null; }
     return (D.facAlt && D.facAlt[String(id)]) || D.fac || null;
   }
-  /* 강화 0 = 기본값, 1~100 = 기본값 × (1+계수), 소수 첫째 자리 버림
-     v881 — trPct: 돌파 누적 「모든 피해량 +N%」(fbdataskilltranscendparts trRow[3]). 게임 +N 툴팁처럼 기본 계수에 이 배수를 곱해
-     소수 첫째 자리 버림 (돌풍 강격 6돌: 44.7→52.7 · 134.1→158.2 · 17.88→21) */
-  function dsdVal(base, kind, id, L, trPct) {
+  /* 강화 0 = 기본값, 1~100 = 기본값 × (1+계수), 소수 첫째 자리 버림 */
+  function dsdVal(base, kind, id, L) {
     if (!kind) { return base; }
     var a = dsdFacArr(id, kind);
     var f = (a && L >= 1) ? (a[L - 1] || 0) : 0;
-    var tm = 1 + (Number(trPct) || 0) / 100;
-    return Math.floor(base * (1 + f) * tm * 10 + 1e-9) / 10;
+    return Math.floor(base * (1 + f) * 10 + 1e-9) / 10;
   }
   function dsdFmt(v) {
     var s = (Math.round(v * 10) / 10).toFixed(1);
     return s.replace(/\.0$/, '');
-  }
-  /* v874 — 강화 효과 표 전용 소수 2자리 표시. dsdFmt(1자리)는 다른 12곳이 함께 쓰므로 건드리지 않습니다. */
-  function dsdFmt2(v) {
-    return (Math.round(v * 100) / 100).toFixed(2);
   }
   function dsdDelta(v, base) {
     var d = Math.round((v - base) * 10) / 10;
     return d ? '(▲' + dsdFmt(d) + '%)' : '';
   }
 
-  function dsdDescHtml(rec, id, enh, trPct) {
+  function dsdDescHtml(rec, id, enh) {
     if (!rec || !rec.d) { return '도술 설명은 아직 확인하지 못했습니다.'; }
-    return dsdSegsHtml(rec.d, id, enh, trPct);
+    return dsdSegsHtml(rec.d, id, enh);
   }
 
-  function dsdSegsHtml(srcSegs, id, enh, trPct) {
+  function dsdSegsHtml(srcSegs, id, enh) {
     var L = CODEX.dosulLv || 0;
     var segs = srcSegs.map(function (s) { return s.slice(); });
     var out = '';
@@ -6350,7 +3749,7 @@ var APP_BUILD_VER = 'v988';
       if (seg[0] === 'n') {
         var base = Number(seg[1]);
         var kind = seg[2] || '';
-        var v = dsdVal(base, kind, id, L, trPct);
+        var v = dsdVal(base, kind, id, L);
         var pct = '';
         var nxt = segs[i + 1];
         if (nxt && nxt[0] === 't' && String(nxt[1]).charAt(0) === '%') {
@@ -6388,11 +3787,7 @@ var APP_BUILD_VER = 'v988';
     var styleName = {};
     (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
     var L = Math.max(0, Math.min(100, CODEX.dosulLv || 0));
-    var effRec = (typeof window !== 'undefined' && window.YM_ENH_EFFECT && window.YM_ENH_EFFECT.skills)
-      ? window.YM_ENH_EFFECT.skills[id] : null;
     var tab = CODEX.dosulDetailTab === 'enh' ? 'enh' : (CODEX.dosulDetailTab === 'trans' ? 'trans' : 'info');
-    /* v735: 강화 효과 자료가 있는 도술에만 「증강」 탭을 보여 줍니다(없으면 정보 탭으로) */
-    if (tab === 'enh' && !effRec) { tab = 'info'; }
     var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
     var icon = (icons && icons.has && icons.has(sk.id))
       ? icons.html(sk.id, { size: 64, label: sk.n })
@@ -6412,7 +3807,6 @@ var APP_BUILD_VER = 'v988';
       '<div class="dsd__top">' +
       '<div class="dsd__tabs">';
     DSD_TABS.forEach(function (tb) {
-      if (tb[0] === 'enh' && !effRec) { return; }
       html += '<button type="button" class="dsd__tab' + (tab === tb[0] ? ' is-on' : '') + '" data-dsd-tab="' + tb[0] + '">' + tb[1] + '</button>';
     });
     html += '</div><button type="button" class="dsd__x" data-dosul-close aria-label="닫기">×</button></div>' +
@@ -6461,7 +3855,7 @@ var APP_BUILD_VER = 'v988';
       html += '<div class="dsd-lv">' +
         '<button type="button" class="dsd-lv__b" data-dsd-lv="-10" aria-label="10 내리기">◀◀</button>' +
         '<button type="button" class="dsd-lv__b" data-dsd-lv="-1" aria-label="1 내리기">−</button>' +
-        '<span class="dsd-lv__n">' + L + '강</span>' +
+        '<span class="dsd-lv__n">' + L + '</span>' +
         '<button type="button" class="dsd-lv__b" data-dsd-lv="1" aria-label="1 올리기">+</button>' +
         '<button type="button" class="dsd-lv__b" data-dsd-lv="10" aria-label="10 올리기">▶</button>' +
         '</div>';
@@ -6471,42 +3865,6 @@ var APP_BUILD_VER = 'v988';
     var trRow = (rec && rec.tr && TR >= 1) ? rec.tr[TR - 1] : null;
     var tgtBonus = trRow ? (trRow[2] || 0) : 0;
     if (tab === 'info') {
-      /* v809 — 도술 이름·태그(일반 · PVE) 아래, 「돌파 - N단계 +」 바로 위에 2D 허수아비 미리보기.
-         6돌파 이상(특별도술 has6)이면 미리보기도 6돌 이펙트·범위·타수로 자동 연동됩니다. */
-      var pvInfo = (typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.info) ? window.YM_DOSUL2D.info(sk.id, TR >= 6) : null;
-      var pvSix = !!(TR >= 6 && pvInfo && pvInfo.has6);
-      /* v984 — V2.001(html.ui2 전용) 시트 B안 AI 스프라이트 미리보기 토글 — 도술 영상을 보낸 54종(+연계 2종=56)만 적용(영상 없는 도술은 기존 도령 그대로).
-         일반 화면(html.ui2 OFF)은 이 줄 자체를 그리지 않습니다 */
-      var dsdUi2 = !!(typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('ui2'));
-      var dsdSdN = 0;
-      try { if (window.YM_DOSUL2D && window.YM_DOSUL2D._sdMap) { dsdSdN = Object.keys(window.YM_DOSUL2D._sdMap()).length || 0; } } catch (e) {}
-      var dsdSdBar = dsdUi2
-        ? '<div class="dsd2d__sdbar" data-dsd2d-sdbar role="group" aria-label="2D 미리보기 캐릭터 스프라이트">' +
-            '<span class="dsd2d__sdlab">캐릭터</span>' +
-            '<button type="button" class="dsd2d__sdchip" data-dsd2d-sdmode="legacy" aria-pressed="false">기존 도령</button>' +
-            '<button type="button" class="dsd2d__sdchip is-on" data-dsd2d-sdmode="sd" aria-pressed="true">시트 B안<small class="dsd2d__sdtag">' + (dsdSdN ? '영상 ' + dsdSdN + '종' : '영상 도술만') + '</small></button>' +
-            '<span class="dsd2d__sdnote" data-dsd2d-sdnote></span>' +
-          '</div>'
-        : '';
-      if (pvInfo && pvInfo.scares) {
-        html += '<div class="dsd2d' + (pvSix ? ' is-six' : '') + '" data-dsd2d data-dsd2d-skill="' + esc(id) + '" data-dsd2d-six="' + (pvSix ? '1' : '0') + '">' +
-          '<div class="dsd2d__head">' +
-          '<span class="dsd2d__title">2D 허수아비 미리보기</span>' +
-          (pvSix ? '<span class="dsd2d__badge dsd2d__badge--six">6돌 적용</span>' : '') +
-          '<button type="button" class="dsd2d__replay" data-dsd2d-replay aria-label="다시보기">↻ 다시보기</button>' +
-          '</div>' +
-          dsdSdBar +
-          '<div class="dsd2d-stage">' +
-          '<canvas class="dsd2d__cv" aria-label="' + esc(sk.n) + ' 2D 허수아비 미리보기"></canvas>' +
-          '<div class="dsd2d__hud">' +
-          '<span class="dsd2d__pill">타수 <b data-dsd2d-hit>0</b>/<span data-dsd2d-hitmax>0</span></span>' +
-          '<span class="dsd2d__pill">누적 <b data-dsd2d-dmg>0%</b></span>' +
-          '</div>' +
-          '</div>' +
-          '<div class="dsd2d__chain" data-dsd2d-chain hidden></div>' +
-          '<p class="dsd2d__note">점선 = 실제 타격 범위 · 1m 격자 · 허수아비 ' + pvInfo.scares + '마리' + (pvInfo.range ? ' (' + esc(pvInfo.range) + ')' : '') + '</p>' +
-          '</div>';
-      }
       html += '<div class="dsd-translv">' +
         '<span class="dsd-translv__k">돌파</span>' +
         '<button type="button" class="dsd-lv__b" data-dsd-tr="-1" aria-label="1 내리기">−</button>' +
@@ -6519,33 +3877,22 @@ var APP_BUILD_VER = 'v988';
     if (tab === 'info' && TR >= 6 && rec && rec.d6) {
       descRec = { d: rec.d6 };
     }
-    /* v881 — 돌파 누적 「모든 피해량 +N%」·재사용 대기시간 −N초를 정보 탭의 설명 숫자·대기시간에 반영(인게임 +6 툴팁과 같은 값).
-       · 0단계는 종전 그대로, 1단계 이상부터 trRow[3] 배수를 설명 숫자에 곱합니다(6돌 돌풍 강격 52.7%×3 · 158.2%×1 · 21%×6).
-       · 강화(증강) 탭은 강화 계수만 보여 주는 표라 여기서는 돌파 배수를 넣지 않습니다. */
-    var trPct = (tab === 'info' && TR >= 1 && trRow && trRow[3] !== null && trRow[3] !== undefined) ? (Number(trRow[3]) || 0) : 0;
-    var trCd = (TR >= 1 && trRow && trRow[4] !== null && trRow[4] !== undefined) ? (Number(trRow[4]) || 0) : 0;
-    html += '<p class="dsd__desc">' + dsdDescHtml(descRec, id, tab === 'enh', trPct) + '</p>';
+    html += '<p class="dsd__desc">' + dsdDescHtml(descRec, id, tab === 'enh') + '</p>';
     if (tab === 'info' && TR >= 1 && trRow) {
       var tl = [];
       if (trRow[3] !== null && trRow[3] !== undefined) { tl.push('모든 피해량 +' + dsdFmt(Number(trRow[3])) + '%'); }
       if (trRow[4] !== null && trRow[4] !== undefined) { tl.push('재사용 대기시간 −' + dsdFmt(Number(trRow[4])) + '초'); }
       if (trRow[1]) { tl.push(trRow[1]); }
-      if (TR >= 6 && rec && rec.bp) {
-        /* v881 — 6돌 보너스 문구 속 계수도 같은 돌파 배수로 바꿔 설명과 어긋나지 않게(17.88% → 21%) */
-        var bpTxt = String(rec.bp).replace(/(\d+(?:\.\d+)?)\s*%/g, function (m, n) { return dsdFmt(Math.floor(Number(n) * (1 + trPct / 100) * 10 + 1e-9) / 10) + '%'; });
-        tl.push(bpTxt);
-      }
+      if (TR >= 6 && rec && rec.bp) { tl.push(rec.bp); }
       if (tl.length) {
         html += '<p class="dsd-transnote">돌파 ' + TR + '단계 기준 · ' + esc(tl.join(' · ')) + '</p>';
       }
     }
     var tgtN = (t ? Number(t) : 1) + tgtBonus;
-    /* v881 — 재사용 대기시간도 돌파 누적 감소(−trCd초) 반영 (돌풍 강격 6돌: 11 − 0.99 = 10.01 → 10초) */
-    var cdShow = Math.max(0.1, (Number(cdv) || 0) - trCd);
     html += '<div class="dsd__facts">' +
       dsdFact(DSD_ICO.target, '대상', (!tgtN || tgtN === 1) ? '단일' : (tgtN + '명')) +
       dsdFact(DSD_ICO.cast, '시전 방식', pcv > 0 ? dsdFmt(pcv) + '초 시전' : '즉시 시전') +
-      dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(cdShow) + '초') +
+      dsdFact(DSD_ICO.cd, '재사용 대기시간', dsdFmt(Number(cdv) || 0) + '초') +
       dsdFact(DSD_ICO.range, '사거리', dsdFmt(Number(rgv) || 0)) +
       '</div>';
     var ch = (DS.chain || {})[id] || null;
@@ -6569,9 +3916,10 @@ var APP_BUILD_VER = 'v988';
       }
     }
     /* 사전 — 이름·설명·수치에 더해 어디서 나오는지까지 붙입니다 */
-    /* v735: 등급은 배지에, 타격 수는 강화표 머리에 이미 있어 사전에서 뺍니다 */
     html += '<div class="dsd__dict"><div class="dsd__dict-t">사전</div><dl class="dsd__rows">';
     html += '<div><dt>계열</dt><dd>' + esc(styleName[sk.st] || sk.st || '미확인') + '</dd></div>';
+    html += '<div><dt>등급</dt><dd>' + esc(grade) + (rec && rec.gn && rec.gn !== grade ? ' <span class="dsd__sub">(' + esc(rec.gn) + ')</span>' : '') + '</dd></div>';
+    if (hits) { html += '<div><dt>타격 수</dt><dd>' + esc(hits) + '</dd></div>'; }
     html += '<div><dt>획득</dt><dd>' + (rec && rec.pc_name
       ? esc(rec.pc_name) + (rec.pc_desc ? '<br><span class="dsd__sub">' + esc(rec.pc_desc) + '</span>' : '')
       : '미확인') + '</dd></div>';
@@ -6593,39 +3941,36 @@ var APP_BUILD_VER = 'v988';
     return html;
   }
 
-  /* v874 — 강화 효과(공격력 증가·주는 피해 증가)를 클라 원본 계수로 표시합니다.
-     값 = 기준 15.00 × (1 + fbdataskillfactor f5[레벨]) · 소수 2자리. 1~100강 전 레벨 확정입니다.
-     v887 (준형님 승인 12/23) — 신식 개방 강화 효과도 같은 f5 계수로 1~100강 전부 표시합니다.
-     값 = 기준 10.00 × (1 + f5[레벨]) · 소수 2자리. 0강 기준값은 화면 확인 전이라 「미확인」입니다. */
+  /* v609 — 강화 효과(공격력 증가·주는 피해 증가) 확인값 표시.
+     규칙을 추정하지 않습니다. 확인점은 확정, 그 사이 레벨은 아래 확인점 값을 쓰고 「추정」으로 표시합니다. */
   function dsdEnhEffHtml(id, L) {
     var EFF = (typeof window !== 'undefined' && window.YM_ENH_EFFECT) || null;
     var rec = (EFF && EFF.skills) ? EFF.skills[String(id)] : null;
     if (!rec) { return ''; }
-    var base = (rec.base != null ? rec.base : ((EFF && EFF.base) || 15));
-    var openBase = (rec.openBase != null ? rec.openBase : 10);
-    var f5 = rec.f5 || [];
-    var valAt = function (lv) {
-      if (!f5.length) { return null; }
-      if (lv <= 0) { return base; }
-      var i = Math.min(f5.length, Math.round(lv)) - 1;
-      var c = Number(f5[i]);
-      return isFinite(c) ? base * (1 + c) : null;
+    var pick = function (map, lv) {
+      var ks = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+      var best = null;
+      for (var i = 0; i < ks.length; i++) { if (ks[i] <= lv) { best = ks[i]; } }
+      if (best === null) { return null; }
+      return { v: map[best], exact: (map[lv] !== undefined), at: best };
     };
-    var openAt = function (lv) {
-      if (!f5.length || lv <= 0) { return null; }
-      var i = Math.min(f5.length, Math.round(lv)) - 1;
-      var c = Number(f5[i]);
-      return isFinite(c) ? openBase * (1 + c) : null;
+    /* 1~50강은 계산기 규칙으로 확정, 51강 이상은 확인점만 확정하고 그 사이는 추정 */
+    var pickAtk = function (map, lv) {
+      if (lv <= 50 && typeof EFF.rule50 === 'function') { return { v: EFF.rule50(lv), exact: true, rule: true }; }
+      return pick(map, lv);
     };
-    var tag = function (v) {
-      return (v == null) ? '미확인' : dsdFmt2(v) + '%';
+    var tag = function (o) {
+      if (!o) { return '미확인'; }
+      return dsdFmt(o.v) + '%' + (o.exact ? '' : ' <span class="dsd__sub">추정 · ' + o.at + '강 값</span>');
     };
     var rows = [];
-    rows.push([{ raw: '공격력 증가' }, { raw: tag(valAt(L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
-    rows.push([{ raw: '주는 피해 증가' }, { raw: tag(valAt(L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
-    if (rec.open || rec.openBase != null) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tag(openAt(L)) }]); }
+    rows.push([{ raw: '공격력 증가' }, { raw: tag(pickAtk(rec.atk, L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
+    rows.push([{ raw: '주는 피해 증가' }, { raw: tag(pickAtk(rec.dmg, L)) + ' <span class="dsd__sub">· ' + rec.sec + '초</span>' }]);
+    if (rec.open) { rows.push([{ raw: '신식 개방 강화 효과' }, { raw: tag(pick(rec.open, L)) }]); }
+    var ks = Object.keys(rec.atk).map(Number).sort(function (a, b) { return a - b; });
     return '<div class="dsd__sec">강화 효과 <span class="dsd__sub">' + L + '강 기준</span></div>' +
-      '<p class="codex-modal__note">' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
+      '<p class="codex-modal__note">1~50강은 자사 계산기 규칙으로 계산한 값입니다(준형님 화면 확인값 11점과 전부 일치). 51강 이상은 확인한 단계만 확정이고 그 사이는 아래 확인점 값을 쓰며 「추정」으로 표시합니다. 확인한 강화 단계: ' +
+      ks.join('·') + '강. ' + esc(rec.note || (EFF && EFF.note) || '') + '</p>' +
       gearTable(['효과', '값'], rows);
   }
 
@@ -6634,7 +3979,7 @@ var APP_BUILD_VER = 'v988';
     var L = Math.max(0, Math.min(100, CODEX.dosulLv || 0));
     var id = String(CODEX.dosulSkill || '');
     var out = card.querySelector('.dsd-lv__n');
-    if (out) { out.textContent = L + '강'; }
+    if (out) { out.textContent = String(L); }
     var list = card.querySelectorAll('.dsd-n');
     for (var i = 0; i < list.length; i++) {
       var n = list[i];
@@ -6650,19 +3995,6 @@ var APP_BUILD_VER = 'v988';
     if (effBox) { effBox.innerHTML = dsdEnhEffHtml(id, L); }
   }
 
-  /* v759 (준형님 12/20 지시): 도술 강화 개방 재료는 강에 따라 다릅니다.
-     원본 fbdataskilllimitbreakmaterial 10행에서 확인했습니다 —
-     10~50강 개방은 요혼석(110000000), 60~100강 개방은 금강요혼석(110000040)이 듭니다.
-     51~99강은 초승달 곡옥(110000030)이 함께 듭니다. */
-  function dsdMatKind(oc) {
-    var n = String(oc);
-    if (n === '110000030') { return 'orb'; }
-    if (n === '110000040') { return 'gold'; }
-    return 'soul';
-  }
-  function dsdMatIcon(kind) { return kind === 'orb' ? 'orb_seogwang' : (kind === 'gold' ? 'soul_diamond' : 'soul_common'); }
-  function dsdMatName(kind) { return kind === 'orb' ? '초승달 곡옥' : (kind === 'gold' ? '금강요혼석' : '요혼석'); }
-
   function renderDosulEnhance() {
     var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
     if (!rows.length) { return '<p class="screen__sub">도술 강화 자료를 불러오지 못했어요.</p>'; }
@@ -6677,163 +4009,68 @@ var APP_BUILD_VER = 'v988';
     chips += '</div>';
     /* v612 (오즈 대조 확인 12/17): 51~99단계에는 초승달 곡옥(원본 110000030)이 함께 듭니다.
        수량은 원본 f9 그대로이고 51~99 합이 2,484개입니다. */
-    /* v629 (오즈 대조 확인 12/17): 10단위 개방 행의 엽전은
-       10단계 200,000 / 20단계 600,000 / 30단계 1,200,000 / 40단계 2,000,000 / 50단계 3,000,000 /
-       60단계 10,500,000 / 70단계 29,000,000 / 80단계 64,000,000 / 90단계 125,000,000 / 100단계 210,000,000 입니다.
-       v759: 개방 행도 재료 ID를 함께 들고 있어(요혼석·금강요혼석) 아래 공통 처리로 그립니다. */
+    /* v629 (오즈 대조 확인 12/17): 10단위 개방 행은 4번째 값이 엽전, 5번째 값이 요혼석 개수입니다.
+       (10단계 200,000 / 20단계 600,000 / 30단계 1,200,000 / 40단계 2,000,000 / 50단계 3,000,000 /
+        60단계 10,500,000 / 70단계 29,000,000 / 80단계 64,000,000 / 90단계 125,000,000 / 100단계 210,000,000)
+       그 전에는 이 엽전이 화면에서 빠져 있었습니다. */
     var body = shown.map(function (r) {
       var lv = r[0], book = r[1], coin = r[2], oc = r[3], os = r[4];
       var matCell = '';
       var coinVal = coin;
-      if (oc && os) {
-        var kind = dsdMatKind(oc);
-        var nm = (lv % 10 === 0) ? dsdMatName(kind) + ' ' : '';
-        matCell = { raw: matInline(dsdMatIcon(kind), nm + gearNum(os) + '개') };
+      if (lv % 10 === 0 && !coin && oc && os) {
+        matCell = { raw: matInline('soul_common', gearNum(os) + '개') };
+        coinVal = oc;
+      } else if (oc && os) {
+        matCell = String(oc) === '110000030'
+          ? { raw: matInline('orb_seogwang', gearNum(os) + '개') }
+          : { raw: matInline('soul_common', gearNum(os) + '개') };
       }
       var bookCell = book ? { raw: matInline('tmp_dosul_manual', gearNum(book) + '권') } : '';
       return ['+' + lv, bookCell, matCell, gearNum(coinVal)];
     });
     return '<div class="menu-card">' +
-      '<p class="screen__sub" style="margin:0 0 6px">단계별로 드는 도술 강화 요령서·재료·엽전입니다. 10강 단위 개방은 10~50강이 요혼석, 60~100강이 금강요혼석과 엽전이 함께 들고, 51~99강은 초승달 곡옥이 함께 듭니다.</p>' +
+      '<h3 class="menu-card__title">도술 강화</h3>' +
+      '<p class="screen__sub">단계별로 드는 요령서·재료·엽전입니다. 10단위 행은 개방 비용으로 요혼석과 엽전이 함께 들고, 51~99단계는 초승달 곡옥이 함께 듭니다.</p>' +
       chips +
-      gearTable(['강화', '도술 강화 요령서', '재료', '엽전'], body) +
+      gearTable(['강화', '요령서', '재료', '엽전'], body) +
       '</div>';
-  }
-
-  /* v758 (준형님 12/20 지시): 도감 → 도술 「계산기」 탭.
-     현재 강화와 목표 강화를 넣으면 그 사이에 드는 도술 강화 요령서·재료·엽전을 구간별로 더해 보여 줍니다.
-     값은 강화 탭과 같은 원본 표(window.YM_DOSUL_ENH)만 씁니다. 추측값을 넣지 않습니다. */
-  function dsdCalcTotals(cur, goal) {
-    var rows = (typeof window !== 'undefined' && window.YM_DOSUL_ENH) || [];
-    var from = Math.max(0, Math.min(100, cur)) + 1;
-    var to = Math.max(0, Math.min(100, goal));
-    var blocks = [];
-    var sum = { book: 0, soul: 0, gold: 0, orb: 0, coin: 0 };
-    var b = null;
-    rows.forEach(function (r) {
-      var lv = r[0];
-      if (lv < from || lv > to) { return; }
-      var book = r[1] || 0;
-      var coin = r[2] || 0;
-      var oc = r[3] || 0;
-      var os = r[4] || 0;
-      var soul = 0, gold = 0, orb = 0;
-      if (oc && os) {
-        var kind = dsdMatKind(oc);
-        if (kind === 'orb') { orb = os; } else if (kind === 'gold') { gold = os; } else { soul = os; }
-      }
-      var bi = Math.floor((lv - 1) / 10);
-      if (!b || b.i !== bi) {
-        b = { i: bi, from: lv, to: lv, book: 0, soul: 0, gold: 0, orb: 0, coin: 0 };
-        blocks.push(b);
-      }
-      b.to = lv;
-      b.book += book; b.soul += soul; b.gold += gold; b.orb += orb; b.coin += coin;
-      sum.book += book; sum.soul += soul; sum.gold += gold; sum.orb += orb; sum.coin += coin;
-    });
-    return { blocks: blocks, sum: sum, from: from, to: to };
-  }
-
-  function dsdCalcMatCell(soul, gold, orb, compact) {
-    var out = '';
-    if (soul) { out += matInline('soul_common', (compact ? '' : '요혼석 ') + gearNum(soul) + '개'); }
-    if (gold) { out += (out ? ' ' : '') + matInline('soul_diamond', (compact ? '' : '금강요혼석 ') + gearNum(gold) + '개'); }
-    if (orb) { out += (out ? ' ' : '') + matInline('orb_seogwang', (compact ? '' : '초승달 곡옥 ') + gearNum(orb) + '개'); }
-    return out || '—';
-  }
-
-  function renderDosulCalc() {
-    var cur = Math.max(0, Math.min(99, CODEX.dosulCalcCur || 0));
-    var goal = Math.max(1, Math.min(100, CODEX.dosulCalcGoal || 10));
-    var t = dsdCalcTotals(cur, goal);
-    var html = '<div class="menu-card">' +
-      '<div class="yd-openpick">' +
-      '<div class="yd-openpick__row"><span class="yd-openpick__lab">현재 강화</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-dsd-calc-step="cur" data-dir="-1" aria-label="현재 강화 하나 줄이기">−</button>' +
-        '<input type="number" class="yd-numin" data-dsd-calc-cur inputmode="numeric" min="0" max="99" step="1" value="' + cur + '" aria-label="현재 강화"><span class="yd-numunit">강</span>' +
-        '<button type="button" class="yd-step" data-dsd-calc-step="cur" data-dir="1" aria-label="현재 강화 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '<div class="yd-openpick__row" style="margin-top:8px"><span class="yd-openpick__lab">목표 강화</span>' +
-      '<span class="yd-numwrap">' +
-        '<button type="button" class="yd-step" data-dsd-calc-step="goal" data-dir="-1" aria-label="목표 강화 하나 줄이기">−</button>' +
-        '<input type="number" class="yd-numin" data-dsd-calc-goal inputmode="numeric" min="1" max="100" step="1" value="' + goal + '" aria-label="목표 강화"><span class="yd-numunit">강</span>' +
-        '<button type="button" class="yd-step" data-dsd-calc-step="goal" data-dir="1" aria-label="목표 강화 하나 늘리기">+</button>' +
-      '</span></div>' +
-      '</div></div>';
-    if (!t.blocks.length) {
-      return html + '<div class="menu-card"><p class="screen__sub">목표 강화를 현재 강화보다 높게 넣어 주세요.</p></div>';
-    }
-    var rows = t.blocks.map(function (b) {
-      var lab = (b.from === b.to) ? (b.from + '강') : (b.from + '~' + b.to + '강');
-      if (b.from >= 51) { lab += ' <span class="dsd__sub">†</span>'; }
-      return [{ raw: lab },
-        { raw: b.book ? matInline('tmp_dosul_manual', gearNum(b.book) + '권') : '—' },
-        { raw: dsdCalcMatCell(b.soul, b.gold, b.orb, true) },
-        gearNum(b.coin)];
-    });
-    html += '<div class="menu-card"><h3 class="menu-card__title">구간별 재료 <span class="codex-count">' + t.blocks.length + '구간</span></h3>' +
-      gearTable(['구간', '도술 강화 요령서', '재료', '엽전'], rows) +
-      '<p class="screen__sub" style="margin:8px 0 0">재료는 요혼석·금강요혼석·초승달 곡옥입니다. 10강 단위 칸은 개방 비용(10~50강 요혼석, 60~100강 금강요혼석 + 엽전)이 함께 든 구간입니다. † 표시한 51강 이상은 12/16 패치 뒤 값이라 확인 중입니다.</p>' +
-      '</div>';
-    var sumLines = '';
-    if (t.sum.soul) { sumLines += '<div class="yd-costline"><span>' + matInline('soul_common', '요혼석 ' + gearNum(t.sum.soul) + '개') + '</span></div>'; }
-    if (t.sum.gold) { sumLines += '<div class="yd-costline"><span>' + matInline('soul_diamond', '금강요혼석 ' + gearNum(t.sum.gold) + '개') + '</span></div>'; }
-    if (t.sum.orb) { sumLines += '<div class="yd-costline"><span>' + matInline('orb_seogwang', '초승달 곡옥 ' + gearNum(t.sum.orb) + '개') + '</span></div>'; }
-    html += '<div class="menu-card"><h3 class="menu-card__title">총합 <span class="codex-count">' + cur + '→' + goal + '강</span></h3>' +
-      '<div class="yd-costline"><span>' + matInline('tmp_dosul_manual', '도술 강화 요령서 ' + gearNum(t.sum.book) + '권') + '</span></div>' +
-      sumLines +
-      '<div class="yd-costline"><span class="yd-costline__coin">엽전 ' + gearNum(t.sum.coin) + '</span>' +
-      '<span class="yd-costline__note">강화 ' + (t.to - t.from + 1) + '회분</span></div>' +
-      '</div>';
-    return html;
   }
 
   function renderDosulScreen() {
     var data = (typeof window !== 'undefined' && window.YM_DOSUL_DATA) || null;
     var icons = (typeof window !== 'undefined' && window.YM_DOSUL_ICONS) || null;
     var html = '<div class="screen-bar">' + codexBack() +
-      '<span class="screen-bar__kicker">도술도감</span></div>' +
+      '<span class="screen-bar__kicker">도감 · 도술</span></div>' +
       '<header class="screen__head">' +
-      '<p class="screen__sub">' + (CODEX.dosulTab === 'enh'
-        ? '단계별로 드는 도술 강화 요령서·재료·엽전입니다.'
-        : (CODEX.dosulTab === 'calc'
-          ? '현재 강화와 목표 강화 사이에 드는 재료와 엽전을 계산합니다.'
-          : '계열별 도술의 이름·등급·재사용 대기시간입니다.')) + '</p>' +
+      '<h2 class="screen__title">도술</h2>' +
+      '<p class="screen__sub">계열별 도술 이름·등급·재사용 대기시간입니다. 아이콘은 앱에 들어 있는 도술 아이콘을 씁니다.</p>' +
       '</header>';
     if (!data || !data.skills) {
       return html + '<p class="screen__sub">도술 자료를 불러오지 못했어요.</p>';
     }
     html += '<div class="codex-tabs">' +
-      '<button type="button" class="codex-tab' + (!CODEX.dosulTab || CODEX.dosulTab === 'info' ? ' is-active' : '') + '" data-dosul-tab="info">정보</button>' +
-      '<button type="button" class="codex-tab' + (CODEX.dosulTab === 'enh' ? ' is-active' : '') + '" data-dosul-tab="enh">강화</button>' +
-      '<button type="button" class="codex-tab' + (CODEX.dosulTab === 'calc' ? ' is-active' : '') + '" data-dosul-tab="calc">계산기</button>' +
+      '<button type="button" class="codex-tab' + (CODEX.dosulTab !== 'enh' ? ' is-active' : '') + '" data-dosul-tab="info">도술 정보</button>' +
+      '<button type="button" class="codex-tab' + (CODEX.dosulTab === 'enh' ? ' is-active' : '') + '" data-dosul-tab="enh">도술 강화</button>' +
       '</div>';
     if (CODEX.dosulTab === 'enh') {
       return html + renderDosulEnhance();
     }
-    if (CODEX.dosulTab === 'calc') {
-      return html + renderDosulCalc();
-    }
     var byStyle = {};
     data.skills.forEach(function (sk) { (byStyle[sk.st] = byStyle[sk.st] || []).push(sk); });
     var styleName = {};
-    var styleUlt = {};
-    (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; styleUlt[st.key] = st.ult; });
+    (data.styles || []).forEach(function (st) { styleName[st.key] = st.name; });
     html += '<div class="codex-chips codex-chips--scroll">';
     html += '<button type="button" class="codex-chip' + (CODEX.dosulStyle === '전체' ? ' is-on' : '') + '" data-dosul-style="전체">전체 <span class="codex-count">' + data.skills.length + '</span></button>';
     Object.keys(byStyle).forEach(function (key) {
-      /* v758: 계열 칩에 그 계열 궁극기 아이콘(assets/dosul/<ult>.webp)을 붙입니다 */
-      var ico = styleUlt[key] ? '<img class="codex-chip__ico" src="./assets/dosul/' + esc(String(styleUlt[key])) + '.webp" alt="" width="15" height="15" loading="lazy">' : '';
       html += '<button type="button" class="codex-chip' + (CODEX.dosulStyle === key ? ' is-on' : '') + '" data-dosul-style="' + esc(key) + '">' +
-        ico + esc(styleName[key] || key) + ' <span class="codex-count">' + byStyle[key].length + '</span></button>';
+        esc(styleName[key] || key) + ' <span class="codex-count">' + byStyle[key].length + '</span></button>';
     });
     html += '</div>';
     Object.keys(byStyle).forEach(function (key) {
       if (CODEX.dosulStyle !== '전체' && CODEX.dosulStyle !== key) { return; }
       var list = byStyle[key].slice().sort(function (a, b) { return (a.cd || 0) - (b.cd || 0); });
       html += '<div class="menu-card">' +
-        '<h3 class="menu-card__title">' + esc(styleName[key] || key) + '</h3>' +
+        '<h3 class="menu-card__title">' + esc(styleName[key] || key) + ' <span class="codex-count">' + list.length + '종</span></h3>' +
         '<div class="codex-skills">';
       list.forEach(function (sk) {
         var icon = icons && icons.has && icons.has(sk.id)
@@ -6865,10 +4102,11 @@ var APP_BUILD_VER = 'v988';
 
   function renderMonScreen() {
     var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">몬스터도감</span></div>' +
-      '<header class="screen__head">' +
-      '<p class="screen__sub">이름·속성·능력치(체력 · 공격 순)입니다. 방어력은 원본 표에서 확인되지 않아 뺐습니다.</p>' +
+    var html = '<header class="screen__head">' +
+      '<h2 class="screen__title">몬스터</h2>' +
+      '<p class="screen__sub">몬스터 이름·속성·능력치입니다. 능력치는 체력 · 공격 순서이고, 방어력은 원본 표에서 칸이 확정되지 않아 표시하지 않습니다. 아이콘이 없는 몬스터는 이름 첫 글자로 표시합니다.</p>' +
       '</header>';
+    html = html.replace('<header class="screen__head">', '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 몬스터</span></div><header class="screen__head">');
     if (!list.length) { return html + '<p class="screen__sub">몬스터 자료를 불러오지 못했어요.</p>'; }
 
     html += '<div class="codex-chips">';
@@ -6879,22 +4117,9 @@ var APP_BUILD_VER = 'v988';
     });
     html += '</div>';
 
-    html += '<div class="codex-search"><input type="search" class="codex-search__input" data-mon-search placeholder="몬스터 이름으로 찾기" value="' + esc(CODEX.monQ || '') + '" aria-label="몬스터 이름 검색"></div>';
-    /* v781 (준형님 12/21): 검색 결과만 다시 그립니다. 화면 전체를 다시 그리면 입력칸이 새로 만들어져
-       한글 조합 중인 글자가 「ㅇㅣㅁㅏㄴ」처럼 자모로 끊겼습니다. */
-    html += '<div class="menu-card" id="codex-monlist">' + monListHtml() + '</div>';
-    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
-    return html;
-  }
-
-  /* 몬스터도감 검색 결과 — 칩(속성)과 검색어로 걸러 낸 목록만 만듭니다 */
-  function monListHtml() {
-    var list = (typeof window !== 'undefined' && window.CODEX_MON) || [];
-    var q = String(CODEX.monQ || '').trim();
     var rows = CODEX.monStyle === '전체' ? list : list.filter(function (m) { return m.l === CODEX.monStyle; });
-    if (q) { rows = rows.filter(function (m) { return String(m.n || '').indexOf(q) >= 0; }); }
-    /* v735: 칩에 이미 개수가 있어 전체 목록 제목은 개수를 빼고, 검색 중일 때만 결과 수를 보여 줍니다 */
-    var html = '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + (q ? ' <span class="codex-count">' + rows.length + '종</span>' : '') + '</h3>' +
+    html += '<div class="menu-card">' +
+      '<h3 class="menu-card__title">' + esc(CODEX.monStyle) + ' <span class="codex-count">' + rows.length + '종</span></h3>' +
       '<div class="codex-mons">';
     rows.forEach(function (m) {
       var icon = m.ic
@@ -6905,30 +4130,16 @@ var APP_BUILD_VER = 'v988';
         '<span class="codex-mon__meta">' + esc(monStatText(m)) + '</span>' +
         '</div>';
     });
-    html += '</div>';
+    html += '</div></div>';
+    html += '<p class="codex-credit">' + CODEX_CREDIT + '</p>';
     return html;
   }
 
   function bindMonScreen() {
     var body = $('#codex-body');
     if (!body) { return; }
-    var back = $('[data-codex-back]', body);
+    var back = $('[data-mon-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.monOpen = false; renderCodex(); }); }
-    var search = $('[data-mon-search]', body);
-    if (search) {
-      var composing = false;
-      var applyMonSearch = function () {
-        CODEX.monQ = search.value;
-        var box = document.getElementById('codex-monlist');
-        if (box) { box.innerHTML = monListHtml(); }
-      };
-      search.addEventListener('compositionstart', function () { composing = true; });
-      search.addEventListener('compositionend', function () { composing = false; applyMonSearch(); });
-      search.addEventListener('input', function (e) {
-        if (composing || (e && e.isComposing)) { return; }
-        applyMonSearch();
-      });
-    }
     $$('[data-mon-style]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.monStyle = btn.getAttribute('data-mon-style');
@@ -6942,63 +4153,13 @@ var APP_BUILD_VER = 'v988';
     if (!body) { return; }
     var back = $('[data-codex-back]', body);
     if (back) { back.addEventListener('click', function () { CODEX.fieldOpen = false; renderCodex(); }); }
-    $$('[data-field-group]', body).forEach(function (el) {
+    $$('[data-field-cat]', body).forEach(function (el) {
       el.addEventListener('click', function () {
-        CODEX.fieldCat = el.getAttribute('data-field-group');
+        CODEX.fieldCat = el.getAttribute('data-field-cat');
         CODEX.fieldZone = null;
-        CODEX.fieldDrop = null;
         CODEX.monName = null;
         renderCodex();
       });
-    });
-    var fieldFold = $('[data-field-nomon]', body);
-    if (fieldFold) {
-      fieldFold.addEventListener('click', function () {
-        CODEX.fieldNoMon = !CODEX.fieldNoMon;
-        renderCodex();
-      });
-    }
-    var fq = $('[data-field-q]', body);
-    if (fq) {
-      fq.addEventListener('input', function () {
-        CODEX.fieldQ = fq.value || '';
-        clearTimeout(bindFieldScreen._t);
-        bindFieldScreen._t = setTimeout(function () { renderCodex(); var el = $('[data-field-q]', $('#codex-body')); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} } }, 220);
-      });
-    }
-    var fs = $('[data-field-stage]', body);
-    if (fs) { fs.addEventListener('change', function () { CODEX.fieldStage = fs.value; renderCodex(); }); }
-    var fno = $('[data-field-no]', body);
-    if (fno) {
-      fno.addEventListener('input', function () {
-        CODEX.fieldNo = fno.value ? String(Number(fno.value)) : '';
-        clearTimeout(bindFieldScreen._tn);
-        bindFieldScreen._tn = setTimeout(function () { renderCodex(); var el2 = $('[data-field-no]', $('#codex-body')); if (el2) { el2.focus(); try { el2.setSelectionRange(el2.value.length, el2.value.length); } catch (e) {} } }, 260);
-      });
-    }
-    $$('[data-nakwha-drop]', body).forEach(function (el) {
-      el.addEventListener('click', function () {
-        CODEX.nakwhaDrop = el.getAttribute('data-nakwha-drop');
-        CODEX.fieldTitle = el.getAttribute('data-zone-title') || null;
-        renderCodex();
-      });
-    });
-    $$('[data-nakwha-close]', body).forEach(function (el) {
-      el.addEventListener('click', function (ev) { if (ev.target === el || el.classList.contains('fd-x')) { CODEX.nakwhaDrop = null; renderCodex(); } });
-    });
-    $$('[data-zone-drop]', body).forEach(function (el) {
-      el.addEventListener('click', function () {
-        CODEX.fieldDrop = el.getAttribute('data-zone-drop');
-        CODEX.fieldTitle = el.getAttribute('data-zone-title') || null;
-        CODEX.fieldPower = el.getAttribute('data-zone-power') || null;
-        var zid = el.getAttribute('data-zone-mon');
-        if (zid) { CODEX.fieldZone = zid; CODEX.monName = null; }
-        CODEX.fieldStageNo = el.getAttribute('data-zone-stage') || null;
-        renderCodex();
-      });
-    });
-    $$('[data-drop-close]', body).forEach(function (el) {
-      el.addEventListener('click', function (ev) { if (ev.target === el || el.classList.contains('fd-x')) { CODEX.fieldDrop = null; renderCodex(); } });
     });
     $$('[data-zone-mon]', body).forEach(function (el) {
       el.addEventListener('click', function () {
@@ -7067,29 +4228,6 @@ var APP_BUILD_VER = 'v988';
         renderCodex();
       });
     });
-    $$('[data-dsd-calc-step]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var which = btn.getAttribute('data-dsd-calc-step');
-        var d = parseInt(btn.getAttribute('data-dir'), 10) || 0;
-        if (which === 'cur') { CODEX.dosulCalcCur = Math.max(0, Math.min(99, (CODEX.dosulCalcCur || 0) + d)); }
-        else { CODEX.dosulCalcGoal = Math.max(1, Math.min(100, (CODEX.dosulCalcGoal || 10) + d)); }
-        renderCodex();
-      });
-    });
-    $$('[data-dsd-calc-cur]', body).forEach(function (inp) {
-      inp.addEventListener('change', function () {
-        var v = parseInt(inp.value, 10);
-        CODEX.dosulCalcCur = isNaN(v) ? 0 : Math.max(0, Math.min(99, v));
-        renderCodex();
-      });
-    });
-    $$('[data-dsd-calc-goal]', body).forEach(function (inp) {
-      inp.addEventListener('change', function () {
-        var v = parseInt(inp.value, 10);
-        CODEX.dosulCalcGoal = isNaN(v) ? 10 : Math.max(1, Math.min(100, v));
-        renderCodex();
-      });
-    });
     $$('[data-dsd-chain]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.dosulChainOpen = btn.getAttribute('data-dsd-chain') === '1';
@@ -7116,14 +4254,6 @@ var APP_BUILD_VER = 'v988';
         renderCodex();
       });
     });
-    /* v809 — 도술 상세창이 열려 있으면 2D 허수아비 미리보기를 붙이고 바로 재생합니다 */
-    var pvRoot = $('[data-dsd2d]', body);
-    if (pvRoot && typeof window !== 'undefined' && window.YM_DOSUL2D && window.YM_DOSUL2D.mount) {
-      window.YM_DOSUL2D.mount(pvRoot, {
-        id: Number(pvRoot.getAttribute('data-dsd2d-skill') || 0),
-        six: pvRoot.getAttribute('data-dsd2d-six') === '1'
-      });
-    }
   }
 
   function gearGradeKo(key) {
@@ -7182,8 +4312,9 @@ var APP_BUILD_VER = 'v988';
   }
 
   function renderBlessingScreen() {
-    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">가호도감</span></div>' +
+    var html = '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">도감 · 가호</span></div>' +
       '<header class="screen__head">' +
+      '<h2 class="screen__title">가호</h2>' +
       '<p class="screen__sub">가호 장식 100종입니다. 무늬 5종 · 등급 4종 · 칸 5개이고, 기본 능력치는 칸과 상관없이 무늬와 등급으로 정해집니다.</p>' +
       '</header>';
     if (!BLESS || !BLESS.items) {
@@ -7192,13 +4323,10 @@ var APP_BUILD_VER = 'v988';
     var GR = ['전체', '전설', '영웅', '희귀', '일반'];
     var SL = ['전체', '1', '2', '3', '4', '5'];
     var MO = ['전체', '봉황', '도깨비', '나비', '연꽃', '토끼'];
-    /* v758: 가호 종류 칩에도 카드에 쓰는 무늬 아이콘(전설 1번 칸)을 붙입니다 */
-    var BLESS_MOON_ICO = { '봉황': './assets/blessing/1AL.webp', '도깨비': './assets/blessing/1CL.webp', '나비': './assets/blessing/1BL.webp', '연꽃': './assets/blessing/1DL.webp', '토끼': './assets/blessing/1EL.webp' };
     function chipRow(label, list, cur, kind) {
       var out = '<div class="bless-filter"><span class="bless-filter__k">' + label + '</span><div class="codex-chips">';
       list.forEach(function (v) {
-        var ico = (kind === 'moon' && BLESS_MOON_ICO[v]) ? '<img class="codex-chip__ico" src="' + BLESS_MOON_ICO[v] + '" alt="" width="16" height="16" loading="lazy">' : '';
-        out += '<button type="button" class="codex-chip' + (cur === v ? ' is-on' : '') + '" data-bless-filter="' + kind + '" data-bless-value="' + esc(v) + '">' + ico + esc(v) + '</button>';
+        out += '<button type="button" class="codex-chip' + (cur === v ? ' is-on' : '') + '" data-bless-filter="' + kind + '" data-bless-value="' + esc(v) + '">' + esc(v) + '</button>';
       });
       return out + '</div></div>';
     }
@@ -7287,12 +4415,11 @@ var APP_BUILD_VER = 'v988';
       if (CODEX.blessTab === 'enh') {
         var eRows = ((cost.enh || {})[it.grade] || []).filter(function (r) { return r[0] >= curR[1] && r[0] <= curR[2]; });
         var eBody = eRows.map(function (r) {
-          /* v735 (버그 수정): 전설 행은 [단계, 경험치, 엽전, 재료 id, 재료 수량] 순서입니다 —
-             예전에는 r[3](재료 id '110000034')을 수량 칸에 그대로 찍어 「110,000,034개」로 보였습니다. 수량은 r[4]입니다. */
-          if (isTop) { return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), r[4] ? gearNum(r[4]) + '개' : '', gearNum(r[2])]; }
+          if (isTop) { return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[2])]; }
           return ['+' + r[0], r[1] == null ? '미확인' : gearNum(r[1]), gearNum(r[2])];
         });
-        html += '<p class="codex-modal__note" style="margin-top:0">' + esc(it.grade) + ' 기준 · 가호 강화는 도술과 달리 도술 강화 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급에서 단계와 상관없이 같은 값입니다. ' +
+        html += '<div class="dsd__sec">강화 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
+          '<p class="codex-modal__note">가호 강화는 도술과 달리 요령서를 쓰지 않고, 경험치(가호 정수)와 엽전이 듭니다. 엽전은 ' + esc(it.grade) + ' 등급에서 단계와 상관없이 같은 값입니다. ' +
           (isTop ? '전설은 51단계부터 초승달 곡옥이 함께 듭니다.' : '초승달 곡옥은 들지 않습니다.') + '</p>' +
           chips + (isTop ? gearTable(['강화', '경험치', '초승달 곡옥', '엽전'], eBody) : gearTable(['강화', '경험치', '엽전'], eBody));
       } else {
@@ -7304,7 +4431,8 @@ var APP_BUILD_VER = 'v988';
           }
           return ['+' + r[0], r[3] ? gearNum(r[3]) + '개' : '', gearNum(r[1])];
         });
-        html += '<p class="codex-modal__note" style="margin-top:0">' + esc(it.grade) + ' 기준 · 개방과 돌파가 같은 재료표를 씁니다. ' +
+        html += '<div class="dsd__sec">돌파 비용 <span class="dsd__sub">' + esc(it.grade) + ' 기준</span></div>' +
+          '<p class="codex-modal__note">개방과 돌파가 같은 재료표를 씁니다(클라 BlessingCost_' + esc(it.grade) + '). ' +
           (isTop ? '엽전과 요혼석이 들고, 6단계부터 금강 요혼석으로 바뀝니다.' : '엽전과 요혼석이 듭니다.') +
           ' 표에 있는 단계까지만 값이 있습니다.</p>' +
           chips + (isTop ? gearTable(['단계', '요혼석', '금강 요혼석', '엽전'], lBody) : gearTable(['단계', '요혼석', '엽전'], lBody));
@@ -7489,14 +4617,13 @@ var APP_BUILD_VER = 'v988';
 
   function renderGearScreen() {
     if (!GEAR) {
-      return '<div class="screen-bar">' + codexBack() + '<span class="screen-bar__kicker">장비도감</span></div>' +
-        '<header class="screen__head"><p class="screen__sub">자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></header>' +
+      return '<header class="screen__head"><p class="kicker">도감</p><h2 class="screen__title">장비</h2>' +
+        '<p class="screen__sub">자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></header>' +
         '<button type="button" class="btn btn--ghost" data-gear-back>← 도감으로</button>';
     }
     var part = gearPartInfo(CODEX.part) || GEAR.parts[0];
-    /* v742 (준형 님 지시): 화살표 옆 한 줄 제목 「장비도감」 — 아래 중복 큰 제목 「장비」 제거 */
     var html = '<div class="screen-bar">' + codexBack() +
-      '<span class="screen-bar__kicker">장비도감</span></div>';
+      '<span class="screen-bar__kicker">도감 · 장비</span></div>';
 
     html += '<div class="filters" role="group" aria-label="장비 등급">';
     /* v644 — 준형 님 지시: 등급은 전설이 먼저 보이게 (가호·도술과 같은 순서) */
@@ -7506,13 +4633,9 @@ var APP_BUILD_VER = 'v988';
     html += '</div>';
 
     var groups = [['무기', 'Weapon'], ['방어구', 'Armor'], ['장신구', 'Accessory']];
-    /* v758: 대분류 칩에도 부위 칩과 같은 게임 장비 아이콘을 붙입니다 */
-    var KIND_ICO = { Weapon: './assets/gear/Sword_Legendary.webp', Armor: './assets/gear/Body_Legendary.webp', Accessory: './assets/gear/Necklace_Legendary.webp' };
     html += '<div class="codex-kinds" role="group" aria-label="장비 대분류">';
     groups.forEach(function (grp) {
-      html += '<button type="button" class="codex-kind' + (CODEX.kind === grp[1] ? ' is-active' : '') + '" data-gear-kind="' + grp[1] + '">' +
-        (KIND_ICO[grp[1]] ? '<img class="codex-kind__ico" src="' + KIND_ICO[grp[1]] + '" alt="" width="19" height="19" loading="lazy">' : '') +
-        grp[0] + '</button>';
+      html += '<button type="button" class="codex-kind' + (CODEX.kind === grp[1] ? ' is-active' : '') + '" data-gear-kind="' + grp[1] + '">' + grp[0] + '</button>';
     });
     html += '</div>';
 
@@ -7601,23 +4724,6 @@ var APP_BUILD_VER = 'v988';
     if (it.set) { return (it.setLabel || '') + ' 세트'; }
     return '기본';
   }
-  /* v722 (준형님 12/18 확정): 개방은 강화에 붙어 있습니다.
-     강화 10·20·…·100에서 그 단계 개방이 함께 열리고, 개방 = floor(강화/10)입니다.
-     지금 값은 전설 무기 공격력만 확인됐습니다. */
-  function gearOpenStats(part, grade, enh) {
-    var out = {};
-    if (grade !== 'Legendary' || !part || part.kind !== 'Weapon') { return out; }
-    var step = Math.floor((Number(enh) || 0) / 10);
-    if (step < 1 || step > 10) { return out; }
-    var v = GEAR_OPEN_CUM_ATK[step];
-    if (v) { out.Attack = v; }
-    return out;
-  }
-  function gearOpenMax(part, grade) {
-    if (grade !== 'Legendary' || !part || part.kind !== 'Weapon') { return 0; }
-    return 10;
-  }
-
   function gearInfoSync(root) {
     var d = gearAttrData();
     if (!d || !root) { return; }
@@ -7628,31 +4734,19 @@ var APP_BUILD_VER = 'v988';
     var add = (enh > 0 && gr.enh[enh - 1]) ? gr.enh[enh - 1] : {};
     var base = gearInfoBase(part.key, CODEX.grade, gearInfoSel(part.key, CODEX.grade));
     var trMap = gearTranscendStats(part.key, CODEX.grade, CODEX.gearTr || 0);
-    var opMap = gearOpenStats(part, CODEX.grade, enh);
     $$('[data-gear-cell]', root).forEach(function (td) {
       var k = td.getAttribute('data-k');
       var f = td.getAttribute('data-f');
       var b = Number(base[k]) || 0;
       var a2 = Number((add || {})[k]) || 0;
       var t2 = Number(trMap[k]) || 0;
-      var o2 = Number(opMap[k]) || 0;
       if (f === 'base') { td.textContent = gearVal(k, b); }
       else if (f === 'add') { td.textContent = a2 > 0 ? '+' + gearVal(k, a2) : '-'; }
       else if (f === 'tr') { td.textContent = t2 > 0 ? '+' + gearVal(k, t2) : '-'; }
-      else if (f === 'open') { td.textContent = o2 > 0 ? '+' + gearVal(k, o2) : '-'; }
-      else { td.textContent = gearVal(k, b + a2 + t2 + o2); }
-    });
-    $$('[data-gear-openhead]', root).forEach(function (el) {
-      el.textContent = '개방 ' + Math.min(10, Math.floor(enh / 10));
+      else { td.textContent = gearVal(k, b + a2 + t2); }
     });
     $$('[data-gear-enhlab]', root).forEach(function (el) { el.textContent = '+' + enh; });
     $$('[data-gear-enhhead]', root).forEach(function (el) { el.textContent = '강화 +' + enh; });
-    /* v735: 0강(강화·돌파·개방 모두 0)일 때는 기본과 같은 값이 두 번 생기므로 강화·돌파·개방·합계 열을 숨깁니다 */
-    var tbl = $('.gear-info__tbl', root);
-    if (tbl) {
-      var plain = !(enh > 0 || Object.keys(trMap).length || Object.keys(opMap).length);
-      tbl.classList.toggle('is-plain', plain);
-    }
   }
   function renderGearInfo() {
     var d = gearAttrData();
@@ -7701,33 +4795,18 @@ var APP_BUILD_VER = 'v988';
     Object.keys(add || {}).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
     Object.keys(gearTranscendStats(part, CODEX.grade, trVal)).forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
     var trMap = gearTranscendStats(part, CODEX.grade, trVal);
-    var openMaxStep = gearOpenMax(part, CODEX.grade);
-    var openVal = Math.min(10, Math.floor(enh / 10));
-    var opMap = gearOpenStats(part, CODEX.grade, enh);
     var rows = keys.map(function (k) {
       var b = Number(base[k]) || 0;
       var a2 = Number((add || {})[k]) || 0;
       var t2 = Number(trMap[k]) || 0;
-      var o2 = Number(opMap[k]) || 0;
       return '<tr><th scope="row">' + esc(d.statNames[k] || k) + '</th>' +
         '<td data-gear-cell data-k="' + esc(k) + '" data-f="base">' + gearVal(k, b) + '</td>' +
         '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="add">' + (a2 > 0 ? '+' + gearVal(k, a2) : '-') + '</td>' +
         '<td class="gear-info__add" data-gear-cell data-k="' + esc(k) + '" data-f="tr">' + (t2 > 0 ? '+' + gearVal(k, t2) : '-') + '</td>' +
-        (openMaxStep ? '<td class="gear-info__open" data-gear-cell data-k="' + esc(k) + '" data-f="open">' + (o2 > 0 ? '+' + gearVal(k, o2) : '-') + '</td>' : '') +
-        '<td class="gear-info__tot"><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2 + t2 + o2) + '</b></td></tr>';
+        '<td><b data-gear-cell data-k="' + esc(k) + '" data-f="tot">' + gearVal(k, b + a2 + t2) + '</b></td></tr>';
     }).join('');
-    var plainTbl = !(enh > 0 || trVal > 0 || openVal > 0);
-    html += '<div class="gear-info__tbl gear-info__tbl--wide' + (plainTbl ? ' is-plain' : '') + '"><table><thead><tr><th>능력치</th><th>기본</th><th class="gear-info__add" data-gear-enhhead>강화 +' + enh + '</th><th class="gear-info__add" data-gear-trhead>돌파 +' + trVal + '</th>' +
-      (openMaxStep ? '<th class="gear-info__openhead" data-gear-openhead>개방 ' + openVal + '</th>' : '') +
-      '<th class="gear-info__tot">합계</th></tr></thead><tbody>' +
-      rows + '</tbody></table></div>' +
-      (openMaxStep && !plainTbl ? '<p class="gear-info__note gear-info__note--open">보라 칸이 개방입니다. 강화 10·20·…·100에서 1~10단계가 함께 열립니다(개방 값은 전설 무기 공격력만 확인됨).</p>' : '');
-
-    /* 강화 9·19·…·99에서 개방 안내 (v722) */
-    if (openMaxStep && enh % 10 === 9) {
-      var nextStep = Math.floor(enh / 10) + 1;
-      html += '<p class="gear-info__note gear-info__note--open">한 번 더 올려 개방하면 강화 ' + (enh + 1) + '이 되면서 ' + nextStep + '개방(공격력 ' + gearNum(GEAR_OPEN_CUM_ATK[nextStep]) + ')이 함께 열립니다.</p>';
-    }
+    html += '<div class="gear-info__tbl gear-info__tbl--wide"><table><thead><tr><th>능력치</th><th>기본</th><th data-gear-enhhead>강화 +' + enh + '</th><th data-gear-trhead>돌파 +' + trVal + '</th><th>합계</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>';
 
     /* 강화 게이지 — 능력치 아래 */
     html += '<label class="gear-info__range">강화 <b data-gear-enhlab>+' + enh + '</b> / +' + max +
@@ -7785,13 +4864,12 @@ var APP_BUILD_VER = 'v988';
       }
     }
 
-    /* v735: 화면 아래 안내 4줄은 「자세한 안내」 접힘으로 넣습니다 */
-    html += '<details class="gear-info__more"><summary>자세한 안내</summary>' +
-      (sel && sel.series ? '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>' : '') +
-      '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.</p>' +
-      '<p class="gear-info__note">각성 수치는 확인된 자료가 없어 표시하지 않습니다.</p>' +
-      '<p class="gear-info__note">추가 효과(전설 랜덤 옵션)는 표에 넣지 않습니다. 붙은 옵션에 따라 화면 총합과 조금 달라질 수 있습니다.</p>' +
-      '</details>';
+    if (sel && sel.series) {
+      html += '<p class="gear-info__note">계열 전용 강화 표는 원본에 없어, 강화 곡선은 부위·등급 기본형 표를 씁니다(추정).</p>';
+    }
+    html += '<p class="gear-info__note">그림이 없는 장비는 부위 대표 그림으로 표시합니다.<br>' +
+      '각성 수치는 이번에 받은 자료에 없어 표시하지 않습니다.<br>' +
+      '추가 효과(전설 랜덤 옵션)는 표에 넣지 않습니다. 붙은 옵션에 따라 화면 총합과 조금 달라질 수 있습니다.</p>';
     html += '</div>';
     return html;
   }
@@ -7814,7 +4892,7 @@ var APP_BUILD_VER = 'v988';
   }
 
   function gearEnhNote(kind) {
-    if (kind === 'Weapon') { return '강화하면 공격력이 오릅니다.'; }
+    if (kind === 'Weapon') { return '강화하면 공격력이 오릅니다. 값을 원본 표 그대로 보여 줍니다.'; }
     return '강화하면 이 장비의 기본 능력치가 함께 오릅니다. 강화로는 이동 속도가 오르지 않습니다(돌파로는 오릅니다).';
   }
 
@@ -7855,7 +4933,8 @@ var APP_BUILD_VER = 'v988';
     }
 
     var html = '<div class="menu-card is-open">' +
-      '<p class="screen__sub" style="margin:0 0 6px">지금 강화 단계에서 목표 단계까지 드는 비용입니다. 10단위 구간을 넘으면 그 구간 재료도 함께 더합니다.</p>' +
+      '<h3 class="menu-card__title">강화 계산기</h3>' +
+      '<p class="screen__sub">지금 강화 단계에서 목표 단계까지 드는 비용입니다. 10단위 구간을 넘으면 그 구간 재료도 함께 더합니다.</p>' +
       '<div class="codex-calc">' +
       '<label class="codex-calc__field">지금 <select data-gear-from>' + gearLevelOptions(max, from) + '</select></label>' +
       '<label class="codex-calc__field">목표 <select data-gear-to>' + gearLevelOptions(max, to) + '</select></label>' +
@@ -7946,31 +5025,41 @@ var APP_BUILD_VER = 'v988';
       chips += '<button type="button" class="codex-chip' + (CODEX.enhRange === r[0] ? ' is-on' : '') + '" data-enh-range="' + r[0] + '">' + r[0] + '</button>';
     });
     chips += '</div>';
-    /* v735: 탭 이름이 「강화」이므로 강화 표를 먼저, 개방 누적 카드를 그 아래에 둡니다 */
     return '<div class="menu-card">' +
       '<h3 class="menu-card__title">강화</h3>' +
       '<p class="screen__sub">단계별 누적 능력치와 한 단계 오르는 데 드는 비용입니다. 10단위 행은 엽전과 요혼석이 함께 들고, 누르면 해당 화면으로 갑니다.</p>' +
       chips +
       gearTable(head, shown) +
-      '</div>' + renderGearOpenCum();
+      '</div>';
   }
 
-  /* v719·v720 (준형님·오즈 12/18): 장비 도감 강화 탭 맨 위 「개방 단계 누적 공격력」 카드.
-     전설 무기 1~10단계 값. 쓰지 않던 「개방 (강화 상한)」 카드 코드는 이 카드로 대체했습니다. */
-  var GEAR_OPEN_CUM_ATK = { 1: 182, 2: 383, 3: 606, 4: 853, 5: 1127, 6: 1431, 7: 1767, 8: 2139, 9: 2552, 10: 3009 };
-
-  function renderGearOpenCum() {
-    if (CODEX.grade !== 'Legendary') { return ''; }
-    var part = gearPartInfo(CODEX.part);
-    if (!part || part.kind !== 'Weapon') { return ''; }
-    var html = '<div class="menu-card menu-card--open">' +
-      '<h3 class="menu-card__title">개방 단계 누적 공격력</h3>' +
-      '<p class="screen__sub">개방으로 오르는 누적 공격력입니다.</p>' +
+  function renderGearOpen() {
+    var tierKey = CODEX.grade === 'Legendary' ? 'Equip_limitbreak_Legendary' : 'Equip_limitbreak';
+    var tiers = (GEAR.openTier && GEAR.openTier[tierKey]) || [];
+    var costs = (GEAR.openCost && GEAR.openCost[gearCostKey()]) || [];
+    if (!tiers.length) { return ''; }
+    var html = '<div class="menu-card">' +
+      '<h3 class="menu-card__title">개방 (강화 상한)</h3>' +
+      '<p class="screen__sub">개방마다 강화 상한이 열립니다. ' + (CODEX.grade === 'Legendary' ? '전설은 10단계까지(+100강).' : '일반·희귀·영웅은 5단계까지(+50강).') + '</p>' +
       '<div class="codex-rows">';
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (step) {
-      html += '<div class="codex-row codex-row--open">' +
-        '<div class="codex-row__head"><strong>개방 ' + step + '단계</strong>' +
-        '<span>누적 공격력 ' + gearNum(GEAR_OPEN_CUM_ATK[step]) + '</span></div></div>';
+    tiers.forEach(function (t) {
+      var step = t[0];
+      var cap = t[1];
+      var cost = null;
+      costs.forEach(function (c) { if (c[0] === step) { cost = c; } });
+      var mats = '';
+      if (cost && cost[2]) {
+        var map = cost[2];
+        mats = Object.keys(map).map(function (k) {
+          var name = GEAR_MAT_KO[k] || ('재료 ' + k);
+          return matChip(gearMatKey(k), name, gearNum(map[k]) + '개');
+        }).join('');
+      }
+      html += '<div class="codex-row">' +
+        '<div class="codex-row__head"><strong>' + (step === 0 ? '개방 전' : '개방 ' + step + '단계') + '</strong>' +
+        '<span>+' + cap + '강까지</span></div>' +
+        (cost ? '<div class="codex-row__body mat-row">' + matChip('coin', '엽전', gearNum(cost[1])) + mats + '</div>' : '') +
+        '</div>';
     });
     html += '</div></div>';
     return html;
@@ -7983,7 +5072,7 @@ var APP_BUILD_VER = 'v988';
     var costs = (GEAR.transcendCost && GEAR.transcendCost[gearCostKey()]) || [];
     if (!costs.length) { return ''; }
     var html = '<div class="menu-card">' +
-      '<h3 class="menu-card__title">성공 확률과 비용</h3>' +
+      '<h3 class="menu-card__title">돌파</h3>' +
       '<p class="screen__sub">실패해도 단계는 그대로이고 재료만 사라집니다. 보장은 연속 실패 시 확정되는 횟수입니다.</p>' +
       '<div class="codex-rows">';
     costs.forEach(function (c) {
@@ -8008,8 +5097,8 @@ var APP_BUILD_VER = 'v988';
     var rows = (GEAR.awakenCost || []).filter(function (r) { return r[0] === CODEX.grade; });
     if (!rows.length) { return ''; }
     var html = '<div class="menu-card">' +
-      '<h3 class="menu-card__title">각성 재료와 효과</h3>' +
-      '<p class="screen__sub">강화하지 않은 같은 장비를 재료로 씁니다. 실패 없이 100% 성공합니다.</p>' +
+      '<h3 class="menu-card__title">각성</h3>' +
+      '<p class="screen__sub">강화하지 않은 같은 장비를 재료로 씁니다. 성공 확률은 없습니다.</p>' +
       '<div class="codex-rows">';
     rows.forEach(function (r) {
       html += '<div class="codex-row">' +
@@ -8024,9 +5113,8 @@ var APP_BUILD_VER = 'v988';
   function bindGearScreen() {
     var body = $('#codex-body');
     if (!body) { return; }
-    $$('[data-gear-back], [data-codex-back]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () { CODEX.gearOpen = false; renderCodex(); });
-    });
+    var back = $('[data-gear-back]', body) || $('[data-codex-back]', body);
+    if (back) { back.addEventListener('click', function () { CODEX.gearOpen = false; renderCodex(); }); }
     $$('[data-gear-grade]', body).forEach(function (btn) {
       btn.addEventListener('click', function () {
         CODEX.grade = btn.getAttribute('data-gear-grade');
@@ -8788,8 +5876,9 @@ var APP_BUILD_VER = 'v988';
     var activeCount = all.filter(function (m) { return m.status === 'active'; }).length;
 
     var html = '<header class="screen__head">' +
+      '<p class="kicker">문파원</p>' +
       '<h2 class="screen__title">함께 있는 사람들</h2>' +
-      '<p class="screen__sub">연못을 함께 지키는 문파원입니다</p>' +
+      '<p class="screen__sub">' + fmtNum(activeCount) + '명의 문파원이 연못을 지키고 있어요</p>' +
       '</header>';
 
     html += '<div class="member-stats">' +
@@ -8797,10 +5886,6 @@ var APP_BUILD_VER = 'v988';
       '<div class="stat"><strong>' + fmtNum(online) + '</strong><span>지금 접속</span></div>' +
       '<div class="stat"><strong>+' + fmtNum(S.clan ? S.clan.new_members_7d : 0) + '</strong><span>이번 주 새 식구</span></div>' +
       '</div>';
-
-    /* v961: 미리보기(html.ui2)에서는 홈에서 빼 온 「문파원 자리비움」을 문파원 화면 안(통계 바로 아래)에 넣습니다.
-       같은 섹션·같은 기능(등록 · 목록 · 삭제 · DB 호출)이고, 일반 화면(OFF)의 문파원 탭에는 넣지 않습니다. */
-    if (S.ui2) { html += absenceSectionHtml(); }
 
     html += '<div class="member-tools">' +
       '<div class="search">' +
@@ -8869,14 +5954,19 @@ var APP_BUILD_VER = 'v988';
         }
       }
 
-      var visitBtn = (isLive() && !m.me && m.status === 'active') ? '<button type="button" class="tool' + (S.ui2 ? ' member__visit' : '') + '" data-visit="' + esc(m.id) + '" data-visit-nick="' + esc(m.nickname) + '">🏠 놀러 가기</button>' : '';
+      var visitBtn = (isLive() && !m.me && m.status === 'active') ? '<button type="button" class="tool" data-visit="' + esc(m.id) + '" data-visit-nick="' + esc(m.nickname) + '">🏠 놀러 가기</button>' : '';
+      if (visitBtn) {
+        if (tools) { tools = tools.replace('<div class="member__tools">', '<div class="member__tools">' + visitBtn); }
+        else { tools = '<div class="member__tools">' + visitBtn + '</div>'; }
+      }
 
-      var faceHtml = '<span class="member__face">' +
+      html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '" data-nick="' + esc(m.nickname) + '">' +
+        '<span class="member__face">' +
         avatarSpan('member__avatar', m.nickname, m.avatar,
           '<span class="status status--' + statusClass + '"></span>') +
         '<span class="member__no"' + (m.pno ? '' : ' hidden') + '>' + (m.pno ? m.pno + '번' : '') + '</span>' +
-        '</span>';
-      var infoHtml = '<div class="member__info">' +
+        '</span>' +
+        '<div class="member__info">' +
         '<div class="member__name"><span>' + esc(m.nickname) + '</span>' +
         (m.me ? '<span class="member__me-tag">나</span>' : '') +
         '<span class="role ' + (m.roleClass || '') + '">' + esc(m.roleLabel || '문파원') + '</span></div>' +
@@ -8884,32 +5974,10 @@ var APP_BUILD_VER = 'v988';
         (metaRight ? '<span class="sep">·</span><span>' + esc(metaRight) + '</span>' : '') +
         (joined ? '<span class="sep">·</span><span class="member__joined">' + esc(joined) + '</span>' : '') +
         '</div>' +
-        '</div>';
-      var levelHtml = '<div class="member__level" title="연못 등급">' + (m.level ? 'Lv.' + m.level : 'Lv.–') + '</div>';
-
-      /* v965 — 미리보기(html.ui2) 문파원 카드: 「🏠 놀러 가기」를 Lv. 오른쪽(뒤)에 나란히 두고,
-         관리 버튼(역할 전환·이름 변경·PIN 초기화·내보내기·차단)은 「관리 ▾」 토글로 기본 접어 둡니다.
-         일반 화면(html.ui2 OFF)은 아래 기존 배치 그대로입니다. */
-      if (S.ui2) {
-        var toolsInner = tools ? tools.slice('<div class="member__tools">'.length, -'</div>'.length) : '';
-        var hasTools = !!toolsInner;
-        var open = hasTools && !!(S.memberToolsOpen && S.memberToolsOpen[m.id]);
-        html += '<article class="member' + (m.me ? ' member--me' : '') + (hasTools ? ' member--admin' : '') + (open ? ' member--open' : '') + '" data-nick="' + esc(m.nickname) + '">' +
-          faceHtml + infoHtml +
-          '<div class="member__right">' + levelHtml + visitBtn +
-          (hasTools ? '<button type="button" class="tool member__manage" data-mtools="' + esc(m.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="member-tools-' + esc(m.id) + '">' + (open ? '닫기 ▴' : '관리 ▾') + '</button>' : '') +
-          '</div>' +
-          (hasTools ? '<div class="member__tools" id="member-tools-' + esc(m.id) + '"' + (open ? '' : ' hidden') + '>' + toolsInner + '</div>' : '') +
-          '</article>';
-      } else {
-        if (visitBtn) {
-          if (tools) { tools = tools.replace('<div class="member__tools">', '<div class="member__tools">' + visitBtn); }
-          else { tools = '<div class="member__tools">' + visitBtn + '</div>'; }
-        }
-        html += '<article class="member' + (m.me ? ' member--me' : '') + ((staff || visitBtn) ? ' member--admin' : '') + '" data-nick="' + esc(m.nickname) + '">' +
-          faceHtml + infoHtml + levelHtml + tools +
-          '</article>';
-      }
+        '</div>' +
+        '<div class="member__level">' + (m.level ? 'Lv.' + m.level : 'Lv.–') + '<span>연못 등급</span></div>' +
+        tools +
+        '</article>';
     });
     if (rows.length) { html += '<div class="empty" id="member-empty" hidden>조건에 맞는 문파원이 없어요.</div>'; }
     html += '</div>';
@@ -8923,28 +5991,6 @@ var APP_BUILD_VER = 'v988';
     }
 
     $('#members-body').innerHTML = html;
-
-    /* v961: 문파원 화면 안 「문파원 자리비움」의 등록·삭제 버튼 연결 (html.ui2 전용 · 다시 그릴 때마다 새 버튼에 다시 연결) */
-    if (S.ui2) { wireAbsenceSection($('#members-body')); }
-
-    /* v965: 미리보기(html.ui2) 문파원 카드의 「관리 ▾」 접기/펼치기 — 다시 그려도 열어 둔 카드는 열린 채로 */
-    if (S.ui2) {
-      $$('[data-mtools]', $('#members-body')).forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var id = btn.getAttribute('data-mtools');
-          var panel = document.getElementById('member-tools-' + id);
-          if (!panel) { return; }
-          var willOpen = panel.hidden;
-          panel.hidden = !willOpen;
-          btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-          btn.textContent = willOpen ? '닫기 ▴' : '관리 ▾';
-          var card = btn.closest ? btn.closest('.member') : null;
-          if (card) { card.classList.toggle('member--open', willOpen); }
-          if (!S.memberToolsOpen) { S.memberToolsOpen = {}; }
-          if (willOpen) { S.memberToolsOpen[id] = true; } else { delete S.memberToolsOpen[id]; }
-        });
-      });
-    }
 
     $$('[data-visit]', $('#members-body')).forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -9864,8 +6910,7 @@ var APP_BUILD_VER = 'v988';
         } else { toast('자리비움을 알렸어요.'); }
         return reloadAbsences();
       }).then(function () {
-        /* v961: 홈(일반)은 홈을, 미리보기 문파원 화면은 문파원 화면을 다시 그립니다 */
-        refreshAbsenceViews();
+        renderHome();
       }).catch(function (err) {
         btn.disabled = false;
         var msg = errorMessage(err);
@@ -9882,17 +6927,15 @@ var APP_BUILD_VER = 'v988';
 
   function confirmDeleteAbsence(id) {
     var item = S.absences.filter(function (a) { return a.id === id; })[0];
-    /* v961: 미리보기(html.ui2)에서는 자리비움이 문파원 화면 안에 있습니다 */
-    var where = S.ui2 ? '문파원 화면' : '홈';
     confirmAction('자리비움을 지울까요?',
       (item
-        ? '“' + item.nickname + '” 님의 자리비움(' + shortDate(item.start_date) + ' ~ ' + shortDate(item.end_date) + ')을 ' + where + '에서 내립니다.'
-        : where + '에서 내립니다.'),
+        ? '“' + item.nickname + '” 님의 자리비움(' + shortDate(item.start_date) + ' ~ ' + shortDate(item.end_date) + ')을 홈에서 내립니다.'
+        : '홈에서 내립니다.'),
       '지우기',
       function () {
         return DB.deleteAbsence(id).then(function () {
           S.absences = S.absences.filter(function (a) { return a.id !== id; });
-          refreshAbsenceViews();
+          renderHome();
           toast('자리비움을 지웠어요.');
         });
       });
@@ -10287,41 +7330,36 @@ var APP_BUILD_VER = 'v988';
     var admin = isAdmin();
 
     var html = '<header class="screen__head">' +
+      '<p class="kicker">내정보</p>' +
       '<h2 class="screen__title">나의 연못</h2>' +
       '<p class="screen__sub">' + (guest ? '체험 모드로 둘러보고 있어요' : '닉네임과 문파 생활을 이곳에서 확인해요') + '</p>' +
       '</header>';
 
-    /* 프로필 그림 — 한지 수채화 9종 · 동화 일러스트 9종 · 내 사진 · 기본 글자 */
+    /* 프로필 그림 — 연못 일러스트 9종 · 내 사진 · 기본 글자 */
     var currentAvatar = myAvatarValue();
     var presetNow = presetName(currentAvatar);
-    var cuteNow = presetNow ? null : cuteKindHint(currentAvatar);
-    var shownKind = presetNow || cuteNow;
-    var photoNow = isImageAvatar(currentAvatar) && !cuteNow;
-    var shownStyle = shownKind ? avatarKindStyle(shownKind) : null;
-    if (!AVATAR_OPEN) { AVATAR_STYLE = shownStyle || 'water'; }
-    else if (AVATAR_STYLE !== 'water' && AVATAR_STYLE !== 'cute') { AVATAR_STYLE = shownStyle || 'water'; }
-    var shownTitle = shownKind ? (AVATAR_STYLES[avatarKindStyle(shownKind)].label + ' · ' + avatarKindLabel(shownKind)) : null;
+    var photoNow = isImageAvatar(currentAvatar);
 
     html += '<section class="profile">' +
       '<div class="profile__top">' +
       avatarSpan('profile__avatar', name, myAvatarValue()) +
       '<div><div class="profile__name"><strong>' + esc(name) + '</strong>' +
       '<span class="role ' + roleClass + '">' + esc(roleLabel) + '</span></div>' +
-      '<p class="profile__now" id="avatar-now">' + (shownTitle ? esc(shownTitle) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
-      /* v700 (준형님 12/18): 줄이 바뀔 때 가운데점이 줄 끝에 홀로 남지 않게, 구분점을 다음 항목 앞에 붙입니다. */
-      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="pm">' + esc(sinceText) + '부터</span>' +
-      (myPno() ? '<span class="pm profile__no">핀볼 번호 ' + myPno() + '번</span>' : '') + '</p>' +
+      '<p class="profile__now" id="avatar-now">' + (presetNow ? '연못 그림 · ' + esc(ART.avatarLabel[presetNow] || presetNow) : photoNow ? '내 사진' : '기본 글자') + '</p>' +
+      '<p class="profile__meta"><span>' + (guest ? '둘러보는 중' : '연못 문파원') + '</span><span class="sep">·</span><span>' + esc(sinceText) + '부터</span>' +
+      (myPno() ? '<span class="sep">·</span><span class="profile__no">핀볼 번호 ' + myPno() + '번</span>' : '') + '</p>' +
       '</div>' +
       '<button type="button" class="btn btn--ghost btn--small avatar-card__edit" id="avatar-edit" aria-expanded="' + (AVATAR_OPEN ? 'true' : 'false') + '" aria-controls="avatar-body">' + (AVATAR_OPEN ? '접기' : '프로필 수정') + '</button></div>' +
       '<div class="avatar-card' + (AVATAR_OPEN ? ' is-open' : '') + '" id="avatar-card">' +
       '<div class="avatar-card__body" id="avatar-body"' + (AVATAR_OPEN ? '' : ' hidden') + '>' +
-      '<div class="avatar-styles" role="tablist" aria-label="프로필 그림 스타일">' +
-      ['water', 'cute'].map(function (st) {
-        return '<button type="button" class="avatar-style" role="tab" data-avatar-style="' + st + '" aria-selected="false">' +
-          AVATAR_STYLES[st].emoji + ' ' + AVATAR_STYLES[st].label + '</button>';
+      '<div class="avatar-presets" role="group" aria-label="연못 그림 고르기">' +
+      ART.avatarKinds.map(function (kind) {
+        var on = presetNow === kind;
+        return '<button type="button" class="avatar-pick' + (on ? ' is-active' : '') + '" data-preset="' + kind +
+          '" aria-pressed="' + on + '" aria-label="' + esc(ART.avatarLabel[kind]) + ' 그림">' +
+          ART.avatar(kind) + '<span>' + esc(ART.avatarLabel[kind]) + '</span></button>';
       }).join('') +
       '</div>' +
-      '<div class="avatar-presets" id="avatar-presets" role="group" aria-label="연못 그림 고르기"></div>' +
       '<div class="avatar-actions">' +
       '<button type="button" class="btn btn--ghost btn--small" id="avatar-upload">내 사진 올리기</button>' +
       '<button type="button" class="btn btn--quiet btn--small" id="avatar-reset"' + (currentAvatar ? '' : ' disabled') + '>기본 글자로</button>' +
@@ -10399,12 +7437,6 @@ var APP_BUILD_VER = 'v988';
       '<span class="row__text"><span class="row__label">문파 생활 안내</span><span class="row__desc">서로의 속도를 존중하는 몇 가지 약속</span></span>' +
       '<span class="row__chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
       '</button>' +
-      /* v968: 미리보기(html.ui2) 설정 화면에서도 「연못 소개 · 개인정보 안내」 팝업을 열 수 있게 */
-      (S.ui2 ? '<button type="button" class="row row--action" id="about-row">' +
-        '<span class="row__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M12 21c0-6 2.5-12 8-16 .5 6-2 14-8 16z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 21C11 15 8 10 4 7c-.5 6 2 12 8 14z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".7"/></svg></span>' +
-        '<span class="row__text"><span class="row__label">연못 소개 · 개인정보 안내</span><span class="row__desc">이 연못이 어떤 공간이고 무엇을 받지 않는지</span></span>' +
-        '<span class="row__chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
-      '</button>' : '') +
       '</div>';
 
     html += '<div class="privacy"><strong>개인정보를 모으지 않아요</strong>' +
@@ -10459,8 +7491,6 @@ var APP_BUILD_VER = 'v988';
     });
 
     $('#rules-row').addEventListener('click', showRules);
-    var aboutRow = $('#about-row');
-    if (aboutRow) { aboutRow.addEventListener('click', openAboutModal); }
     bindInstallRow();
     bindPushCard();
 
@@ -10526,35 +7556,12 @@ var APP_BUILD_VER = 'v988';
     renderMe();
   }
 
-  function isCutePresetValue(value) {
-    var kind = presetName(value);
-    return !!kind && avatarKindStyle(kind) === 'cute';
-  }
-  /* DB가 아직 새 프리셋 키(예: preset:lotus_cute)를 모를 때 돌아오는 오류 */
-  function isPresetRejected(err) {
-    return !!(err && err.code === '22023' && /연못 그림이 아니/.test(String(err.message || '')));
-  }
-  /* 마이그레이션 전 임시 길 — 같은 동화 일러스트 그림을 작은 webp data URL로 저장 */
-  function saveCuteAsPhoto(kind) {
-    return loadCuteDataUrl(kind).then(function (dataUrl) {
-      return DB.updateMyAvatar(dataUrl).then(function (res) {
-        store.set('avatarCuteHint', kind);
-        setAvatarLocal(dataUrl);
-        refreshAvatarViews();
-        toast('프로필 그림을 바꿨어요');
-        return res;
-      });
-    });
-  }
-
-  /** avatar = 'preset:lotus' · 'preset:lotus_cute' · data:image/… · null(기본 글자) */
+  /** avatar = 'preset:lotus' | data:image/… | null(기본 글자) */
   function applyAvatar(avatar) {
     var value = avatar || null;
     var previous = myAvatarValue();
-    var previousHint = store.get('avatarCuteHint', null);
 
     setAvatarLocal(value);
-    if (isCutePresetValue(value)) { store.set('avatarCuteHint', presetName(value)); } else { store.remove('avatarCuteHint'); }
     if (!isLive()) {
       store.set('avatar', value);
       refreshAvatarViews();
@@ -10563,71 +7570,13 @@ var APP_BUILD_VER = 'v988';
     }
 
     refreshAvatarViews();
-    if (isCutePresetValue(value) && !AVATAR_CUTE_PRESET_SQL_READY) {
-      return saveCuteAsPhoto(presetName(value)).catch(function (again) {
-        setAvatarLocal(previous);
-        if (previousHint) { store.set('avatarCuteHint', previousHint); } else { store.remove('avatarCuteHint'); }
-        refreshAvatarViews();
-        toast(errorMessage(again));
-      });
-    }
     return DB.updateMyAvatar(value).then(function (res) {
       toast(value ? '프로필 그림을 바꿨어요' : '기본 글자로 돌려놓았어요');
       return res;
     }).catch(function (err) {
-      if (isCutePresetValue(value) && isPresetRejected(err)) {
-        return saveCuteAsPhoto(presetName(value)).catch(function (again) {
-          setAvatarLocal(previous);
-          if (previousHint) { store.set('avatarCuteHint', previousHint); } else { store.remove('avatarCuteHint'); }
-          refreshAvatarViews();
-          toast(errorMessage(again));
-        });
-      }
       setAvatarLocal(previous);
-      if (previousHint) { store.set('avatarCuteHint', previousHint); } else { store.remove('avatarCuteHint'); }
       refreshAvatarViews();
       toast(errorMessage(err));
-    });
-  }
-
-  /* v738: 고르기 9칸 — 고른 스타일(한지 수채화 / 동화 일러스트)의 그림 9종 */
-  function avatarPicksHtml(style, activeKind) {
-    var info = AVATAR_STYLES[style] || AVATAR_STYLES.water;
-    return AVATAR_BASE.map(function (base) {
-      var kind = base + info.suffix;
-      var on = activeKind === kind;
-      var label = ART.avatarLabel[base] || base;
-      return '<button type="button" class="avatar-pick' + (on ? ' is-active' : '') + '" data-preset="' + kind +
-        '" aria-pressed="' + on + '" aria-label="' + esc(info.label + ' ' + label) + ' 그림">' +
-        '<img class="avatar__img avatar-pick__img" src="' + avatarSrc(kind) + '" width="54" height="54" alt="" loading="lazy" decoding="async">' +
-        '<span>' + esc(label) + '</span></button>';
-    }).join('');
-  }
-
-  function currentAvatarKind() {
-    var cur = myAvatarValue();
-    return presetName(cur) || cuteKindHint(cur);
-  }
-
-  function paintAvatarPicker(host) {
-    if (!host) { return; }
-    var shownKind = currentAvatarKind();
-    var style = AVATAR_STYLE === 'cute' ? 'cute' : 'water';
-    $$('[data-avatar-style]', host).forEach(function (tab) {
-      var on = tab.getAttribute('data-avatar-style') === style;
-      tab.classList.toggle('is-active', on);
-      tab.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    var box = $('#avatar-presets', host);
-    if (!box) { return; }
-    box.innerHTML = avatarPicksHtml(style, shownKind);
-    $$('.avatar-pick', box).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var kind = btn.getAttribute('data-preset');
-        if (currentAvatarKind() === kind) { return; }
-        btn.classList.add('is-busy');
-        applyAvatar('preset:' + kind).then(function () { btn.classList.remove('is-busy'); });
-      });
     });
   }
 
@@ -10642,25 +7591,17 @@ var APP_BUILD_VER = 'v988';
       if (card) { card.classList.toggle('is-open', AVATAR_OPEN); }
       if (body) { body.hidden = !AVATAR_OPEN; }
       if (eb) { eb.textContent = AVATAR_OPEN ? '접기' : '프로필 수정'; eb.setAttribute('aria-expanded', AVATAR_OPEN ? 'true' : 'false'); }
-      if (AVATAR_OPEN) {
-        /* 선택 창을 열 때는 지금 쓰는 그림의 스타일이 기본 선택 */
-        var kind = currentAvatarKind();
-        AVATAR_STYLE = kind ? avatarKindStyle(kind) : 'water';
-        paintAvatarPicker(host);
-      }
     };
     if (eb) { eb.addEventListener('click', flip); }
 
-    $$('[data-avatar-style]', host).forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        var style = tab.getAttribute('data-avatar-style') === 'cute' ? 'cute' : 'water';
-        if (AVATAR_STYLE === style) { return; }
-        AVATAR_STYLE = style;
-        paintAvatarPicker(host);
+    $$('[data-preset]', host).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var kind = btn.getAttribute('data-preset');
+        if (presetName(myAvatarValue()) === kind) { return; }
+        btn.classList.add('is-busy');
+        applyAvatar('preset:' + kind).then(function () { btn.classList.remove('is-busy'); });
       });
     });
-
-    paintAvatarPicker(host);
 
     var fileInput = $('#avatar-file');
     var upload = $('#avatar-upload');
@@ -11012,7 +7953,7 @@ var APP_BUILD_VER = 'v988';
      서버가 4개 게임 점수를 초기화하면(매주 월요일 0시 포함) 이 기기에 남은 옛 '내 최고'도 한 번 지웁니다.
      번호를 못 받아오면(네트워크·구버전 서버) 기존처럼 그냥 엽니다. 체험 모드는 영향 없음. */
   var EPOCH_KEY = 'ym.score_epoch';
-  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best', 'ym.duckrun.best', 'ym.bobble.best', 'ym.mole.best'];
+  var BEST_KEYS = ['ym.gyeongdan.best', 'ym.sinsupang.best', 'ym.sinsumoa.best', 'ym.survival.best', 'ym.duckrun.best', 'ym.bobble.best'];
   function openGameAfterEpoch(G, options) {
     var opened = false;
     function go() { if (!opened) { opened = true; window.YM_GAME_KEY_PREFIX = isLive() ? '' : 'yt.'; G.open(options); } }   /* 체험(서버 점수 없음)은 실제 문파원 '내 최고'·진행 저장과 다른 칸을 쓴다 */
@@ -11201,32 +8142,6 @@ var APP_BUILD_VER = 'v988';
   }
 
   /* ============================================================
-     🔨 연못 두더지 뿅 (미니게임, v744 · 12/20)
-     ============================================================ */
-  /** 🎮 미니게임 메뉴의 🔨 연못 두더지 뿅 → 3×3 흙구멍 두더지 게임을 엽니다.
-   *  점수 저장·랭킹·명예의 전당·주간 보상은 다른 미니게임과 같은 Supabase 함수를 씁니다. */
-  function openMole() {
-    var G = window.YM_MOLE;
-    if (!G) {
-      toast('연못 두더지 뿅을 불러오지 못했어요. 새로고침해 주세요.');
-      return;
-    }
-    var options = {
-      live: isLive(),
-      nickname: myNick(),
-      onToast: toast,
-      avatarHtml: function (name, avatar) {
-        return (presetName(avatar) || isImageAvatar(avatar)) ? avatarSpan('gd-rank__avatar', name, avatar) : '';
-      }
-    };
-    if (isLive()) {
-      options.submitScore = function (score, combo) { return DB.submitMoleScore(score, combo); };
-      options.listRanking = function () { return DB.listMoleRanking(20); };
-    }
-    openGameAfterEpoch(G, options);
-  }
-
-  /* ============================================================
      🎮 미니게임 전용 페이지 (v266: 드롭다운 → 전용 화면. 경단만들기 · 신수팡 · 신수모아 · 연못 생존기 · 오리 대모험, 연못보글 준비 중)
      ============================================================ */
   /** 🏅 각 미니게임 화면 머리의 '명예의 전당' 버튼 → 그 게임의 주차별 TOP5 */
@@ -11242,36 +8157,6 @@ var APP_BUILD_VER = 'v988';
         return (presetName(avatar) || isImageAvatar(avatar)) ? avatarSpan('hof-row__avatar', name, avatar) : '';
       }
     });
-  }
-
-  /* 🎰 가호 뽑기 시뮬레이터 (v898 · 운영진 미리보기 전용).
-     카드 숨김 + 이 함수의 권한 검사 + js/gacha-blessing.js 내부의 YM_GACHA_ADMIN_CHECK 검사로 이중 차단합니다.
-     체험판(?trial=1 · 체험 모드)과 일반 문파원은 열리지 않으며, 서버·DB를 전혀 쓰지 않습니다. */
-  function openGachaSim(openRates) {
-    if (isTrialBrowse()) { trialMiniGameNotice(); return; }
-    if (!isGachaAdmin()) {
-      syncGachaCard();
-      toast('가호 뽑기 시뮬레이션은 운영진만 볼 수 있어요.');
-      return;
-    }
-    var G = window.YM_GACHA_BLESSING;
-    if (!G) { toast('가호 뽑기 시뮬레이션을 불러오지 못했어요. 새로고침해 주세요.'); return; }
-    if (!G.open({ sheet: openRates ? 'rates' : '' })) { toast('가호 뽑기 시뮬레이션을 열 수 없어요.'); }
-  }
-
-  /* 🧘 내면의 길 시뮬레이션 (v899 · v911 계정 저장 · v914 포인트 구매 · v919 문파원 공개).
-     카드 hidden + 이 함수의 권한 검사 + js/inner-path.js 내부의 YM_INNERPATH_ALLOWED(trialBlocked) 검사 + 체험판(?trial=1) 차단.
-     v919 부터 로그인한 문파원은 누구나 들어갈 수 있고, 체험판·로그인 전에는 열리지 않습니다. v911 부터 진행을 Supabase(private.inner_path_states)에 저장하고 전투력(CP) 랭킹을 읽습니다. */
-  function openInnerPathSim(openRates) {
-    if (isTrialBrowse() || trialLinkFromUrl()) { trialMiniGameNotice(); return; }
-    if (!isInnerPathAllowed()) {
-      syncGachaCard();
-      toast('내면의 길은 문파원 로그인 후에 볼 수 있어요.');
-      return;
-    }
-    var IP = window.YM_INNERPATH;
-    if (!IP) { toast('내면의 길 시뮬레이션을 불러오지 못했어요. 새로고침해 주세요.'); return; }
-    if (!IP.open({ sheet: openRates ? 'rates' : '' })) { toast('내면의 길 시뮬레이션을 열 수 없어요.'); }
   }
 
   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 비정기적으로 여는 아이템 당첨.
@@ -11376,10 +8261,7 @@ var APP_BUILD_VER = 'v988';
     if (which === 'survival') { openSurvival(); return; }
     if (which === 'duckrun') { openDuckrun(); return; }
     if (which === 'bobble') { openBobble(); return; }
-    if (which === 'mole') { openMole(); return; }
     if (which === 'battle-bobble') { openBobble(true); return; }   /* ⚔️ 연못배틀보글 카드 — 로비로 바로 (12/8 준형 님) */
-    if (which === 'gacha') { openGachaSim(); return; }   /* 🎰 가호 뽑기 시뮬레이터 (v898 · 운영진 미리보기 전용) */
-    if (which === 'innerpath') { openInnerPathSim(); return; }   /* 🧘 내면의 길 시뮬레이터 (v919 문파원 공개) */
     if (which === 'pinball') { openPinball(); return; }   /* 🎯 핀볼 이벤트 (12/10 준형 님) — 운영진이 여는 아이템 당첨 */
   }
 
@@ -11409,20 +8291,6 @@ var APP_BUILD_VER = 'v988';
       if (!item) { return; }
       openGamePick(item.getAttribute('data-game'));
     });
-    /* 🎰 가호 뽑기 시뮬레이션 카드의 「확률표」 칩 — 열면서 확률표 시트를 함께 띄웁니다 (운영진 전용 검사는 openGachaSim 안) */
-    document.addEventListener('click', function (e) {
-      var gr = e.target && e.target.closest ? e.target.closest('[data-gacha-rates]') : null;
-      if (!gr) { return; }
-      e.stopPropagation();
-      openGachaSim(true);
-    });
-    /* 🧘 내면의 길 시뮬레이션 카드의 「확률표」 칩 (로그인·체험판 검사는 openInnerPathSim 안) */
-    document.addEventListener('click', function (e) {
-      var ipr = e.target && e.target.closest ? e.target.closest('[data-innerpath-rates]') : null;
-      if (!ipr) { return; }
-      e.stopPropagation();
-      openInnerPathSim(true);
-    });
     /* v490 (준형 님 12/14 16:44): 포인트 내역 '더 보기' */
     document.addEventListener('click', function (e) {
       var more = e.target && e.target.closest ? e.target.closest('[data-points-more]') : null;
@@ -11450,7 +8318,6 @@ var APP_BUILD_VER = 'v988';
     survival: { name: '연못 생존기', list: function () { return DB.listSurvivalRanking(20); } },
     duckrun: { name: '오리 대모험', list: function () { return DB.listDuckRanking(20); } },
     bobble: { name: '연못보글', list: function () { return DB.listBobbleRanking(20); } },
-    mole: { name: '연못 두더지 뿅', list: function () { return DB.listMoleRanking(20); } },
     battle: { name: '연못배틀보글', list: function () { return DB.battleStatus().then(function (d) { return (d && d.board) || []; }); } }
   };
   function closeWeeklyBoard() {
@@ -11466,7 +8333,7 @@ var APP_BUILD_VER = 'v988';
       return '초당점수 ' + (row.per_sec != null ? esc(String(row.per_sec)) : wkNum(row.best_score));
     }
     if (gid === 'battle') { return wkNum(row.survive_turns) + '턴'; }
-    if (gid === 'gyeongdan' || gid === 'bobble' || gid === 'mole') { return wkNum(row.best_score) + (gid === 'gyeongdan' ? '' : '점'); }
+    if (gid === 'gyeongdan' || gid === 'bobble') { return wkNum(row.best_score) + (gid === 'bobble' ? '점' : ''); }
     return wkNum(row.best_score);
   }
   function openWeeklyBoard(gid) {
@@ -11540,7 +8407,7 @@ var APP_BUILD_VER = 'v988';
      창을 앱 안 버튼으로 닫으면 쌓아 둔 칸도 조용히 되돌립니다. */
   function bindBackGuard() {
     if (!window.history || !window.history.pushState || !window.MutationObserver) { return; }
-    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole', 'gacha-sim', 'inner-path-sim', 'ipath-sheet', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'ml-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'mg-modal', 'coupon-modal', 'about-modal', 'modal'];   // 뒤쪽일수록 위에 뜨는 창 (v967: 품앗이 · 쿠폰 팝업 창 · v968: 연못 소개 창 추가)
+    var ids = ['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'gd-sheet', 'sp-sheet', 'sm-sheet', 'sv-sheet', 'dk-sheet', 'bb-sheet', 'pb-sheet', 'wkrank', 'hof', 'viewer', 'modal'];   // 뒤쪽일수록 위에 뜨는 창
     var depth = 0, ignore = 0, watched = {}, exitArmed = false, exitTimer = null;
     function watch() {
       ids.forEach(function (id) {
@@ -11592,14 +8459,8 @@ var APP_BUILD_VER = 'v988';
       if (open.length) {
         var top = open[open.length - 1];
         if (top === 'modal') { closeModal(); }
-        /* v967: 품앗이 · 쿠폰 팝업 창은 뒤로가기로 창만 닫고 홈 화면은 그대로 둡니다 */
-        else if (top === 'mg-modal') { MG.open = false; MG.view = 'list'; MG.joinParty = null; mgModalUpdate(); }
-        else if (top === 'coupon-modal') { closeCouponModal(); }
-        else if (top === 'about-modal') { closeAboutModal(); }
         else if (top === 'viewer') { closeViewer(); }
         else if (top === 'wkrank') { closeWeeklyBoard(); }
-        else if (top === 'gacha-sim') { if (window.YM_GACHA_BLESSING && window.YM_GACHA_BLESSING.close) { window.YM_GACHA_BLESSING.close(); } }
-        else if (top === 'inner-path-sim') { if (window.YM_INNERPATH && window.YM_INNERPATH.close) { window.YM_INNERPATH.close(); } }
         else if (/-sheet$/.test(top)) {   /* 게임 안 랭킹·도감 창: 뒤로가기는 창만 닫고 게임은 그대로 */
           var sc = document.querySelector('#' + top + ' [data-sheet-close]');
           if (sc) { sc.click(); }
@@ -11622,7 +8483,7 @@ var APP_BUILD_VER = 'v988';
       var t = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!t || !/-close$/.test(t.id || '')) { return; }
       var gid = t.id.replace(/-close$/, '');
-      if (['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble', 'mole'].indexOf(gid) < 0) { return; }
+      if (['gyeongdan', 'sinsupang', 'sinsumoa', 'survival', 'duckrun', 'bobble'].indexOf(gid) < 0) { return; }
       e.stopPropagation(); e.preventDefault();
       askLeaveGame(gid);
     }, true);

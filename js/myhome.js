@@ -14,7 +14,6 @@
     toast: function (m) { window.alert(m); },
     myId: null,
     myNick: '',
-    me: null,              // v949 V2.001 내방 프로필 카드 — { nickname, role, roleLabel, avatar }
     viewId: null,          // 보고 있는 방 주인(없으면 내 방). 방문 모드 = viewId가 있고 내 id와 다름
     viewNick: '',
     locked: false,
@@ -75,9 +74,7 @@
                           av_34: 1, av_35: 1, av_36: 1, av_37: 1, av_38: 1, av_39: 1, av_40: 1,
                           av_41: 1, av_42: 1, av_43: 1, av_44: 1, av_45: 1, av_46: 1, av_47: 1,
                           av_48: 1, av_49: 1, av_50: 1, av_51: 1,
-                          av_52: 1, av_53: 1, av_54: 1, av_55: 1,
-                          av_56: 1, av_57: 1, av_58: 1, av_59: 1, av_60: 1, av_61: 1,
-                          costume_xmas_f: 1, costume_xmas_m: 1 };
+                          av_52: 1, av_53: 1, av_54: 1, av_55: 1, costume_xmas_f: 1, costume_xmas_m: 1 };
   /* 상품 id 가 av_18 처럼 짧은 형태이거나 av_18_sakura 처럼 파일 이름 형태여도 같은 아바타로 봅니다 */
   function sittingKey(itemId) {
     var m = /^av_\d+/.exec(itemId || '');
@@ -86,25 +83,7 @@
   function sitSrcOf(itemId) {
     var it = itemId ? M.catalog[itemId] : null;
     if (!SITTING_AVATARS[sittingKey(itemId)] || !it || !it.asset_path) { return null; }
-    /* v758: asset_path 가 .webp(시즌 상점 경량화)여도 앉은 그림은 기존 _sit.png 를 그대로 씁니다 */
-    return './' + String(it.asset_path).replace(/^\.\//, '').replace(/\.(png|webp)$/i, '') + '_sit.png';
-  }
-
-  /* v758 (준형 님 12/20): 시즌 상점 큰 PNG 6장을 WebP 로 줄였습니다.
-     서버(shop_items.asset_path)가 아직 .png 경로를 보내와도 화면에서는 .webp 로 받도록 바꿔 줍니다. */
-  var ASSET_WEBP = {
-    'assets/myhome/rooms/set_xmas_2026.png': 'assets/myhome/rooms/set_xmas_2026.webp',
-    'assets/myhome/rooms/bg_xmas_2026.png': 'assets/myhome/rooms/bg_xmas_2026.webp',
-    'assets/myhome/avatars/av_32_snow_bunny.png': 'assets/myhome/avatars/av_32_snow_bunny.webp',
-    'assets/myhome/avatars/costume_xmas_f.png': 'assets/myhome/avatars/costume_xmas_f.webp',
-    'assets/myhome/avatars/costume_xmas_m.png': 'assets/myhome/avatars/costume_xmas_m.webp',
-    'assets/myhome/furniture/furn_xmas_giftbox.png': 'assets/myhome/furniture/furn_xmas_giftbox.webp'
-  };
-  function assetPathOf(it) {
-    var p = it && it.asset_path;
-    if (!p) { return null; }
-    p = String(p).replace(/^\.\//, '');
-    return ASSET_WEBP[p] || p;
+    return './' + it.asset_path.replace(/\.png$/i, '_sit.png');
   }
   /* 포즈는 이 기기에만 저장합니다(서버 스키마 변경 없음). 새로고침해도 유지돼요. */
   var POSE_KEY = 'ym.mhpose';
@@ -283,8 +262,7 @@
 
   function assetOf(itemId) {
     var it = M.catalog[itemId];
-    var p = assetPathOf(it);
-    return p ? './' + p : null;
+    return it && it.asset_path ? './' + it.asset_path : null;
   }
 
   /* ---------- 착용 아바타 자리 (12/8 스펙, 서버: migration-myhome-avatar-pos.sql) ----------
@@ -460,8 +438,7 @@
       html += '<div class="mh-tutorial" id="mh-tutorial" role="status">' +
         (M.tutorial.saving ? '<p class="mh-tutorial__msg">깨끗해졌어요! 저장하는 중이에요…</p>' :
          M.tutorial.error ? '<p class="mh-tutorial__msg">' + esc(M.tutorial.error) + '</p><button type="button" class="mh-btn" id="mh-tut-retry">다시 시도</button>' :
-         /* v758: 「5개」가 두 줄로 갈라지지 않게 숫자와 「개」를 한 묶음으로 둡니다 */
-         '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 <span class="mh-nw">' + left + '개</span></b></p>') +
+         '<p class="mh-tutorial__msg">방이 많이 낡고 어질러져 있어요. 쓰레기를 눌러서 치워 보세요. <b>남은 쓰레기 ' + left + '개</b></p>') +
         '</div>';
     }
     if (M.shopCard && !tut && !visiting()) {
@@ -687,7 +664,7 @@
   }
   function drawerCardHtml(i, bgId) {
     var it = M.catalog[i.item_id] || {};
-    var src = assetPathOf(it) ? './' + assetPathOf(it) : null;
+    var src = it.asset_path ? './' + it.asset_path : null;
     var badge = '';
     if (i.item_id === bgId) { badge = '<span class="mh-dcard__badge">배경 사용 중</span>'; }
     else if (i.placed) { badge = '<span class="mh-dcard__badge">배치됨</span>'; }
@@ -1157,9 +1134,7 @@
   function renderShop() {
     var wrap = $('#mh-shop');
     if (!wrap) { return; }
-    /* v963 — 비매품(active:false)은 상점 목록에 내지 않습니다. 이미 받은 케이크 등은 M.catalog·보관함·내 방에 그대로 남습니다. */
-    var items = Object.keys(M.catalog).map(function (k) { return M.catalog[k]; })
-      .filter(function (it) { return it && it.active !== false; });
+    var items = Object.keys(M.catalog).map(function (k) { return M.catalog[k]; });
     if (!items.length) {
       wrap.innerHTML = '<p class="mh-empty">상점을 불러오는 중이에요…</p>';
       return;
@@ -1177,22 +1152,31 @@
       { label: '날개', cats: ['wings'] },
       { label: '반려동물', cats: ['pet'] }
     ];
-    /* v87 — 상시 상품 12월 20% 할인 표시(화면용). 서버 myhome_effective_price와 같은 규칙: 비한정, KST 2026-12-01~12-31, 내림. 결제 금액은 서버가 정함 */
-    var DISC_FROM = Date.UTC(2026, 10, 30, 15, 0, 0);  /* 2026-12-01 00:00 KST */
-    var DISC_TO = Date.UTC(2026, 11, 31, 15, 0, 0);    /* 2027-01-01 00:00 KST (미포함) */
+    /* v88 — 상시 상품 할인 표시(화면용). 서버 myhome_effective_price와 같은 규칙: 비한정, KST 기준, 내림.
+       12월 20% (2026-12-01~12-31) → 1월 10% (2027-01-01~01-31). 결제 금액은 서버가 정함 */
+    var DISC_WINDOWS = [
+      { from: Date.UTC(2026, 10, 30, 15, 0, 0), to: Date.UTC(2026, 11, 31, 15, 0, 0), rate: 0.8, label: '12월 20%' },
+      { from: Date.UTC(2026, 11, 31, 15, 0, 0), to: Date.UTC(2027, 0, 31, 15, 0, 0), rate: 0.9, label: '1월 10%' }
+    ];
     function discounted(it) {
+      if (it.is_limited) { return null; }
       var now = Date.now();
-      if (it.is_limited || now < DISC_FROM || now >= DISC_TO) { return null; }
-      return Math.floor(it.price * 0.8);
+      for (var i = 0; i < DISC_WINDOWS.length; i++) {
+        var w = DISC_WINDOWS[i];
+        if (now >= w.from && now < w.to) {
+          return { price: Math.floor(it.price * w.rate), label: w.label };
+        }
+      }
+      return null;
     }
     function priceHtml(it) {
       var d = discounted(it);
       if (d === null) { return '<p class="mh-card__price">' + fmtP(it.price) + '</p>'; }
-      return '<p class="mh-card__price"><s class="mh-card__was">' + fmtP(it.price) + '</s> <b class="mh-card__now">' + fmtP(d) + '</b> <small>12월 20%</small></p>';
+      return '<p class="mh-card__price"><s class="mh-card__was">' + fmtP(it.price) + '</s> <b class="mh-card__now">' + fmtP(d.price) + '</b> <small>' + d.label + '</small></p>';
     }
     function cardHtml(it, catLabel) {
       var mine = owned[it.id];
-      var src = assetPathOf(it) ? './' + assetPathOf(it) : null;
+      var src = it.asset_path ? './' + it.asset_path : null;
       var h = '<article class="mh-card" data-item="' + esc(it.id) + '">' +
         (catLabel ? '<span class="mh-card__cat">' + esc(catLabel) + '</span>' : '') +
         (src ? '<img class="mh-card__img" src="' + esc(src) + '" alt="">' : '<div class="mh-card__img mh-card__img--empty">🎁</div>') +
@@ -1220,20 +1204,7 @@
     /* v78 — 상점: 위에서 「시즌 한정 / 상시 판매」 탭으로 나누고, 한 페이지에 6개(2열 × 3줄)씩 보여줍니다.
        탭 안 순서는 v77 그대로(세트 → 방 배경 · 아바타 · 가구 · 잡화 · 반려동물 → 기타) */
     var PER_PAGE = 6;
-    /* v948 — 시즌 한정은 판매 기간(한국 날짜 기준) 안에만 보여 줍니다. 서버 myhome_purchase 와 같은 기준이라
-       기간이 지난 아이템을 눌렀을 때 「지금은 판매하지 않는 상품」 오류가 나지 않습니다.
-       이미 가진 아이템은 기간이 지나도 보관함에서 꾸미기·착용을 할 수 있게 그대로 보여 줍니다. */
-    function kstDayStart(v) { return v ? Date.parse(String(v).slice(0, 10) + 'T00:00:00+09:00') : null; }
-    function onSaleNow(it) {
-      if (it.active === false) { return false; }
-      if (!it.is_limited) { return true; }
-      var now = Date.now();
-      var from = kstDayStart(it.sale_start), to = kstDayStart(it.sale_end);
-      if (from !== null && now < from) { return false; }
-      if (to !== null && now >= to + 86400000) { return false; }   /* sale_end 날짜까지 판매 */
-      return true;
-    }
-    var active = items.filter(function (it) { return owned[it.id] ? true : onSaleNow(it); });
+    var active = items.filter(function (it) { return it.active !== false; });
     if (M.shopTab !== 'regular') { M.shopTab = 'limited'; }
     var tabItems = active.filter(function (it) { return !!it.is_limited === (M.shopTab === 'limited'); });
     /* v86 — 상시 판매에만 2단 분류 칩(개수 배지). 시즌 한정은 칩 없이 전체 */
@@ -1268,14 +1239,6 @@
     M.shopPage = Math.max(0, Math.min(pages - 1, M.shopPage || 0));
     var nLim = active.filter(function (it) { return !!it.is_limited; }).length;
     var html = (M.showPoints ? '<p class="mh-bal">내 포인트 <b data-points>–</b></p>' : '');
-    /* v962 V2.001(html.ui2): 상점 버튼 하나로 들어오므로 「시즌 상점 / 상시 판매」 전환은 상점 화면 안 서브탭 */
-    if (isUi2()) {
-      var regOn = M.shopTab === 'regular';
-      html = '<div class="mh-shop__sub" role="tablist" aria-label="상점 구분">' +
-        '<button type="button" class="mh-shop__subt' + (regOn ? '' : ' is-active') + '" data-shoptab="limited" role="tab" aria-selected="' + (!regOn) + '">🎄 시즌 상점</button>' +
-        '<button type="button" class="mh-shop__subt' + (regOn ? ' is-active' : '') + '" data-shoptab="regular" role="tab" aria-selected="' + regOn + '">🛍️ 상시 판매</button>' +
-        '</div>' + html;
-    }
     if (M.shopTab === 'regular') {
       html += '<div class="mh-shop__chips">' + CHIPS.map(function (c) {
         var n = regularItems.filter(function (it) { return inChip(it, c); }).length;
@@ -1325,7 +1288,7 @@
     var it = M.catalog[itemId] || {};
     var card = M.body.querySelector('[data-item="' + itemId + '"]');
     var priceEl = card && (card.querySelector('.mh-card__now') || card.querySelector('.mh-card__price'));
-    var priceTxt = priceEl ? priceEl.textContent.replace(/\s*12월 20%\s*$/, '').trim() : '';
+    var priceTxt = priceEl ? priceEl.textContent.replace(/\s*(12월 20%|1월 10%)\s*$/, '').trim() : '';
     var old = M.body.querySelector('.mh-confirm'); if (old) { old.remove(); }
     var ov = document.createElement('div');
     ov.className = 'mh-confirm'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
@@ -1351,7 +1314,7 @@
     call.then(function (r) {
       var msg = '샀어요! 🎉 (' + fmtP(r && r.price || 0) + ')';
       if (r && r.skipped) { msg += ' — 이미 가진 구성품 ' + r.skipped + '개는 건너뛰었어요'; }
-      if (r && r.auto_placed > 0) { msg += ' — 방도 세트에 맞게 꾸며졌어요'; }
+      if (r && r.auto_placed > 0) { msg += ' — 방도 크리스마스 방으로 꾸며졌어요 🎄'; }
       M.toast(msg);
       return refreshAll();
     }).catch(showErr);
@@ -1370,9 +1333,9 @@
 
   /* 한 회차 200장의 고정 구성(규칙). 서버 판정과 같은 값이에요. */
   var LOTTERY_POOL = [
-    { tier: 1, label: '1등', name: '겨울 온천 홈 세트 (두 세트 중 직접 선택)', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
-    { tier: 2, label: '2등', name: '겨울 온천 빈 방 (두 방 중 직접 선택)', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
-    { tier: 3, label: '3등', name: '겨울 온천 아바타 (여섯 중 직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
+    { tier: 1, label: '1등', name: '크리스마스 홈 세트', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
+    { tier: 2, label: '2등', name: '크리스마스 배경', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
+    { tier: 3, label: '3등', name: '크리스마스 코스튬 (남·여 중 직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
     { tier: 4, label: '4등', name: '500P 반환', cnt: 40, pct: '20%', cls: 'mhl-tier--4' },
     { tier: 5, label: '5등', name: '100P 위로상', cnt: 60, pct: '30%', cls: 'mhl-tier--5' },
     { tier: 0, label: '미당첨', name: '다음 기회에', cnt: 90, pct: '45%', cls: 'mhl-tier--miss' }
@@ -1382,18 +1345,18 @@
     '복권은 1장 1,000P예요. 한 번에 1장씩만 뽑을 수 있고, 뽑는 순간 바로 결과를 확인하는 즉석 복권이에요.',
     '한 회차에 200장이 준비돼요. 회차마다 한 주에 5장까지 살 수 있고, 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.',
     '1등·2등·3등이 모두 나오면 그 회차는 판매가 종료되고 새 회차가 바로 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.',
-    '4등(500P)·5등(100P)은 당첨 즉시 포인트로 돌려받아요. 1~3등 아이템도 당첨 즉시 받아요. 1등은 홈 세트 두 가지, 2등은 빈 방 두 가지, 3등은 아바타 여섯 가지 중 당첨 화면에서 하나를 직접 골라요.',
+    '4등(500P)·5등(100P)은 당첨 즉시 포인트로 돌려받아요. 1~3등 아이템도 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 직접 골라요.',
     '복권은 할인 대상이 아니에요 (1장 1,000P 고정).',
     '새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요.',
     '1~3등 당첨자는 회차별로 이 페이지에서 누구나 볼 수 있어요.',
-    '중복된 상품에 당첨되면 상점가 전액 환급해 드려요.'
+    '중복된 상품에 당첨되면 상점가로 환급해 드려요.'
   ];
 
   var LOTTERY_FAQ = [
     ['복권은 어떻게 뽑나요?', '위 「복권 뽑기」에서 회차를 고르고 [1장 뽑기]를 누르면 바로 추첨돼요. 1장에 1,000P예요.'],
     ['한 주에 몇 장까지 살 수 있나요?', '회차마다 한 주에 5장까지예요. 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.'],
     ['새 회차는 언제 열리나요?', '1·2·3등이 모두 나오면 그 회차가 마감되고 바로 새 회차가 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.'],
-    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 1·2·3등은 당첨 화면에서 원하는 것으로 하나 골라 받아요.'],
+    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 골라 받아요.'],
     ['당첨자는 어디서 확인하나요?', '이 페이지 아래 「회차별 당첨자」에서 1~3등 당첨자를 누구나 볼 수 있어요.']
   ];
 
@@ -1403,13 +1366,13 @@
     return null;
   }
 
-  /* 복권 메뉴 분리: ♨️ 겨울 온천 복권(상시 판매) / 🎁 이벤트 복권(운영진이 지급, 당첨 5,000~30,000P) */
+  /* 복권 메뉴 분리 (이벤트 복권, draft): 🎄 크리스마스 복권(기존, 상시 판매) / 🎁 이벤트 복권(운영진이 지급, 당첨 5,000~30,000P) */
   function renderLottery() {
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
     if (M.lotteryKind === 'event') { renderEventLottery(wrap); } else { renderXmasLottery(); }
     wrap.insertAdjacentHTML('afterbegin', '<div class="mhl-kind" role="tablist">' +
-      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">♨️ 겨울 온천 복권</button>' +
+      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">🎄 크리스마스 복권</button>' +
       '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? ' is-on' : '') + '" data-lkind="event" role="tab">🎁 이벤트 복권</button></div>');
     $$('[data-lkind]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.lotteryKind = b.getAttribute('data-lkind'); renderLottery(); });
@@ -1426,15 +1389,15 @@
   function evExpired(r) { return !r.drawn_at && (r.expired === true || (r.expires_at && Date.parse(r.expires_at) <= Date.now())); }
   function renderEventLottery(wrap) {
     wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
-      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 정해진 기간 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 경품(큰 복권 5,000~30,000P, 작은 복권 500~3,000P, 아이템 복권은 정해진 아이템 중 하나)이 바로 지급돼요. 겨울 온천 복권과는 별개예요.</p>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 받은 날부터 7일 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 금액(큰 복권 5,000~30,000P, 작은 복권 500~3,000P) 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
       '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
     function paint(rows) {
       var box = $('#mh-ev-list'); if (!box) { return; }
       if (!rows.length) { box.innerHTML = '<p class="mhl-muted">받은 이벤트 복권이 아직 없어요.</p>'; return; }
       box.innerHTML = rows.map(function (r) {
-        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + (r.kind === 'small' ? '🍀 작은 · ' : r.kind === 'item' ? '🎂 ' : '🎁 큰 · ') + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small>' +
+        return '<div class="mhl-ev" data-evrow="' + esc(r.lottery_id) + '"><div class="mhl-ev__t"><b>' + (r.kind === 'small' ? '🍀 작은 · ' : '🎁 큰 · ') + esc(r.title) + '</b><small>' + esc(fmtEvDate(r.created_at)) + '</small>' +
           (r.drawn_at || !r.expires_at ? '' : '<small class="mhl-ev__until' + (evExpired(r) ? ' is-expired' : '') + '">' + (evExpired(r) ? '기간이 지났어요 (~' + esc(fmtEvUntil(r.expires_at)) + ')' : '~' + esc(fmtEvUntil(r.expires_at)) + '까지') + '</small>') + '</div>' +
-          (r.drawn_at ? '<span class="mhl-ev__won">🎉 ' + esc(r.prize_item ? ((M.catalog[r.prize_item] || {}).name || '경품') : fmtP(r.prize)) + ' 받았어요</span>'
+          (r.drawn_at ? '<span class="mhl-ev__won">🎉 ' + esc(fmtP(r.prize)) + ' 받았어요</span>'
                       : evExpired(r) ? '<span class="mhl-ev__exp">만료됨</span>'
                       : '<button type="button" class="mhl-buy" data-evdraw="' + esc(r.lottery_id) + '">🎟️ 복권 열기</button>') + '</div>';
       }).join('');
@@ -1442,14 +1405,8 @@
         b.addEventListener('click', function () {
           b.disabled = true;
           M.api.eventLotteryDraw(b.getAttribute('data-evdraw')).then(function (r) {
-            if (r && r.item_id) {
-              M.toast('🎉 ' + ((M.catalog[r.item_id] || {}).name || '경품') + ' 당첨! 내 가방에 들어갔어요');
-              /* v749: 아이템 경품은 가방·방 목록에도 바로 보이도록 방 정보를 다시 읽습니다 */
-              loadRoom().then(function () { renderRoom(); }).catch(function () { /* 다시 읽기 실패는 무시 */ });
-            } else {
-              M.toast('🎉 ' + fmtP(r && r.prize) + ' 당첨! 포인트가 들어왔어요');
-              if (typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }
-            }
+            M.toast('🎉 ' + fmtP(r && r.prize) + ' 당첨! 포인트가 들어왔어요');
+            if (typeof window.YM_POINTS_PAINT === 'function') { window.YM_POINTS_PAINT(); }
             return M.api.eventLotteryMy();
           }).then(function (rows2) { paint(rows2 || []); }).catch(function (e) { b.disabled = false; showErr(e); });
         });
@@ -1462,13 +1419,15 @@
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
     wrap.innerHTML =
-      /* v735: 탭 이름과 겹치는 eyebrow를 빼고, 히어로 통계는 중복을 덜어 한 줄로 정리 */
       '<section class="mhl-hero">' +
-        '<h3 class="mhl-hero__title">♨️ 겨울 온천 복권</h3>' +
-        '<p class="mhl-hero__desc">눈 내리는 창밖, 김 오르는 온천. 올겨울 마이홈은 따뜻하게 쉬어 가요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
+        '<p class="mhl-hero__eyebrow">CHRISTMAS SEASON · 12월 한정</p>' +
+        '<h3 class="mhl-hero__title">🎄 크리스마스 포인트 복권</h3>' +
+        '<p class="mhl-hero__desc">12월 한 달, 연못에 띄워 보내는 크리스마스 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
         '<div class="mhl-hero__stats">' +
-          '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩 · 회차별 주 5장</span></div>' +
-          '<div class="mhl-stat"><span class="mhl-stat__label">한 회차 구성</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">내 보유 포인트</span><b class="mhl-stat__value" id="mh-lottery-bal">–</b></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩</span></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">회차당 총 200장</span><b class="mhl-stat__value">당첨 110장</b><span class="mhl-stat__sub">미당첨 90장</span></div>' +
+          '<div class="mhl-stat"><span class="mhl-stat__label">회차별 주 5장</span><b class="mhl-stat__value">회차마다 따로</b></div>' +
         '</div>' +
       '</section>' +
       '<section class="mhl-card">' +
@@ -1501,16 +1460,15 @@
         }).join('') +
         '</tbody></table>' +
         '<p class="mhl-muted mhl-table__note">구성 비율은 200장 기준이에요. 살 때마다 남은 장수 안에서 추첨하므로 실제 당첨 확률은 남은 당첨권 수에 따라 달라져요.</p>' +
+        '<div class="mhl-poolsum"><div class="mhl-poolsum__card"><span>당첨</span><b>110장</b><span class="mhl-poolsum__pct">55%</span></div><div class="mhl-poolsum__card mhl-poolsum__card--miss"><span>미당첨</span><b>90장</b><span class="mhl-poolsum__pct">45%</span></div></div>' +
       '</section>' +
       '<section class="mhl-card">' +
         '<div class="mhl-card__head"><h4 class="mhl-card__title">회차별 당첨자</h4><span class="mhl-card__badge">1~3등 공개</span></div>' +
         '<div id="mh-lottery-winners"><p class="mhl-muted">회차를 불러오면 함께 보여드릴게요.</p></div>' +
       '</section>' +
-      /* v735: 긴 안내문은 접어 두고 필요할 때 펼칩니다 */
       '<section class="mhl-card">' +
-        '<details class="mhl-fold"><summary class="mhl-fold__sum"><span class="mhl-card__title">꼭 알아둘 안내</span><span class="mhl-fold__more">펼쳐 보기</span></summary>' +
+        '<div class="mhl-card__head"><h4 class="mhl-card__title">꼭 알아둘 안내</h4></div>' +
         '<ol class="mhl-rules">' + LOTTERY_RULES.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' +
-        '</details>' +
       '</section>' +
       '<section class="mhl-card">' +
         '<div class="mhl-card__head"><h4 class="mhl-card__title">궁금한 점</h4></div>' +
@@ -1518,7 +1476,7 @@
           return '<details class="mhl-faq__item"><summary>' + esc(f[0]) + '</summary><p>' + esc(f[1]) + '</p></details>';
         }).join('') + '</div>' +
       '</section>' +
-      '<p class="mhl-footer">겨울 온천 복권 · 연못 — 도깨비의 세계</p>';
+      '<p class="mhl-footer">크리스마스 포인트 복권 · 연못 — 도깨비의 세계</p>';
     $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
     if (M.draws) { showDraw(M.draws); }
     paintLotteryBalance();
@@ -1586,9 +1544,7 @@
           '<p class="mhl-progress__text">남은 복권 <b>' + esc(String(r.remaining)) + '/200장</b> · ' + esc(String(sold)) + '장 판매됨</p>' +
           (r.t1 === 0 ? '<p class="mhl-chip-row"><span class="mhl-badge mhl-badge--closed">1등 마감</span></p>' : '') +
           '<p class="mhl-chip">' + (r.t1 != null && r.t2 != null && r.t3 != null
-            ? (r.t1 === 0
-              ? '남은 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장'
-              : '남은 1등 ' + esc(String(r.t1)) + '장 · 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장')
+            ? '남은 1등 ' + esc(String(r.t1)) + '장 · 2등 ' + esc(String(r.t2)) + '장 · 3등 ' + esc(String(r.t3)) + '장'
             : '남은 1~3등 ' + esc(String(r.hi_remaining != null ? r.hi_remaining : '–')) + '장') + '</p>';
       }
     }
@@ -1673,7 +1629,7 @@
     if (r.tier == null) {
       html = '<p class="mh-draw mh-draw--lose">꽝! 아쉬워요 😢 다음 기회에…</p>';
     } else if (r.pending) {
-      html = '<p class="mh-draw">🎉 ' + esc(TIER_LABEL[r.tier] || (r.tier + '등')) + ' 당첨! 받을 경품을 골라 주세요:</p>' +
+      html = '<p class="mh-draw">🎉 ' + esc(TIER_LABEL[r.tier] || (r.tier + '등')) + ' 당첨! 받을 코스튬을 골라 주세요:</p>' +
         '<div class="mh-draw__choices">' +
         (r.choices || []).map(function (c) {
           var it = M.catalog[c] || {};
@@ -1734,22 +1690,9 @@
 
   /* ---------- 뼈대 ---------- */
 
-  /* v962 V2.001(html.ui2 전용): 내방 맨 위 버튼을 「내 가방 · 복권 · 상점 · 마이 포인트」 4개로.
-     상점 안의 「시즌 상점 / 상시 판매」는 버튼 줄 아래 상점 화면 안 서브탭으로 내립니다(renderShop).
-     일반 화면(html.ui2 OFF)은 v961 그대로 — 내 가방·복권(+보유 포인트) 3버튼과 상점 묶음 탭입니다. */
-  function isUi2() { return document.documentElement.classList.contains('ui2'); }
   /* v103: 상단 버튼(마이홈/포인트 샵)별 탭 3칸. 보유 포인트는 운영진 한정(M.showPoints, 서버도 판정) */
   function tabDefs() {
     if (visiting()) { return [{ k: 'room', l: '🏠 방문 중' }]; }   // 방문 중에는 복권·보유 포인트·상점 탭 숨김
-    if (isUi2()) {
-      var t4 = [
-        { k: 'room', l: '🧺 내 가방' },
-        { k: 'lottery', l: '🎟️ 복권' },
-        { k: 'shop', l: '🛍️ 상점' }
-      ];
-      if (M.showPoints) { t4.push({ k: 'points', l: '💰 마이 포인트' }); }
-      return t4;
-    }
     var t = M.group === 'shop' ? [
       { k: 'shop-limited', l: '🎄 시즌 상점' },
       { k: 'shop-regular', l: '🛍️ 상시 판매' }
@@ -1761,10 +1704,6 @@
     return t;
   }
   function curTab() {
-    if (isUi2()) {
-      if (M.sub === 'shop') { return 'shop'; }
-      return M.sub === 'lottery' || M.sub === 'points' ? M.sub : 'room';
-    }
     if (M.group === 'shop') {
       if (M.sub === 'points') { return 'points'; }
       return M.shopTab === 'regular' ? 'shop-regular' : 'shop-limited';
@@ -1772,31 +1711,10 @@
     return M.sub === 'lottery' || M.sub === 'points' ? M.sub : 'room';
   }
 
-  /* v949 V2.001 — 내방 맨 위 프로필 카드(이름·직책 배지·포인트·「내 정보·설정」 단추). html.ui2 가 붙은 계정에만 보입니다 */
-  function v2ProfileCard() {
-    if (!document.documentElement.classList.contains('ui2')) { return ''; }
-    if (visiting()) { return ''; }
-    var me = M.me || {};
-    var nm = me.nickname || M.myNick || '문파원';
-    var av = (typeof me.avatar === 'string' && me.avatar.indexOf('data:image') === 0)
-      ? '<img src="' + esc(me.avatar) + '" alt="">'
-      : '<span class="v2-me__av-text" aria-hidden="true">' + esc(String(nm).slice(0, 1)) + '</span>';
-    var rl = me.roleLabel || '';
-    var badge = (rl && rl !== '문파원' && rl !== '체험') ? '<span class="v2-chip v2-chip--tag">' + esc(rl) + '</span>' : '';
-    return '<section class="v2-card v2-me" aria-label="내 프로필">' +
-      '<span class="v2-me__av">' + av + '</span>' +
-      '<span class="v2-me__info"><b class="v2-me__nick">' + esc(nm) + '</b>' +
-      (badge ? '<span class="v2-me__badges">' + badge + '</span>' : '') + '</span>' +
-      (M.showPoints ? '<span class="v2-me__pt"><span>포인트</span><b data-points>–</b></span>' : '') +
-      '<button type="button" class="v2-btn v2-me__set" id="mh-v2-settings">내 정보 · 설정</button>' +
-      '</section>';
-  }
-
   function renderShell() {
     M.body.innerHTML =
       '<div class="mh-page">' +
-      v2ProfileCard() +
-      '<nav class="mh-tabs' + (isUi2() ? ' mh-tabs--ui2' : '') + '" role="tablist" aria-label="마이홈 메뉴">' +
+      '<nav class="mh-tabs" role="tablist" aria-label="마이홈 메뉴">' +
       tabDefs().map(function (t) { return '<button type="button" class="mh-tab" data-mh="' + t.k + '" role="tab">' + t.l + '</button>'; }).join('') +
       '</nav>' +
       '<div id="mh-room" class="mh-panel"></div>' +
@@ -1804,36 +1722,15 @@
       '<div id="mh-lottery" class="mh-panel" hidden></div>' +
       '<div id="mh-points" class="mh-panel" hidden></div>' +
       '<div id="mh-visitlist" class="mh-panel" hidden></div>' +
-      (visiting() ? '' : '<p class="mh-note" id="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>') +
+      (visiting() ? '' : '<p class="mh-note">🧺 내 가방에서 가구 배치 · 크기 · 방 배경을 바꿀 수 있어요.</p>') +
       '</div>';
     $$('.mh-tab', M.body).forEach(function (b) {
       b.addEventListener('click', function () { pickTab(b.getAttribute('data-mh')); });
     });
-    /* v949 V2.001 프로필 카드 「내 정보·설정」 → 내 정보(me) 화면. me 탭은 V2.001 에서 하단 탭에서 숨겨져 있습니다 */
-    var v2Set = $('#mh-v2-settings', M.body);
-    if (v2Set) {
-      v2Set.addEventListener('click', function () {
-        var tab = document.querySelector('.tab[data-tab="me"]');
-        if (tab) { tab.click(); }
-      });
-    }
   }
 
   function pickTab(k) {
     M.fromList = false;
-    if (isUi2()) {
-      /* v962: 4버튼 줄 — 「상점」은 상점 화면을 바로 열고 시즌/상시는 그 안 서브탭으로 고릅니다 */
-      if (k === 'shop') { M.group = 'shop'; M.sub = 'shop'; M.shopPage = 0; switchSub('shop'); return; }
-      M.group = 'home';
-      if (k === 'room') {
-        M.sub = 'room'; M.drawerOpen = true; switchSub('room');
-        if (M.tutorial && !M.tutorial.saving) { M.toast('튜토리얼을 마치면 열려요'); }
-        return;
-      }
-      M.sub = k;
-      switchSub(M.sub);
-      return;
-    }
     if (k === 'shop-limited') { M.sub = 'shop'; M.shopTab = 'limited'; M.shopPage = 0; M.shopCat = 'all'; }
     else if (k === 'shop-regular') { M.sub = 'shop'; M.shopTab = 'regular'; M.shopPage = 0; M.shopCat = 'all'; }
     else if (k === 'room') { M.sub = 'room'; M.drawerOpen = true; }
@@ -1850,7 +1747,7 @@
     ['문파 컨텐츠', '500P / 회', '직접 참여만 해당돼요 (분신 참여 제외)'],
     ['미니게임 달성 보상', '500~2,500P', '게임별 주 1회 · 점수 구간별 500 / 1,000 / 1,500 / 2,000 / 2,500P · 게임이 끝나고 10분 뒤 지급돼요\n누적 총액이고, 단계가 오르면 이미 받은 금액을 뺀 차액을 지급해요\n경단 3만 / 5만 / 10만 / 15만 / 30만+\n신수팡 5,000 / 7,000 / 8,000 / 10,000 / 15,000+\n신수모아 2만 / 4만 / 7만 / 10만 / 15만+\n생존기 10 / 20 / 30 / 40 / 50초+\n오리 대모험 초당점수 30 / 40 / 50 / 60 / 100+'],
     ['미니게임 랭킹 보상', '1,000~600P', '게임별 주간 1~5위 1,000 / 900 / 800 / 700 / 600P · 월요일 00:00부터 일요일 자정까지의 기록을 집계해요 · 월요일 새벽 4시에 지급돼요'],
-    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 겨울 온천 홈 세트 (두 세트 중 직접 선택)\n2등 겨울 온천 빈 방 (두 방 중 직접 선택)\n3등 겨울 온천 아바타 (여섯 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n중복된 상품에 당첨되면 상점가 전액 환급해 드려요']
+    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 크리스마스 홈 세트\n2등 크리스마스 배경\n3등 크리스마스 코스튬 (남·여 한복 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n중복된 상품에 당첨되면 상점가로 환급해 드려요']
   ];
 
   function openCriteria() {
@@ -1899,9 +1796,6 @@
     $('#mh-lottery').hidden = sub !== 'lottery';
     $('#mh-points').hidden = sub !== 'points';
     $('#mh-visitlist').hidden = sub !== 'visitlist';
-    /* v735: 「내 가방에서 가구 배치…」 안내는 내 가방 탭에서만 보입니다 */
-    var mhNote = $('#mh-note', M.body);
-    if (mhNote) { mhNote.hidden = sub !== 'room'; }
     if (sub === 'room') { renderRoom(); }
     if (sub === 'shop') { renderShop(); }
     if (sub === 'lottery') { renderLottery(); }
@@ -1915,7 +1809,6 @@
     M.toast = opts.toast || M.toast;
     M.myId = opts.myId;
     M.myNick = opts.myNick || '';
-    M.me = opts.me || null;
     M.showPoints = !!opts.showPoints;
     /* M 을 만들 때는 POSE_KEY 가 아직 정해지기 전이라 저장된 포즈를 못 읽었어요(항상 서기로 시작). 여기서 다시 읽습니다 */
     M.pose = readPose();
@@ -1937,8 +1830,8 @@
   /* 상점 카드 미리보기 그림 — 회원용 카드와 체험용 카드가 같이 씁니다 (정적, DB 조회 없음) */
   function shopCardRows() {
     var sc = function (src, nm) { return '<figure class="mh-shopcard__it"><img src="./assets/myhome/' + src + '" alt=""><figcaption>' + nm + '</figcaption></figure>'; };
-    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_56_onsen_bunny_pink.webp', '겨울 온천') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
-      '<div class="mh-shopcard__row">' + sc('rooms/bg_30_onsen_attic.webp', '겨울 온천 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
+    return '<div class="mh-shopcard__row">' + sc('avatars/av_01_cute_1.png', '기본') + sc('avatars/av_32_snow_bunny.png', '크리스마스') + sc('avatars/av_27_lavender_hanok.png', '한복') + '</div>' +
+      '<div class="mh-shopcard__row">' + sc('rooms/bg_xmas_2026.png', '크리스마스 빈 방') + sc('rooms/bg_17_lantern_market.png', '등불 야시장') + sc('rooms/bg_18_blossom_tearoom.png', '찻집') + '</div>';
   }
 
   /* 체험(미로그인) 마이홈의 읽기 전용 상점 카드 — 정적 정보만, 버튼은 가입 안내 토스트 (혜민 승인 A안) */
