@@ -1331,15 +1331,44 @@
 
   /* ---------- 복권 (랜딩: 오즈 시안 기준 재배치, 서버 변경 없음) ---------- */
 
-  /* 한 회차 200장의 고정 구성(규칙). 서버 판정과 같은 값이에요. */
-  var LOTTERY_POOL = [
-    { tier: 1, label: '1등', name: '크리스마스 홈 세트', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
-    { tier: 2, label: '2등', name: '크리스마스 배경', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
-    { tier: 3, label: '3등', name: '크리스마스 코스튬 (남·여 중 직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
+  /* 한 회차 200장의 고정 구성(규칙). 서버 판정과 같은 값이에요.
+     경품 이름은 서버(myhome_lottery_prizes)에서 받아 채우고, 못 받으면 아래 기본 문구를 써요. */
+  var LOTTERY_BASE = [
+    { tier: 1, label: '1등', name: '시즌 홈 세트', cnt: 1, pct: '0.5%', cls: 'mhl-tier--1' },
+    { tier: 2, label: '2등', name: '시즌 방 배경', cnt: 3, pct: '1.5%', cls: 'mhl-tier--2' },
+    { tier: 3, label: '3등', name: '시즌 아바타 (직접 선택)', cnt: 6, pct: '3%', cls: 'mhl-tier--3' },
     { tier: 4, label: '4등', name: '500P 반환', cnt: 40, pct: '20%', cls: 'mhl-tier--4' },
     { tier: 5, label: '5등', name: '100P 위로상', cnt: 60, pct: '30%', cls: 'mhl-tier--5' },
     { tier: 0, label: '미당첨', name: '다음 기회에', cnt: 90, pct: '45%', cls: 'mhl-tier--miss' }
   ];
+  var LOTTERY_PRIZE_NAMES = null;   // {1:[이름...],2:[...],3:[...]} — 서버에서 받아 채워요
+  function applyLotteryPrizes(rows) {
+    if (!rows || !rows.length) { return false; }
+    var map = {};
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r || (r.tier !== 1 && r.tier !== 2 && r.tier !== 3)) { continue; }
+      if (r.names && r.names.length) { map[r.tier] = r.names; }
+    }
+    if (!map[1] && !map[2] && !map[3]) { return false; }
+    LOTTERY_PRIZE_NAMES = map;
+    return true;
+  }
+  function lotteryPool() {
+    return LOTTERY_BASE.map(function (t) {
+      var row = { tier: t.tier, label: t.label, name: t.name, cnt: t.cnt, pct: t.pct, cls: t.cls };
+      var names = LOTTERY_PRIZE_NAMES && LOTTERY_PRIZE_NAMES[t.tier];
+      if (!names || !names.length) { return row; }
+      if (t.tier === 1) { row.name = names.join(' · ') + ' 중 선택'; }
+      else if (t.tier === 2) { row.name = names.join(' · '); }
+      else if (t.tier === 3) {
+        row.name = names.length > 2
+          ? names.slice(0, 2).join(' · ') + ' 외 ' + (names.length - 2) + '종 중 선택'
+          : names.join(' · ') + ' 중 선택';
+      }
+      return row;
+    });
+  }
 
   var LOTTERY_RULES = [
     '복권은 1장 1,000P예요. 한 번에 1장씩만 뽑을 수 있고, 뽑는 순간 바로 결과를 확인하는 즉석 복권이에요.',
@@ -1356,7 +1385,7 @@
     ['복권은 어떻게 뽑나요?', '위 「복권 뽑기」에서 회차를 고르고 [1장 뽑기]를 누르면 바로 추첨돼요. 1장에 1,000P예요.'],
     ['한 주에 몇 장까지 살 수 있나요?', '회차마다 한 주에 5장까지예요. 열린 회차가 두 개면 회차별로 각각 5장씩 살 수 있어요.'],
     ['새 회차는 언제 열리나요?', '1·2·3등이 모두 나오면 그 회차가 마감되고 바로 새 회차가 열려요. 1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요.'],
-    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 3등 코스튬은 당첨 화면에서 남·여 중 하나를 골라 받아요.'],
+    ['당첨 경품은 언제 받나요?', '4등·5등 포인트와 1~3등 아이템 모두 당첨 즉시 받아요. 3등 아바타는 당첨 화면에서 하나를 골라 받아요.'],
     ['당첨자는 어디서 확인하나요?', '이 페이지 아래 「회차별 당첨자」에서 1~3등 당첨자를 누구나 볼 수 있어요.']
   ];
 
@@ -1372,7 +1401,7 @@
     if (!wrap) { return; }
     if (M.lotteryKind === 'event') { renderEventLottery(wrap); } else { renderXmasLottery(); }
     wrap.insertAdjacentHTML('afterbegin', '<div class="mhl-kind" role="tablist">' +
-      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">🎄 크리스마스 복권</button>' +
+      '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? '' : ' is-on') + '" data-lkind="xmas" role="tab">🎟️ 시즌 복권</button>' +
       '<button type="button" class="mhl-kind__btn' + (M.lotteryKind === 'event' ? ' is-on' : '') + '" data-lkind="event" role="tab">🎁 이벤트 복권</button></div>');
     $$('[data-lkind]', wrap).forEach(function (b) {
       b.addEventListener('click', function () { M.lotteryKind = b.getAttribute('data-lkind'); renderLottery(); });
@@ -1389,7 +1418,7 @@
   function evExpired(r) { return !r.drawn_at && (r.expired === true || (r.expires_at && Date.parse(r.expires_at) <= Date.now())); }
   function renderEventLottery(wrap) {
     wrap.innerHTML = '<section class="mhl-card"><div class="mhl-card__head"><h4 class="mhl-card__title">🎁 이벤트 복권</h4><span class="mhl-card__badge">운영진 지급</span></div>' +
-      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 받은 날부터 7일 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 금액(큰 복권 5,000~30,000P, 작은 복권 500~3,000P) 중 한 가지가 바로 지급돼요. 크리스마스 복권과는 별개예요.</p>' +
+      '<p class="mhl-muted">운영진이 이벤트로 나눠 주는 복권이에요. 사는 복권이 아니고, 받은 복권은 받은 날부터 7일 안에 열어야 하고, 한 번 열면 복권 종류에 맞는 금액(큰 복권 5,000~30,000P, 작은 복권 500~3,000P) 중 한 가지가 바로 지급돼요. 시즌 복권과는 별개예요.</p>' +
       '<div id="mh-ev-list"><p class="mhl-muted">불러오는 중…</p></div></section>';
     function paint(rows) {
       var box = $('#mh-ev-list'); if (!box) { return; }
@@ -1418,11 +1447,16 @@
   function renderXmasLottery() {
     var wrap = $('#mh-lottery');
     if (!wrap) { return; }
+    if (!LOTTERY_PRIZE_NAMES && M.api && M.api.lotteryPrizes) {
+      M.api.lotteryPrizes().then(function (rows) {
+        if (applyLotteryPrizes(rows)) { renderXmasLottery(); }
+      }).catch(function () {});
+    }
     wrap.innerHTML =
       '<section class="mhl-hero">' +
-        '<p class="mhl-hero__eyebrow">CHRISTMAS SEASON · 12월 한정</p>' +
-        '<h3 class="mhl-hero__title">🎄 크리스마스 포인트 복권</h3>' +
-        '<p class="mhl-hero__desc">12월 한 달, 연못에 띄워 보내는 크리스마스 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
+        '<p class="mhl-hero__eyebrow">SEASON LOTTERY · 시즌 한정</p>' +
+        '<h3 class="mhl-hero__title">🎟️ 연못 포인트 복권</h3>' +
+        '<p class="mhl-hero__desc">연못에 띄워 보내는 시즌 복권이에요.<br>뽑는 순간 바로 긁어서 당첨을 확인해요.</p>' +
         '<div class="mhl-hero__stats">' +
           '<div class="mhl-stat"><span class="mhl-stat__label">내 보유 포인트</span><b class="mhl-stat__value" id="mh-lottery-bal">–</b></div>' +
           '<div class="mhl-stat"><span class="mhl-stat__label">티켓 1장</span><b class="mhl-stat__value">1,000P</b><span class="mhl-stat__sub">1장씩</span></div>' +
@@ -1445,17 +1479,17 @@
       '</section>' +
       '<section class="mhl-card">' +
         '<div class="mhl-card__head"><h4 class="mhl-card__title">경품 한눈에 보기</h4></div>' +
-        '<div class="mhl-prizes">' + LOTTERY_POOL.map(function (pp) {
+        '<div class="mhl-prizes">' + lotteryPool().map(function (pp) {
           return '<div class="mhl-prize ' + pp.cls + '"><div class="mhl-prize__main"><b>' + esc(pp.label) + '</b><span>' + esc(pp.name) + '</span></div><span class="mhl-prize__cnt">전체 ' + pp.cnt + '장</span></div>';
         }).join('') + '</div>' +
       '</section>' +
       '<section class="mhl-card">' +
         '<div class="mhl-card__head"><h4 class="mhl-card__title">회차 풀 구성</h4><span class="mhl-card__badge">200장 고정</span></div>' +
-        '<div class="mhl-poolbar">' + LOTTERY_POOL.map(function (pp) {
+        '<div class="mhl-poolbar">' + lotteryPool().map(function (pp) {
           return '<span class="mhl-poolbar__seg ' + pp.cls + '" style="flex-grow:' + pp.cnt + '"></span>';
         }).join('') + '</div>' +
         '<table class="mhl-table"><thead><tr><th>등수</th><th>경품</th><th>비율</th><th>전체</th></tr></thead><tbody>' +
-        LOTTERY_POOL.map(function (pp) {
+        lotteryPool().map(function (pp) {
           return '<tr><td><span class="mhl-dot ' + pp.cls + '"></span>' + esc(pp.label) + '</td><td>' + esc(pp.name) + '</td><td>' + pp.pct + '</td><td>' + pp.cnt + '장</td></tr>';
         }).join('') +
         '</tbody></table>' +
@@ -1476,7 +1510,7 @@
           return '<details class="mhl-faq__item"><summary>' + esc(f[0]) + '</summary><p>' + esc(f[1]) + '</p></details>';
         }).join('') + '</div>' +
       '</section>' +
-      '<p class="mhl-footer">크리스마스 포인트 복권 · 연못 — 도깨비의 세계</p>';
+      '<p class="mhl-footer">연못 포인트 복권 · 연못 — 도깨비의 세계</p>';
     $('#mh-lottery-buy').addEventListener('click', onLotteryBuy);
     if (M.draws) { showDraw(M.draws); }
     paintLotteryBalance();
@@ -1747,7 +1781,7 @@
     ['문파 컨텐츠', '500P / 회', '직접 참여만 해당돼요 (분신 참여 제외)'],
     ['미니게임 달성 보상', '500~2,500P', '게임별 주 1회 · 점수 구간별 500 / 1,000 / 1,500 / 2,000 / 2,500P · 게임이 끝나고 10분 뒤 지급돼요\n누적 총액이고, 단계가 오르면 이미 받은 금액을 뺀 차액을 지급해요\n경단 3만 / 5만 / 10만 / 15만 / 30만+\n신수팡 5,000 / 7,000 / 8,000 / 10,000 / 15,000+\n신수모아 2만 / 4만 / 7만 / 10만 / 15만+\n생존기 10 / 20 / 30 / 40 / 50초+\n오리 대모험 초당점수 30 / 40 / 50 / 60 / 100+'],
     ['미니게임 랭킹 보상', '1,000~600P', '게임별 주간 1~5위 1,000 / 900 / 800 / 700 / 600P · 월요일 00:00부터 일요일 자정까지의 기록을 집계해요 · 월요일 새벽 4시에 지급돼요'],
-    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 크리스마스 홈 세트\n2등 크리스마스 배경\n3등 크리스마스 코스튬 (남·여 한복 중 직접 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n중복된 상품에 당첨되면 상점가로 환급해 드려요']
+    ['복권', '1,000P / 장', '1인 회차당 주 최대 5장 · 구매하면 바로 추첨돼요\n한 회차는 200장: 1등 1장 · 2등 3장 · 3등 6장 · 4등 40장 · 5등 60장 · 미당첨 90장\n살 때마다 남은 장수 안에서 추첨해요 (남은 당첨권 수에 따라 당첨 확률이 달라져요)\n1등 시즌 홈 세트 (2종 중 선택)\n2등 시즌 방 배경 (2종 중 선택)\n3등 시즌 아바타 (6종 중 선택)\n4등 500P 반환\n5등 100P 위로상\n1·2·3등이 모두 나오면 그 회차는 마감되고 새 회차가 바로 열려요\n1·2·3등이 안 나와도 매달 1일에 새 회차가 열려요\n복권은 할인 대상이 아니에요 (1장 1,000P 고정)\n새 회차가 열려도 마감 전까지는 지난 회차를 골라 살 수 있어요\n중복된 상품에 당첨되면 상점가로 환급해 드려요']
   ];
 
   function openCriteria() {

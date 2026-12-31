@@ -375,11 +375,6 @@
         .then(function (res) { writeSession(null); return res; });
     },
     /** 관리자가 PIN 을 초기화한 계정의 첫 로그인 — 임시 PIN 을 현재 PIN 으로 넘겨 새 PIN 으로 바꿉니다 */
-    /* v942 — 새 디자인 미리보기 스위치(서버 값). mode: off | owner | all, mine: 이 계정이 미리보기 대상인지 */
-    uiPreview: function () {
-      return withToken(function (t) { return rpc('ui_preview_get', { p_token: t }); })
-        .catch(function () { return { mode: 'off', mine: false }; });
-    },
     changePin: function (currentPin, newPin) {
       return withToken(function (t) { return rpc('change_pin', { p_token: t, p_current_pin: currentPin, p_new_pin: newPin }); });
     },
@@ -577,10 +572,6 @@
     adminMgLog: function (days) {
       return withToken(function (t) { return rpc('admin_mg_log', { p_token: t, p_days: days || 30 }); });
     },
-    /* v839 — 품앗이 파티 기록(운영진 전용). 지운 파티도 최근 순으로 남습니다. */
-    mgArchive: function () {
-      return withToken(function (t) { return rpc('admin_mg_archive', { p_token: t }); });
-    },
     adminWeeklyList: function () {
       return withToken(function (t) { return rpc('admin_weekly_report_list', { p_token: t }); });
     },
@@ -617,16 +608,6 @@
       return withToken(function (t) { return rpc('admin_list_point_grants', { p_token: t, p_limit: limit || 20 }); });
     },
     /* --- 문파컨텐츠 참여 기록 (v80) — 문파원만. 마이그레이션(supabase/migration-content-records.sql) 전엔 PGRST202 --- */
-    /* 숙제 체크 서버 저장 (v724, 준형님 12/19) — 기기가 아니라 계정에 저장합니다. */
-    homeworkState: function () {
-      return withToken(function (t) { return rpc('homework_state', { p_token: t }); });
-    },
-    homeworkSet: function (seg, period, item, on) {
-      return withToken(function (t) { return rpc('homework_set', { p_token: t, p_seg: seg, p_period: period, p_item: item, p_on: !!on }); });
-    },
-    adminHomeworkState: function (seg, period) {
-      return withToken(function (t) { return rpc('admin_homework_state', { p_token: t, p_seg: seg, p_period: period }); });
-    },
     listContentRuns: function () {
       return withToken(function (t) { return rpc('list_content_runs', { p_token: t }); });
     },
@@ -772,23 +753,6 @@
     listBobbleRanking: function (limit) {
       return withToken(function (t) {
         return rpc('list_bobble_ranking', { p_token: t, p_limit: limit || 20 });
-      });
-    },
-    /* --- 🔨 연못 두더지 뿅 (v744 · 12/20) ---
-     *  점수는 그 판 점수(0 ~ 1억), p_combo 는 그 판 최고 콤보(0 ~ 9999).
-     *  다른 미니게임과 같은 주간 랭킹·명예의 전당·구간 보상 구조를 씁니다. */
-    submitMoleScore: function (score, combo) {
-      return withToken(function (t) {
-        return rpc('submit_mole_score', {
-          p_token: t,
-          p_score: Math.max(0, Math.floor(Number(score) || 0)),
-          p_combo: Math.max(0, Math.floor(Number(combo) || 0))
-        });
-      });
-    },
-    listMoleRanking: function (limit) {
-      return withToken(function (t) {
-        return rpc('list_mole_ranking', { p_token: t, p_limit: limit || 20 });
       });
     },
     /* --- ⚔️ 연못배틀보글 (12/8 준형 님: 비동기 로그 대결, 상위 5명) ---
@@ -1051,77 +1015,6 @@
     deleteDosulBuild: function (buildId) {
       return withToken(function (t) {
         return rpc('delete_dosul_build', { p_token: t, p_build_id: buildId });
-      });
-    },
-
-    /* --- 💾 계산기 「내 스펙·도술 설정」 계정 자동 저장 (v866) ---
-     *  마이그레이션(supabase/migration-dosul-settings.sql) 전에는 PGRST202(404) 가 올라옵니다.
-     *  화면은 그때 이 기기(localStorage)에만 저장하고 조용히 「이 기기에만 저장」으로 안내합니다.
-     */
-    dosulSettingsGet: function () {
-      return withToken(function (t) { return rpc('dosul_settings_get', { p_token: t }); });
-    },
-    dosulSettingsSet: function (state) {
-      return withToken(function (t) { return rpc('dosul_settings_set', { p_token: t, p_state: state || {} }); });
-    },
-
-    /* --- 🧘 내면의 길 계정 저장 · 전투력(CP) 랭킹 · 재화 구매 (v914) ---
-     *  서버: supabase/mig-innerpath-01.sql · supabase/mig-innerpath-02-db.sql
-     *  마이그레이션 전(PGRST202)에는 이 기기(localStorage)에만 저장하고 「DB 테이블 적용 대기 중」 배지를 보여 줍니다.
-     *  inner_path_buy_currency(p_token, p_currency, p_qty) — 인자 이름은 서버 함수 정의(mig-innerpath-02-db.sql)와 같아야 합니다.
-     *    p_currency = 재화 번호(정수) 110000000 요혼석 1P · 110000010 천요석 10P · 110000040 금강 요혼석 10P · p_qty 1~99
-     *    → { ok, currency, qty, price, total, balance(남은 포인트), balances{ yohon, cheonyo, geumgang } }
-     */
-    innerPathStateGet: function () {
-      return withToken(function (t) { return rpc('inner_path_state_get', { p_token: t }); });
-    },
-    innerPathStateSet: function (state, combatPower, normalCount, rareCount, legendaryCount, statsSummary, usedSummary, openCount, rerollCount, clientAt) {
-      return withToken(function (t) {
-        return rpc('inner_path_state_set', {
-          p_token: t,
-          p_state: state || {},
-          p_combat_power: Math.max(0, Math.floor(Number(combatPower) || 0)),
-          p_normal_count: Math.max(0, Math.floor(Number(normalCount) || 0)),
-          p_rare_count: Math.max(0, Math.floor(Number(rareCount) || 0)),
-          p_legendary_count: Math.max(0, Math.floor(Number(legendaryCount) || 0)),
-          p_stats_summary: statsSummary || {},
-          p_used_summary: usedSummary || {},
-          p_open_count: Math.max(0, Math.floor(Number(openCount) || 0)),
-          p_reroll_count: Math.max(0, Math.floor(Number(rerollCount) || 0)),
-          p_client_at: clientAt || null
-        });
-      });
-    },
-    innerPathSpendCurrency: function (currencyId, qty) {
-      return withToken(function (t) {
-        return rpc('inner_path_spend_currency', { p_token: t, p_currency: Number(currencyId), p_qty: Math.max(1, Math.floor(Number(qty) || 1)) });
-      });
-    },
-    innerPathRanking: function (limit) {
-      return withToken(function (t) {
-        return rpc('inner_path_ranking', { p_token: t, p_limit: Math.max(1, Math.min(200, Math.floor(Number(limit) || 50))) });
-      });
-    },
-    innerPathBuyCurrency: function (currencyId, qty) {
-      /* v926 — 한 번에 살 수 있는 양(준형님 12/24): 요혼석 1,000개 · 천요석 100개 · 금강 요혼석 100개 */
-      var cid = Math.floor(Number(currencyId) || 0);
-      var lim = (cid === 110000000) ? 1000 : 100;
-      return withToken(function (t) {
-        return rpc('inner_path_buy_currency', {
-          p_token: t,
-          p_currency: cid,
-          p_qty: Math.max(1, Math.min(lim, Math.floor(Number(qty) || 1)))
-        });
-      });
-    },
-    /* v915 — 🧾 재화 획득 로그 (요혼석·천요석·금강 요혼석만 · 포인트 장부와 분리 · 본인 것만) */
-    innerPathCurrencyLog: function (limit, offset) {
-      return withToken(function (t) {
-        return rpc('inner_path_currency_log', {
-          p_token: t,
-          p_limit: Math.max(1, Math.min(100, Math.floor(Number(limit) || 10))),
-          p_offset: Math.max(0, Math.floor(Number(offset) || 0))
-        });
       });
     },
 
@@ -1408,6 +1301,10 @@
       },
       lotteryRounds: function () {
         return withToken(function (t) { return rpc('myhome_lottery_rounds', { p_token: t }); });
+      },
+      /* 복권 등수별 경품 이름(서버 private.lottery_prizes 기준) — 화면 표시용, 공개 조회 */
+      lotteryPrizes: function () {
+        return rpc('myhome_lottery_prizes', {});
       },
       lotteryRoundWinners: function (roundId) {
         return withToken(function (t) { return rpc('myhome_lottery_round_winners', { p_token: t, p_round_id: roundId }); });
