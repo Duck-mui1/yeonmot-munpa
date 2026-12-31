@@ -46,7 +46,7 @@
   function render(root, api, opts) {
     opts = opts || {};
     var MAXP = 5000;
-    var st = { mg: { open: false, loaded: false, busy: false, rows: [], msg: '' }, mga: { open: true, loaded: false, busy: false, rows: [], msg: '' }, wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
+    var st = { mg: { open: false, loaded: false, busy: false, rows: [], msg: '' }, wr: { list: [], sel: '', rep: null, ex: {}, loaded: false, busy: false, msg: '', open: null }, attOpen: null, wkOpen: {}, exw: {}, tab: {}, grant: { member: '', amount: '', note: '', confirm: false, busy: false, msg: '', req: null }, grants: [], ev: { kind: 'big', member: 'ALL', title: '', confirm: false, busy: false, msg: '', req: null, list: [] }, date: opts.today || ymd(new Date()), key: 'yosin', data: null, checked: {}, busy: false, msg: '', push: { title: '', body: '', link: '', busy: false, msg: '', confirm: false } };
     function recs(date, key) { return (st.data.records || []).filter(function (r) { return r.date === date && r.key === key; }); }
     function loadChecked() {
       st.checked = {};
@@ -111,81 +111,7 @@
       api.weeklyList().then(function (list) { st.wr.list = list || []; st.wr.loaded = true; if (st.wr.list.length) { return loadWeekly(st.wr.list[0].week_start); } draw(); },
         function () { st.wr.loaded = true; st.wr.msg = '주간보고를 불러오지 못했어요.'; draw(); });
     }
-    function mgLogTimeValue(r) {
-      var raw = String((r && r.ts) || ''), m = /^(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})$/.exec(raw);
-      if (m) {
-        var day = String((r && r.day) || ''), year = /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : new Date().getFullYear();
-        return Date.UTC(year, Number(m[1]) - 1, Number(m[2]), Number(m[3]) - 9, Number(m[4]));
-      }
-      var t = Date.parse(raw);
-      return isNaN(t) ? 0 : t;
-    }
-    function mgLogIsDeleted(r) {
-      return /지움|삭제|제거|delete|cancelled|canceled/i.test(String((r && r.kind) || ''));
-    }
-    function mgLogIsCreated(r) {
-      return /파티 만들기|생성|개설|create|created/i.test(String((r && r.kind) || ''));
-    }
-    function mgLogEventLine(r) {
-      var gr = r.grade === 'normal' ? '일반' : (r.grade === 'rare' ? '희귀' : (r.grade === 'legend' ? '전설' : ''));
-      var pieces = [r.kind || '기록'];
-      if (r.member) { pieces.push(r.member); }
-      if (r.detail) { pieces.push(r.detail); }
-      if (gr) { pieces.push(gr + ' 티켓'); }
-      return '<li class="adm__mglog-event"><time>' + esc(r.ts || '-') + '</time><span>' + pieces.map(esc).join(' · ') + '</span></li>';
-    }
-    function mgLogGroups(rows) {
-      /* admin_mg_log returns day, host, kind, member and minute-resolution ts, but no party ID.
-         The server returns newest first. A create event closes that host/day group for older events. */
-      var ordered = (rows || []).map(function (r, i) { return { row: r || {}, order: i }; }).sort(function (a, b) {
-        var d = mgLogTimeValue(b.row) - mgLogTimeValue(a.row);
-        return d || (a.order - b.order);
-      });
-      var groups = [], current = {}, groupNo = {}, index = 0;
-      ordered.forEach(function (entry) {
-        var r = entry.row, host = String(r.host || ''), day = String(r.day || ''), key, g;
-        if (!host || !day) {
-          groups.push({ key: 'unlinked:' + index++, host: host, day: day, events: [r], linked: false, unlinked: true });
-          return;
-        }
-        key = host + '|' + day;
-        g = current[key];
-        if (!g) {
-          var n = groupNo[key] || 0;
-          groupNo[key] = n + 1;
-          g = { key: key + '|' + n, host: host, day: day, events: [], linked: false };
-          current[key] = g;
-          groups.push(g);
-        }
-        g.events.push(r);
-        if (mgLogIsCreated(r)) { current[key] = null; }
-      });
-      groups.forEach(function (item) {
-        item.events.sort(function (a, b) {
-          var d = mgLogTimeValue(a) - mgLogTimeValue(b);
-          if (d) { return d; }
-          if (mgLogIsCreated(a) !== mgLogIsCreated(b)) { return mgLogIsCreated(a) ? -1 : 1; }
-          if (mgLogIsDeleted(a) !== mgLogIsDeleted(b)) { return mgLogIsDeleted(a) ? 1 : -1; }
-          return 0;
-        });
-        item.last = item.events[item.events.length - 1] || {};
-        item.deleted = item.events.some(mgLogIsDeleted);
-        item.done = item.events.some(function (r) { return /완료|종료/.test(String(r.kind || '')); });
-        var deletedEvents = item.events.filter(mgLogIsDeleted);
-        item.deletedAt = deletedEvents.length ? deletedEvents[deletedEvents.length - 1].ts : '';
-        var accepted = {};
-        item.events.forEach(function (r) {
-          var member = String(r.member || ''), kind = String(r.kind || ''), detail = String(r.detail || '').toLowerCase();
-          if (!member) { return; }
-          if (kind === '받기' && detail.indexOf('accepted') >= 0) { accepted[member] = true; }
-          else if (/거절|신청 취소|취소|나가기|탈퇴|leave|reject|cancel/i.test(kind)) { delete accepted[member]; }
-        });
-        item.count = item.host ? 1 + Object.keys(accepted).length : null;
-        item.status = item.deleted ? '삭제됨' : (item.done ? '완료' : '삭제 기록 없음');
-      });
-      return groups.sort(function (a, b) { return mgLogTimeValue(b.last) - mgLogTimeValue(a.last); });
-    }
-    /* v841 — 품앗이 로그는 파티별 한 줄로 묶고, 상세에서 기존 이벤트 전체를 시간순으로 봅니다. */
+    /* v642 — 만귀비경 품앗이 진행 로그 (준형 님 12/18: 운영진이 누가 진행했는지 확인, 맨 밑에서 접었다 폈다) */
     function mgLogHtml() {
       if (!api.mgLog) { return ''; }
       var g = st.mg;
@@ -193,40 +119,11 @@
       if (!g.open) { return h + '</section>'; }
       if (g.msg) { h += '<p class="adm__note">' + esc(g.msg) + '</p>'; }
       if (!g.rows.length) { return h + '<p class="adm__note">최근 30일 품앗이 기록이 없어요.</p></section>'; }
-      var groups = mgLogGroups(g.rows);
-      h += '<p class="adm__note">최근 30일 · 파티별로 묶었어요. 각 파티를 누르면 이벤트를 시간순으로 볼 수 있어요.</p>';
-      h += '<p class="adm__note">기록에 파티 ID·상태값은 없어서 파티장·품앗이 날짜·파티 만들기 기록으로 묶었어요. 현재 인원은 파티장을 포함해 승인 기록에서 계산해요.</p>';
-      h += '<div class="adm__mglog-groups">';
-      groups.forEach(function (party) {
-        var title = party.host || '파티장 확인 필요';
-        var date = party.day ? md(String(party.day).slice(0, 10)) : '날짜 확인 필요';
-        var count = party.count === null ? '현재 인원 확인 필요' : ('현재 ' + String(party.count) + '/4명');
-        var lastTime = String((party.last && party.last.ts) || '-');
-        var deletedInfo = party.deleted && party.deletedAt ? ' · ' + party.deletedAt : '';
-        h += '<details class="adm__mglog-party"><summary><span class="adm__mglog-party-main"><b>' + esc(title) + '</b><small>' + esc(date) + ' · ' + esc(count) + '</small></span><span class="adm__mglog-state' + (party.deleted ? ' is-deleted' : '') + '">' + esc(party.status + deletedInfo) + '</span><span class="adm__mglog-last">마지막 ' + esc(lastTime) + '</span></summary>';
-        if (party.unlinked) { h += '<p class="adm__note">파티장이나 품앗이 날짜가 없어 다른 기록과 묶지 못했어요.</p>'; }
-        h += '<ol class="adm__mglog-events">' + party.events.map(mgLogEventLine).join('') + '</ol></details>';
-      });
-      return h + '</div></section>';
-    }
-
-    /* v839 (준형님 12/22): 품앗이 파티 기록 — 지운 파티도 운영진만 볼 수 있게 맨 아래에 남깁니다. */
-    function mgArchiveHtml() {
-      if (!api.mgArchive) { return ''; }
-      var g = st.mga;
-      var h = '<section class="adm__card adm__mgarc"><h3 class="adm__wr-h"><button type="button" id="adm-mgarc-toggle" class="adm__wr-tgl" aria-expanded="' + (g.open ? 'true' : 'false') + '">품앗이 파티 기록</button></h3>';
-      if (!g.open) { return h + '</section>'; }
-      if (g.msg) { h += '<p class="adm__note">' + esc(g.msg) + '</p>'; }
-      if (!g.rows.length) { return h + '<p class="adm__note">아직 남은 파티 기록이 없어요.</p></section>'; }
-      h += '<div class="adm__mglog-tbl"><table class="adm__wt"><thead><tr><th>등록</th><th>파티장</th><th>참여자</th><th>티켓</th><th>출발일</th><th>끝난 시각</th><th>지운 사람</th></tr></thead><tbody>';
+      h += '<div class="adm__mglog-tbl"><table class="adm__wt"><thead><tr><th>시각</th><th>품앗이 날짜</th><th>한 일</th><th>파티장</th><th>대상</th><th>티켓</th></tr></thead><tbody>';
       g.rows.forEach(function (r) {
-        var people = (r.people || []).map(function (x) { return (x.ticket_used ? '✓ ' : '') + (x.nickname || ''); });
-        people.unshift((r.host_used ? '✓ ' : '') + (r.host_name || '') + '(파티장)');
-        var kind = r.deleted_kind === 'admin' ? '운영진' : (r.deleted_kind === 'host' ? '파티장 확인' : '');
-        h += '<tr><td>' + esc(md(String(r.created_at || '').slice(0, 10))) + '</td><td>' + esc(r.host_name || '-') + '</td><td>' +
-          esc(people.join(', ')) + '</td><td>' + esc((r.ticket_used_count || 0) + '/' + (r.people_count || 1) + ' 사용') + '</td><td>' +
-          esc(r.depart_date ? md(String(r.depart_date)) : '미정') + '</td><td>' + esc(r.deleted_at ? String(r.deleted_at).slice(0, 16).replace('T', ' ') : '-') + '</td><td>' +
-          esc((r.deleted_by_name || '-') + (kind ? ' · ' + kind : '')) + '</td></tr>';
+        var gr = r.grade === 'normal' ? '일반' : (r.grade === 'rare' ? '희귀' : (r.grade === 'legend' ? '전설' : ''));
+        h += '<tr><td>' + esc(r.ts || '') + '</td><td>' + esc(md(String(r.day || ''))) + '</td><td>' + esc(r.kind || '') + '</td><td>' +
+          esc(r.host || '-') + '</td><td>' + esc(r.member || '-') + '</td><td>' + esc(gr) + '</td></tr>';
       });
       return h + '</tbody></table></div></section>';
     }
@@ -366,7 +263,7 @@
       if (api.eventGrant) {
         var ev = st.ev, nMem = d.members.length, one = ev.member && ev.member !== 'ALL';
         h += '<section class="adm__card"><h3><b>3</b> 이벤트 복권 지급</h3>' +
-          '<p class="adm__note">이벤트 복권을 지급해요. 정해진 기간 안에 열어야 하고, 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
+          '<p class="adm__note">이벤트 복권을 지급해요. 받은 날부터 7일 안에 열어야 하고, 열면 큰 복권은 5,000~30,000P(1,000P 단위), 작은 복권은 500~3,000P(500P 단위) 중 하나가 같은 확률로 들어가요. 개인 1명 또는 가입 회원 전체를 고를 수 있어요.</p>' +
           '<label class="adm__lbl">지급 대상</label><select id="adm-evm"><option value="ALL"' + (one ? '' : ' selected') + '>가입 회원 전체 (' + nMem + '명)</option>' +
           d.members.map(function (m) { return '<option value="' + esc(m.id) + '"' + (ev.member === m.id ? ' selected' : '') + '>' + esc(m.nickname) + '</option>'; }).join('') + '</select>' +
           '<label class="adm__lbl">복권 종류</label><select id="adm-evk"><option value="big"' + (ev.kind === 'small' ? '' : ' selected') + '>큰 복권 (5,000~30,000P, 1,000P 단위)</option><option value="small"' + (ev.kind === 'small' ? ' selected' : '') + '>작은 복권 (500~3,000P, 500P 단위)</option></select>' +
@@ -406,7 +303,6 @@
       if (api.renameLog) { h += '<h4 class="adm__week">이름 변경</h4><p class="adm__note">문파원 이름 변경은 "문파원" 탭에서 하고, 변경 기록은 여기서도 볼 수 있어요.</p><button type="button" class="adm__btn adm__btn--ghost" id="adm-rename-log">이름 변경 기록 보기</button>'; }
       h += '</section>' + ovHtml + aiHtml + '</div>';
       h += mgLogHtml();
-      h += mgArchiveHtml();
       root.innerHTML = h;
       var q = function (s) { return root.querySelector(s); };
       if (q('#adm-mglog-toggle')) {
@@ -420,24 +316,6 @@
           }
           draw();
         };
-      }
-      if (q('#adm-mgarc-toggle')) {
-        q('#adm-mgarc-toggle').onclick = function () {
-          var g = st.mga;
-          g.open = !g.open;
-          if (g.open && !g.loaded && !g.busy && api.mgArchive) {
-            g.busy = true;
-            api.mgArchive().then(function (rows) { g.rows = rows || []; g.loaded = true; g.busy = false; draw(); },
-              function (e) { g.msg = (e && e.message) || '파티 기록을 불러오지 못했어요.'; g.busy = false; draw(); });
-          }
-          draw();
-        };
-        if (st.mga.open && !st.mga.loaded && !st.mga.busy && api.mgArchive) {
-          var g2 = st.mga;
-          g2.busy = true;
-          api.mgArchive().then(function (rows) { g2.rows = rows || []; g2.loaded = true; g2.busy = false; draw(); },
-            function (e) { g2.msg = (e && e.message) || '파티 기록을 불러오지 못했어요.'; g2.busy = false; draw(); });
-        }
       }
       if (q('#adm-rename-log')) { q('#adm-rename-log').onclick = function () { api.renameLog(); }; }
       var ps = st.push, pv = function () { var a = q('#adm-pt'), b = q('#adm-pb'), c = q('#adm-pl'); if (a) { ps.title = a.value; } if (b) { ps.body = b.value; } if (c) { ps.link = c.value; } };
@@ -467,7 +345,7 @@
       if (q('#adm-wr-toggle')) { q('#adm-wr-toggle').onclick = function () { st.wr.open = !st.wr.open; try { localStorage.setItem('adm-wr-open', st.wr.open ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
       if (q('#adm-att-toggle')) { q('#adm-att-toggle').onclick = function () { st.attOpen = !st.attOpen; try { localStorage.setItem('adm-att-open', st.attOpen ? '1' : '0'); } catch (e) { /* noop */ } draw(); }; }
       Array.prototype.forEach.call(root.querySelectorAll('.adm__wk-tgl'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; if (qq('#adm-gm')) { st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; } var w = b.getAttribute('data-wk'); st.wkOpen[w] = b.getAttribute('aria-expanded') !== 'true'; draw(); }; });
-      Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
+      Array.prototype.forEach.call(root.querySelectorAll('.adm__tab'), function (b) { b.onclick = function () { var qq = function (x) { return root.querySelector(x); }; if (qq('#adm-gm')) { st.grant.member = qq('#adm-gm').value; st.grant.amount = qq('#adm-ga').value; st.grant.note = qq('#adm-gn').value; } st.tab[b.getAttribute('data-w')] = b.getAttribute('data-k'); draw(); }; });
       var gs = st.grant, gv = function () { gs.member = q('#adm-gm').value; gs.amount = q('#adm-ga').value; gs.note = q('#adm-gn').value; };
       if (q('#adm-gm')) { q('#adm-gm').onchange = function () { gv(); }; }
       if (q('#adm-ga')) { q('#adm-ga').oninput = function () { if (Number(this.value) > MAXP) { this.value = MAXP; gv(); gs.msg = '1회 최대 ' + MAXP.toLocaleString() + 'P까지예요.'; draw(); return; } gv(); }; }
